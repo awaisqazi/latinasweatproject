@@ -6,6 +6,9 @@ import {
     cyberMondayDeals,
     cyberMondayPhase,
     cyberMondayCountdown,
+    cyberMondayNoCode,
+    cyberMondaySteps,
+    cyberMondayAfter,
 } from "@/data/cyberMonday.js";
 import { craftDaysPlace } from "@/data/posadaCraftDays.js";
 
@@ -59,7 +62,7 @@ const place = `${craftDaysPlace.name}, ${craftDaysPlace.street}, ${craftDaysPlac
 
 <Layout
     title="Cyber Monday Mega Sale | Latina Sweat Project"
-    description="The Latina Sweat Project's Cyber Monday Mega Sale, Monday, Nov 30 to Friday, Dec 4 only: 25% off all LSP merch in studio, gift cards ($100 for $75, $250 for $170, $500 for $250), class packs from $75, 1 Month Unlimited for $75 and the 6 Month Commitment for $400."
+    description="The Latina Sweat Project's Cyber Monday Mega Sale, Monday, Nov 30 to Friday, Dec 4 only: 25% off all LSP merch in studio, gift cards ($100 for $75, $250 for $170, $500 for $325), class packs from $75, 1 Month Unlimited for $75 and the 6 Month Commitment for $400."
     socialImage="images/cybermonday/cybermonday-og.jpg"
     socialImageAlt="Cyber Monday Mega Sale at the Latina Sweat Project, Nov 30 to Dec 4. A $100 gift card for $75, 1 Month Unlimited for $75, 10 classes for $125."
     socialImageWidth={1200}
@@ -197,10 +200,10 @@ const place = `${craftDaysPlace.name}, ${craftDaysPlace.street}, ${craftDaysPlac
         <section class="cm-buy" data-cm-show="before on" hidden={show("before on")} aria-labelledby="cm-buy-h">
             <div class="cm-wrap cm-buy-grid">
                 <h2 id="cm-buy-h" class="cm-h2">How to buy</h2>
-                <div class="cm-buy-way">
-                    <h3 class="cm-h3">Online</h3>
+                <div class="cm-buy-intro">
+                    <p class="cm-body cm-nocode">{cyberMondayNoCode}</p>
                     <div data-cm-show="on" hidden={show("on")}>
-                        <p class="cm-body">Gift cards, class packs and memberships, through {nb(cyberMonday.endLabel)}.</p>
+                        <p class="cm-body">Gift cards, class packs and memberships online, through {nb(cyberMonday.endLabel)}.</p>
                         <a
                             href={cyberMonday.buyUrl}
                             target="_blank"
@@ -215,6 +218,39 @@ const place = `${craftDaysPlace.name}, ${craftDaysPlace.street}, ${craftDaysPlac
                         Online buying opens {nb(cyberMonday.startLong)}.
                     </p>
                 </div>
+                <ol class="cm-steps">
+                    {cyberMondaySteps.map((s, i) => (
+                        <li class="cm-step">
+                            <img
+                                class="cm-shot"
+                                src={s.img}
+                                alt={s.alt}
+                                width="780"
+                                height="1040"
+                                loading="lazy"
+                                decoding="async"
+                            />
+                            <div class="cm-step-text">
+                                <h3 class="cm-h3 cm-step-h"><span class="cm-step-n">{i + 1}</span> {s.title}</h3>
+                                <p class="cm-body">{s.body}</p>
+                            </div>
+                        </li>
+                    ))}
+                </ol>
+                {cyberMondayAfter.map((b) => (
+                    <div class="cm-buy-way">
+                        <h3 class="cm-h3">{b.title}</h3>
+                        {b.lines.map((l) =>
+                            l.includes("{giftcards}") ? (
+                                <p class="cm-body">
+                                    {l.split("{giftcards}")[0]}<a href="#deal-giftcards" class="cm-link">Gift cards, above</a>{l.split("{giftcards}")[1]}
+                                </p>
+                            ) : (
+                                <p class="cm-body">{l}</p>
+                            ),
+                        )}
+                    </div>
+                ))}
                 <div class="cm-buy-way">
                     <h3 class="cm-h3">In studio</h3>
                     <p class="cm-body">
@@ -228,7 +264,7 @@ const place = `${craftDaysPlace.name}, ${craftDaysPlace.street}, ${craftDaysPlac
                             data-conversion-context="cybermonday_page"
                         >{place}</a>.
                     </p>
-                    <p class="cm-body">Merch is in studio only.</p>
+                    <p class="cm-body">Merch is 25% off in studio only. Ask at the front desk.</p>
                 </div>
             </div>
         </section>
@@ -616,6 +652,57 @@ const place = `${craftDaysPlace.name}, ${craftDaysPlace.street}, ${craftDaysPlac
     .cm-btn-buy {
         margin-top: 1.25rem;
     }
+    .cm-buy-intro .cm-body {
+        max-width: 34rem;
+    }
+    .cm-buy-intro > div > .cm-body,
+    .cm-buy-intro > .cm-body:not(.cm-nocode) {
+        margin-top: 0.75rem;
+    }
+    .cm-buy-intro .cm-nocode {
+        margin-top: 0;
+        font-size: 1.25rem;
+        line-height: 1.45;
+    }
+    /* The online steps: the real MarianaTek screens (third-party UI on a
+       white page) with a quiet ink edge so they do not float; no shadow,
+       no rounding, no device frame. */
+    .cm-steps {
+        list-style: none;
+        margin: 1rem 0 0;
+        padding: 0;
+        display: grid;
+        gap: 3rem;
+    }
+    .cm-shot {
+        display: block;
+        width: 100%;
+        max-width: 22.5rem;
+        height: auto;
+        border: 1px solid rgb(0 0 0 / 0.18);
+        background: var(--cm-paper);
+    }
+    .cm-step-text {
+        margin-top: 1.1rem;
+    }
+    .cm-step-text .cm-body {
+        margin-top: 0.4rem;
+        max-width: 26rem;
+    }
+    .cm-step-h {
+        display: flex;
+        align-items: baseline;
+        gap: 0.6rem;
+    }
+    .cm-step-n {
+        flex: 0 0 auto;
+        width: 1.4rem;
+        font-family: "Poppins", "Rubik", system-ui, sans-serif;
+        font-style: italic;
+        font-weight: 500;
+        font-size: 2rem;
+        line-height: 1;
+    }
 
     /* ---------------------------- questions --------------------------- */
     .cm-ask {
@@ -671,6 +758,16 @@ const place = `${craftDaysPlace.name}, ${craftDaysPlace.street}, ${craftDaysPlac
         .cm-line {
             font-size: 1.625rem;
         }
+        /* Steps as rows: the screen on the left, its words beside it. */
+        .cm-step {
+            display: grid;
+            grid-template-columns: 16.5rem minmax(0, 1fr);
+            column-gap: 2.5rem;
+            align-items: center;
+        }
+        .cm-step-text {
+            margin-top: 0;
+        }
     }
     @media (min-width: 768px) {
         .cm-cols {
@@ -683,12 +780,20 @@ const place = `${craftDaysPlace.name}, ${craftDaysPlace.street}, ${craftDaysPlac
             grid-template-columns: 1fr 1fr;
             column-gap: 3.5rem;
         }
+        /* How to buy: heading, intro and steps full width; the three
+           "after" blocks across. */
         .cm-buy-grid {
-            grid-template-columns: 1fr 1fr;
-            column-gap: 3.5rem;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            column-gap: 2rem;
+            row-gap: 2.5rem;
         }
-        .cm-buy-grid .cm-h2 {
+        .cm-buy-grid .cm-h2,
+        .cm-buy-intro,
+        .cm-steps {
             grid-column: 1 / -1;
+        }
+        .cm-steps {
+            margin: 0.5rem 0 1rem;
         }
     }
     @media (min-width: 1024px) {
@@ -774,9 +879,37 @@ const place = `${craftDaysPlace.name}, ${craftDaysPlace.street}, ${craftDaysPlac
         .cm-page[data-phase="after"] .cm-ask {
             padding-top: 5rem;
         }
-        /* How to buy: the heading and the two ways across, like the deals. */
+        /* How to buy: the heading and the no-code line across, like the
+           deals; the three steps in three equal columns, each screen above
+           its words; then the three "after" blocks on the deals' columns. */
+        .cm-buy-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            row-gap: 3rem;
+        }
+        /* Questions sits right under How to buy, so it takes the same three
+           equal columns and its email lines up with the middle step. */
+        .cm-ask-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
         .cm-buy-grid .cm-h2 {
             grid-column: auto;
+        }
+        .cm-buy-intro {
+            grid-column: 2 / -1;
+        }
+        .cm-steps {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            column-gap: 3.5rem;
+            margin: 0.5rem 0 1.5rem;
+        }
+        .cm-step {
+            display: block;
+        }
+        .cm-shot {
+            max-width: none;
+        }
+        .cm-step-text {
+            margin-top: 1.25rem;
         }
     }
     @media (min-width: 1536px) {

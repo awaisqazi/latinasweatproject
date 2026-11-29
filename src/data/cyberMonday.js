@@ -48,7 +48,7 @@ export const cyberMondayDeals = [
     lines: [
       { name: "$100 gift card", pay: "$75" },
       { name: "$250 gift card", pay: "$170" },
-      { name: "$500 gift card", pay: "$250" },
+      { name: "$500 gift card", pay: "$325" },
     ],
     // How they work, stated plainly next to them (owner, Nov 29 2026).
     notes: [
@@ -86,6 +86,58 @@ export const cyberMondayDeals = [
       "Starts at your first check-in and runs six months.",
       "Does not renew.",
       "Includes 30 guest passes.",
+    ],
+  },
+];
+
+// ------------------------------------------------------- how to buy --
+// The online steps, with screenshots of the real MarianaTek flow captured on
+// Nov 29, 2026 as an anonymous visitor (390 px phone, 2x), cropped to
+// 780x1040 in public/images/cybermonday/steps/. Button labels are quoted as
+// they read on those screens. Only what was seen is described: the cart,
+// checkout and payment screens sit behind log in and were not captured, so
+// step 3 states only the owner-confirmed facts about them. Curly quotes, no
+// em-dashes.
+export const cyberMondayNoCode =
+  "No code needed. The Cyber Week price is already on each item under “Deals” on the buy page.";
+
+export const cyberMondaySteps = [
+  {
+    title: "Open the buy page",
+    body: "Tap Buy online. The Cyber Week items are listed under “Deals”, each already at its sale price.",
+    img: "/images/cybermonday/steps/1-deals.webp",
+    alt: "The LSP buy page on a phone, showing the Cyber Week 5 Class Pack at $75 and the Cyber Week 10 Class Pack at $125.",
+  },
+  {
+    title: "Pick your Cyber Week item",
+    body: "Tap it to see its details, then tap “Log in to purchase”. New to LSP? Tap “Create one now.”",
+    img: "/images/cybermonday/steps/2-item.webp",
+    alt: "The Cyber Week 10 Class Pack window: $125.00, 10 classes, 6 months, with a Log in to purchase button and a Create one now link.",
+  },
+  {
+    title: "Log in and check out",
+    body: "Log in to your LSP account, or create one, then check out. Buying a gift? Enter the recipient's name and email at checkout and it is emailed to them.",
+    img: "/images/cybermonday/steps/3-login.webp",
+    alt: "The LSP Log In screen with empty Email and Password fields and a Log in button.",
+  },
+];
+
+// What happens after buying, one block per kind (owner-confirmed, Nov 29).
+// `{giftcards}` becomes a link to the gift card deal above (its balance
+// paragraph is stated there once, not repeated here).
+export const cyberMondayAfter = [
+  {
+    title: "Class packs and memberships",
+    lines: [
+      "They land on your LSP account.",
+      "Memberships start at your first check-in. Limit one of each membership per student.",
+    ],
+  },
+  {
+    title: "Gifts",
+    lines: [
+      "Gift cards and class pack gift certificates are emailed to the person you name at checkout. The email explains how to redeem.",
+      "How a gift card's balance arrives: see {giftcards}.",
     ],
   },
 ];
