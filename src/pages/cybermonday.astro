@@ -1,0 +1,810 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import {
+    cyberMonday,
+    cyberMondayDeals,
+    cyberMondayPhase,
+    cyberMondayCountdown,
+} from "@/data/cyberMonday.js";
+import { craftDaysPlace } from "@/data/posadaCraftDays.js";
+
+// The Cyber Monday Mega Sale, Monday Nov 30 to Friday Dec 4, 2026. Public and
+// indexable; linked from the site-wide header band, not from nav or footer.
+// Every fact comes from src/data/cyberMonday.js; the address from
+// craftDaysPlace.
+//
+// Look: the owner's flyer (marketing/cyber-monday-2026/flyer.png). A plain
+// white page, one ink (#000), and the flyer's own device: flat gold "caution
+// tape" (#F5C06A, sampled from the flyer) printed with "MEGA SALE" in dark
+// tracked caps (#2F2F2F, Poppins 600), crossing behind the LSP X mark
+// (scripts/mark_x_only.png, whole and unaltered, as
+// public/images/cybermonday/lsp-x-mark.png). Two type voices, as on the flyer:
+// Poppins italic (300 for the deal lines, 500 for headings) for the deals,
+// Roboto 400/500 upright for everything else. The tape is aria-hidden, built
+// in HTML, runs off the page edges only, and never touches copy: it lives in
+// two "stages" (the hero's, behind the mark, and the close's) that hold no
+// text. Its lettering drifts slowly; off under prefers-reduced-motion.
+//
+// Phases (cyberMondayPhase): before the start "Deals open Monday, Nov 30" and
+// no buy link (the date instead); on: the buy button and "N days left" /
+// "Ends tonight" (Chicago calendar days); after: a short closed line, the
+// deals and buttons hidden, the questions email kept. Build time plus the
+// inline script at the end of <main>, which corrects a stale build before
+// paint. Dev only: ?now=<ISO>.
+
+const nowMs = Date.now();
+const phase = cyberMondayPhase(nowMs);
+const countdown = cyberMondayCountdown(nowMs) || "";
+const isOn = phase === "on";
+const show = (list: string) => (list.split(" ").includes(phase) ? undefined : true);
+const mail = `mailto:${cyberMonday.contactEmail}`;
+const [mailUser, mailDomain] = cyberMonday.contactEmail.split("@");
+const devNow = import.meta.env.DEV;
+
+// The deals in three plain columns on desktop (flyer order, read across).
+const byId = Object.fromEntries(cyberMondayDeals.map((d) => [d.id, d]));
+const columns = [
+    [byId.merch, byId.giftcards],
+    [byId.classpacks],
+    [byId.unlimited, byId.commitment],
+];
+// The tape's lettering: "MEGA SALE" repeated; the run holds two identical
+// halves so the slow drift can loop seamlessly at -50%.
+const tapeRun = "MEGA SALE ".repeat(32);
+// No-break spaces keep "Dec 4" and "Nov 30" whole when a line wraps.
+const nb = (t: string) => t.replace(/ (\d+)/g, "\u00a0$1");
+const place = `${craftDaysPlace.name}, ${craftDaysPlace.street}, ${craftDaysPlace.floor.replace(" ", "\u00a0")}, Chicago`;
+---
+
+<Layout
+    title="Cyber Monday Mega Sale | Latina Sweat Project"
+    description="The Latina Sweat Project's Cyber Monday Mega Sale, Monday, Nov 30 to Friday, Dec 4 only: 25% off all LSP merch in studio, gift cards ($100 for $75, $250 for $170, $500 for $250), class packs from $75, 1 Month Unlimited for $75 and the 6 Month Commitment for $400."
+    socialImage="images/cybermonday/cybermonday-og.jpg"
+    socialImageAlt="Cyber Monday Mega Sale at the Latina Sweat Project, Nov 30 to Dec 4. A $100 gift card for $75, 1 Month Unlimited for $75, 10 classes for $125."
+    socialImageWidth={1200}
+    socialImageHeight={630}
+    socialImageType="image/jpeg"
+    twitterCard="summary_large_image"
+>
+    <link
+        slot="head"
+        href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,600;1,300;1,500&family=Roboto:wght@400;500&display=swap"
+        rel="stylesheet"
+    />
+    <Header />
+    <main
+        class="cm-page"
+        id="cm-page"
+        data-phase={phase}
+        data-starts={cyberMonday.startsAt}
+        data-ends={cyberMonday.endsAt}
+        data-last-day={cyberMonday.lastDayISO}
+        data-dev-now={devNow ? "" : undefined}
+    >
+        {/* ============================== HERO ============================== */}
+        <section class="cm-hero">
+            <div class="cm-stage cm-stage-top" aria-hidden="true">
+                <div class="cm-tape cm-tape-a"><span class="cm-run">{tapeRun}</span></div>
+                <div class="cm-tape cm-tape-b"><span class="cm-run cm-run-rev">{tapeRun}</span></div>
+                <div class="cm-mark">
+                    <span class="cm-mark-hole"></span>
+                    <span class="cm-mark-slit"></span>
+                    <img src="/images/cybermonday/lsp-x-mark.png" alt="" width="600" height="510" loading="eager" decoding="async" />
+                </div>
+            </div>
+
+            <div class="cm-wrap cm-hero-copy">
+                <h1 class="cm-h1"><span>Cyber Monday</span> <span>Mega Sale</span></h1>
+                <div class="cm-hero-side">
+                    <p class="cm-intro" data-cm-show="before on" hidden={show("before on")}>
+                        Special offers available for purchase {nb(cyberMonday.rangeLabel)} only.
+                    </p>
+                    <p class="cm-phase" data-cm-show="before" hidden={show("before")}>
+                        Deals open {nb(cyberMonday.startLabel)}
+                    </p>
+                    <p class="cm-phase" data-cm-show="on" hidden={show("on")}>
+                        <span data-cm-count>{countdown}</span>
+                    </p>
+                    <p class="cm-intro" data-cm-show="after" hidden={show("after")}>
+                        The {cyberMonday.name} ended {nb(cyberMonday.endLong)}. Thank you.
+                    </p>
+                    <div class="cm-actions" data-cm-show="on" hidden={show("on")}>
+                        <a
+                            href={cyberMonday.buyUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="cm-btn"
+                            data-conversion-event="membership_purchase_start"
+                            data-conversion-context="cybermonday_hero"
+                            data-conversion-provider="mariana_tek"
+                        >Buy online</a>
+                        <a href="#deals" class="cm-link">See the deals</a>
+                    </div>
+                    <div class="cm-actions" data-cm-show="before" hidden={show("before")}>
+                        <a href="#deals" class="cm-btn">See the deals</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        {/* ============================== DEALS ============================= */}
+        <section id="deals" class="cm-deals" data-cm-show="before on" hidden={show("before on")} aria-labelledby="cm-deals-h">
+            <div class="cm-wrap">
+                <h2 id="cm-deals-h" class="sr-only">The deals</h2>
+                <div class="cm-cols">
+                    {columns.map((col) => (
+                        <div class="cm-col">
+                            {col.map((g) => (
+                                <div class="cm-deal" id={`deal-${g.id}`}>
+                                    {g.title ? (
+                                        <>
+                                            <h3 class="cm-deal-title">{g.title}</h3>
+                                            {g.sub && <p class="cm-sub">{g.sub}</p>}
+                                            <ul class="cm-lines">
+                                                {g.lines.map((l) => (
+                                                    <li class="cm-line">
+                                                        <span class="cm-name">{l.name}</span>{l.pay && <>, pay <span class="cm-now">{l.pay}</span></>}
+                                                        {l.was && (
+                                                            <>
+                                                                {" "}<s class="cm-was"><span class="sr-only">regular price </span>{l.was}</s>{" "}
+                                                                <span class="cm-now"><span class="sr-only">sale price </span>{l.now}</span>
+                                                            </>
+                                                        )}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </>
+                                    ) : (
+                                        g.lines.map((l) => (
+                                            <h3 class="cm-deal-title cm-deal-one">
+                                                <span class="cm-name">{l.name}</span>{l.off && <span class="cm-line-w">, {l.off}</span>}
+                                                {l.was && (
+                                                    <span class="cm-line-w">
+                                                        {" "}<s class="cm-was"><span class="sr-only">regular price </span>{l.was}</s>{" "}
+                                                        <span class="cm-now"><span class="sr-only">sale price </span>{l.now}</span>
+                                                    </span>
+                                                )}
+                                            </h3>
+                                        ))
+                                    )}
+                                    <div class="cm-notes">
+                                        {g.notes.map((n) =>
+                                            n.includes("{email}") ? (
+                                                <p>
+                                                    {n.split("{email}")[0]}
+                                                    <a
+                                                        href={mail}
+                                                        class="cm-link cm-mail cm-mail-whole"
+                                                        data-conversion-event="cybermonday_email_click"
+                                                        data-conversion-context="cybermonday_giftcards"
+                                                    >{cyberMonday.contactEmail}</a>{n.split("{email}")[1]}
+                                                </p>
+                                            ) : (
+                                                <p>{n}</p>
+                                            ),
+                                        )}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    ))}
+                </div>
+            </div>
+        </section>
+
+        {/* ============================ HOW TO BUY ========================== */}
+        <section class="cm-buy" data-cm-show="before on" hidden={show("before on")} aria-labelledby="cm-buy-h">
+            <div class="cm-wrap cm-buy-grid">
+                <h2 id="cm-buy-h" class="cm-h2">How to buy</h2>
+                <div class="cm-buy-way">
+                    <h3 class="cm-h3">Online</h3>
+                    <div data-cm-show="on" hidden={show("on")}>
+                        <p class="cm-body">Gift cards, class packs and memberships, through {nb(cyberMonday.endLabel)}.</p>
+                        <a
+                            href={cyberMonday.buyUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="cm-btn cm-btn-buy"
+                            data-conversion-event="membership_purchase_start"
+                            data-conversion-context="cybermonday_how_to_buy"
+                            data-conversion-provider="mariana_tek"
+                        >Buy online</a>
+                    </div>
+                    <p class="cm-body" data-cm-show="before" hidden={show("before")}>
+                        Online buying opens {nb(cyberMonday.startLong)}.
+                    </p>
+                </div>
+                <div class="cm-buy-way">
+                    <h3 class="cm-h3">In studio</h3>
+                    <p class="cm-body">
+                        At LSP,
+                        <a
+                            href={craftDaysPlace.mapUrl}
+                            target="_blank"
+                            rel="noopener"
+                            class="cm-link"
+                            data-conversion-event="cybermonday_map_click"
+                            data-conversion-context="cybermonday_page"
+                        >{place}</a>.
+                    </p>
+                    <p class="cm-body">Merch is in studio only.</p>
+                </div>
+            </div>
+        </section>
+
+        {/* ============================ QUESTIONS =========================== */}
+        <section class="cm-ask" aria-labelledby="cm-ask-h">
+            <div class="cm-wrap cm-ask-grid">
+                <h2 id="cm-ask-h" class="cm-h2">Questions?</h2>
+                <p class="cm-body cm-ask-line">
+                    Email
+                    <a
+                        href={mail}
+                        class="cm-link cm-mail"
+                        data-conversion-event="cybermonday_email_click"
+                        data-conversion-context="cybermonday_page"
+                    >{mailUser}<wbr />@{mailDomain}</a>
+                </p>
+            </div>
+        </section>
+
+        <div class="cm-stage cm-stage-end" aria-hidden="true">
+            <div class="cm-tape cm-tape-c"><span class="cm-run cm-run-rev">{tapeRun}</span></div>
+            <div class="cm-tape cm-tape-d"><span class="cm-run">{tapeRun}</span></div>
+        </div>
+
+        <script is:inline>
+            // Corrects a stale build's phase before paint (same rules as
+            // cyberMondayPhase / cyberMondayCountdown in src/data/cyberMonday.js).
+            (function () {
+                var page = document.getElementById("cm-page");
+                if (!page) return;
+                var starts = Date.parse(page.getAttribute("data-starts"));
+                var ends = Date.parse(page.getAttribute("data-ends"));
+                var lastDay = page.getAttribute("data-last-day");
+                var offset = 0;
+                if (page.hasAttribute("data-dev-now") && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
+                    var fake = Date.parse(new URLSearchParams(location.search).get("now") || "");
+                    if (isFinite(fake)) offset = fake - Date.now();
+                }
+                function chicagoDay(t) {
+                    return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t));
+                }
+                function render() {
+                    var t = Date.now() + offset;
+                    var phase = t < starts ? "before" : t <= ends ? "on" : "after";
+                    page.setAttribute("data-phase", phase);
+                    page.querySelectorAll("[data-cm-show]").forEach(function (el) {
+                        el.hidden = el.getAttribute("data-cm-show").split(" ").indexOf(phase) < 0;
+                    });
+                    if (phase === "on") {
+                        var n = Math.round((Date.parse(lastDay + "T00:00:00Z") - Date.parse(chicagoDay(t) + "T00:00:00Z")) / 86400000);
+                        var line = n <= 0 ? "Ends tonight" : n + 1 + " days left";
+                        page.querySelectorAll("[data-cm-count]").forEach(function (el) {
+                            el.textContent = line;
+                        });
+                    }
+                }
+                try {
+                    render();
+                } catch (e) {}
+                document.addEventListener("visibilitychange", function () {
+                    if (!document.hidden) {
+                        try {
+                            render();
+                        } catch (e) {}
+                    }
+                });
+            })();
+        </script>
+    </main>
+</Layout>
+
+<style>
+    .cm-page {
+        /* Sampled from the owner's flyer: white paper, ink #000, tape gold
+           #F5C06A, tape lettering #2F2F2F. */
+        --cm-paper: #ffffff;
+        --cm-ink: #000000;
+        --cm-tape: #f5c06a;
+        --cm-tape-ink: #2f2f2f;
+        background: var(--cm-paper);
+        color: var(--cm-ink);
+        font-family: "Roboto", "Rubik", system-ui, sans-serif;
+        overflow-x: clip;
+    }
+    .cm-page [hidden] {
+        display: none !important;
+    }
+    .cm-page h1,
+    .cm-page h2,
+    .cm-page h3 {
+        text-wrap: balance;
+    }
+    .cm-page p {
+        text-wrap: pretty;
+    }
+    .cm-wrap {
+        margin: 0 auto;
+        max-width: 80rem; /* the header's own grid (max-w-7xl) */
+        padding: 0 1rem;
+    }
+
+    /* --------------------------- the tape ---------------------------- */
+    /* Each stage is a band with no copy in it. The tapes are 140vw long,
+       centred, and turned so that at the page edges they sit --rise above or
+       below where they cross the middle (atan2, with a fixed fallback). The
+       stage clips them: at the top of the hero they run under the nav, at the
+       close under the footer, and off the sides. */
+    .cm-stage {
+        position: relative;
+        overflow: hidden;
+        height: var(--sh);
+        pointer-events: none;
+        user-select: none;
+    }
+    .cm-tape {
+        position: absolute;
+        left: 50%;
+        top: var(--y);
+        width: 140vw;
+        height: var(--th);
+        margin-left: -70vw;
+        margin-top: calc(var(--th) / -2);
+        background: var(--cm-tape);
+        overflow: hidden;
+        transform: rotate(var(--deg));
+        transform: rotate(atan2(var(--rise), 50vw));
+    }
+    .cm-run {
+        display: block;
+        width: max-content;
+        white-space: pre;
+        font-family: "Poppins", "Rubik", system-ui, sans-serif;
+        font-weight: 600;
+        font-size: calc(var(--th) * 0.36);
+        line-height: var(--th);
+        letter-spacing: 0.34em;
+        word-spacing: 1.7em;
+        color: var(--cm-tape-ink);
+        animation: cm-drift 300s linear infinite;
+    }
+    .cm-run-rev {
+        animation-direction: reverse;
+    }
+    @keyframes cm-drift {
+        from {
+            transform: translateX(-25%);
+        }
+        to {
+            transform: translateX(-75%);
+        }
+    }
+    .cm-stage-top {
+        --sh: 248px;
+        --th: 30px;
+        --mw: 156px;
+        --my: 44px;
+    }
+    .cm-tape-a {
+        --y: 112px;
+        --rise: 88px;
+        --deg: 13deg;
+    }
+    .cm-tape-b {
+        --y: 170px;
+        --rise: -12px;
+        --deg: -2deg;
+    }
+    .cm-stage-end {
+        --sh: 150px;
+        --th: 30px;
+        margin-top: 4rem;
+    }
+    .cm-tape-c {
+        --y: 96px;
+        --rise: -84px;
+        --deg: -13deg;
+    }
+    .cm-tape-d {
+        --y: 142px;
+        --rise: -6px;
+        --deg: -1deg;
+    }
+
+    /* The mark, whole and unaltered, centred over the crossing. Its round
+       window and the thin slit through its sides are transparent in the
+       file; a white disc and a white line sit behind exactly those spots so
+       the tape never shows through them (the flyer's white). */
+    .cm-mark {
+        position: absolute;
+        left: 50%;
+        top: var(--my);
+        width: var(--mw);
+        transform: translateX(-50%);
+    }
+    .cm-mark img {
+        position: relative;
+        display: block;
+        width: 100%;
+        height: auto;
+    }
+    .cm-mark-hole,
+    .cm-mark-slit {
+        position: absolute;
+        background: var(--cm-paper);
+    }
+    .cm-mark-hole {
+        left: 50.2%;
+        top: 52.9%;
+        width: 26.6%;
+        aspect-ratio: 1;
+        border-radius: 50%;
+        transform: translate(-50%, -50%);
+    }
+    .cm-mark-slit {
+        left: 17.9%;
+        width: 64.6%;
+        top: 51.1%;
+        height: 2.4%;
+    }
+
+    /* ------------------------------ type ------------------------------ */
+    .cm-h1 {
+        font-family: "Poppins", "Rubik", system-ui, sans-serif;
+        font-style: italic;
+        font-weight: 500;
+        font-size: clamp(2.5rem, 11vw, 5.75rem);
+        line-height: 1.04;
+        letter-spacing: -0.01em;
+    }
+    .cm-h2 {
+        font-family: "Poppins", "Rubik", system-ui, sans-serif;
+        font-style: italic;
+        font-weight: 500;
+        font-size: clamp(1.9rem, 6.5vw, 2.6rem);
+        line-height: 1.1;
+    }
+    .cm-h3 {
+        font-family: "Roboto", "Rubik", system-ui, sans-serif;
+        font-weight: 500;
+        font-size: 1.2rem;
+        line-height: 1.3;
+    }
+    .cm-intro {
+        font-size: 1.25rem;
+        line-height: 1.45;
+        max-width: 30rem;
+    }
+    .cm-phase {
+        margin-top: 0.75rem;
+        font-size: 1.25rem;
+        font-weight: 500;
+        line-height: 1.35;
+    }
+    .cm-body {
+        font-size: 1.0625rem;
+        line-height: 1.6;
+    }
+    .cm-link {
+        color: inherit;
+        font-weight: 500;
+        text-decoration: underline;
+        text-decoration-thickness: 1.5px;
+        text-underline-offset: 4px;
+    }
+    .cm-link:hover {
+        text-decoration-thickness: 2.5px;
+    }
+    .cm-mail {
+        overflow-wrap: break-word;
+    }
+    .cm-mail-whole {
+        white-space: nowrap;
+    }
+    .cm-link:focus-visible,
+    .cm-btn:focus-visible {
+        outline: 3px solid var(--cm-ink);
+        outline-offset: 3px;
+    }
+    /* The one button: flat ink, white label, square like the tape. */
+    .cm-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 3.25rem;
+        padding: 0 2rem;
+        background: var(--cm-ink);
+        color: var(--cm-paper);
+        font-size: 1.0625rem;
+        font-weight: 500;
+        letter-spacing: 0.01em;
+        text-decoration: none;
+        transition: background-color 120ms;
+    }
+    .cm-btn:hover {
+        background: #2f2f2f;
+    }
+
+    /* ------------------------------ hero ------------------------------ */
+    .cm-hero-copy {
+        padding-top: 1.75rem;
+    }
+    .cm-hero-side {
+        margin-top: 1.25rem;
+    }
+    .cm-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 1rem 1.75rem;
+        margin-top: 1.75rem;
+    }
+
+    /* ------------------------------ deals ----------------------------- */
+    .cm-deals {
+        padding-top: 4.5rem;
+    }
+    .cm-cols {
+        display: grid;
+        gap: 3rem;
+    }
+    .cm-col {
+        display: grid;
+        align-content: start;
+        gap: 3rem;
+    }
+    /* The flyer's deal voice: Poppins italic, prices inline, the regular
+       price struck through. */
+    .cm-deal-title,
+    .cm-line {
+        font-family: "Poppins", "Rubik", system-ui, sans-serif;
+        font-style: italic;
+        font-size: 1.5rem;
+        line-height: 1.35;
+    }
+    .cm-deal-title {
+        font-weight: 500;
+    }
+    .cm-deal-one .cm-name {
+        white-space: nowrap;
+    }
+    .cm-line,
+    .cm-line-w {
+        font-weight: 300;
+        white-space: nowrap;
+    }
+    .cm-lines {
+        list-style: none;
+        margin: 0.35rem 0 0;
+        padding: 0;
+    }
+    .cm-line + .cm-line {
+        margin-top: 0.15rem;
+    }
+    .cm-was {
+        text-decoration-thickness: 1.5px;
+    }
+    .cm-sub {
+        margin-top: 0.3rem;
+        font-size: 1.0625rem;
+        line-height: 1.5;
+    }
+    .cm-notes {
+        margin-top: 0.9rem;
+        max-width: 28rem;
+        font-size: 1rem;
+        line-height: 1.6;
+    }
+    .cm-notes p + p {
+        margin-top: 0.15rem;
+    }
+
+    /* --------------------------- how to buy --------------------------- */
+    .cm-buy {
+        padding-top: 5.5rem;
+    }
+    .cm-buy-grid {
+        display: grid;
+        gap: 2rem;
+    }
+    .cm-buy-way .cm-body {
+        margin-top: 0.4rem;
+        max-width: 26rem;
+    }
+    .cm-btn-buy {
+        margin-top: 1.25rem;
+    }
+
+    /* ---------------------------- questions --------------------------- */
+    .cm-ask {
+        padding-top: 5.5rem;
+    }
+    .cm-ask-line {
+        margin-top: 0.75rem;
+        font-size: 1.25rem;
+    }
+    /* Closed: the hero's thank-you and the questions read as one block. */
+    .cm-page[data-phase="after"] .cm-ask {
+        padding-top: 3.5rem;
+    }
+
+    @media (min-width: 640px) {
+        .cm-wrap {
+            padding: 0 1.5rem;
+        }
+        .cm-h1 span {
+            display: block;
+        }
+        .cm-stage-top {
+            --sh: 300px;
+            --th: 36px;
+            --mw: 200px;
+            --my: 48px;
+        }
+        .cm-tape-a {
+            --y: 134px;
+            --rise: 108px;
+            --deg: 10deg;
+        }
+        .cm-tape-b {
+            --y: 210px;
+            --rise: -14px;
+            --deg: -1.5deg;
+        }
+        .cm-stage-end {
+            --sh: 190px;
+            --th: 36px;
+        }
+        .cm-tape-c {
+            --y: 118px;
+            --rise: -104px;
+            --deg: -10deg;
+        }
+        .cm-tape-d {
+            --y: 180px;
+            --rise: -7px;
+            --deg: -1deg;
+        }
+        .cm-deal-title,
+        .cm-line {
+            font-size: 1.625rem;
+        }
+    }
+    @media (min-width: 768px) {
+        .cm-cols {
+            grid-template-columns: 1fr 1fr;
+            column-gap: 3.5rem;
+        }
+        /* The two single deals sit side by side under the first two columns. */
+        .cm-col:nth-child(3) {
+            grid-column: 1 / -1;
+            grid-template-columns: 1fr 1fr;
+            column-gap: 3.5rem;
+        }
+        .cm-buy-grid {
+            grid-template-columns: 1fr 1fr;
+            column-gap: 3.5rem;
+        }
+        .cm-buy-grid .cm-h2 {
+            grid-column: 1 / -1;
+        }
+    }
+    @media (min-width: 1024px) {
+        .cm-wrap {
+            padding: 0 2rem;
+        }
+        .cm-stage-top {
+            --sh: 360px;
+            --th: 42px;
+            --mw: 240px;
+            --my: 56px;
+        }
+        .cm-tape-a {
+            --y: 158px;
+            --rise: 136px;
+            --deg: 8deg;
+        }
+        .cm-tape-b {
+            --y: 250px;
+            --rise: -16px;
+            --deg: -1deg;
+        }
+        .cm-stage-end {
+            --sh: 230px;
+            --th: 42px;
+            margin-top: 6rem;
+        }
+        .cm-tape-c {
+            --y: 140px;
+            --rise: -130px;
+            --deg: -8deg;
+        }
+        .cm-tape-d {
+            --y: 216px;
+            --rise: -6px;
+            --deg: -0.5deg;
+        }
+        /* Hero: the name large on the left, the dates and the action read
+           down the right, both on the same baseline. */
+        .cm-hero-copy {
+            display: grid;
+            grid-template-columns: max-content minmax(0, 1fr);
+            column-gap: 4rem;
+            align-items: end;
+            padding-top: 2rem;
+        }
+        .cm-hero-side {
+            margin-top: 0;
+            padding-bottom: 0.35rem;
+        }
+        .cm-deals {
+            padding-top: 6rem;
+        }
+        /* One column grid for the deals, How to buy and Questions, so their
+           columns line up down the page; the third is widest so each single
+           deal's name and prices fit on one line. */
+        .cm-cols,
+        .cm-buy-grid,
+        .cm-ask-grid {
+            grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr) minmax(0, 1.2fr);
+            column-gap: 3.5rem;
+        }
+        .cm-ask-grid {
+            display: grid;
+            align-items: baseline;
+        }
+        .cm-ask-line {
+            grid-column: 2 / -1;
+            margin-top: 0;
+        }
+        .cm-col:nth-child(3) {
+            grid-column: auto;
+            grid-template-columns: 1fr;
+        }
+        .cm-deal-title,
+        .cm-line {
+            font-size: 1.5rem;
+        }
+        .cm-buy,
+        .cm-ask {
+            padding-top: 6.5rem;
+        }
+        .cm-page[data-phase="after"] .cm-ask {
+            padding-top: 5rem;
+        }
+        /* How to buy: the heading and the two ways across, like the deals. */
+        .cm-buy-grid .cm-h2 {
+            grid-column: auto;
+        }
+    }
+    @media (min-width: 1536px) {
+        .cm-stage-top {
+            --sh: 380px;
+            --th: 44px;
+            --mw: 260px;
+            --my: 56px;
+        }
+        .cm-tape-a {
+            --y: 164px;
+            --rise: 146px;
+        }
+        .cm-tape-b {
+            --y: 266px;
+            --rise: -18px;
+        }
+        .cm-h1 {
+            font-size: 6.25rem;
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .cm-run {
+            animation: none;
+            transform: translateX(-25%);
+        }
+        .cm-btn {
+            transition: none;
+        }
+    }
+</style>

@@ -160,6 +160,23 @@ import Header from "../components/Header.astro";
     ) {
         window.location.replace("/giftdrive" + window.location.hash);
     } else if (
+        // Cyber Monday Mega Sale (Nov 30 to Dec 4 2026): any case, plus flyer
+        // and spoken variants. The lowercase hyphen/week/megasale forms are
+        // also redirects in astro.config.mjs. Exact matches only, never on
+        // /cybermonday itself.
+        [
+            "/cybermonday",
+            "/cyber-monday",
+            "/cyberweek",
+            "/cyber-week",
+            "/megasale",
+            "/mega-sale",
+            "/lspcybermonday",
+        ].includes(bare) &&
+        window.location.pathname.replace(/\/+$/, "") !== "/cybermonday"
+    ) {
+        window.location.replace("/cybermonday" + window.location.hash);
+    } else if (
         // Instructor portal: any case, plus spoken variants. /instructor and
         // /instructorportal (lowercase) are also redirects in astro.config.mjs.
         // Exact matches only, never on /instructors itself. The hash is kept so

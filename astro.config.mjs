@@ -40,6 +40,12 @@ export default defineConfig({
     // Holiday Gift Drive (to Dec 13 2026); other cases in 404.astro.
     '/gift-drive': '/giftdrive',
     '/holidaygiftdrive': '/giftdrive',
+    // Cyber Monday Mega Sale (Nov 30 to Dec 4 2026); other cases in 404.astro.
+    '/cyber-monday': '/cybermonday',
+    '/cyberweek': '/cybermonday',
+    '/cyber-week': '/cybermonday',
+    '/megasale': '/cybermonday',
+    '/mega-sale': '/cybermonday',
     // Alias for the Halloween + Día de los Muertos weekend waiver
     '/waivers': '/waiver',
     // Aliases for the passcode-gated instructor portal

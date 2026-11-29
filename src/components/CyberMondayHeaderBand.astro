@@ -1,0 +1,278 @@
+---
+// Site-wide Cyber Monday Mega Sale band (Nov 30 to Dec 4, 2026; shows from
+// the build before it, with "Starts Monday, Nov 30").
+// Rendered by Header.astro as the FIRST thing inside the fixed
+// #header-wrapper, above the Giving Tuesday band; Header's own script lifts
+// the wrapper by the height of both bands on scroll, so they scroll away
+// together and the nav settles at the top.
+//
+// One line, one link to /cybermonday, one stable accessible name. A strip of
+// the flyer's tape: its gold (#F5C06A) with ink (#000) lettering; while the
+// yellow Giving Tuesday band sits under it (through Dec 1), the inverse (ink,
+// gold lettering), since gold on yellow goes muddy. The sale name is set like the tape
+// lettering (Poppins 600, tracked caps, loaded as a `text=` subset of just
+// those letters); the rest is the site's own Rubik, like the Giving band.
+//   before the start  "CYBER MONDAY MEGA SALE · Starts Monday, Nov 30"   See the deals ->
+//   on                "CYBER MONDAY MEGA SALE · On now through Friday, Dec 4"
+//   on Dec 4          "CYBER MONDAY MEGA SALE · Ends tonight"
+//   after endsAt      nothing (not rendered at build time; a stale build
+//                     removes it before paint).
+// Phones (under 640 px) use the short tail ("Starts Nov 30", "On now",
+// "Ends tonight") and "Deals" at the right (the arrow alone under 380 px);
+// the sale name stays whole.
+//
+// The phase is computed at build time and corrected by the inline script
+// below before first paint. Dates and words come from src/data/cyberMonday.js
+// (the script receives them as data attributes).
+//
+// Toggle: showCyberMondayHeaderBand in src/data/cyberMonday.js. Header.astro
+// skips it while the studio outage banner is on, on /cybermonday, on the
+// Giving Tuesday pages and on tool pages (see CYBER_BAND_SKIP there).
+//
+// Dev only: ?now=<ISO> pretends it is that moment. The attribute that enables
+// it is only rendered by the dev server, and the script also requires a
+// localhost host.
+import {
+  cyberMonday,
+  cyberMondayBandCopy,
+  cyberMondayPhase,
+  showCyberMondayHeaderBand,
+} from "@/data/cyberMonday";
+
+const nowMs = Date.now();
+const show = showCyberMondayHeaderBand && cyberMondayPhase(nowMs) !== "after";
+const copy = cyberMondayBandCopy(nowMs) || { long: "", short: "" };
+const base = import.meta.env.BASE_URL;
+const href = `${base}${cyberMonday.pagePath}`;
+const devNow = import.meta.env.DEV;
+---
+
+{show && (
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@600&text=CYBERMONDAGSL%20&display=swap" />
+)}
+
+{show && (
+  <div
+    id="cm-header-band"
+    class="cmhb"
+    data-starts={cyberMonday.startsAt}
+    data-ends={cyberMonday.endsAt}
+    data-last-day={cyberMonday.lastDayISO}
+    data-start-label={cyberMonday.startLabel}
+    data-end-label={cyberMonday.endLabel}
+    data-dev-now={devNow ? "" : undefined}
+  >
+    <a
+      href={href}
+      class="cmhb-link"
+      aria-label="Cyber Monday Mega Sale, Monday November 30 to Friday December 4. See the deals"
+      data-conversion-event="cybermonday_page_click"
+      data-conversion-context="header_cybermonday_band"
+    >
+      <span class="cmhb-inner" aria-hidden="true">
+        <span class="cmhb-line">
+          <span class="cmhb-name">Cyber Monday Mega Sale</span><span class="cmhb-dot">·</span><span
+            class="cmhb-when cmhb-long"
+            data-cmhb-long>{copy.long}</span><span class="cmhb-when cmhb-short" data-cmhb-short>{copy.short}</span>
+        </span>
+        <span class="cmhb-go">
+          <span class="cmhb-long">See the deals</span><span class="cmhb-short">Deals</span>
+          <svg class="cmhb-arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2.5 8h10.5M9 4l4 4-4 4" />
+          </svg>
+        </span>
+      </span>
+    </a>
+  </div>
+)}
+
+{show && (
+  <script is:inline>
+    (function () {
+      var band = document.getElementById("cm-header-band");
+      if (!band) return;
+      var starts = Date.parse(band.getAttribute("data-starts"));
+      var ends = Date.parse(band.getAttribute("data-ends"));
+      var lastDay = band.getAttribute("data-last-day");
+      var startLabel = band.getAttribute("data-start-label");
+      var endLabel = band.getAttribute("data-end-label");
+      var long = band.querySelector("[data-cmhb-long]");
+      var short = band.querySelector("[data-cmhb-short]");
+
+      var offset = 0;
+      if (band.hasAttribute("data-dev-now") && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
+        var fake = Date.parse(new URLSearchParams(location.search).get("now") || "");
+        if (isFinite(fake)) offset = fake - Date.now();
+      }
+      function chicagoDay(t) {
+        try {
+          return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t));
+        } catch (e) {
+          return "";
+        }
+      }
+      var timer = 0;
+      function render() {
+        var t = Date.now() + offset;
+        if (!(t <= ends)) {
+          band.remove();
+          return;
+        }
+        var l, s;
+        if (t < starts) {
+          l = "Starts " + startLabel;
+          s = "Starts Nov 30";
+        } else if (chicagoDay(t) === lastDay) {
+          l = s = "Ends tonight";
+        } else {
+          l = "On now through " + endLabel;
+          s = "On now";
+        }
+        if (long.textContent !== l) long.textContent = l;
+        if (short.textContent !== s) short.textContent = s;
+        // Re-check on the next minute (the wording changes at midnight).
+        clearTimeout(timer);
+        timer = setTimeout(render, 60000 - (t % 60000) + 50);
+      }
+      render();
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden && band.isConnected) render();
+      });
+    })();
+  </script>
+)}
+
+<style>
+  /* Sampled from the owner's flyer: tape gold #F5C06A, ink #000. The band
+     is a strip of the flyer's tape: gold, ink lettering. While the Giving
+     Tuesday band (flat yellow #FFDE59) sits directly under it, gold on yellow
+     goes muddy, so it turns to the tape's inverse (ink, gold lettering) for
+     as long as that band is in the header (:has, so it follows the Giving
+     band's own removal too). */
+  .cmhb {
+    background: #f5c06a;
+    color: #000;
+    font-family: "Rubik", system-ui, sans-serif;
+  }
+  :global(#header-wrapper:has(#gt-header-band)) .cmhb {
+    background: #000;
+    color: #f5c06a;
+  }
+  .cmhb-link {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+    outline: none;
+  }
+  .cmhb-link:focus-visible {
+    box-shadow: inset 0 0 0 2px currentColor;
+  }
+  .cmhb-inner {
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    max-width: 80rem; /* max-w-7xl, the header's own grid */
+    min-height: 44px;
+    padding: 0 1rem;
+    font-size: 14px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  @media (min-width: 640px) {
+    .cmhb-inner {
+      padding: 0 1.5rem;
+      font-size: 15px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .cmhb-inner {
+      min-height: 40px;
+      padding: 0 2rem;
+    }
+  }
+  .cmhb-line {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* The tape's lettering: Poppins 600, tracked caps. */
+  .cmhb-name {
+    font-family: "Poppins", "Rubik", system-ui, sans-serif;
+    font-weight: 600;
+    font-size: 0.8em;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+  .cmhb-dot {
+    margin: 0 0.55em 0 0.4em;
+  }
+  .cmhb-when {
+    font-weight: 400;
+  }
+  .cmhb-go {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    font-weight: 500;
+  }
+  .cmhb-arrow {
+    width: 1em;
+    height: 1em;
+    transition: transform 240ms ease;
+  }
+  .cmhb-link:hover .cmhb-arrow,
+  .cmhb-link:focus-visible .cmhb-arrow {
+    transform: translateX(3px);
+  }
+  .cmhb-link:hover .cmhb-go {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+  }
+  .cmhb-short {
+    display: none;
+  }
+  @media (max-width: 639px) {
+    .cmhb-long {
+      display: none;
+    }
+    .cmhb-short {
+      display: inline;
+    }
+    .cmhb-inner {
+      gap: 0.75rem;
+    }
+    .cmhb-name {
+      letter-spacing: 0.1em;
+    }
+    .cmhb-dot {
+      margin: 0 0.4em 0 0.3em;
+    }
+  }
+  /* Narrow phones: the arrow alone at the right (the whole band is the link
+     and its name says "See the deals"); the sale name stays whole. */
+  @media (max-width: 379px) {
+    .cmhb-go .cmhb-short {
+      display: none;
+    }
+    .cmhb-inner {
+      padding: 0 0.75rem;
+      font-size: 13px;
+    }
+    .cmhb-name {
+      letter-spacing: 0.08em;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cmhb-arrow {
+      transition: none;
+    }
+    .cmhb-link:hover .cmhb-arrow,
+    .cmhb-link:focus-visible .cmhb-arrow {
+      transform: none;
+    }
+  }
+</style>
