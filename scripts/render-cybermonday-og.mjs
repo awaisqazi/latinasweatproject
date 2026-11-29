@@ -1,18 +1,22 @@
-// /cybermonday link share card (og:image), in the look of the owner's flyer
-// (marketing/cyber-monday-2026/flyer.png): a white page, the flyer's flat gold
-// "caution tape" (#F5C06A) printed with "MEGA SALE" in dark tracked caps
-// (#2F2F2F, Poppins 600), crossing behind the LSP X mark, and the deals in the
-// flyer's italic voice. Nothing is copied from the flyer as a raster.
+// /cybermonday link share card (og:image), in the look of the owner's revised
+// flyer (marketing/cyber-monday-2026/flyer-v2.png; the first flyer.png is kept
+// but is no longer the source of the look): a flat yellow page (#FFDE59), the
+// flyer's flat red "caution tape" (#C41007) printed with "MEGA SALE" in dark
+// tracked caps (#2F2F2F, Poppins 600), two tapes crossing behind the LSP X
+// mark at the top and two crossing at the bottom, and the deals in the
+// flyer's italic voice, in ink. Nothing is copied from the flyer as a raster.
 //
 // Layout: every real word sits in the centre 600 x 630 column (x 300-900) with
 // margin, so the card also reads as a centre square crop: the X mark at the
 // top centre over the crossing tapes, "Cyber Monday / Mega Sale" (Poppins
 // italic 500), "Nov 30 to Dec 4" (Roboto 500) and three deals (Poppins italic
-// 300, regular price struck through). The tapes run off the left and right
-// edges above the title, and one more crosses the bottom right corner, never
-// touching copy. The mark is scripts/mark_x_only.png, whole and unaltered; a
-// white disc and line sit behind its transparent window and slit (as on the
-// page) so the tape does not show through them.
+// 300, regular price struck through). Two tapes run off the left and right
+// edges above the title; at the bottom a near-flat tape runs under the last
+// deal line with clear yellow between, crossed by a steep one in the bottom
+// right corner. None touches copy (the render check measures it). The mark is
+// scripts/mark_x_only.png, whole and unaltered; a white disc and line sit
+// behind its transparent window and slit (the flyer's white), so neither the
+// yellow nor the tape shows through them.
 //
 // Copy comes from src/data/cyberMonday.js, so after a change just re-run this
 // script.
@@ -91,7 +95,8 @@ const MARK_H = +(MARK_W * (markMeta.height / markMeta.width)).toFixed(2);
 const MARK_TOP = 20;
 
 // ---------- copy, from the data file ----------
-const PAPER = "#ffffff", INK = "#000000", TAPE = "#f5c06a", TAPE_INK = "#2f2f2f";
+// Sampled from flyer-v2.png.
+const PAPER = "#ffde59", INK = "#000000", TAPE = "#c41007", TAPE_INK = "#2f2f2f", WHITE = "#ffffff";
 const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 const byId = Object.fromEntries(cyberMondayDeals.map((d) => [d.id, d]));
 const gift = byId.giftcards.lines[0];
@@ -116,7 +121,7 @@ body{position:relative;background:${PAPER};color:${INK};font-family:"Roboto"}
 .tape span{display:block;width:max-content;white-space:pre;font-family:"Poppins";font-weight:600;letter-spacing:.34em;word-spacing:1.7em;color:${TAPE_INK};transform:translateX(-7%)}
 .mark{position:absolute;left:${600 - MARK_W / 2}px;top:${MARK_TOP}px;width:${MARK_W}px;height:${MARK_H}px}
 .mark img{position:relative;display:block;width:100%;height:100%}
-.mark i{position:absolute;background:${PAPER}}
+.mark i{position:absolute;background:${WHITE}}
 .hole{left:50.2%;top:52.9%;width:26.6%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%)}
 .slit{left:17.9%;width:64.6%;top:51.1%;height:2.4%}
 .col{position:absolute;left:300px;top:${MARK_TOP + MARK_H + 44}px;width:600px;text-align:center}
@@ -129,7 +134,8 @@ s{text-decoration-thickness:2px}
 </style></head><body>
 ${tape("ta", 600, 110, 10, 40)}
 ${tape("tb", 600, 160, -1.6, 40)}
-${tape("tc", 1130, 560, -24, 40)}
+${tape("td", 600, 606, -1.2, 40)}
+${tape("tc", 1110, 556, -24, 40)}
 <div class="mark"><i class="hole"></i><i class="slit"></i><img src="${MARK_URI}" alt=""></div>
 <div class="col">
   <h1><span>Cyber Monday</span><span>Mega Sale</span></h1>
@@ -171,7 +177,7 @@ for (const f of ["Poppins italic 500", "Poppins italic 300", "Poppins normal 600
   if (!report.loaded.some((x) => x.startsWith(f))) throw new Error(`${f} did not load`);
 }
 report.lines.forEach(([l, t, r, b], i) => {
-  if (l < 330 || r > 870 || t < 210 || b > 606) throw new Error(`line ${i} is outside the centre column with margin: ${[l, t, r, b]}`);
+  if (l < 330 || r > 870 || t < 210 || b > 562) throw new Error(`line ${i} is outside the centre column with margin: ${[l, t, r, b]}`);
 });
 {
   const [l, t, r, b] = report.mark;

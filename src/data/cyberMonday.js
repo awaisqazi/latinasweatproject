@@ -99,20 +99,20 @@ export const cyberMondayDeals = [
 // step 3 states only the owner-confirmed facts about them. Curly quotes, no
 // em-dashes.
 export const cyberMondayNoCode =
-  "No code needed. The Cyber Week price is already on each item under “Deals” on the buy page.";
+  "No code needed. The Cyber Monday price is already on each item under “Deals” on the buy page.";
 
 export const cyberMondaySteps = [
   {
     title: "Open the buy page",
-    body: "Tap Buy online. The Cyber Week items are listed under “Deals”, each already at its sale price.",
+    body: "Tap Buy online. The Cyber Monday items are listed under “Deals”, each already at its sale price.",
     img: "/images/cybermonday/steps/1-deals.webp",
-    alt: "The LSP buy page on a phone, showing the Cyber Week 5 Class Pack at $75 and the Cyber Week 10 Class Pack at $125.",
+    alt: "The LSP buy page on a phone, showing the Cyber Monday 5 Class Pack at $75 and the Cyber Monday 10 Class Pack at $125.",
   },
   {
-    title: "Pick your Cyber Week item",
+    title: "Pick your Cyber Monday item",
     body: "Tap it to see its details, then tap “Log in to purchase”. New to LSP? Tap “Create one now.”",
     img: "/images/cybermonday/steps/2-item.webp",
-    alt: "The Cyber Week 10 Class Pack window: $125.00, 10 classes, 6 months, with a Log in to purchase button and a Create one now link.",
+    alt: "The Cyber Monday 10 Class Pack window: $125.00, 10 classes, 6 months, with a Log in to purchase button and a Create one now link.",
   },
   {
     title: "Log in and check out",

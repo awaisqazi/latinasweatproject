@@ -7,9 +7,13 @@
 // together and the nav settles at the top.
 //
 // One line, one link to /cybermonday, one stable accessible name. A strip of
-// the flyer's tape: its gold (#F5C06A) with ink (#000) lettering; while the
-// yellow Giving Tuesday band sits under it (through Dec 1), the inverse (ink,
-// gold lettering), since gold on yellow goes muddy. The sale name is set like the tape
+// the tape on the owner's revised flyer (marketing/cyber-monday-2026/
+// flyer-v2.png): its red (#C41007) with white words (#FFFFFF, 6.1:1). The
+// tape's own dark lettering (#2F2F2F, 2.2:1 on the red) is too faint for a
+// link, and the flyer's yellow on the red (4.6:1) only just clears AA and
+// read softer side by side. One look everywhere: red sits cleanly on the yellow
+// Giving Tuesday band (through Dec 1) and on the white nav after it. The sale
+// name is set like the tape
 // lettering (Poppins 600, tracked caps, loaded as a `text=` subset of just
 // those letters); the rest is the site's own Rubik, like the Giving band.
 //   before the start  "CYBER MONDAY MEGA SALE · Starts Monday, Nov 30"   See the deals ->
@@ -143,20 +147,13 @@ const devNow = import.meta.env.DEV;
 )}
 
 <style>
-  /* Sampled from the owner's flyer: tape gold #F5C06A, ink #000. The band
-     is a strip of the flyer's tape: gold, ink lettering. While the Giving
-     Tuesday band (flat yellow #FFDE59) sits directly under it, gold on yellow
-     goes muddy, so it turns to the tape's inverse (ink, gold lettering) for
-     as long as that band is in the header (:has, so it follows the Giving
-     band's own removal too). */
+  /* Sampled from flyer-v2.png: tape red #C41007. White on the red is
+     6.1:1 (AA). The same look over the yellow Giving Tuesday band and over
+     the white nav. */
   .cmhb {
-    background: #f5c06a;
-    color: #000;
+    background: #c41007;
+    color: #fff;
     font-family: "Rubik", system-ui, sans-serif;
-  }
-  :global(#header-wrapper:has(#gt-header-band)) .cmhb {
-    background: #000;
-    color: #f5c06a;
   }
   .cmhb-link {
     display: block;

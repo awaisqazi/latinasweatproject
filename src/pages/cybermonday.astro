@@ -17,12 +17,15 @@ import { craftDaysPlace } from "@/data/posadaCraftDays.js";
 // Every fact comes from src/data/cyberMonday.js; the address from
 // craftDaysPlace.
 //
-// Look: the owner's flyer (marketing/cyber-monday-2026/flyer.png). A plain
-// white page, one ink (#000), and the flyer's own device: flat gold "caution
-// tape" (#F5C06A, sampled from the flyer) printed with "MEGA SALE" in dark
-// tracked caps (#2F2F2F, Poppins 600), crossing behind the LSP X mark
-// (scripts/mark_x_only.png, whole and unaltered, as
-// public/images/cybermonday/lsp-x-mark.png). Two type voices, as on the flyer:
+// Look: the owner's revised flyer (marketing/cyber-monday-2026/flyer-v2.png;
+// the first flyer.png is kept but is no longer the source of the look). A flat
+// yellow page (#FFDE59), one ink (#000), and the flyer's own device: flat red
+// "caution tape" (#C41007) printed with "MEGA SALE" in dark tracked caps
+// (#2F2F2F, Poppins 600; all sampled from flyer-v2), two tapes crossing
+// behind the LSP X mark at the top and two crossing at the close, as on the
+// flyer. The mark is scripts/mark_x_only.png, whole and unaltered, as
+// public/images/cybermonday/lsp-x-mark.png, with the flyer's white disc and
+// white slit behind its transparent window. Two type voices, as on the flyer:
 // Poppins italic (300 for the deal lines, 500 for headings) for the deals,
 // Roboto 400/500 upright for everything else. The tape is aria-hidden, built
 // in HTML, runs off the page edges only, and never touches copy: it lives in
@@ -53,8 +56,10 @@ const columns = [
     [byId.unlimited, byId.commitment],
 ];
 // The tape's lettering: "MEGA SALE" repeated; the run holds two identical
-// halves so the slow drift can loop seamlessly at -50%.
-const tapeRun = "MEGA SALE ".repeat(32);
+// halves so the slow drift can loop seamlessly at -50%. It drifts between
+// -25% and -75%, so the last quarter of the run must still cover a 140vw tape
+// (about 15,000 px at 80 repeats; enough past 2560 px wide).
+const tapeRun = "MEGA SALE ".repeat(80);
 // No-break spaces keep "Dec 4" and "Nov 30" whole when a line wraps.
 const nb = (t: string) => t.replace(/ (\d+)/g, "\u00a0$1");
 const place = `${craftDaysPlace.name}, ${craftDaysPlace.street}, ${craftDaysPlace.floor.replace(" ", "\u00a0")}, Chicago`;
@@ -339,12 +344,14 @@ const place = `${craftDaysPlace.name}, ${craftDaysPlace.street}, ${craftDaysPlac
 
 <style>
     .cm-page {
-        /* Sampled from the owner's flyer: white paper, ink #000, tape gold
-           #F5C06A, tape lettering #2F2F2F. */
-        --cm-paper: #ffffff;
+        /* Sampled from flyer-v2.png: yellow page #FFDE59, ink #000 (15.8:1
+           on the yellow), tape red #C41007, tape lettering #2F2F2F, and the
+           white of the disc in the mark's window. */
+        --cm-paper: #ffde59;
         --cm-ink: #000000;
-        --cm-tape: #f5c06a;
+        --cm-tape: #c41007;
         --cm-tape-ink: #2f2f2f;
+        --cm-white: #ffffff;
         background: var(--cm-paper);
         color: var(--cm-ink);
         font-family: "Roboto", "Rubik", system-ui, sans-serif;
@@ -372,7 +379,9 @@ const place = `${craftDaysPlace.name}, ${craftDaysPlace.street}, ${craftDaysPlac
        centred, and turned so that at the page edges they sit --rise above or
        below where they cross the middle (atan2, with a fixed fallback). The
        stage clips them: at the top of the hero they run under the nav, at the
-       close under the footer, and off the sides. */
+       close under the footer, and off the sides. The close's steep tape
+       leaves through the side edge, never through the stage's top, so it
+       never shows a flat cut. */
     .cm-stage {
         position: relative;
         overflow: hidden;
@@ -404,7 +413,7 @@ const place = `${craftDaysPlace.name}, ${craftDaysPlace.street}, ${craftDaysPlac
         letter-spacing: 0.34em;
         word-spacing: 1.7em;
         color: var(--cm-tape-ink);
-        animation: cm-drift 300s linear infinite;
+        animation: cm-drift 750s linear infinite;
     }
     .cm-run-rev {
         animation-direction: reverse;
@@ -434,25 +443,25 @@ const place = `${craftDaysPlace.name}, ${craftDaysPlace.street}, ${craftDaysPlac
         --deg: -2deg;
     }
     .cm-stage-end {
-        --sh: 150px;
+        --sh: 174px;
         --th: 30px;
-        margin-top: 4rem;
+        margin-top: 2.5rem;
     }
     .cm-tape-c {
-        --y: 96px;
+        --y: 120px;
         --rise: -84px;
         --deg: -13deg;
     }
     .cm-tape-d {
-        --y: 142px;
+        --y: 166px;
         --rise: -6px;
         --deg: -1deg;
     }
 
     /* The mark, whole and unaltered, centred over the crossing. Its round
        window and the thin slit through its sides are transparent in the
-       file; a white disc and a white line sit behind exactly those spots so
-       the tape never shows through them (the flyer's white). */
+       file; a white disc and a white line sit behind exactly those spots, as
+       on flyer-v2, so neither the yellow nor the tape shows through them. */
     .cm-mark {
         position: absolute;
         left: 50%;
@@ -469,7 +478,7 @@ const place = `${craftDaysPlace.name}, ${craftDaysPlace.street}, ${craftDaysPlac
     .cm-mark-hole,
     .cm-mark-slit {
         position: absolute;
-        background: var(--cm-paper);
+        background: var(--cm-white);
     }
     .cm-mark-hole {
         left: 50.2%;
@@ -544,7 +553,8 @@ const place = `${craftDaysPlace.name}, ${craftDaysPlace.street}, ${craftDaysPlac
         outline: 3px solid var(--cm-ink);
         outline-offset: 3px;
     }
-    /* The one button: flat ink, white label, square like the tape. */
+    /* The one button: flat ink, the page's yellow for its label, square like
+       the tape. */
     .cm-btn {
         display: inline-flex;
         align-items: center;
@@ -664,9 +674,9 @@ const place = `${craftDaysPlace.name}, ${craftDaysPlace.street}, ${craftDaysPlac
         font-size: 1.25rem;
         line-height: 1.45;
     }
-    /* The online steps: the real MarianaTek screens (third-party UI on a
-       white page) with a quiet ink edge so they do not float; no shadow,
-       no rounding, no device frame. */
+    /* The online steps: the real MarianaTek screens, white third-party UI
+       set straight on the yellow. The white against the yellow is its own
+       edge, so no border, shadow, rounding or device frame. */
     .cm-steps {
         list-style: none;
         margin: 1rem 0 0;
@@ -679,8 +689,7 @@ const place = `${craftDaysPlace.name}, ${craftDaysPlace.street}, ${craftDaysPlac
         width: 100%;
         max-width: 22.5rem;
         height: auto;
-        border: 1px solid rgb(0 0 0 / 0.18);
-        background: var(--cm-paper);
+        background: var(--cm-white);
     }
     .cm-step-text {
         margin-top: 1.1rem;
@@ -741,16 +750,16 @@ const place = `${craftDaysPlace.name}, ${craftDaysPlace.street}, ${craftDaysPlac
             --deg: -1.5deg;
         }
         .cm-stage-end {
-            --sh: 190px;
+            --sh: 214px;
             --th: 36px;
         }
         .cm-tape-c {
-            --y: 118px;
+            --y: 142px;
             --rise: -104px;
             --deg: -10deg;
         }
         .cm-tape-d {
-            --y: 180px;
+            --y: 204px;
             --rise: -7px;
             --deg: -1deg;
         }
@@ -817,17 +826,17 @@ const place = `${craftDaysPlace.name}, ${craftDaysPlace.street}, ${craftDaysPlac
             --deg: -1deg;
         }
         .cm-stage-end {
-            --sh: 230px;
+            --sh: 254px;
             --th: 42px;
-            margin-top: 6rem;
+            margin-top: 4.5rem;
         }
         .cm-tape-c {
-            --y: 140px;
+            --y: 164px;
             --rise: -130px;
             --deg: -8deg;
         }
         .cm-tape-d {
-            --y: 216px;
+            --y: 240px;
             --rise: -6px;
             --deg: -0.5deg;
         }
