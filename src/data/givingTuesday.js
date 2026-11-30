@@ -491,20 +491,18 @@ export const givingMemoryWeek = {
 };
 
 // ------------------------------------------------------ the donor match --
-// Added Nov 30 2026. An ANONYMOUS donor matches gifts to LSP Giving Tuesday,
-// up to $5,000 in total, for gifts made Mon Nov 30 and Tue Dec 1 (Central).
+// Added Nov 30 2026. An ANONYMOUS donor matches gifts to LSP Giving Tuesday
+// made Mon Nov 30 and Tue Dec 1 (Central).
 // Rules: never name or hint at the donor, no pronoun for the donor ("an
 // anonymous donor" only); never say how much has been matched; never say
 // whether the match counts toward (or is on top of) the $15,000 goal; no
-// totals here. Copy: the coordinator's brief, Nov 30 2026; wording rule
-// (owner, Nov 30 evening): no dollar cap in headlines, short lines or
-// captions; the cap lives only in a smaller detail line, "up to $5,000 in
-// total" (`line`, and `giveDetail` on the /give pages).
+// totals here. The match's dollar limit is NOT stated anywhere (owner's
+// direction, Nov 30 2026): no figure, no "up to", no "in total".
 //
 // Where it shows, while givingMatchShowing() is true (build time AND in the
 // browser, so a stale build turns itself off after Dec 1 ends):
 //   /givingtuesday hero (headline + the detail line, under the Give button)
-//   /give/<slug> and /give/?i= (short line + giveDetail, by the Give button)
+//   /give/<slug> and /give/?i= (short line, by the Give button)
 //   the site-wide header band (short line, wide screens, only if it fits)
 //   the homepage Giving Tuesday band and the /links card (short line, EN/ES)
 //   the instructor kit (note at the top, kitLine in every caption, the two
@@ -513,20 +511,15 @@ export const givingMemoryWeek = {
 // Dev only: ?now=YYYY-MM-DD (noon in Chicago that day) or an ISO instant.
 export const showGivingMatch = true;
 export const givingMatch = {
-  amountCents: 500000,
   startsOn: "2026-11-30",
   // 00:00 Central, Mon Nov 30 to 11:59:59 pm Central, Tue Dec 1 (the same
   // instant as givingFacts.endsAt).
   startsAt: "2026-11-30T06:00:00Z",
   endsAt: "2026-12-02T05:59:59Z",
   headline: "Every gift matched.",
-  // The detail line: the only place (with giveDetail) that states the cap.
-  line: "An anonymous donor is matching every gift to LSP Giving Tuesday, dollar for dollar, up to $5,000 in total, now through Tuesday, December 1.",
+  line: "An anonymous donor is matching every gift to LSP Giving Tuesday, dollar for dollar, now through Tuesday, December 1.",
   short: "Every gift matched through Dec\u00a01.", // no-break space: "Dec 1" never splits
   shortEs: "Cada donación se duplica, hasta el 1\u00a0de diciembre.",
-  // /give pages: the small line under the short line (keeps the cap disclosed
-  // where people give).
-  giveDetail: "An anonymous donor is matching gifts, dollar for dollar, up to $5,000 in total.",
   // LSP's own social caption (social-kit/captions.md lead caption).
   caption:
     "Your gift goes twice as far. An anonymous donor is matching every gift to LSP Giving Tuesday, dollar for dollar, now through Tuesday, December 1. Give at latinasweatproject.com/givingtuesday or on your favorite instructor's page. #LSPGivingTuesday",
@@ -540,14 +533,15 @@ export const givingMatch = {
   },
   kitImagesTitle: "Match graphics",
   kitImagesNote: "For your feed and stories. Tag @latinasweatproject and add #LSPGivingTuesday.",
-  // public/images/givingtuesday/match/: the -v2 files are the social kit's
+  // public/images/givingtuesday/match/: the -v3 files are the social kit's
   // announce graphics (marketing/giving-tuesday-2026/match/social-kit/
-  // render-kit.mjs). The first two files stay published, unused.
+  // render-kit.mjs), with no limit stated. The earlier files stay published,
+  // unused (instructors may have them cached).
   images: {
-    feed: "images/givingtuesday/match/lsp-giving-tuesday-match-post-v2.jpg",
-    story: "images/givingtuesday/match/lsp-giving-tuesday-match-story-v2.jpg",
+    feed: "images/givingtuesday/match/lsp-giving-tuesday-match-post-v3.jpg",
+    story: "images/givingtuesday/match/lsp-giving-tuesday-match-story-v3.jpg",
   },
-  imageAlt: "LSP Giving Tuesday. Every gift matched. An anonymous donor is matching every gift to LSP Giving Tuesday, dollar for dollar, up to $5,000 in total, now through Tuesday, December 1. latinasweatproject.com/givingtuesday",
+  imageAlt: "LSP Giving Tuesday. Every gift matched. An anonymous donor is matching every gift to LSP Giving Tuesday, dollar for dollar, now through Tuesday, December 1. latinasweatproject.com/givingtuesday",
 };
 
 // Is the match on at `now`? (false when switched off by hand)
