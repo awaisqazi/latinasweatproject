@@ -14,4 +14,9 @@
 // src/data/collectiveFinishLine.js, each with a signed Zeffy `checkInUrl`;
 // see CHECK-IN LINKS in src/data/popUpShared.js). Flip to true to bring the shift check-in back
 // at /checkin exactly as before.
-export const showVolunteerCheckIn = false;
+//
+// Nov 29, 2026: back ON. The pop-up era ended with the Mural Park opening
+// (Nov 16), so /checkin is the volunteer shift check-in again, fed by the
+// shifts and sign-ups in /admin (Volunteers). The pop-up page is still in
+// src/pages/checkin.astro behind this flag; set false to show it instead.
+export const showVolunteerCheckIn = true;
