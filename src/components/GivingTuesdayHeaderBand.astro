@@ -50,11 +50,18 @@
 // Dev only: ?bandtotal=<dollars> fakes the total, ?bandtotal=fail the failed
 // fetch, ?bandtotal=hold the loading state (same localhost + dev-attribute
 // guard as ?now=; cache untouched).
-import { givingFacts, givingRoutes, showGivingHeaderBand, GIVING_SLUG } from "@/data/givingTuesday";
+import { givingFacts, givingRoutes, showGivingHeaderBand, GIVING_SLUG, givingMatch, givingMatchShowing } from "@/data/givingTuesday";
+import GivingMatchGate from "@/components/GivingMatchGate.astro";
 
 const endsMs = Date.parse(givingFacts.endsAt);
 const dayStartIso = new Date(endsMs + 1000 - 86400000).toISOString();
 const show = showGivingHeaderBand && Date.now() <= endsMs;
+// The donor match (Nov 30 to Dec 1, 2026): one more note after the day's
+// words, from 1024 px, and only while the line has room for it whole (the
+// script below hides it when it would be cut). Removed by GivingMatchGate
+// outside its window. Phones keep the band as it is (two lines already).
+const showMatch = show && givingMatchShowing();
+const matchLabel = showMatch ? `. ${givingMatch.short.replace(/\.$/, "")}` : "";
 const base = import.meta.env.BASE_URL;
 const href = `${base}${givingRoutes.page.replace(/^\//, "")}`;
 const devNow = import.meta.env.DEV;
@@ -96,7 +103,7 @@ function colorOf(i: number) {
     <a
       href={href}
       class="gthb-link"
-      aria-label="LSP Giving Tuesday, Tuesday December 1. Give now"
+      aria-label={`LSP Giving Tuesday, Tuesday December 1${matchLabel}. Give now`}
       data-conversion-event="givingtuesday_page_click"
       data-conversion-context="header_band"
     >
@@ -104,6 +111,9 @@ function colorOf(i: number) {
         <span class="gthb-line" aria-hidden="true">
           <span class="gthb-name">LSP Giving Tuesday</span>{" "}<span class="gthb-when" data-gthb-when>is Tuesday, Dec 1</span>
           <span class="gthb-note" data-gthb-note hidden>Gifts count through 11:59 pm Central tonight.</span>
+          {showMatch && (
+            <span class="gthb-match" data-gm data-gm-from={givingMatch.startsAt} data-gm-until={givingMatch.endsAt} data-gm-dev={devNow ? "" : undefined}>{givingMatch.short}</span>
+          )}
         </span>
         <span class="gthb-prog" data-gthb-prog aria-hidden="true">
           <span class="gthb-mats" data-gthb-mats style={`--n:${MATS}`}>
@@ -124,11 +134,36 @@ function colorOf(i: number) {
   </div>
 )}
 
+{showMatch && <GivingMatchGate />}
+
 {show && (
   <script is:inline>
     (function () {
       var band = document.getElementById("gt-header-band");
       if (!band) return;
+      // The donor match note (if GivingMatchGate kept it): shown only when
+      // the line has room for it whole, never cut by the ellipsis. On Dec 1,
+      // where the day's "Gifts count through..." note and the match cannot
+      // both fit, the match takes the note's place (owner's call, Nov 30);
+      // where both fit, both show.
+      var matchEl = band.querySelector(".gthb-match");
+      var lineEl = band.querySelector(".gthb-line");
+      var noteEl = band.querySelector("[data-gthb-note]");
+      var matchSay = matchEl ? ". " + matchEl.textContent.replace(/\.$/, "") : "";
+      function over() { return lineEl.scrollWidth > lineEl.clientWidth + 1; }
+      function fitMatch() {
+        if (!matchEl || !matchEl.isConnected) return;
+        matchEl.classList.remove("is-nofit");
+        noteEl.classList.remove("is-yield");
+        if (!matchEl.offsetWidth) return; // under 1024 px: not shown anyway
+        if (!over()) return;
+        if (!noteEl.hidden && noteEl.offsetWidth) {
+          noteEl.classList.add("is-yield");
+          if (!over()) return;
+          noteEl.classList.remove("is-yield");
+        }
+        matchEl.classList.add("is-nofit");
+      }
       var dayStart = Date.parse(band.getAttribute("data-day-start"));
       var ends = Date.parse(band.getAttribute("data-ends"));
       var link = band.querySelector(".gthb-link");
@@ -148,7 +183,7 @@ function colorOf(i: number) {
       function setLabel() {
         link.setAttribute(
           "aria-label",
-          (state === "today" ? "LSP Giving Tuesday is today. Give now" : "LSP Giving Tuesday, Tuesday December 1. Give now") + amountLabel
+          (state === "today" ? "LSP Giving Tuesday is today" : "LSP Giving Tuesday, Tuesday December 1") + matchSay + ". Give now" + amountLabel
         );
       }
       var timer = 0;
@@ -193,12 +228,18 @@ function colorOf(i: number) {
       function schedule() {
         clearTimeout(timer);
         if (!render()) return;
+        fitMatch();
         // Next tick just after the next whole minute of the countdown.
         var wait = ((dayStart - now()) % 60000 + 60000) % 60000 || 60000;
         timer = setTimeout(schedule, Math.min(wait + 50, 60050));
       }
 
+      setLabel();
       schedule();
+      if (matchEl) {
+        window.addEventListener("resize", fitMatch);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitMatch);
+      }
       document.addEventListener("visibilitychange", function () {
         if (!document.hidden) schedule();
       });
@@ -209,7 +250,7 @@ function colorOf(i: number) {
       // paint); without JS, or when the total cannot be had, the band stays
       // the single line.
       band.setAttribute("data-js", "");
-      function fail() { band.removeAttribute("data-js"); }
+      function fail() { band.removeAttribute("data-js"); fitMatch(); }
       var prog = band.querySelector("[data-gthb-prog]");
       var mats = Array.prototype.slice.call(band.querySelectorAll(".gthb-m"));
       var figs = Array.prototype.slice.call(band.querySelectorAll("[data-gthb-fig]"));
@@ -395,6 +436,25 @@ function colorOf(i: number) {
   .gthb-note::before {
     content: "·";
     margin-right: 0.5em;
+  }
+  /* The donor match note: wide screens only, and only when it fits whole. */
+  .gthb-match {
+    display: none;
+    font-weight: 400;
+    margin-left: 0.5em;
+  }
+  .gthb-match::before {
+    content: "·";
+    margin-right: 0.5em;
+  }
+  @media (min-width: 1024px) {
+    .gthb-match {
+      display: inline;
+    }
+    .gthb-match.is-nofit,
+    .gthb-note.is-yield {
+      display: none;
+    }
   }
   /* ---- the mats ---- */
   .gthb-link {

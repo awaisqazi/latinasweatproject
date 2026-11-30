@@ -24,7 +24,9 @@
     matWords,
     prefillsAmount,
     withAmount,
+    givingMatch,
   } from "../../data/givingTuesday.js";
+  import { matchOnNow } from "../../lib/givingTuesday/matchClock.js";
   import { instructorInitials } from "../../data/popUpShared.js";
   import { startPolling, nowOverride } from "../../lib/givingTuesday/live.js";
   import { heroOne, wallPhotos, storyPhotos, wallImage, storyImage } from "../../data/givingTuesdayPhotos.js";
@@ -32,7 +34,10 @@
   import GivingLeaderboard from "./GivingLeaderboard.svelte";
   import { rankFundraisers, topRaisers, campaignGiveUrl, BOARD_MATS } from "../../lib/givingTuesday/leaderboard.js";
 
-  let { base = "/" } = $props();
+  // matchOn: the donor match (Nov 30 to Dec 1, 2026) at build time, from
+  // givingtuesday/index.astro; the browser re-checks it on mount and with the
+  // clock (src/lib/givingTuesday/matchClock.js).
+  let { base = "/", matchOn: matchAtBuild = false } = $props();
 
   // ---------------------------------------------------------------- photos --
   // Hero wall: "one" is the class the wall grows from; the list, positions
@@ -66,6 +71,8 @@
   let reduced = $state(false);
   let failedAvatars = $state({});
   let shareNote = $state("");
+  // svelte-ignore state_referenced_locally
+  let matchOn = $state(matchAtBuild);
   // The floor shows nothing until it is on screen, then the live total.
   let floorSeen = $state(false);
   let boardSeen = $state(false);
@@ -220,7 +227,10 @@
     const onMq = () => (reduced = mq.matches);
     mq.addEventListener?.("change", onMq);
 
-    const clock = () => (now = nowOverride() ?? Date.now());
+    const clock = () => {
+      now = nowOverride() ?? Date.now();
+      matchOn = matchOnNow();
+    };
     clock();
     const tick = setInterval(clock, 30000);
 
@@ -283,6 +293,14 @@
     <a class="gt-give" href={giveUrl} target={external ? "_blank" : undefined} rel={external ? "noopener" : undefined}>
       {copy.giveLabel}
     </a>
+    <!-- The donor match, Nov 30 to Dec 1, 2026 (givingMatch). Under Give, so
+         the button keeps its place above the fold on a phone. -->
+    {#if matchOn}
+      <div class="gt-match">
+        <p class="gt-match-h">{givingMatch.headline}</p>
+        <p class="gt-match-line">{givingMatch.line}</p>
+      </div>
+    {/if}
   </div>
 
   <div class="gt-wall">
@@ -735,6 +753,22 @@
     max-width: 40ch;
   }
   .gt-when strong { display: block; font-weight: 700; }
+  /* The donor match: one confident line of type and the plain sentence. */
+  .gt-match { margin-top: 24px; max-width: 40ch; }
+  .gt-match-h {
+    margin: 0;
+    font-weight: 700;
+    font-size: clamp(1.375rem, 4.4vw, 2rem);
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  .gt-match-line {
+    margin: 10px 0 0;
+    font-size: 1.0625rem;
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
   @media (min-width: 768px) {
     .gt-hero { padding: 40px 40px 0; }
   }

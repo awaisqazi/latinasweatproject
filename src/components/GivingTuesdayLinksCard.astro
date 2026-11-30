@@ -16,6 +16,7 @@
 // have raised money; placement.js then mounts GivingLeaderboard.svelte
 // (tone "light", compact, EN/ES pairs) in it.
 import GivingMatFloor from "@/components/GivingMatFloor.astro";
+import GivingMatchGate from "@/components/GivingMatchGate.astro";
 import {
   givingFacts,
   givingCopy,
@@ -25,6 +26,8 @@ import {
   showGivingLinksCard,
   givingPlacementsUntil,
   money,
+  givingMatch,
+  givingMatchShowing,
 } from "@/data/givingTuesday";
 
 const ph = givingPlacementPhase();
@@ -33,6 +36,11 @@ const thanks = ph === "thanks";
 const base = import.meta.env.BASE_URL;
 const pageUrl = `${base}${givingRoutes.page.replace(/^\//, "")}`;
 const goal = money(givingFacts.goalCents);
+// The donor match (Nov 30 to Dec 1, 2026): the short line under the sub,
+// EN/ES, campaign state only. Off by date at build time and
+// (GivingMatchGate) in the browser; by hand: showGivingMatch.
+const showMatch = show && !thanks && givingMatchShowing();
+const dev = import.meta.env.DEV;
 ---
 
 {show && (
@@ -54,6 +62,13 @@ const goal = money(givingFacts.goalCents);
           <span class="lang-en">{givingCopy.sub}</span>
           <span class="lang-es hidden">{pc.subEs}</span>
         </p>
+        {showMatch && (
+          <p class="gtl-match" data-gm data-gm-from={givingMatch.startsAt} data-gm-until={givingMatch.endsAt} data-gm-dev={dev ? "" : undefined}>
+            <span class="lang-en">{givingMatch.short}</span>
+            <span class="lang-es hidden">{givingMatch.shortEs}</span>
+          </p>
+        )}
+        {showMatch && <GivingMatchGate />}
       </div>
       <div data-gt-state="thanks" hidden={!thanks}>
         <h2 class="gtl-h">
@@ -157,6 +172,14 @@ const goal = money(givingFacts.goalCents);
     font-size: 1.02rem;
     line-height: 1.4;
     color: #4e4f50;
+  }
+  /* The donor match: one plain line in the card's ink. */
+  .gtl-match {
+    margin-top: 0.6rem;
+    font-size: 1.02rem;
+    font-weight: 700;
+    line-height: 1.4;
+    text-wrap: balance;
   }
   .gtl-meter { margin-top: 1.4rem; }
   .gtl-day {

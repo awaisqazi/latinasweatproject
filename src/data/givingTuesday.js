@@ -288,6 +288,8 @@ export const givingPersonCopy = {
 // images drawn in the browser). UNLISTED, noindex. All lines NEW. Every
 // caption leads with "LSP Giving Tuesday". {link} is the short link,
 // {goal} the instructor's threshold, {campaignGoal} the campaign goal.
+// {match} is givingMatch.kitLine and a space while the donor match runs
+// (matchSlot()), else nothing.
 export const givingKitCopy = {
   metaTitle: "LSP Giving Tuesday: Your Share Kit | The Latina Sweat Project",
   socialTitle: "LSP Giving Tuesday: your share kit",
@@ -316,9 +318,9 @@ export const givingKitCopy = {
   captionsTitle: "Captions",
   // First person, in the instructor's voice, ready to paste.
   captions: [
-    "LSP Giving Tuesday is Tuesday, Dec 1, and I'm fundraising for Latina Sweat Project. My goal is {goal}. Will you give through my page? {link} #LSPGivingTuesday",
-    "LSP Giving Tuesday: every gift to my page helps Latina Sweat Project build what's next and counts toward our {campaignGoal} goal. Help me raise {goal}. {link} #LSPGivingTuesday",
-    "LSP Giving Tuesday: what started as a few pop-up yoga classes in Little Village has grown into something much bigger. Help me reach {goal} by Tuesday, Dec 1. {link} #LSPGivingTuesday", // first clause: Lizett's appeal
+    "LSP Giving Tuesday is Tuesday, Dec 1, and I'm fundraising for Latina Sweat Project. My goal is {goal}. {match}Will you give through my page? {link} #LSPGivingTuesday",
+    "LSP Giving Tuesday: every gift to my page helps Latina Sweat Project build what's next and counts toward our {campaignGoal} goal. {match}Help me raise {goal}. {link} #LSPGivingTuesday",
+    "LSP Giving Tuesday: what started as a few pop-up yoga classes in Little Village has grown into something much bigger. {match}Help me reach {goal} by Tuesday, Dec 1. {link} #LSPGivingTuesday", // first clause: Lizett's appeal
   ],
 
   imagesTitle: "Images",
@@ -352,7 +354,7 @@ export const givingKitCopy = {
 // edit its row in `days` (one place). The section shows from `showFrom` to
 // `showUntil` (Chicago calendar days, inclusive) and is gone on Dec 1.
 // In captions {memory} is the instructor's words plus a space (or nothing),
-// {goal} their goal and {link} their short link.
+// {goal} their goal and {link} their short link; {match} as in givingKitCopy.
 export const givingMemoryWeek = {
   showFrom: "2026-11-23",
   showUntil: "2026-11-30",
@@ -414,7 +416,7 @@ export const givingMemoryWeek = {
       tip: "Tell the story of the first LSP class you took or taught. An old photo is perfect, even a blurry one.",
       placeholder: "My first LSP class was...",
       caption:
-        "LSP Giving Tuesday, Day 7: my first LSP class. {memory}Do you remember yours? Share it and tag @latinasweatproject. I'm raising {goal} for Latina Sweat Project by Tuesday, Dec 1: {link} #LSPGivingTuesday",
+        "LSP Giving Tuesday, Day 7: my first LSP class. {memory}Do you remember yours? Share it and tag @latinasweatproject. {match}I'm raising {goal} for Latina Sweat Project by Tuesday, Dec 1: {link} #LSPGivingTuesday",
     },
     {
       date: "2026-11-25",
@@ -425,7 +427,7 @@ export const givingMemoryWeek = {
       tip: "Share the class that humbled you and tag who taught it. Then ask your students if it was one of yours.",
       placeholder: "The class that had me questioning my life choices was...",
       caption:
-        "LSP Giving Tuesday, Day 6: the most challenging workout. {memory}Which LSP class had you questioning your life choices? Tag the instructor and @latinasweatproject. I'm raising {goal} for Latina Sweat Project by Tuesday, Dec 1: {link} #LSPGivingTuesday",
+        "LSP Giving Tuesday, Day 6: the most challenging workout. {memory}Which LSP class had you questioning your life choices? Tag the instructor and @latinasweatproject. {match}I'm raising {goal} for Latina Sweat Project by Tuesday, Dec 1: {link} #LSPGivingTuesday",
     },
     {
       date: "2026-11-26",
@@ -436,7 +438,7 @@ export const givingMemoryWeek = {
       tip: "Scroll back through your camera roll: a park class, a festival, a gala night, the ribbon cutting. Pick the one that still makes you smile.",
       placeholder: "My favorite LSP event was...",
       caption:
-        "LSP Giving Tuesday, Day 5: my favorite community event. {memory}From rooftop yoga to park takeovers, which LSP event was your favorite? Share it and tag @latinasweatproject. I'm raising {goal} for Latina Sweat Project by Tuesday, Dec 1: {link} #LSPGivingTuesday",
+        "LSP Giving Tuesday, Day 5: my favorite community event. {memory}From rooftop yoga to park takeovers, which LSP event was your favorite? Share it and tag @latinasweatproject. {match}I'm raising {goal} for Latina Sweat Project by Tuesday, Dec 1: {link} #LSPGivingTuesday",
     },
     {
       date: "2026-11-27",
@@ -447,7 +449,7 @@ export const givingMemoryWeek = {
       tip: "Today is all photo. Wear your favorite LSP piece or take a mirror selfie at the studio.",
       placeholder: "This is my favorite LSP...",
       caption:
-        "LSP Giving Tuesday, Day 4: my favorite LSP merch and my selfie at LSP. {memory}Show us yours and tag @latinasweatproject. I'm raising {goal} for Latina Sweat Project by Tuesday, Dec 1: {link} #LSPGivingTuesday",
+        "LSP Giving Tuesday, Day 4: my favorite LSP merch and my selfie at LSP. {memory}Show us yours and tag @latinasweatproject. {match}I'm raising {goal} for Latina Sweat Project by Tuesday, Dec 1: {link} #LSPGivingTuesday",
     },
     {
       date: "2026-11-28",
@@ -458,7 +460,7 @@ export const givingMemoryWeek = {
       tip: "Name the class you never miss and tag who teaches it. Then ask your own students which class they never miss.",
       placeholder: "The class I never miss is...",
       caption:
-        "LSP Giving Tuesday, Day 3: the class I never miss. {memory}Which LSP class do you never miss? Tag your instructor and @latinasweatproject. I'm raising {goal} for Latina Sweat Project by Tuesday, Dec 1: {link} #LSPGivingTuesday",
+        "LSP Giving Tuesday, Day 3: the class I never miss. {memory}Which LSP class do you never miss? Tag your instructor and @latinasweatproject. {match}I'm raising {goal} for Latina Sweat Project by Tuesday, Dec 1: {link} #LSPGivingTuesday",
     },
     {
       date: "2026-11-29",
@@ -469,7 +471,7 @@ export const givingMemoryWeek = {
       tip: "Post a photo with the people you brought to LSP, or the ones who brought you. Tag them so they can share it too.",
       placeholder: "I brought...",
       caption:
-        "LSP Giving Tuesday, Day 2: my favorite LSP moment with my besties and familia. {memory}Who did you bring into the LSP community? Tag your familia and chosen family, and @latinasweatproject. I'm raising {goal} for Latina Sweat Project by Tuesday, Dec 1: {link} #LSPGivingTuesday",
+        "LSP Giving Tuesday, Day 2: my favorite LSP moment with my besties and familia. {memory}Who did you bring into the LSP community? Tag your familia and chosen family, and @latinasweatproject. {match}I'm raising {goal} for Latina Sweat Project by Tuesday, Dec 1: {link} #LSPGivingTuesday",
     },
     {
       date: "2026-11-30",
@@ -483,10 +485,84 @@ export const givingMemoryWeek = {
       // Day 1 starts from the instructor's own sign-up why, when they have one.
       prefillWhy: true,
       caption:
-        "LSP Giving Tuesday is tomorrow. Why LSP? {memory}Help me raise {goal} for Latina Sweat Project: {link} #LSPGivingTuesday @latinasweatproject",
+        "LSP Giving Tuesday is tomorrow. Why LSP? {memory}{match}Help me raise {goal} for Latina Sweat Project: {link} #LSPGivingTuesday @latinasweatproject",
     },
   ],
 };
+
+// ------------------------------------------------------ the donor match --
+// Added Nov 30 2026. An ANONYMOUS donor matches gifts to LSP Giving Tuesday,
+// up to $5,000 in total, for gifts made Mon Nov 30 and Tue Dec 1 (Central).
+// Rules: never name or hint at the donor, no pronoun for the donor ("an
+// anonymous donor" only); never say how much has been matched; never say
+// whether the match counts toward (or is on top of) the $15,000 goal; no
+// totals here. Copy: the coordinator's brief, Nov 30 2026 (shortEs: the
+// /links Spanish line the brief allowed).
+//
+// Where it shows, while givingMatchShowing() is true (build time AND in the
+// browser, so a stale build turns itself off after Dec 1 ends):
+//   /givingtuesday hero (headline + full line, under the Give button)
+//   /give/<slug> and /give/?i= (short line, by the Give button)
+//   the site-wide header band (short line, wide screens, only if it fits)
+//   the homepage Giving Tuesday band and the /links card (short line, EN/ES)
+//   the instructor kit (note at the top, kitLine in every caption, the two
+//   graphics below; graphics from marketing/giving-tuesday-2026/match/)
+// HOW TO TURN IT OFF BY HAND: set showGivingMatch to false (then push).
+// Dev only: ?now=YYYY-MM-DD (noon in Chicago that day) or an ISO instant.
+export const showGivingMatch = true;
+export const givingMatch = {
+  amountCents: 500000,
+  startsOn: "2026-11-30",
+  // 00:00 Central, Mon Nov 30 to 11:59:59 pm Central, Tue Dec 1 (the same
+  // instant as givingFacts.endsAt).
+  startsAt: "2026-11-30T06:00:00Z",
+  endsAt: "2026-12-02T05:59:59Z",
+  headline: "Every gift matched, up to $5,000",
+  line: "An anonymous donor is matching every gift to LSP Giving Tuesday, dollar for dollar, up to $5,000, now through Tuesday, December 1.",
+  short: "Gifts matched up to $5,000 through Dec\u00a01.", // no-break space: "Dec 1" never splits
+  shortEs: "Cada donación se duplica, hasta $5,000, hasta el 1\u00a0de diciembre.",
+  // LSP's own social caption (also in marketing/giving-tuesday-2026/match/caption.txt).
+  caption:
+    "Your gift goes twice as far. An anonymous donor is matching every gift to LSP Giving Tuesday, dollar for dollar, up to $5,000, now through Tuesday, December 1. Give at latinasweatproject.com/givingtuesday or on your favorite instructor's page. #LSPGivingTuesday",
+  // Added to every share caption in the kit (the {match} slot) while it runs.
+  kitLine: "Every gift is matched through Tuesday, up to $5,000 across the campaign.",
+  // The note at the top of the instructor kit. NEW (UI lines).
+  kitNote: {
+    before: "Your captions now mention it, and the ",
+    link: "match graphics",
+    after: " for your feed and stories are further down this page.",
+  },
+  kitImagesTitle: "Match graphics",
+  kitImagesNote: "For your feed and stories. Tag @latinasweatproject and add #LSPGivingTuesday.",
+  // public/images/givingtuesday/match/ (rendered by
+  // marketing/giving-tuesday-2026/match/render-match.mjs).
+  images: {
+    feed: "images/givingtuesday/match/lsp-giving-tuesday-match-post.jpg",
+    story: "images/givingtuesday/match/lsp-giving-tuesday-match-story.jpg",
+  },
+  imageAlt: "LSP Giving Tuesday. Every gift matched, up to $5,000. An anonymous donor is matching every gift to LSP Giving Tuesday, dollar for dollar, up to $5,000, now through Tuesday, December 1. latinasweatproject.com/givingtuesday",
+};
+
+// Is the match on at `now`? (false when switched off by hand)
+export function givingMatchShowing(now = Date.now(), m = givingMatch) {
+  if (!showGivingMatch) return false;
+  const t = ms(now);
+  return Number.isFinite(t) && t >= ms(m.startsAt) && t <= ms(m.endsAt);
+}
+
+// The kit's {match} caption slot: the line and a space, or nothing.
+export function matchSlot(on) {
+  return on ? `${givingMatch.kitLine} ` : "";
+}
+
+// Dev-only clock for the match placements: ?now=YYYY-MM-DD is noon in
+// Chicago that day (18:00 UTC, as the memory week reads it); an ISO instant
+// is taken as is. Returns null when there is no usable value.
+export function parseDevNow(v) {
+  if (!v) return null;
+  const t = new Date(/^\d{4}-\d{2}-\d{2}$/.test(v) ? `${v}T18:00:00Z` : v).getTime();
+  return Number.isFinite(t) ? t : null;
+}
 
 // "2026-11-24" -> "Tuesday, Nov 24" (and the short parts for the week row).
 // Calendar dates only, so no time zone can shift them.

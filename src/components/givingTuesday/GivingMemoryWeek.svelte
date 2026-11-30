@@ -10,7 +10,7 @@
   // Dev only (import.meta.env.DEV): ?now=YYYY-MM-DD (or an ISO instant) sets
   // the Chicago day, so each date can be checked.
   import { onMount } from "svelte";
-  import { givingMemoryWeek as mw, givingKitCopy as kc, fill, chicagoDate, memoryDayParts, memoryWeekShowing } from "../../data/givingTuesday.js";
+  import { givingMemoryWeek as mw, givingKitCopy as kc, fill, chicagoDate, memoryDayParts, memoryWeekShowing, matchSlot } from "../../data/givingTuesday.js";
   import {
     ensureFonts,
     loadLogo,
@@ -22,7 +22,9 @@
     MAX_ZOOM,
   } from "../../lib/givingTuesday/memoryCanvas.js";
 
-  let { person, goal, link, linkText, why = "", base = "/", canShare = false } = $props();
+  // matchOn (Nov 30 to Dec 1, 2026): adds the donor match line to the caption
+  // only (the {match} slot); the images are unchanged.
+  let { person, goal, link, linkText, why = "", base = "/", canShare = false, matchOn = false } = $props();
 
   // ------------------------------------------------------------- the day --
   let today = $state("");
@@ -289,7 +291,7 @@
     if (!t) return "";
     return /[.!?…"”)\]]$|\p{Extended_Pictographic}️?$/u.test(t) ? `${t} ` : `${t}. `;
   });
-  const caption = $derived(fill(day.caption, { memory: captionMemory, goal, link }));
+  const caption = $derived(fill(day.caption, { memory: captionMemory, goal, link, match: matchSlot(matchOn) }));
 
   let copied = $state("");
   async function copyText(text, key) {

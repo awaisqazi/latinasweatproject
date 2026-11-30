@@ -11,7 +11,7 @@
 import Layout from "@/layouts/Layout.astro";
 import Header from "@/components/Header.astro";
 import GivingKitApp from "@/components/givingTuesday/GivingKitApp.svelte";
-import { givingKitCopy as copy } from "@/data/givingTuesday";
+import { givingKitCopy as copy, givingMatchShowing } from "@/data/givingTuesday";
 
 const base = import.meta.env.BASE_URL.endsWith("/") ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
 ---
@@ -30,7 +30,7 @@ const base = import.meta.env.BASE_URL.endsWith("/") ? import.meta.env.BASE_URL :
 >
   <Header />
   <main class="gk-page font-rubik">
-    <GivingKitApp client:load base={base} />
+    <GivingKitApp client:load base={base} matchOn={givingMatchShowing()} />
   </main>
 </Layout>
 

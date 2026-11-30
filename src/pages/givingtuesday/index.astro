@@ -18,7 +18,7 @@
 import Layout from "@/layouts/Layout.astro";
 import Header from "@/components/Header.astro";
 import GivingTuesdayApp from "@/components/givingTuesday/GivingTuesdayApp.svelte";
-import { givingCopy as copy } from "@/data/givingTuesday";
+import { givingCopy as copy, givingMatchShowing } from "@/data/givingTuesday";
 import { heroOne, wallImage } from "@/data/givingTuesdayPhotos";
 
 const base = import.meta.env.BASE_URL.endsWith("/") ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
@@ -46,7 +46,7 @@ const one = wallImage(heroOne.photo, base, { one: true });
   />
   <Header />
   <main class="gt-page font-rubik">
-    <GivingTuesdayApp client:load base={base} />
+    <GivingTuesdayApp client:load base={base} matchOn={givingMatchShowing()} />
   </main>
 </Layout>
 

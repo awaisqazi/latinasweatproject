@@ -26,14 +26,20 @@
     prefillsAmount,
     withAmount,
     cleanSlug,
+    givingMatch,
   } from "../../data/givingTuesday.js";
+  import { matchOnNow } from "../../lib/givingTuesday/matchClock.js";
   import { instructorInitials } from "../../data/popUpShared.js";
   import { startPolling, nowOverride } from "../../lib/givingTuesday/live.js";
   import { heroOne, wallImage } from "../../data/givingTuesdayPhotos.js";
 
   // `slug` is set by the static per-person page /give/<slug>/ (give/[slug].astro);
   // without it the slug comes from ?i= (give/index.astro).
-  let { base = "/", slug: pageSlug = "" } = $props();
+  // matchOn: the donor match (Nov 30 to Dec 1, 2026) at build time, from the
+  // page; re-checked in the browser on mount and with the clock.
+  let { base = "/", slug: pageSlug = "", matchOn: matchAtBuild = false } = $props();
+  // svelte-ignore state_referenced_locally
+  let matchOn = $state(matchAtBuild);
 
   const one = wallImage(heroOne.photo, base, { one: true });
 
@@ -89,7 +95,10 @@
     document.documentElement.classList.remove("gv-wait");
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    const clock = () => (now = nowOverride() ?? Date.now());
+    const clock = () => {
+      now = nowOverride() ?? Date.now();
+      matchOn = matchOnNow();
+    };
     clock();
     const tick = setInterval(clock, 30000);
 
@@ -172,6 +181,7 @@
 
       <p class="gv-when"><strong>{phaseCopy.line}</strong> {phaseCopy.note}</p>
       <p class="gv-counts">{fill(pc.counts, { first, campaignGoal: money(goalCents) })}</p>
+      {#if matchOn}<p class="gv-match">{givingMatch.short}</p>{/if}
       {@render picker()}
     {:else if view === "loading"}
       <p class="gv-kicker">{pc.kicker}</p>
@@ -183,6 +193,7 @@
         <p class="gv-sub">{copy.sub}</p>
         {#if notFound}<p class="gv-note">{pc.notFound}</p>{/if}
         <p class="gv-when"><strong>{phaseCopy.line}</strong> {phaseCopy.note}</p>
+        {#if matchOn}<p class="gv-match">{givingMatch.short}</p>{/if}
         {@render picker()}
       </div>
     {/if}
@@ -308,6 +319,8 @@
   .gv-when { margin: 28px 0 0; font-size: 1.0625rem; line-height: 1.5; max-width: 44ch; }
   .gv-when strong { font-weight: 700; }
   .gv-counts { margin: 10px 0 0; font-size: 1.0625rem; line-height: 1.5; max-width: 44ch; }
+  /* The donor match (Nov 30 to Dec 1, 2026): one bold line by the Give button. */
+  .gv-match { margin: 10px 0 0; font-size: clamp(1.25rem, 4.6vw, 1.625rem); font-weight: 700; line-height: 1.25; max-width: 30ch; text-wrap: balance; }
 
   /* Amount picker: the /givingtuesday tiles. */
   .gv-pick { margin-top: 28px; }

@@ -19,6 +19,7 @@
 // compact) in it. Under 1024 px it sits between the floor and the button;
 // from 1024 px it runs the full width of the band under both columns.
 import GivingMatFloor from "@/components/GivingMatFloor.astro";
+import GivingMatchGate from "@/components/GivingMatchGate.astro";
 import {
   givingFacts,
   givingCopy,
@@ -28,6 +29,8 @@ import {
   showGivingHomeBand,
   givingPlacementsUntil,
   money,
+  givingMatch,
+  givingMatchShowing,
 } from "@/data/givingTuesday";
 
 const ph = givingPlacementPhase();
@@ -36,6 +39,11 @@ const thanks = ph === "thanks";
 const base = import.meta.env.BASE_URL;
 const pageUrl = `${base}${givingRoutes.page.replace(/^\//, "")}`;
 const goal = money(givingFacts.goalCents);
+// The donor match (Nov 30 to Dec 1, 2026): the short line under the sub,
+// campaign state only. Off by date at build time and (GivingMatchGate) in the
+// browser; by hand: showGivingMatch.
+const showMatch = show && !thanks && givingMatchShowing();
+const dev = import.meta.env.DEV;
 ---
 
 {show && (
@@ -55,6 +63,12 @@ const goal = money(givingFacts.goalCents);
             <span class="block">to a movement.</span>
           </h2>
           <p class="gtb-sub">{givingCopy.sub}</p>
+          {showMatch && (
+            <p class="gtb-match" data-gm data-gm-from={givingMatch.startsAt} data-gm-until={givingMatch.endsAt} data-gm-dev={dev ? "" : undefined}>
+              {givingMatch.short}
+            </p>
+          )}
+          {showMatch && <GivingMatchGate />}
         </div>
         <div data-gt-state="thanks" hidden={!thanks}>
           <p class="gtb-h" role="heading" aria-level="2">{pc.thanksHead}</p>
@@ -156,6 +170,16 @@ const goal = money(givingFacts.goalCents);
     line-height: 1.45;
     color: rgb(255 255 255 / 0.82);
     text-wrap: pretty;
+  }
+
+  /* The donor match: one plain line of white type, the band's own voice. */
+  .gtb-match {
+    margin-top: 0.85rem;
+    max-width: 30rem;
+    font-size: 1.2rem;
+    font-weight: 700;
+    line-height: 1.35;
+    text-wrap: balance;
   }
 
   /* The meter: three lines, height reserved so the live total never shifts

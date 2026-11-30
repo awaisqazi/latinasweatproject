@@ -1,0 +1,30 @@
+---
+// LSP Giving Tuesday donor match (Nov 30 to Dec 1, 2026): the browser half
+// of the off switch for the Astro placements (homepage band, /links card,
+// header band). Place it right AFTER the match element(s). Each element
+// carries data-gm-from / data-gm-until (givingMatch.startsAt / endsAt); this
+// inline script removes it before paint when the browser's clock is outside
+// that window, so a stale build turns itself off after Dec 1 ends. The build
+// itself only renders the elements while givingMatchShowing() is true.
+// Dev only: ?now=YYYY-MM-DD (noon in Chicago) or an ISO instant, honoured only
+// when the dev server rendered data-gm-dev and the host is localhost.
+---
+
+<script is:inline>
+  (function () {
+    var els = document.querySelectorAll("[data-gm-until]");
+    if (!els.length) return;
+    var now = Date.now();
+    if (els[0].hasAttribute("data-gm-dev") && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
+      var v = new URLSearchParams(location.search).get("now") || "";
+      var t = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(v) ? v + "T18:00:00Z" : v);
+      if (isFinite(t)) now = t;
+    }
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      var from = Date.parse(el.getAttribute("data-gm-from") || "");
+      var until = Date.parse(el.getAttribute("data-gm-until"));
+      if (now > until || (isFinite(from) && now < from)) el.remove();
+    }
+  })();
+</script>

@@ -24,13 +24,24 @@
     fill,
     shortLink,
     cleanSlug,
+    givingMatch as gm,
+    matchSlot,
   } from "../../data/givingTuesday.js";
+  import { matchOnNow } from "../../lib/givingTuesday/matchClock.js";
   import { fetchGivingPublic } from "../../lib/givingTuesday/live.js";
   import instructors from "../../data/givingInstructors.json";
   import { ensureFonts, loadAssets, drawKit, canvasBlob } from "../../lib/givingTuesday/kitCanvas.js";
   import GivingMemoryWeek from "./GivingMemoryWeek.svelte";
 
-  let { base = "/" } = $props();
+  // matchOn: the donor match (Nov 30 to Dec 1, 2026) at build time, from
+  // kit.astro; re-checked in the browser on mount and once a minute. While it
+  // is on: a note at the top, givingMatch.kitLine in every caption (the
+  // {match} slot), and the two match graphics after the instructor's images.
+  let { base = "/", matchOn: matchAtBuild = false } = $props();
+  // svelte-ignore state_referenced_locally
+  let matchOn = $state(matchAtBuild);
+  // { feed: File, story: File } once fetched, for the Share buttons.
+  let matchFiles = $state({ feed: null, story: null });
 
   let status = $state("idle"); // idle | live | down
   let data = $state(null);
@@ -56,7 +67,7 @@
   const campaignGoal = $derived(money(campaign?.goal_cents ?? facts.goalCents));
   const link = $derived(person ? shortLink(person.slug) : "");
   const linkText = $derived(person ? shortLink(person.slug, { scheme: false }) : "");
-  const captions = $derived(person ? kc.captions.map((c) => fill(c, { goal, campaignGoal, link })) : []);
+  const captions = $derived(person ? kc.captions.map((c) => fill(c, { goal, campaignGoal, link, match: matchSlot(matchOn) })) : []);
   const prize = $derived(campaign?.prize_label || "");
 
   // Dev only: carry the mock params onto the /give link so it works locally.
@@ -80,8 +91,30 @@
     }
     mounted = true;
     load();
-    return () => revoke();
+    matchOn = matchOnNow();
+    const matchTick = setInterval(() => (matchOn = matchOnNow()), 60000);
+    if (matchOn && canShareFiles) loadMatchFiles();
+    return () => {
+      revoke();
+      clearInterval(matchTick);
+    };
   });
+
+  // The match graphics as files, so Share can hand them to the share sheet.
+  async function loadMatchFiles() {
+    const out = {};
+    try {
+      for (const k of ["feed", "story"]) {
+        const res = await fetch(`${base}${gm.images[k]}`);
+        if (!res.ok) return;
+        const blob = await res.blob();
+        out[k] = new File([blob], gm.images[k].split("/").pop(), { type: "image/jpeg" });
+      }
+      matchFiles = out;
+    } catch {
+      /* Download still works */
+    }
+  }
 
   async function load() {
     status = "idle";
@@ -218,7 +251,15 @@
     <h1 class="gk-h1">{fill(kc.headline, { first })}</h1>
 
     <!-- Nov 23 to 30, 2026 only: "7 days. 7 memories. 1 community." -->
-    <GivingMemoryWeek {person} {goal} {link} {linkText} why={person.why ?? listed.get(person.slug)?.why ?? ""} {base} {canShare} />
+    {#if matchOn}
+      <!-- The donor match, Nov 30 to Dec 1, 2026 -->
+      <section class="gk-match" aria-label={gm.headline}>
+        <p class="gk-match-h">{gm.headline}</p>
+        <p class="gk-note">{gm.line} {gm.kitNote.before}<a class="gk-inline" href="#gk-match-h">{gm.kitNote.link}</a>{gm.kitNote.after}</p>
+      </section>
+    {/if}
+
+    <GivingMemoryWeek {person} {goal} {link} {linkText} why={person.why ?? listed.get(person.slug)?.why ?? ""} {base} {canShare} {matchOn} />
 
     <!-- ------------------------------ link ------------------------------ -->
     <section class="gk-sec" aria-labelledby="gk-link-h">
@@ -287,6 +328,30 @@
       </div>
     </section>
 
+    {#if matchOn}
+      <!-- The donor match graphics (LSP's own, the same for everyone) -->
+      <section class="gk-sec" aria-labelledby="gk-match-h">
+        <h2 id="gk-match-h" class="gk-h2">{gm.kitImagesTitle}</h2>
+        <p class="gk-note">{gm.kitImagesNote}</p>
+        <div class="gk-imgs">
+          {#each [["feed", kc.feedLabel, 1080, 1350], ["story", kc.storyLabel, 1080, 1920]] as [k, label, w, h] (k)}
+            <figure class="gk-img">
+              <div class="gk-frame" style={`aspect-ratio:${w} / ${h}`}>
+                <img src={`${base}${gm.images[k]}`} width={w} height={h} alt={gm.imageAlt} loading="lazy" decoding="async" />
+              </div>
+              <figcaption>{label}</figcaption>
+              <div class="gk-actions">
+                <a class="gk-btn" href={`${base}${gm.images[k]}`} download={gm.images[k].split("/").pop()}>{kc.download}</a>
+                {#if canShareFiles && matchFiles[k]}
+                  <button type="button" class="gk-btn gk-btn-line" onclick={() => shareImage({ file: matchFiles[k] })}>{kc.share}</button>
+                {/if}
+              </div>
+            </figure>
+          {/each}
+        </div>
+      </section>
+    {/if}
+
     <section class="gk-sec gk-facts">
       {#if prize}
         <p>{jc.steps[2]}</p>
@@ -342,6 +407,12 @@
     text-wrap: balance;
     overflow-wrap: anywhere;
   }
+  /* The donor match note: the headline as one bold line, then the sentence. */
+  .gk-match { margin-top: 28px; max-width: 680px; }
+  .gk-match-h { margin: 0; font-weight: 700; font-size: clamp(1.375rem, 4.4vw, 2rem); line-height: 1.1; letter-spacing: -0.015em; text-wrap: balance; }
+  .gk-match .gk-note { margin-top: 10px; max-width: 56ch; }
+  .gk-inline { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 2px; }
+  .gk-inline:focus-visible { outline: 3px solid var(--gt-ink); outline-offset: 2px; }
   .gk-lead { margin: 20px 0 0; font-size: clamp(1.25rem, 4vw, 1.625rem); line-height: 1.35; max-width: 36ch; }
   .gk-sec { margin-top: 56px; }
   @media (min-width: 768px) { .gk-sec { margin-top: 80px; } }

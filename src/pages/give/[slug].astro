@@ -14,7 +14,7 @@
 import Layout from "@/layouts/Layout.astro";
 import Header from "@/components/Header.astro";
 import GivingPersonApp from "@/components/givingTuesday/GivingPersonApp.svelte";
-import { givingPersonCopy as copy, money } from "@/data/givingTuesday";
+import { givingPersonCopy as copy, money, givingMatchShowing } from "@/data/givingTuesday";
 import instructors from "@/data/givingInstructors.json";
 
 export function getStaticPaths() {
@@ -51,7 +51,7 @@ const description = fill(why ? copy.personDescription : copy.personDescriptionNo
   </script>
   <Header />
   <main class="gv-page font-rubik">
-    <GivingPersonApp client:load base={base} slug={person.slug} />
+    <GivingPersonApp client:load base={base} slug={person.slug} matchOn={givingMatchShowing()} />
   </main>
 </Layout>
 
