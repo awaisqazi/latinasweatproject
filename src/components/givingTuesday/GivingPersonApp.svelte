@@ -181,7 +181,7 @@
 
       <p class="gv-when"><strong>{phaseCopy.line}</strong> {phaseCopy.note}</p>
       <p class="gv-counts">{fill(pc.counts, { first, campaignGoal: money(goalCents) })}</p>
-      {#if matchOn}<p class="gv-match">{givingMatch.short}</p>{/if}
+      {#if matchOn}<p class="gv-match">{givingMatch.short}</p><p class="gv-match-detail">{givingMatch.giveDetail}</p>{/if}
       {@render picker()}
     {:else if view === "loading"}
       <p class="gv-kicker">{pc.kicker}</p>
@@ -193,7 +193,7 @@
         <p class="gv-sub">{copy.sub}</p>
         {#if notFound}<p class="gv-note">{pc.notFound}</p>{/if}
         <p class="gv-when"><strong>{phaseCopy.line}</strong> {phaseCopy.note}</p>
-        {#if matchOn}<p class="gv-match">{givingMatch.short}</p>{/if}
+        {#if matchOn}<p class="gv-match">{givingMatch.short}</p><p class="gv-match-detail">{givingMatch.giveDetail}</p>{/if}
         {@render picker()}
       </div>
     {/if}
@@ -321,6 +321,8 @@
   .gv-counts { margin: 10px 0 0; font-size: 1.0625rem; line-height: 1.5; max-width: 44ch; }
   /* The donor match (Nov 30 to Dec 1, 2026): one bold line by the Give button. */
   .gv-match { margin: 10px 0 0; font-size: clamp(1.25rem, 4.6vw, 1.625rem); font-weight: 700; line-height: 1.25; max-width: 30ch; text-wrap: balance; }
+  /* The match's limit, disclosed where people give: one small regular line. */
+  .gv-match-detail { margin: 4px 0 0; font-size: 0.9375rem; line-height: 1.4; max-width: 44ch; color: var(--gt-soft); text-wrap: pretty; }
 
   /* Amount picker: the /givingtuesday tiles. */
   .gv-pick { margin-top: 28px; }
