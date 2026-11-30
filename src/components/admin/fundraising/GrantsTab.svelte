@@ -1,9 +1,11 @@
 <script>
   // Fundraising > Grants, below its header: the Pipeline sub-tab, which is
-  // the prospects and grants board with its CSV export. The prospect drawer
+  // the prospects and grants board with its CSV export, and Documents, the
+  // library of standing documents applications ask for. The prospect drawer
   // stays in FundraisingView. Worksheet is mounted by FundraisingView.
   import { Download } from "@lucide/svelte";
   import Button from "../ui/Button.svelte";
+  import GrantDocuments from "./GrantDocuments.svelte";
   import ProspectsBoard from "./ProspectsBoard.svelte";
   import { dateStamp, downloadCsv } from "../../../lib/dashboard/csv";
 
@@ -11,6 +13,8 @@
   export let supabase;
   export let prospects = [];
   export let teamMembers = [];
+  // Profile role; Documents shows Delete only to a superuser.
+  export let currentUserRole = "member";
   export let onSelectProspect = () => {};
   export let onProspectUpdated = () => {};
   // "Overdue next step" quick filter, bound up so Next up can turn it on.
@@ -65,4 +69,6 @@
     {onProspectUpdated}
     bind:overdueOnly
   />
+{:else if sub === "grants-documents"}
+  <GrantDocuments {supabase} {currentUserRole} />
 {/if}

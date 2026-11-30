@@ -79,6 +79,7 @@
     ],
     grants: [
       { id: "grants-pipeline", label: "Pipeline" },
+      { id: "grants-documents", label: "Documents" },
       { id: "grants-worksheet", label: "Worksheet" },
     ],
     events: [
@@ -384,6 +385,7 @@
       {supabase}
       {prospects}
       {teamMembers}
+      currentUserRole={profile?.role || "member"}
       onSelectProspect={(prospect) => (selectedProspectId = prospect.id)}
       onProspectUpdated={handleProspectUpdated}
       bind:overdueOnly={grantsOverdueOnly}
