@@ -522,7 +522,7 @@ export const givingMatch = {
   shortEs: "Cada donación se duplica, hasta el 1\u00a0de diciembre.",
   // LSP's own social caption (social-kit/captions.md lead caption).
   caption:
-    "Your gift goes twice as far. An anonymous donor is matching every gift to LSP Giving Tuesday, dollar for dollar, now through Tuesday, December 1. Give at latinasweatproject.com/givingtuesday or on your favorite instructor's page. #LSPGivingTuesday",
+    "Your gift goes twice as far. An anonymous donor is matching every gift to LSP Giving Tuesday, dollar for dollar, now through Tuesday, December 1. Give at latinasweatproject.com/givingtuesday, directly or through an instructor's fundraising page. #LSPGivingTuesday",
   // Added to every share caption in the kit (the {match} slot) while it runs.
   kitLine: "Every gift is matched through Tuesday.",
   // The note at the top of the instructor kit. NEW (UI lines).
