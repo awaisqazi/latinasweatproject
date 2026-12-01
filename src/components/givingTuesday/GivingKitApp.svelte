@@ -32,6 +32,7 @@
   import instructors from "../../data/givingInstructors.json";
   import { ensureFonts, loadAssets, drawKit, canvasBlob } from "../../lib/givingTuesday/kitCanvas.js";
   import GivingMemoryWeek from "./GivingMemoryWeek.svelte";
+  import { givingThemeFor, givingThemeStyle, givingMatchImages } from "../../lib/givingTuesday/theme.js";
 
   // matchOn: the donor match (Nov 30 to Dec 1, 2026) at build time, from
   // kit.astro; re-checked in the browser on mount and once a minute. While it
@@ -67,6 +68,12 @@
   const campaignGoal = $derived(money(campaign?.goal_cents ?? facts.goalCents));
   const link = $derived(person ? shortLink(person.slug) : "");
   const linkText = $derived(person ? shortLink(person.slug, { scheme: false }) : "");
+  // Their colour theme (src/data/givingThemes.json): the image frames, the
+  // canvas fallback, the memory-week images and the match graphics. The page
+  // itself (white, ink buttons) is the same for everyone.
+  const theme = $derived(givingThemeFor(person?.slug));
+  const themeStyle = $derived(person ? givingThemeStyle(person.slug) : "");
+  const matchImages = $derived(givingMatchImages(person?.slug, gm.images));
   const captions = $derived(person ? kc.captions.map((c) => fill(c, { goal, campaignGoal, link, match: matchSlot(matchOn) })) : []);
   const prize = $derived(campaign?.prize_label || "");
 
@@ -93,7 +100,6 @@
     load();
     matchOn = matchOnNow();
     const matchTick = setInterval(() => (matchOn = matchOnNow()), 60000);
-    if (matchOn && canShareFiles) loadMatchFiles();
     return () => {
       revoke();
       clearInterval(matchTick);
@@ -101,16 +107,25 @@
   });
 
   // The match graphics as files, so Share can hand them to the share sheet.
-  async function loadMatchFiles() {
+  // Loaded once the person (and so their theme's graphics) is known.
+  let matchLoaded = "";
+  $effect(() => {
+    const want = matchOn && canShareFiles && person ? matchImages.feed + "|" + matchImages.story : "";
+    if (!want || want === matchLoaded) return;
+    matchLoaded = want;
+    matchFiles = { feed: null, story: null };
+    loadMatchFiles({ ...matchImages }, want);
+  });
+  async function loadMatchFiles(imgs, want) {
     const out = {};
     try {
       for (const k of ["feed", "story"]) {
-        const res = await fetch(`${base}${gm.images[k]}`);
+        const res = await fetch(`${base}${imgs[k]}`);
         if (!res.ok) return;
         const blob = await res.blob();
-        out[k] = new File([blob], gm.images[k].split("/").pop(), { type: "image/jpeg" });
+        out[k] = new File([blob], imgs[k].split("/").pop(), { type: "image/jpeg" });
       }
-      matchFiles = out;
+      if (want === matchLoaded) matchFiles = out;
     } catch {
       /* Download still works */
     }
@@ -144,7 +159,8 @@
   let drawn = "";
   $effect(() => {
     const f = person;
-    const key = f ? `${f.slug}|${first}|${goal}` : "";
+    const th = theme;
+    const key = f ? `${f.slug}|${first}|${goal}|${th.key}` : "";
     if (!mounted || key === drawn) return;
     drawn = key;
     revoke();
@@ -189,7 +205,7 @@
         const out = {};
         for (const format of ["feed", "story"]) {
           const canvas = document.createElement("canvas");
-          drawKit(canvas, format, words, assets);
+          drawKit(canvas, format, words, assets, th);
           const blob = await canvasBlob(canvas);
           const name = `lsp-giving-tuesday-${f.slug}-${format}.jpg`;
           out[format] = { url: URL.createObjectURL(blob), file: new File([blob], name, { type: "image/jpeg" }), name };
@@ -246,7 +262,7 @@
   }
 </script>
 
-<div class="gk-wrap">
+<div class="gk-wrap" style={themeStyle || undefined}>
   {#if person}
     <h1 class="gk-h1">{fill(kc.headline, { first })}</h1>
 
@@ -337,11 +353,11 @@
           {#each [["feed", kc.feedLabel, 1080, 1350], ["story", kc.storyLabel, 1080, 1920]] as [k, label, w, h] (k)}
             <figure class="gk-img">
               <div class="gk-frame" style={`aspect-ratio:${w} / ${h}`}>
-                <img src={`${base}${gm.images[k]}`} width={w} height={h} alt={gm.imageAlt} loading="lazy" decoding="async" />
+                <img src={`${base}${matchImages[k]}`} width={w} height={h} alt={gm.imageAlt} loading="lazy" decoding="async" />
               </div>
               <figcaption>{label}</figcaption>
               <div class="gk-actions">
-                <a class="gk-btn" href={`${base}${gm.images[k]}`} download={gm.images[k].split("/").pop()}>{kc.download}</a>
+                <a class="gk-btn" href={`${base}${matchImages[k]}`} download={matchImages[k].split("/").pop()}>{kc.download}</a>
                 {#if canShareFiles && matchFiles[k]}
                   <button type="button" class="gk-btn gk-btn-line" onclick={() => shareImage({ file: matchFiles[k] })}>{kc.share}</button>
                 {/if}
@@ -473,7 +489,7 @@
   .gk-img { margin: 0; }
   .gk-frame { position: relative; width: 100%; max-width: 420px; background: var(--gt-sun); }
   .gk-frame img { display: block; width: 100%; height: 100%; }
-  .gk-making { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; text-align: center; font-weight: 700; }
+  .gk-making { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; text-align: center; font-weight: 700; color: var(--gt-on-sun, inherit); }
   .gk-img figcaption { margin-top: 10px; font-size: 1rem; color: var(--gt-soft); }
 
   .gk-facts p { margin: 0 0 0.8em; font-size: 1.0625rem; line-height: 1.5; max-width: 52ch; }

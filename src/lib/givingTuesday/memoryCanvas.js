@@ -30,7 +30,7 @@
 // Framework-free (only kitCanvas.js, itself import-free), so a headless
 // harness can load it.
 
-import { SUN, INK, ensureFonts, canvasBlob } from "./kitCanvas.js";
+import { SUN, INK, ensureFonts, canvasBlob, logoFor } from "./kitCanvas.js";
 
 export { SUN, INK, ensureFonts, canvasBlob };
 
@@ -384,10 +384,12 @@ export function photoPlacement(photo, rect, zoom = 1, focus = null) {
  *   words   { kicker, prompt, memory, invite, name, help, link }
  *   assets  from loadLogo()
  *   photo   { source: canvas from decodePhoto(), zoom, focus } or null
+ *   theme   optional, from givingThemeFor() (theme.js): its ground, type
+ *           colour and logo; omitted = the yellow look
  * Returns { boxes: { name: [l, t, r, b] }, photoRect: [l, t, r, b] | null,
  *   photoScale, focus, state, over, w, h, safeTop, safeBottom, padX }.
  */
-export function drawMemory(canvas, format, words, assets, photo = null, cached = null) {
+export function drawMemory(canvas, format, words, assets, photo = null, cached = null, theme = null) {
   const F = MEMORY_FORMATS[format];
   if (canvas.width !== F.w) canvas.width = F.w;
   if (canvas.height !== F.h) canvas.height = F.h;
@@ -398,7 +400,7 @@ export function drawMemory(canvas, format, words, assets, photo = null, cached =
   const L = cached || layoutMemory(ctx, format, words, !!photo?.source, lb.sw / lb.sh);
   const m = metrics(ctx);
 
-  ctx.fillStyle = SUN;
+  ctx.fillStyle = theme?.sun || SUN;
   ctx.fillRect(0, 0, F.w, F.h);
 
   const boxes = {};
@@ -414,10 +416,10 @@ export function drawMemory(canvas, format, words, assets, photo = null, cached =
     focus = p.focus;
   }
 
-  ctx.drawImage(logo, lb.sx, lb.sy, lb.sw, lb.sh, F.padX, F.top, L.logoW, L.F.logoH);
+  ctx.drawImage(logoFor(logo, theme), lb.sx, lb.sy, lb.sw, lb.sh, F.padX, F.top, L.logoW, L.F.logoH);
   boxes.logo = [F.padX, F.top, F.padX + L.logoW, F.top + L.F.logoH];
 
-  ctx.fillStyle = INK;
+  ctx.fillStyle = theme?.onSun || INK;
   for (const { name, block, top, hang } of L.blocks) {
     const { weight, size, lines, lead, track } = block;
     setFont(ctx, weight, size, track);

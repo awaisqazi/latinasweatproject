@@ -6,6 +6,12 @@
 // margin, the instructor's own transparent cutout standing on the yellow. No
 // gradients, glows, shadows, chips, rules or frames.
 //
+// Theme: the ground and ink come from the person's theme
+// (src/data/givingThemes.json via giving-themes.mjs), exactly as on their
+// link card. The default is the yellow above; another theme swaps only the
+// palette (ground, type colour, logo black turned white for a white-logo
+// theme). The white circle behind a round photo stays white on every theme.
+//
 // Input: src/data/givingInstructors.json (scripts/sync-giving-instructors.mjs).
 // Output: public/images/givingtuesday/give/<slug>-post.jpg (1080x1350, feed)
 //         public/images/givingtuesday/give/<slug>-story.jpg (1080x1920, story)
@@ -64,6 +70,7 @@ import os from "node:os";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { standingPhoto } from "./giving-standing-photos.mjs";
+import { themeFor, themeHashPart, themedLogo } from "./giving-themes.mjs";
 
 const require = createRequire(import.meta.url);
 const sharp = require("sharp");
@@ -88,7 +95,6 @@ mkdirSync(PROFILE, { recursive: true });
 
 const people = JSON.parse(readFileSync(DATA, "utf8"));
 
-const SUN = "#ffde59", INK = "#1e1e1e";
 const GAP = 40; // clear space between any line of type and the photo
 const EDGE = 28; // every line keeps this far from the frame
 // House framing of the 1125x750 cutouts: face centred, face box about 22% to
@@ -238,6 +244,7 @@ for (const p of people) {
     if (ONLY.length && !ONLY.includes(p.slug)) continue;
     const hash = sha(
       JSON.stringify({ format, slug: p.slug, name: p.name, why: p.why, goal: p.goal_cents, avatar: p.avatar, photo: photo?.kind ?? null }),
+      themeHashPart(themeFor(p.slug)),
       photo ? (photo.kind === "circle" ? photo.crop.buf : photo.buf) : "",
       logoRaw,
       selfSrc,
@@ -284,7 +291,12 @@ async function inlineFonts(query) {
 const FONT_CSS = await inlineFonts("family=Rubik:wght@400;700");
 const logoBuf = await sharp(logoRaw).trim({ threshold: 4 }).png().toBuffer();
 const logoMeta = await sharp(logoBuf).metadata();
-const LOGO_URI = "data:image/png;base64," + logoBuf.toString("base64");
+// One logo per theme in use (the default theme's is the logo as it is).
+const logoUris = new Map();
+async function logoUri(theme) {
+  if (!logoUris.has(theme.logo)) logoUris.set(theme.logo, "data:image/png;base64," + (await themedLogo(logoBuf, theme)).toString("base64"));
+  return logoUris.get(theme.logo);
+}
 
 function common(F) {
   return [
@@ -304,7 +316,8 @@ function dumpReport(F, htmlPath) {
 // ---------- the page ----------
 // fit null: the page fits the type and places the photo itself (pass 1).
 // Otherwise those values are fixed (pass 2 and the screenshot).
-function pageHtml({ F, p, why, photo, photoUri, circleUri, fit }) {
+function pageHtml({ F, p, why, photo, photoUri, circleUri, fit, theme, logo }) {
+  const SUN = theme.sun, INK = theme.onSun;
   const logoW = Math.round(F.logoH * (logoMeta.width / logoMeta.height));
   const goal = money(p.goal_cents);
   const cutout = photo?.kind === "cutout" ? photo : null;
@@ -330,7 +343,7 @@ body{position:relative;font-family:"Rubik";color:${INK};-webkit-font-smoothing:a
 .circle{position:absolute;border-radius:50%;background:#ffffff;overflow:hidden}
 .circle img{display:block;width:100%;height:100%}
 </style></head><body>
-<img class="logo" src="${LOGO_URI}" width="${logoW}" height="${F.logoH}" alt="">
+<img class="logo" src="${logo}" width="${logoW}" height="${F.logoH}" alt="">
 <div class="top">
   <p class="kicker">LSP Giving Tuesday</p>
   <h1 class="title"><span>Help me</span><span>raise ${esc(goal)}</span></h1>
@@ -689,6 +702,8 @@ document.fonts.ready.then(() => {
 }
 
 for (const { p, format, out, photo, hash } of jobs) {
+  const theme = themeFor(p.slug);
+  const logo = await logoUri(theme);
   const F = FORMATS[format];
   const why = cardWhy(p.why);
   const htmlPath = path.join(TMP, `${p.slug}-${format}.html`);
@@ -696,14 +711,14 @@ for (const { p, format, out, photo, hash } of jobs) {
   const circleUri = photo ? "data:image/png;base64," + photo.crop.buf.toString("base64") : "";
 
   // Pass 1: fit and place.
-  writeFileSync(htmlPath, pageHtml({ F, p, why, photo, photoUri, circleUri, fit: null }));
+  writeFileSync(htmlPath, pageHtml({ F, p, why, photo, photoUri, circleUri, fit: null, theme, logo }));
   const r1 = dumpReport(F, htmlPath);
   if (!r1.bold || !r1.regular) throw new Error(`${p.slug} ${format}: Rubik did not load`);
   if (r1.fit.failed) throw new Error(`${p.slug} ${format}: the type does not fit`);
   if (photo && !r1.fit.place && !r1.fit.circle) console.warn(`  ${p.slug} ${format}: WARNING photo did not fit, type only`);
 
   // Pass 2: fixed values, re-measured.
-  writeFileSync(htmlPath, pageHtml({ F, p, why, photo, photoUri, circleUri, fit: r1.fit }));
+  writeFileSync(htmlPath, pageHtml({ F, p, why, photo, photoUri, circleUri, fit: r1.fit, theme, logo }));
   const r2 = dumpReport(F, htmlPath);
   if (JSON.stringify(r2.lines) !== JSON.stringify(r1.lines)) throw new Error(`${p.slug} ${format}: type moved between passes`);
   for (const [i, [l, t, r, b]] of [...r2.lines, r2.logo].entries()) {

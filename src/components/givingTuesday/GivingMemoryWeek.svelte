@@ -21,10 +21,14 @@
     MEMORY_FORMATS,
     MAX_ZOOM,
   } from "../../lib/givingTuesday/memoryCanvas.js";
+  import { givingThemeFor } from "../../lib/givingTuesday/theme.js";
 
   // matchOn (Nov 30 to Dec 1, 2026): adds the donor match line to the caption
   // only (the {match} slot); the images are unchanged.
   let { person, goal, link, linkText, why = "", base = "/", canShare = false, matchOn = false } = $props();
+  // Their colour theme (theme.js): the drawn images use its ground, type
+  // colour and logo; the frame takes --gt-sun from the kit page's wrapper.
+  const theme = $derived(givingThemeFor(person?.slug));
 
   // ------------------------------------------------------------- the day --
   let today = $state("");
@@ -167,7 +171,7 @@
     try {
       const hasPhoto = !!photo;
       const key = JSON.stringify([format, words, hasPhoto]);
-      const r = drawMemory(canvas, format, words, assets, hasPhoto ? { source: photo, zoom, focus } : null, key === layoutKey ? layoutCache : null);
+      const r = drawMemory(canvas, format, words, assets, hasPhoto ? { source: photo, zoom, focus } : null, key === layoutKey ? layoutCache : null, theme);
       layoutKey = key;
       layoutCache = r.layout;
       report = r;
@@ -178,7 +182,7 @@
   }
   $effect(() => {
     // Track everything the image depends on.
-    void [canvas, ready, format, words, photo, zoom, focus];
+    void [canvas, ready, format, words, photo, zoom, focus, theme];
     if (!ready || !canvas) return;
     if (!raf) raf = requestAnimationFrame(draw);
   });
@@ -579,7 +583,7 @@
     @supports (height: 1svh) { .mw-frame { width: min(100%, 400px, calc(62svh * var(--ar))); } }
   }
   .mw-frame canvas { display: block; width: 100%; height: 100%; }
-  .mw-making { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; text-align: center; font-weight: 700; }
+  .mw-making { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; text-align: center; font-weight: 700; color: var(--gt-on-sun, inherit); }
   .mw-drag { position: absolute; touch-action: none; cursor: grab; }
   .mw-drag:active { cursor: grabbing; }
   .mw-drag:focus-visible { outline: 3px solid var(--gt-ink); outline-offset: -3px; }

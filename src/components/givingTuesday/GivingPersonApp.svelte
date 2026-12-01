@@ -32,6 +32,7 @@
   import { instructorInitials } from "../../data/popUpShared.js";
   import { startPolling, nowOverride } from "../../lib/givingTuesday/live.js";
   import { heroOne, wallImage } from "../../data/givingTuesdayPhotos.js";
+  import { givingThemeStyle } from "../../lib/givingTuesday/theme.js";
 
   // `slug` is set by the static per-person page /give/<slug>/ (give/[slug].astro);
   // without it the slug comes from ?i= (give/index.astro).
@@ -42,6 +43,10 @@
   let matchOn = $state(matchAtBuild);
 
   const one = wallImage(heroOne.photo, base, { one: true });
+  // Their colour theme (src/data/givingThemes.json): only the accents that are
+  // yellow by default (the picked amount and the $150 ring) change; "" keeps
+  // the yellow page as it is.
+  const themeStyle = $derived(givingThemeStyle(slug || pageSlug));
 
   // "idle" until the first answer, then "live" or "down".
   let status = $state("idle");
@@ -151,7 +156,7 @@
   </div>
 {/snippet}
 
-<div class="gv-wrap gv-grid">
+<div class="gv-wrap gv-grid" style={themeStyle || undefined}>
   <div class="gv-main">
     {#if view === "person"}
       <div class="gv-face" class:gv-done={done} class:gv-seen={seen} aria-hidden="true">
@@ -350,7 +355,7 @@
   }
   .gv-amt:hover span { background: #e0dfdb; }
   .gv-amt-on span,
-  .gv-amt-on:hover span { background: var(--gt-sun); }
+  .gv-amt-on:hover span { background: var(--gt-sun); color: var(--gt-on-sun, inherit); }
   .gv-amt input:focus-visible + span { outline: 3px solid var(--gt-ink); outline-offset: 3px; }
   .gv-other {
     display: flex;

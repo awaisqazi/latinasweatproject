@@ -5,6 +5,11 @@
 // the LSP logo (public/logo.png) whole and unaltered, trimmed of its empty
 // margin. No gradients, glows, shadows, chips, rules or frames.
 //
+// Theme: the ground and ink come from the person's theme
+// (src/data/givingThemes.json via giving-themes.mjs). The default is the
+// yellow above; another theme swaps only the palette (its ground, its type
+// colour and, for a white-logo theme, the logo's black turned white).
+//
 // Input: src/data/givingInstructors.json (scripts/sync-giving-instructors.mjs).
 // Output: public/images/givingtuesday/give/<slug>-og.jpg (1200x630).
 //
@@ -50,6 +55,7 @@ import os from "node:os";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { standingPhoto } from "./giving-standing-photos.mjs";
+import { themeFor, themeHashPart, themedLogo } from "./giving-themes.mjs";
 
 const require = createRequire(import.meta.url);
 const sharp = require("sharp");
@@ -71,7 +77,6 @@ const people = JSON.parse(readFileSync(DATA, "utf8"));
 
 // ---------- layout constants (px at 1x) ----------
 const W = 1200, H = 630;
-const SUN = "#ffde59", INK = "#1e1e1e";
 const LEFT = 56, TOP = 52, BOTTOM = 50; // campaign card padding
 const COL_W = 520; // type column width when there is a photo
 const COL_W_SOLO = 760; // no photo
@@ -158,6 +163,7 @@ for (const p of people) {
   const photo = await photoSource(p.avatar);
   const hash = sha(
     JSON.stringify({ name: p.name, first: p.first, why: p.why, goal: p.goal_cents, avatar: p.avatar, kind: photo?.kind ?? null }),
+    themeHashPart(themeFor(p.slug)),
     photo ? photo.buf : "",
     logoRaw,
     selfSrc,
@@ -202,7 +208,12 @@ const FONT_CSS = await inlineFonts("family=Rubik:wght@400;700");
 const logoBuf = await sharp(logoRaw).trim({ threshold: 4 }).png().toBuffer();
 const logoMeta = await sharp(logoBuf).metadata();
 const LOGO_W = Math.round(LOGO_H * (logoMeta.width / logoMeta.height));
-const LOGO_URI = "data:image/png;base64," + logoBuf.toString("base64");
+// One logo per theme in use (the default theme's is the logo as it is).
+const logoUris = new Map();
+async function logoUri(theme) {
+  if (!logoUris.has(theme.logo)) logoUris.set(theme.logo, "data:image/png;base64," + (await themedLogo(logoBuf, theme)).toString("base64"));
+  return logoUris.get(theme.logo);
+}
 
 const common = [
   "--headless", `--user-data-dir=${PROFILE}`, `--window-size=${W},${H}`, "--hide-scrollbars",
@@ -220,7 +231,8 @@ function dumpReport(htmlPath) {
 // ---------- the page ----------
 // `fit` null: the page fits the type itself (pass 1). Otherwise the fitted
 // sizes and quote text from pass 1 are fixed, and the photo is drawn.
-function pageHtml({ p, why, colW, fit, photoTag }) {
+function pageHtml({ p, why, colW, fit, photoTag, theme, logo }) {
+  const SUN = theme.sun, INK = theme.onSun;
   const goal = money(p.goal_cents);
   const quote = fit ? fit.quote : why;
   return `<!doctype html><html><head><meta charset="utf-8"><style>
@@ -239,7 +251,7 @@ body{position:relative;font-family:"Rubik";color:${INK};-webkit-font-smoothing:a
 .circle{position:absolute;border-radius:50%;background:#ffffff;overflow:hidden}
 .circle img{display:block;width:100%;height:100%}
 </style></head><body>
-<img class="logo" src="${LOGO_URI}" width="${LOGO_W}" height="${LOGO_H}" alt="">
+<img class="logo" src="${logo}" width="${LOGO_W}" height="${LOGO_H}" alt="">
 <div class="words">
   <p class="kicker">LSP Giving Tuesday</p>
   <h1 class="title"></h1>
@@ -400,9 +412,11 @@ for (const { p, out, photo, hash } of jobs) {
   const why = cardWhy(p.why);
   const colW = photo ? COL_W : COL_W_SOLO;
   const htmlPath = path.join(TMP, `${p.slug}.html`);
+  const theme = themeFor(p.slug);
+  const logo = await logoUri(theme);
 
   // Pass 1: fit and measure the type alone.
-  writeFileSync(htmlPath, pageHtml({ p, why, colW, fit: null }));
+  writeFileSync(htmlPath, pageHtml({ p, why, colW, fit: null, theme, logo }));
   const r1 = dumpReport(htmlPath);
   if (!r1.bold || !r1.regular || !r1.loaded.some((f) => f.startsWith("Rubik"))) throw new Error(`${p.slug}: Rubik did not load`);
   if (r1.fit.failed) throw new Error(`${p.slug}: the type does not fit the card`);
@@ -427,7 +441,7 @@ for (const { p, out, photo, hash } of jobs) {
   }
 
   // Pass 2: the final card, re-measured.
-  writeFileSync(htmlPath, pageHtml({ p, why, colW, fit: r1.fit, photoTag }));
+  writeFileSync(htmlPath, pageHtml({ p, why, colW, fit: r1.fit, photoTag, theme, logo }));
   const r2 = dumpReport(htmlPath);
   if (!r2.bold || !r2.regular) throw new Error(`${p.slug}: Rubik did not load (pass 2)`);
   if (JSON.stringify(r2.lines) !== JSON.stringify(r1.lines)) throw new Error(`${p.slug}: type moved between passes: ${JSON.stringify(r1.lines)} ${r1.indent} vs ${JSON.stringify(r2.lines)} ${r2.indent}`);

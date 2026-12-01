@@ -1,0 +1,24 @@
+{
+  "_about": "LSP Giving Tuesday: colour themes for an instructor's OWN surfaces (link card, kit post and story, kit page images, memory-week templates, kit match graphics, /give/<slug> accents, links email). Campaign-wide surfaces (board, leaderboard, bands, /links card, newsletter) always stay yellow. Read by scripts/giving-themes.mjs (render scripts) and src/lib/givingTuesday/theme.js (site). sun = the ground colour; onSun = every word and mark drawn on it; logo = 'ink' (public/logo.png as it is) or 'white' (its black recoloured white, the orange sun kept). A slug not in bySlug gets the default theme, which must stay exactly the yellow look. Add a person by adding 'slug': 'theme' to bySlug, then run npm run giving:cards.",
+  "default": "yellow",
+  "themes": {
+    "yellow": {
+      "sun": "#ffde59",
+      "onSun": "#1e1e1e",
+      "logo": "ink"
+    },
+    "red": {
+      "_about": "Cyber Monday tape red (src/pages/cybermonday.astro, CyberMondayHeaderBand.astro). White on it is about 6:1; the ink #1e1e1e is under 3:1 and is never used for type on it.",
+      "sun": "#c41007",
+      "onSun": "#ffffff",
+      "logo": "white",
+      "matchImages": {
+        "feed": "images/givingtuesday/match/lsp-giving-tuesday-match-post-v3-red.jpg",
+        "story": "images/givingtuesday/match/lsp-giving-tuesday-match-story-v3-red.jpg"
+      }
+    }
+  },
+  "bySlug": {
+    "javier-mena": "red"
+  }
+}

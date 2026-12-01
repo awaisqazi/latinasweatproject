@@ -103,6 +103,31 @@ export function loadAssets(base = "/") {
   return assetsPromise;
 }
 
+// The logo to draw on an instructor's theme (src/lib/givingTuesday/theme.js):
+// the logo as it is, or for a white-logo theme a copy with its black (the X
+// and the wordmark) turned white, alpha kept, the orange sun as it is. Same
+// recolouring as scripts/giving-themes.mjs.
+const whiteLogos = new WeakMap();
+export function logoFor(logo, theme) {
+  if (theme?.logo !== "white") return logo;
+  let c = whiteLogos.get(logo);
+  if (!c) {
+    c = document.createElement("canvas");
+    c.width = logo.naturalWidth;
+    c.height = logo.naturalHeight;
+    const x = c.getContext("2d", { willReadFrequently: true });
+    x.drawImage(logo, 0, 0);
+    const img = x.getImageData(0, 0, c.width, c.height);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (Math.max(d[i], d[i + 1], d[i + 2]) < 128) d[i] = d[i + 1] = d[i + 2] = 255;
+    }
+    x.putImageData(img, 0, 0);
+    whiteLogos.set(logo, c);
+  }
+  return c;
+}
+
 function setFont(ctx, weight, size, tracking = 0) {
   ctx.font = `${weight} ${size}px ${FAMILY}`;
   if ("letterSpacing" in ctx) ctx.letterSpacing = tracking ? `${(tracking * size).toFixed(2)}px` : "0px";
@@ -120,9 +145,11 @@ function inkWidth(ctx, text) {
  *   words   { kicker, lines: [..], altLines?: [..], sign?, date, link } (link without https://;
  *           sign: the instructor's name, drawn bold under the headline)
  *   assets  from loadAssets()
+ *   theme   optional, from givingThemeFor() (theme.js): its ground, type
+ *           colour and logo; omitted = the yellow look
  * Returns { boxes: { name: [l, t, r, b] }, headSize, linkSize, w, h }.
  */
-export function drawKit(canvas, format, words, assets) {
+export function drawKit(canvas, format, words, assets, theme = null) {
   const F = FORMATS[format];
   if (!F) throw new Error(`unknown format ${format}`);
   canvas.width = F.w;
@@ -133,8 +160,11 @@ export function drawKit(canvas, format, words, assets) {
   const maxW = F.w - F.padX * 2;
   const HEAD_TRACK = -0.02;
 
+  const ground = theme?.sun || SUN;
+  const ink = theme?.onSun || INK;
+
   // Ground.
-  ctx.fillStyle = SUN;
+  ctx.fillStyle = ground;
   ctx.fillRect(0, 0, F.w, F.h);
 
   // Photo: cover the area under the panel, cropping mostly from the bottom
@@ -151,7 +181,7 @@ export function drawKit(canvas, format, words, assets) {
   // Logo, whole, top left.
   const { logo, logoBox: lb } = assets;
   const logoW = Math.round(F.logoH * (lb.sw / lb.sh));
-  ctx.drawImage(logo, lb.sx, lb.sy, lb.sw, lb.sh, F.padX, F.logoTop, logoW, F.logoH);
+  ctx.drawImage(logoFor(logo, theme), lb.sx, lb.sy, lb.sw, lb.sh, F.padX, F.logoTop, logoW, F.logoH);
   const logoBottom = F.logoTop + F.logoH;
 
   // Metrics for a size: cap height and descender depth (ink, measured).
@@ -208,7 +238,7 @@ export function drawKit(canvas, format, words, assets) {
   const boxes = {};
   const put = (name, text, weight, size, baseline, tracking = 0) => {
     setFont(ctx, weight, size, tracking);
-    ctx.fillStyle = INK;
+    ctx.fillStyle = ink;
     ctx.fillText(text, F.padX, baseline);
     const m = ctx.measureText(text);
     boxes[name] = [
