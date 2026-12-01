@@ -114,7 +114,7 @@ const FORMATS = {
     w: 1080, h: 1920, padX: 88, logoTop: 272, logoH: 136, gapLogo: 64, safeBottom: 1920 - 300,
     kicker: 52, head: { max: 190, min: 110 }, date: 52, link: { max: 44, min: 24 },
     gapKicker: 18, gapHead: 32, gapDate: 12, gapBlocks: 80,
-    quote: { max: 44, comfort: 40, min: 33, solo: 58, soloMin: 38 }, name: 56, nameMin: 44, gapName: 28,
+    quote: { max: 44, comfort: 40, min: 33, last: 30, solo: 58, soloMin: 38 }, name: 56, nameMin: 44, gapName: 28,
     photo: { max: 1.3, min: 0.95, floor: 0.8 }, faceEdge: 80, minCol: 380, maxSink: 240, faceLimit: 1920 - 220, circle: { max: 520, min: 380, underMin: 340 },
   },
 };
@@ -621,14 +621,14 @@ function fitPhotoOrCircle(tp) {
   // Each text, whole why first: the standing photo, then (no cutout, or none
   // fits) the circle, so a why that fits whole beside the circle is never
   // cut to fit beside the standing photo.
-  for (const t of texts) {
+  const attempt = (t) => {
     let fit = PROF ? fitStanding(tp, [t], sinks) : null;
     if (fit) return fit;
-    if (!CIRC) continue;
+    if (!CIRC) return null;
     setName(F.name);
     nameBlocked = false;
     if ((fit = fitCircle(tp, [t]))) return { ...fit, nSize: F.name };
-    if (!nameBlocked) continue;
+    if (!nameBlocked) return null;
     // A long name: no why, the circle with the name at full size on its own
     // line under it; else a smaller name beside it; else, with a why, the
     // name at full size under the circle and quote.
@@ -639,6 +639,21 @@ function fitPhotoOrCircle(tp) {
     }
     setName(F.name);
     if (WHY && (fit = fitCircle(tp, [t], true))) return { ...fit, nSize: F.name };
+    return null;
+  };
+  for (const t of texts) {
+    let fit = attempt(t);
+    if (fit) return fit;
+    // The whole why that fits nowhere at the usual sizes gets one more pass
+    // at the smallest readable size (F.quote.last) before any word is cut.
+    // Only a why that would otherwise be cut reaches this.
+    if (WHY && !t[1] && F.quote.last && F.quote.last < F.quote.min) {
+      const usual = F.quote.min;
+      F.quote.min = F.quote.last;
+      fit = attempt(t);
+      F.quote.min = usual;
+      if (fit) return fit;
+    }
   }
   setName(F.name);
   return null;
