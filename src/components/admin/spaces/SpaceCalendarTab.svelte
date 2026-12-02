@@ -25,9 +25,11 @@
     ROOM_SHORT,
     ROOM_TONES,
     addDaysStr,
+    calendarLanes,
     formatTime12,
     isConflictError,
     parseDateStr,
+    roomMatchesFilter,
     slotOccurrencesForWeek,
     timeToMinutes,
     toDateStr,
@@ -46,6 +48,7 @@
 
   // Room tone -> subtle left border for read-only class chips.
   const ROOM_BORDERS = {
+    "La Villita Room": "border-l-accent",
     "Little Village Room": "border-l-accent",
     "Gage Park Room": "border-l-brand-strong",
     Cafe: "border-l-ink/30",
@@ -141,6 +144,7 @@
 
   // Past days show what actually ran (class_history) instead of the planned
   // schedule, so only fetch when the visible week reaches into the past.
+  // A past day with no history yet falls back to its planned classes.
   async function loadHistory() {
     if (!supabase) return;
 
@@ -157,7 +161,7 @@
     const { data, error } = await supabase
       .from("class_history")
       .select(
-        "session_date, start_time, classroom, class_type, instructors, checked_in, actual_capacity, utilization, is_free",
+        "session_date, start_time, classroom, class_type, instructors, has_substitute, checked_in, actual_capacity, utilization, is_free",
       )
       .gte("session_date", loadingWeek)
       .lte("session_date", addDaysStr(loadingWeek, 6))
@@ -179,11 +183,12 @@
   async function loadEvents() {
     if (!supabase) return;
 
+    // events keeps plain dates (starts_on) and a ready-made date_label.
     const { data } = await supabase
       .from("events")
-      .select("id, title, starts_at")
-      .gte("starts_at", new Date().toISOString())
-      .order("starts_at", { ascending: true })
+      .select("id, title, starts_on, date_label")
+      .gte("starts_on", toDateStr(new Date()))
+      .order("starts_on", { ascending: true })
       .limit(50);
 
     events = data || [];
@@ -220,15 +225,20 @@
       });
     }
     const byDate = new Map(days.map((day) => [day.dateStr, day]));
+    // Dates with uploaded attendance, whatever the room filter.
+    const historyDates = new Set((weekHistory || []).map((session) => session.session_date));
 
     for (const occ of slotOccurrencesForWeek(allSlots, startStr)) {
-      if (filter !== "all" && occ.slot.room !== filter) continue;
+      if (!roomMatchesFilter(filter, occ.slot.room)) continue;
       const day = byDate.get(occ.dateStr);
-      // Past days render taught history instead of the planned schedule.
-      if (!day || occ.dateStr < todayStr) continue;
+      if (!day) continue;
+      // Past days render taught history instead of the planned schedule;
+      // a past day without any history keeps its plan, drawn quieter.
+      const isPast = occ.dateStr < todayStr;
+      if (isPast && historyDates.has(occ.dateStr)) continue;
       day.items.push({
         key: `class-${occ.slot.id}-${occ.dateStr}`,
-        type: "class",
+        type: isPast ? "planned" : "class",
         room: occ.slot.room,
         startMinutes: occ.startMinutes,
         endMinutes: occ.endMinutes,
@@ -238,7 +248,7 @@
     }
 
     for (const session of weekHistory || []) {
-      if (filter !== "all" && session.classroom !== filter) continue;
+      if (!roomMatchesFilter(filter, session.classroom)) continue;
       if (session.session_date >= todayStr) continue;
       const day = byDate.get(session.session_date);
       if (!day) continue;
@@ -255,12 +265,14 @@
         endMinutes: historyStart + 60,
         timeLabel: formatTime12(session.start_time),
         attendanceLabel: `${session.checked_in ?? 0} checked in${utilization}`,
+        // Week-grid chips are narrow: a short form that survives truncation.
+        attendanceShort: `${session.checked_in ?? 0} ${Number(session.checked_in) === 1 ? "person" : "people"}`,
         session,
       });
     }
 
     for (const booking of weekBookings || []) {
-      if (filter !== "all" && booking.space !== filter) continue;
+      if (!roomMatchesFilter(filter, booking.space)) continue;
       const starts = new Date(booking.starts_at);
       const ends = new Date(booking.ends_at);
       const day = byDate.get(toDateStr(starts));
@@ -289,16 +301,17 @@
 
   $: weekDays = buildDays(slots, bookings, history, weekStartStr, roomFilter);
   $: weekHasItems = weekDays.some((day) => day.items.length);
-  // Lanes: the filtered room alone, or every room with content this week
-  // (Little Village and Gage Park always; Cafe only when something is in it).
-  $: laneRooms =
-    roomFilter === "all"
-      ? ROOMS.filter(
-          (room) =>
-            room !== "Cafe" ||
-            weekDays.some((day) => day.items.some((item) => item.room === "Cafe")),
-        )
-      : [roomFilter];
+  // Lanes follow the building: La Villita and Gage Park from the Mural Park
+  // opening week on, Little Village and Gage Park before it; Cafe (and the
+  // old room in a new week) only when something is in it.
+  $: laneRooms = calendarLanes({
+    weekStartStr,
+    contentRooms: weekDays.flatMap((day) => day.items.map((item) => item.room)),
+    filter: roomFilter,
+  });
+  // A week that reaches into the past but has no uploaded attendance.
+  $: showNoHistoryNote =
+    !isLoadingHistory && !errorMessage && weekStartStr < toDateStr(new Date()) && history.length === 0;
   $: isLoading = isLoadingSlots || isLoadingBookings || isLoadingHistory;
   $: weekRangeLabel = `${formatShortDate(parseDateStr(weekStartStr))} - ${formatShortDate(parseDateStr(addDaysStr(weekStartStr, 6)))}`;
 
@@ -556,6 +569,12 @@
     <Banner tone="error" message={errorMessage} onRetry={loadAll} class="mb-4" />
   {/if}
 
+  {#if showNoHistoryNote}
+    <p class="mb-3 text-[13px] leading-5 text-ink/65" role="status">
+      No attendance uploaded for this week yet. Upload a MarianaTek export in the Schedule tab or Insights to fill it in.
+    </p>
+  {/if}
+
   {#if isLoading && !weekHasItems}
     <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-7" aria-hidden="true">
       {#each Array(7) as _, i (i)}
@@ -586,13 +605,21 @@
             <span class="block truncate font-bold text-ink">{item.slot.class_type}</span>
             <span class="block truncate text-ink/65">{formatTime12(item.slot.start_time)}{item.slot.instructor ? ` · ${item.slot.instructor}` : ""}</span>
           </div>
+        {:else if item.type === "planned"}
+          <div
+            class="h-full rounded border border-dashed border-ink/20 border-l-4 border-l-ink/15 bg-white/50 px-1.5 py-1 text-[10px] leading-tight"
+            title="Scheduled, no attendance yet · {item.timeLabel} · {item.slot.class_type}{item.slot.instructor ? ` · ${item.slot.instructor}` : ''} · {ROOM_SHORT[item.slot.room] || item.slot.room}"
+          >
+            <span class="block truncate font-semibold text-ink/60">{item.slot.class_type}</span>
+            <span class="block truncate italic text-ink/50">Scheduled</span>
+          </div>
         {:else if item.type === "history"}
           <div
             class="h-full rounded border border-ink/8 border-l-4 {ROOM_BORDERS[item.session.classroom] || 'border-l-ink/30'} bg-canvas/80 px-1.5 py-1 text-[10px] leading-tight"
-            title="Taught · {item.timeLabel} · {item.session.class_type}{item.session.instructors ? ` · ${item.session.instructors}` : ''} · {item.attendanceLabel}"
+            title="Taught · {item.timeLabel} · {item.session.class_type}{item.session.instructors ? ` · ${item.session.instructors}` : ''}{item.session.has_substitute ? ' (substitute)' : ''} · {ROOM_SHORT[item.session.classroom] || item.session.classroom} · {item.attendanceLabel}"
           >
             <span class="block truncate font-bold text-ink/80">{item.session.class_type}{item.session.is_free ? " · Free" : ""}</span>
-            <span class="block truncate text-ink/65">{item.attendanceLabel}</span>
+            <span class="block truncate text-ink/65">{#if item.session.has_substitute}<span class="text-ink/50">Sub · </span>{item.session.checked_in ?? 0}{:else}{item.attendanceShort}{/if}</span>
           </div>
         {:else}
           <button
@@ -632,13 +659,28 @@
                       {ROOM_SHORT[item.slot.room] || item.slot.room}
                     </Badge>
                   </div>
+                {:else if item.type === "planned"}
+                  <div
+                    class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed border-ink/20 bg-white/50 px-3 py-2 text-sm"
+                    title="Scheduled, no attendance yet"
+                  >
+                    <span class="min-w-0">
+                      <span class="block font-semibold text-ink/65">
+                        {item.slot.class_type}{item.slot.instructor ? ` · ${item.slot.instructor}` : ""}
+                      </span>
+                      <span class="block text-xs text-ink/55">{item.timeLabel} · Scheduled, no attendance yet</span>
+                    </span>
+                    <Badge tone="neutral" variant="outline" size="xs">
+                      {ROOM_SHORT[item.slot.room] || item.slot.room}
+                    </Badge>
+                  </div>
                 {:else if item.type === "history"}
                   <div
                     class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-ink/8 border-l-4 {ROOM_BORDERS[item.session.classroom] || 'border-l-ink/30'} bg-white px-3 py-2 text-sm"
                   >
                     <span class="min-w-0">
                       <span class="block font-bold text-ink">
-                        {item.session.class_type}{item.session.is_free ? " · Free" : ""}{item.session.instructors ? ` · ${item.session.instructors}` : ""}
+                        {item.session.class_type}{item.session.is_free ? " · Free" : ""}{item.session.instructors ? ` · ${item.session.instructors}` : ""}{#if item.session.has_substitute}<span class="font-normal text-ink/55"> · Sub</span>{/if}
                       </span>
                       <span class="block text-xs text-ink/65">
                         {item.timeLabel} · {item.attendanceLabel}
@@ -780,7 +822,7 @@
         >
           <option value="">None</option>
           {#each events as event (event.id)}
-            <option value={event.id}>{event.title} · {formatShortDate(event.starts_at)}</option>
+            <option value={event.id}>{event.title}{event.date_label ? ` · ${event.date_label}` : ""}</option>
           {/each}
         </select>
       </Field>

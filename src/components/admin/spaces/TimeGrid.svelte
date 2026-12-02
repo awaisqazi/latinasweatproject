@@ -11,12 +11,13 @@
   export let hourHeight = 52; // px per hour
 
   const LANE_DOTS = {
+    "La Villita Room": "bg-accent",
     "Little Village Room": "bg-accent",
     "Gage Park Room": "bg-brand-strong",
     Cafe: "bg-ink/40",
   };
 
-  $: laneRooms = rooms.length ? rooms : ["Little Village Room"];
+  $: laneRooms = rooms.length ? rooms : ["La Villita Room"];
   $: laneCount = laneRooms.length;
 
   $: allItems = days.flatMap((day) => day.items);

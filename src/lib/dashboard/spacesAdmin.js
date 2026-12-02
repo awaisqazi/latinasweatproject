@@ -3,19 +3,41 @@
 
 import { addDaysStr, parseDateStr, toDateStr } from "./volunteersAdmin.js";
 
-export const ROOMS = ["Little Village Room", "Gage Park Room", "Cafe"];
-export const CLASS_ROOMS = ["Little Village Room", "Gage Park Room"];
+// The building opened on 2026-11-16. Its strength room is the La Villita
+// Room; the old building's "Little Village Room" stays in the label maps so
+// history rows and old bookings still render.
+export const ROOMS = ["La Villita Room", "Gage Park Room", "Cafe"];
+export const CLASS_ROOMS = ["La Villita Room", "Gage Park Room"];
+export const LEGACY_CLASS_ROOMS = ["Little Village Room"];
+export const MURAL_PARK_OPENED = "2026-11-16";
 
 export const ROOM_SHORT = {
+  "La Villita Room": "La Villita",
   "Little Village Room": "Little Village",
   "Gage Park Room": "Gage Park",
   Cafe: "Cafe",
 };
 
 export const ROOM_TONES = {
+  "La Villita Room": "teal",
   "Little Village Room": "teal",
   "Gage Park Room": "gold",
   Cafe: "neutral",
+};
+
+export const ROOM_META = {
+  "La Villita Room": {
+    short: "La Villita",
+    focus: "Strength",
+    blurb: "Sculpt, strength and Pilates formats",
+    capacity: 55,
+  },
+  "Gage Park Room": {
+    short: "Gage Park",
+    focus: "Flow",
+    blurb: "Flow, gentle and restorative formats",
+    capacity: 35,
+  },
 };
 
 export const BOOKING_KINDS = [
@@ -82,6 +104,44 @@ export function slotOccurrencesForWeek(slots, weekStartStr) {
   return occurrences.sort((a, b) =>
     a.dateStr.localeCompare(b.dateStr) || a.startMinutes - b.startMinutes,
   );
+}
+
+// Space Calendar room filter. "La Villita Room" also matches the old
+// building's "Little Village Room", so weeks before the move still filter
+// sensibly.
+export function roomMatchesFilter(filter, room) {
+  if (!filter || filter === "all") return true;
+  if (room === filter) return true;
+  return filter === "La Villita Room" && LEGACY_CLASS_ROOMS.includes(room);
+}
+
+// Sunday that starts the week holding dateStr (the calendar's week).
+function sundayOf(dateStr) {
+  const date = parseDateStr(dateStr);
+  return addDaysStr(dateStr, -date.getDay());
+}
+
+// Space Calendar lanes for a Sunday-first week.
+//   From the Mural Park opening week on: La Villita and Gage Park always;
+//   Cafe and the old Little Village Room only when something is in them.
+//   Weeks wholly before it: Little Village and Gage Park, plus Cafe when
+//   it has content.
+// contentRooms: rooms that hold at least one item this week (any iterable).
+// A room filter shows that room alone (La Villita becomes Little Village
+// in old weeks).
+export function calendarLanes({ weekStartStr, contentRooms = [], filter = "all" }) {
+  const has = new Set(contentRooms);
+  const newBuilding = weekStartStr >= sundayOf(MURAL_PARK_OPENED);
+  if (filter && filter !== "all") {
+    if (filter !== "La Villita Room") return [filter];
+    if (!newBuilding) return ["Little Village Room"];
+    return has.has("Little Village Room") ? ["La Villita Room", "Little Village Room"] : ["La Villita Room"];
+  }
+  const lanes = newBuilding ? ["La Villita Room", "Gage Park Room"] : ["Little Village Room", "Gage Park Room"];
+  if (has.has("Cafe")) lanes.push("Cafe");
+  if (newBuilding && has.has("Little Village Room")) lanes.push("Little Village Room");
+  for (const room of has) if (!lanes.includes(room)) lanes.push(room);
+  return lanes;
 }
 
 // True when an error is one of the scheduling conflict triggers firing.

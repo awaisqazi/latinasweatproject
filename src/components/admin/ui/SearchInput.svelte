@@ -39,7 +39,7 @@
   <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/40" aria-hidden="true" />
   <input
     type="search"
-    class="input pl-9 {value ? 'pr-9' : ''} [&::-webkit-search-cancel-button]:hidden"
+    class="input !pl-9 {value ? '!pr-9' : ''} [&::-webkit-search-cancel-button]:hidden"
     {placeholder}
     aria-label={label}
     {value}

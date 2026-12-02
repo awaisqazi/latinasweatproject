@@ -1,41 +1,58 @@
 <script>
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import {
     CalendarCheck,
     CalendarDays,
     CalendarRange,
     ChartColumn,
-    ClipboardList,
+    CircleDashed,
     DoorOpen,
     GraduationCap,
     Inbox,
+    Users,
   } from "@lucide/svelte";
   import StatCard from "../ui/StatCard.svelte";
   import Tabs from "../ui/Tabs.svelte";
+  import ScheduleBuilderTab from "./ScheduleBuilderTab.svelte";
+  import InstructorsTab from "./InstructorsTab.svelte";
+  import RoomsFormatsTab from "./RoomsFormatsTab.svelte";
   import SpaceCalendarTab from "./SpaceCalendarTab.svelte";
   import EventRequestsTab from "./EventRequestsTab.svelte";
-  import ClassScheduleTab from "./ClassScheduleTab.svelte";
-  import PlanningTab from "./PlanningTab.svelte";
   import ShiftInterestTab from "./ShiftInterestTab.svelte";
   import InsightsTab from "./InsightsTab.svelte";
+  import { chicagoToday, currentPlan, loadPlans, monthLabel } from "../../../lib/dashboard/scheduleBuilder.js";
 
-  export let supabase;
-  export let profile = null;
-  export let refreshKey = 0;
+  // `profile` is part of the module contract; this view does not need it.
+  let { supabase, profile = null, refreshKey = 0 } = $props();
 
-  let activeTab = "calendar";
-  let requestsVisited = false;
-  let scheduleVisited = false;
-  let planningVisited = false;
-  let interestVisited = false;
-  let insightsVisited = false;
-  $: if (activeTab === "requests") requestsVisited = true;
-  $: if (activeTab === "schedule") scheduleVisited = true;
-  $: if (activeTab === "planning") planningVisited = true;
-  $: if (activeTab === "interest") interestVisited = true;
-  $: if (activeTab === "insights") insightsVisited = true;
+  let activeTab = $state("schedule");
+  // Tabs mount on first visit and then stay mounted (hidden), so their
+  // state survives switching back and forth.
+  let visited = $state({ schedule: true });
+  $effect(() => {
+    const id = activeTab;
+    untrack(() => {
+      if (!visited[id]) visited = { ...visited, [id]: true };
+    });
+  });
 
-  $: moduleTabs = [
+  let classesAWeek = $state(null);
+  let classesHint = $state("No plan yet");
+  let openSlots = $state(null);
+  let openHint = $state("");
+  let instructorCount = $state(0);
+  let formatCount = $state(0);
+  let bookingsThisWeek = $state(0);
+  let pendingRequests = $state(0);
+  let statsLoading = $state(true);
+  // Bumped whenever a tab changes data, so every tab and the stat cards
+  // stay honest.
+  let dataVersion = $state(0);
+
+  const moduleTabs = $derived([
+    { id: "schedule", label: "Schedule", icon: GraduationCap },
+    { id: "instructors", label: "Instructors", icon: Users },
+    { id: "rooms", label: "Rooms & Formats", icon: DoorOpen },
     { id: "calendar", label: "Space Calendar", icon: CalendarRange },
     {
       id: "requests",
@@ -43,72 +60,71 @@
       icon: Inbox,
       count: pendingRequests > 0 ? pendingRequests : undefined,
     },
-    { id: "schedule", label: "Class Schedule", icon: GraduationCap },
-    { id: "planning", label: "Planning", icon: ClipboardList },
     { id: "interest", label: "Shift Interest", icon: CalendarCheck },
     { id: "insights", label: "Insights", icon: ChartColumn },
-  ];
+  ]);
 
-  let activeSlots = 0;
-  let bookingsThisWeek = 0;
-  let pendingRequests = 0;
-  let avgUtilization = null;
-  let statsLoading = true;
-  // Bumped by tabs whenever they change data, so the stat cards stay honest.
-  let dataVersion = 0;
+  let statsSeq = 0;
+  async function loadStats() {
+    if (!supabase) return;
+    const mine = ++statsSeq;
+    const weekAhead = new Date();
+    weekAhead.setDate(weekAhead.getDate() + 7);
+    const head = { count: "exact", head: true };
 
-  let lastRefreshKey = refreshKey;
-  $: if (refreshKey !== lastRefreshKey) {
-    lastRefreshKey = refreshKey;
-    dataVersion += 1;
-    loadStats();
+    const [plansRes, instructorsRes, formatsRes, bookingsRes, requestsRes] = await Promise.all([
+      loadPlans(supabase),
+      supabase.from("studio_instructors").select("id", head).eq("status", "active"),
+      supabase.from("class_formats").select("id", head).eq("active", true),
+      supabase
+        .from("space_bookings")
+        .select("id", head)
+        .gte("ends_at", new Date().toISOString())
+        .lte("starts_at", weekAhead.toISOString()),
+      supabase.from("event_requests").select("id", head).eq("status", "pending"),
+    ]);
+
+    const plans = plansRes.data || [];
+    const now = currentPlan(plans, chicagoToday());
+    const latest = [...plans].sort((a, b) => (a.month < b.month ? 1 : -1))[0] || null;
+    const [nowCount, openCount] = await Promise.all([
+      now
+        ? supabase.from("class_schedule_slots").select("id", head).eq("plan_id", now.id).eq("active", true)
+        : Promise.resolve({ count: null }),
+      latest
+        ? supabase
+            .from("class_schedule_slots")
+            .select("id", head)
+            .eq("plan_id", latest.id)
+            .eq("active", true)
+            .is("instructor", null)
+        : Promise.resolve({ count: null }),
+    ]);
+    if (mine !== statsSeq) return;
+
+    classesAWeek = now ? nowCount.count || 0 : null;
+    classesHint = now ? monthLabel(now.month) : "No plan yet";
+    openSlots = latest ? openCount.count || 0 : null;
+    openHint = latest ? `In ${monthLabel(latest.month)}` : "No plan yet";
+    instructorCount = instructorsRes.error ? null : instructorsRes.count || 0;
+    formatCount = formatsRes.error ? null : formatsRes.count || 0;
+    bookingsThisWeek = bookingsRes.count || 0;
+    pendingRequests = requestsRes.count || 0;
+    statsLoading = false;
   }
 
   onMount(loadStats);
 
-  async function loadStats() {
-    if (!supabase) return;
-    statsLoading = true;
-
-    const weekAhead = new Date();
-    weekAhead.setDate(weekAhead.getDate() + 7);
-
-    const [slotsRes, bookingsRes, requestsRes, utilRes] = await Promise.all([
-      supabase
-        .from("class_schedule_slots")
-        .select("id", { count: "exact", head: true })
-        .eq("active", true),
-      supabase
-        .from("space_bookings")
-        .select("id", { count: "exact", head: true })
-        .gte("ends_at", new Date().toISOString())
-        .lte("starts_at", weekAhead.toISOString()),
-      supabase
-        .from("event_requests")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "pending"),
-      supabase.from("class_history_type_stats").select("sessions, avg_utilization"),
-    ]);
-
-    activeSlots = slotsRes.count || 0;
-    bookingsThisWeek = bookingsRes.count || 0;
-    pendingRequests = requestsRes.count || 0;
-
-    const rows = utilRes.data || [];
-    const totalSessions = rows.reduce((sum, r) => sum + Number(r.sessions || 0), 0);
-    avgUtilization = totalSessions
-      ? Math.round(
-          (rows.reduce(
-            (sum, r) => sum + Number(r.avg_utilization || 0) * Number(r.sessions || 0),
-            0,
-          ) /
-            totalSessions) *
-            10,
-        ) / 10
-      : null;
-
-    statsLoading = false;
-  }
+  let seenRefresh = untrack(() => refreshKey);
+  $effect(() => {
+    const key = refreshKey;
+    untrack(() => {
+      if (key === seenRefresh) return;
+      seenRefresh = key;
+      dataVersion += 1;
+      loadStats();
+    });
+  });
 
   function handleDataChanged() {
     dataVersion += 1;
@@ -119,91 +135,82 @@
 <section class="space-y-4" aria-labelledby="spaces-view-title">
   <h3 id="spaces-view-title" class="sr-only">Studio Spaces</h3>
 
-  <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-    <StatCard label="Active class slots" value={activeSlots} icon={GraduationCap} tone="teal" loading={statsLoading} />
-    <StatCard label="Bookings next 7 days" value={bookingsThisWeek} icon={CalendarDays} tone="gold" loading={statsLoading} />
+  <!-- Three then two up to 2xl, so no label or hint is cut off; five across from 2xl. -->
+  <div class="grid gap-3 sm:grid-cols-2 sm:[&>*:nth-child(5)]:col-span-2 lg:grid-cols-6 lg:[&>*:nth-child(-n+3)]:col-span-2 lg:[&>*:nth-child(n+4)]:col-span-3 2xl:grid-cols-5 2xl:[&>*:nth-child(n)]:col-span-1">
     <StatCard
-      label="Pending event requests"
+      label="Classes a week"
+      value={classesAWeek === null ? "–" : classesAWeek}
+      hint={classesHint}
+      icon={GraduationCap}
+      tone="teal"
+      loading={statsLoading}
+    />
+    <StatCard
+      label="Open slots"
+      value={openSlots === null ? "–" : openSlots}
+      hint={openHint}
+      icon={CircleDashed}
+      tone={openSlots > 0 ? "rose" : "neutral"}
+      loading={statsLoading}
+    />
+    <StatCard
+      label="Instructors"
+      value={instructorCount === null ? "–" : instructorCount}
+      hint={formatCount === null ? "Not set up yet" : `${formatCount} ${formatCount === 1 ? "format" : "formats"}`}
+      icon={Users}
+      tone="gold"
+      loading={statsLoading}
+    />
+    <StatCard
+      label="Event requests"
       value={pendingRequests}
       icon={Inbox}
       tone={pendingRequests > 0 ? "rose" : "neutral"}
-      hint="From /eventsrequest"
+      hint="Waiting for a decision"
       loading={statsLoading}
     />
-    <StatCard label="Rooms" value={2} hint="Little Village · Gage Park" icon={DoorOpen} tone="neutral" />
-    <StatCard
-      label="Historic utilization"
-      value={avgUtilization === null ? "–" : `${avgUtilization}%`}
-      icon={ChartColumn}
-      tone="rose"
-      hint="All imported sessions"
-      loading={statsLoading}
-    />
+    <StatCard label="Room bookings" value={bookingsThisWeek} hint="Next 7 days" icon={CalendarDays} tone="gold" loading={statsLoading} />
   </div>
 
   <Tabs tabs={moduleTabs} bind:active={activeTab} label="Studio space sections" />
 
-  <div
-    id="tabpanel-calendar"
-    role="tabpanel"
-    aria-labelledby="tab-calendar"
-    class:hidden={activeTab !== "calendar"}
-  >
-    <SpaceCalendarTab {supabase} {dataVersion} onChanged={handleDataChanged} />
+  <div id="tabpanel-schedule" role="tabpanel" aria-labelledby="tab-schedule" class:hidden={activeTab !== "schedule"}>
+    <ScheduleBuilderTab {supabase} {dataVersion} onChanged={handleDataChanged} />
   </div>
 
-  {#if requestsVisited}
-    <div
-      id="tabpanel-requests"
-      role="tabpanel"
-      aria-labelledby="tab-requests"
-      class:hidden={activeTab !== "requests"}
-    >
+  {#if visited.instructors}
+    <div id="tabpanel-instructors" role="tabpanel" aria-labelledby="tab-instructors" class:hidden={activeTab !== "instructors"}>
+      <InstructorsTab {supabase} {dataVersion} onChanged={handleDataChanged} />
+    </div>
+  {/if}
+
+  {#if visited.rooms}
+    <div id="tabpanel-rooms" role="tabpanel" aria-labelledby="tab-rooms" class:hidden={activeTab !== "rooms"}>
+      <RoomsFormatsTab {supabase} {dataVersion} onChanged={handleDataChanged} />
+    </div>
+  {/if}
+
+  {#if visited.calendar}
+    <div id="tabpanel-calendar" role="tabpanel" aria-labelledby="tab-calendar" class:hidden={activeTab !== "calendar"}>
+      <SpaceCalendarTab {supabase} {dataVersion} onChanged={handleDataChanged} />
+    </div>
+  {/if}
+
+  {#if visited.requests}
+    <div id="tabpanel-requests" role="tabpanel" aria-labelledby="tab-requests" class:hidden={activeTab !== "requests"}>
       <EventRequestsTab {supabase} {dataVersion} onChanged={handleDataChanged} />
     </div>
   {/if}
 
-  {#if scheduleVisited}
-    <div
-      id="tabpanel-schedule"
-      role="tabpanel"
-      aria-labelledby="tab-schedule"
-      class:hidden={activeTab !== "schedule"}
-    >
-      <ClassScheduleTab {supabase} {dataVersion} onChanged={handleDataChanged} />
-    </div>
-  {/if}
-
-  {#if planningVisited}
-    <div
-      id="tabpanel-planning"
-      role="tabpanel"
-      aria-labelledby="tab-planning"
-      class:hidden={activeTab !== "planning"}
-    >
-      <PlanningTab {supabase} {dataVersion} onChanged={handleDataChanged} />
-    </div>
-  {/if}
-
-  {#if interestVisited}
-    <div
-      id="tabpanel-interest"
-      role="tabpanel"
-      aria-labelledby="tab-interest"
-      class:hidden={activeTab !== "interest"}
-    >
+  {#if visited.interest}
+    <div id="tabpanel-interest" role="tabpanel" aria-labelledby="tab-interest" class:hidden={activeTab !== "interest"}>
       <ShiftInterestTab {supabase} {dataVersion} />
     </div>
   {/if}
 
-  {#if insightsVisited}
-    <div
-      id="tabpanel-insights"
-      role="tabpanel"
-      aria-labelledby="tab-insights"
-      class:hidden={activeTab !== "insights"}
-    >
-      <InsightsTab {supabase} />
+  {#if visited.insights}
+    <div id="tabpanel-insights" role="tabpanel" aria-labelledby="tab-insights" class:hidden={activeTab !== "insights"}>
+      <InsightsTab {supabase} {dataVersion} onChanged={handleDataChanged} />
     </div>
   {/if}
 </section>

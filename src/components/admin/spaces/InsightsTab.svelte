@@ -1,7 +1,10 @@
 <script>
   // Read-only utilization insights from the imported MarianaTek class
   // history. Three panels: a day-by-time heatmap per room, class type
-  // performance, and instructor performance.
+  // performance, and instructor performance. All three load from
+  // get_class_history_stats, so they can show the Mural Park era (since the
+  // opening) or all time; before that database update they fall back to
+  // the three all-time stats views and the era switch stays hidden.
   import { onMount } from "svelte";
   import { ChartColumn, FileUp, GraduationCap, Users } from "@lucide/svelte";
   import Panel from "../ui/Panel.svelte";
@@ -11,26 +14,38 @@
   import EmptyState from "../ui/EmptyState.svelte";
   import SkeletonCard from "../ui/SkeletonCard.svelte";
   import SearchInput from "../ui/SearchInput.svelte";
+  import Tabs from "../ui/Tabs.svelte";
   import {
     CLASS_ROOMS,
+    LEGACY_CLASS_ROOMS,
+    MURAL_PARK_OPENED,
     ROOM_SHORT,
     ROOM_TONES,
     DOW_LABELS,
     formatTime12,
+    parseDateStr,
     parseHistoryCsvRows,
     timeToMinutes,
   } from "../../../lib/dashboard/spacesAdmin.js";
+  import { chicagoToday, importHistoryRows, shortDate, splitHistoryRows } from "../../../lib/dashboard/scheduleBuilder.js";
   import { formatShortDate } from "../../../lib/dashboard/volunteersAdmin.js";
   import { parseCSV } from "../../../lib/geminiUtils.js";
 
   export let supabase;
-  // Accepted for prop compatibility with the other tabs; CSV imports reload
-  // this tab's own panels directly, so onChanged is never invoked.
   export let dataVersion = 0;
+  // Called after a CSV import, so the Space Calendar picks up the sessions.
   export let onChanged = () => {};
 
   const MIN_SESSIONS = 3;
   const INSTRUCTOR_LIMIT = 30;
+  // The RPC is missing until the schedule builder database update runs.
+  const RPC_MISSING = new Set(["PGRST202", "42883"]);
+  const LOAD_ERROR = "Could not load the class history. Check your connection and try again.";
+  const ERA_TABS = [
+    { id: "era-mural", label: "Mural Park (since Nov 16, 2026)" },
+    { id: "era-all", label: "All time" },
+  ];
+  const LEGACY_LABELS = { "Little Village Room": "Little Village (Morgan Street Studio)" };
 
   let slotRows = [];
   let slotLoading = true;
@@ -45,6 +60,11 @@
   let instructorError = "";
   let instructorQuery = "";
 
+  // Era: Mural Park by default when it has any sessions, else all time.
+  let eraTab = "era-mural";
+  let eraChosen = false;
+  let useRpc = true;
+
   let lastVersion = dataVersion;
   $: if (dataVersion !== lastVersion) {
     lastVersion = dataVersion;
@@ -53,11 +73,82 @@
 
   onMount(loadAll);
 
-  function loadAll() {
-    loadSlotStats();
-    loadTypeStats();
-    loadInstructorStats();
+  function setLoading(on) {
+    slotLoading = on;
+    typeLoading = on;
+    instructorLoading = on;
+    if (on) {
+      slotError = "";
+      typeError = "";
+      instructorError = "";
+    }
   }
+
+  function byUtilization(a, b) {
+    const ua = a.avg_utilization == null ? -1 : Number(a.avg_utilization);
+    const ub = b.avg_utilization == null ? -1 : Number(b.avg_utilization);
+    return ub - ua;
+  }
+
+  let loadSeq = 0;
+  async function loadAll() {
+    if (!supabase) return;
+    if (!useRpc) {
+      loadSlotStats();
+      loadTypeStats();
+      loadInstructorStats();
+      return;
+    }
+    const mine = ++loadSeq;
+    setLoading(true);
+    const since = eraTab === "era-mural" ? MURAL_PARK_OPENED : null;
+    let data = null;
+    let error = null;
+    try {
+      ({ data, error } = await supabase.rpc("get_class_history_stats", { p_since: since }));
+    } catch {
+      error = { code: null };
+    }
+    if (mine !== loadSeq) return;
+    if (error && RPC_MISSING.has(error.code)) {
+      useRpc = false;
+      eraTab = "era-all";
+      loadAll();
+      return;
+    }
+    if (error || !data) {
+      slotError = LOAD_ERROR;
+      typeError = LOAD_ERROR;
+      instructorError = LOAD_ERROR;
+      slotRows = [];
+      typeRows = [];
+      instructorRows = [];
+      setLoading(false);
+      return;
+    }
+    if (!eraChosen) {
+      eraChosen = true;
+      if (eraTab === "era-mural" && !(data.slots || []).length) {
+        eraTab = "era-all";
+        loadAll();
+        return;
+      }
+    }
+    slotRows = Array.isArray(data.slots) ? data.slots : [];
+    typeRows = (Array.isArray(data.types) ? [...data.types] : []).sort(byUtilization);
+    instructorRows = (Array.isArray(data.instructors) ? [...data.instructors] : [])
+      .sort((a, b) => Number(b.sessions) - Number(a.sessions) || String(a.instructor).localeCompare(String(b.instructor)))
+      .slice(0, INSTRUCTOR_LIMIT);
+    setLoading(false);
+  }
+
+  function changeEra(id) {
+    eraChosen = true;
+    eraTab = id;
+    loadAll();
+  }
+
+  // ---- Fallback: the all-time views (before the database update) ---------
 
   async function loadSlotStats() {
     if (!supabase) return;
@@ -120,7 +211,17 @@
     return { room, times, cells };
   }
 
-  $: heatmaps = CLASS_ROOMS.map((room) => buildHeatmap(room, slotRows));
+  // Mural Park: its two class rooms. All time: those plus the old
+  // building's room when it has history.
+  $: heatmapRooms =
+    eraTab === "era-mural"
+      ? CLASS_ROOMS
+      : [...CLASS_ROOMS, ...LEGACY_CLASS_ROOMS.filter((room) => slotRows.some((r) => r.classroom === room))];
+  $: heatmaps = heatmapRooms.map((room) => buildHeatmap(room, slotRows));
+
+  function heatmapLabel(room) {
+    return LEGACY_LABELS[room] || ROOM_SHORT[room] || room;
+  }
 
   // Background intensity scaled from utilization: white at 0, accent-soft
   // for low, deepening teal, white text on solid accent at 60%+.
@@ -164,6 +265,25 @@
     return Number(value) || 0;
   }
 
+  function dateWithYear(dateStr) {
+    const d = String(dateStr || "").slice(0, 10);
+    return d ? `${shortDate(d)}, ${d.slice(0, 4)}` : "";
+  }
+
+  // "Nov 16, 2026 to Dec 1, 2026 (186 sessions)" from the class type rows.
+  function describeSource(rows) {
+    const list = rows || [];
+    const sessions = list.reduce((sum, r) => sum + (Number(r.sessions) || 0), 0);
+    if (!sessions) return "";
+    const firsts = list.map((r) => r.first_session).filter(Boolean).sort();
+    const lasts = list.map((r) => r.last_session).filter(Boolean).sort();
+    const count = `${sessions.toLocaleString("en-US")} session${sessions === 1 ? "" : "s"}`;
+    if (!firsts.length || !lasts.length) return count;
+    return `${dateWithYear(firsts[0])} to ${dateWithYear(lasts[lasts.length - 1])} (${count})`;
+  }
+
+  $: sourceText = describeSource(typeRows);
+
   $: filteredInstructors = instructorQuery.trim()
     ? instructorRows.filter((r) =>
         (r.instructor || "").toLowerCase().includes(instructorQuery.trim().toLowerCase()),
@@ -172,9 +292,9 @@
 
   // ---- History CSV import --------------------------------------------------
   // The dedupe unique index on class_history plus ignoreDuplicates makes
-  // re-uploading overlapping exports safe: only new sessions land.
-
-  const IMPORT_BATCH_SIZE = 500;
+  // re-uploading overlapping exports safe: only new sessions land. Only
+  // sessions before today go in: a session today or later has no final
+  // attendance yet, and a duplicate could never correct it.
 
   let importInput;
   let importBusy = false;
@@ -195,13 +315,13 @@
     try {
       text = await file.text();
     } catch (err) {
-      importError = err?.message || "Could not read that CSV file.";
+      importError = "Could not read that CSV file. Try exporting it again.";
       importBusy = false;
       return;
     }
 
     // parseCSV silently drops lines whose column count != the header's, so count
-    // those too — otherwise the "lines skipped" total under-reports them.
+    // those too, otherwise the "lines skipped" total under-reports them.
     const parsed = parseCSV(text);
     const dataLineCount = Math.max(
       0,
@@ -218,35 +338,49 @@
       return;
     }
 
-    let imported = 0;
-    for (let i = 0; i < rows.length; i += IMPORT_BATCH_SIZE) {
-      const batch = rows.slice(i, i + IMPORT_BATCH_SIZE);
-      const { error } = await supabase.from("class_history").upsert(batch, {
-        onConflict: "session_date,start_time,classroom,class_type,instructors",
-        ignoreDuplicates: true,
-      });
-      if (error) {
-        importError = error.message;
-        importBusy = false;
-        return;
-      }
-      imported += batch.length;
+    const { past, future } = splitHistoryRows(rows, chicagoToday());
+    const later = `${future.length} session${future.length === 1 ? "" : "s"} from today on ${future.length === 1 ? "was" : "were"} left for a later upload`;
+
+    if (!past.length) {
+      importError = `Nothing to import yet: every session in that file is today or later. Upload it again once they have run.`;
+      importBusy = false;
+      return;
     }
 
-    importSuccess = `Imported ${imported} session${imported === 1 ? "" : "s"} (${skippedCount} unreadable line${skippedCount === 1 ? "" : "s"} skipped). Duplicate sessions are ignored automatically.`;
+    const res = await importHistoryRows(supabase, past);
+    if (res.error) {
+      const sent = res.data?.sent || 0;
+      importError = sent ? `${res.error} ${sent} sessions went in before it stopped.` : res.error;
+      importBusy = false;
+      if (sent) {
+        loadAll();
+        onChanged();
+      }
+      return;
+    }
+
+    const imported = res.data.sent;
+    const parts = [`Imported ${imported} past session${imported === 1 ? "" : "s"}.`];
+    if (future.length) parts.push(`${later.charAt(0).toUpperCase()}${later.slice(1)}.`);
+    if (skippedCount) parts.push(`${skippedCount} unreadable line${skippedCount === 1 ? " was" : "s were"} skipped.`);
+    parts.push("Sessions already in history are ignored.");
+    importSuccess = parts.join(" ");
     importBusy = false;
     loadAll();
+    onChanged();
   }
 </script>
 
 <div class="space-y-4">
-  <!-- History CSV import toolbar -->
+  <!-- Era switch and history CSV import -->
   <div class="flex flex-wrap items-center justify-between gap-3">
-    <p class="max-w-xl text-xs leading-5 text-ink/65">
-      Export "Class Session Utilization Details" from MarianaTek and upload it here
-      to keep insights current.
-    </p>
-    <div>
+    {#if useRpc}
+      <Tabs tabs={ERA_TABS} bind:active={eraTab} onChange={changeEra} variant="segmented" label="Sessions shown" hasPanels={false} />
+    {/if}
+    <div class="flex flex-wrap items-center gap-3 {useRpc ? 'sm:ml-auto' : 'w-full justify-between'}">
+      <p class="max-w-md text-xs leading-5 text-ink/65">
+        Export "Class Session Utilization Details" from MarianaTek and upload it here to keep insights current.
+      </p>
       <input
         bind:this={importInput}
         type="file"
@@ -279,11 +413,13 @@
   {:else}
     <Panel title="Best and worst time slots" id="insights-slot-heatmap" loading={slotLoading}>
       {#if slotError}
-        <Banner tone="error" message={slotError} onRetry={loadSlotStats} />
+        <Banner tone="error" message={slotError} onRetry={loadAll} />
       {:else if !slotRows.length}
         <EmptyState
           title="No session history yet"
-          message="Once class history is imported, this heatmap shows which days and times fill up."
+          message={eraTab === "era-mural" && useRpc
+            ? "No sessions at Mural Park are uploaded yet. Upload a MarianaTek export to see which days and times fill up."
+            : "Once class history is imported, this heatmap shows which days and times fill up."}
           icon={ChartColumn}
         />
       {:else}
@@ -295,7 +431,7 @@
           {#each heatmaps as heatmap (heatmap.room)}
             <div>
               <div class="mb-2 flex items-center gap-2">
-                <Badge tone={ROOM_TONES[heatmap.room] || "neutral"}>{ROOM_SHORT[heatmap.room]}</Badge>
+                <Badge tone={ROOM_TONES[heatmap.room] || "neutral"}>{heatmapLabel(heatmap.room)}</Badge>
               </div>
               {#if !heatmap.times.length}
                 <p class="rounded-control border border-dashed border-ink/15 px-3 py-6 text-center text-sm text-ink/65">
@@ -338,6 +474,9 @@
                   </table>
                 </div>
               {/if}
+              {#if eraTab === "era-all" && heatmap.room === "Gage Park Room"}
+                <p class="mt-2 text-xs text-ink/60">Includes the Morgan Street Studio room of the same name.</p>
+              {/if}
             </div>
           {/each}
         </div>
@@ -354,7 +493,7 @@
   {:else}
     <Panel title="Class types" id="insights-class-types" loading={typeLoading}>
       {#if typeError}
-        <Banner tone="error" message={typeError} onRetry={loadTypeStats} />
+        <Banner tone="error" message={typeError} onRetry={loadAll} />
       {:else if !typeRows.length}
         <EmptyState
           title="No class types yet"
@@ -383,7 +522,7 @@
                   </td>
                   <td class="px-3 py-2.5 text-right tabular-nums text-ink/80">{avgCheckedIn(row.avg_checked_in)}</td>
                   <td class="px-3 py-2.5 text-right whitespace-nowrap text-ink/65">
-                    {row.last_session ? formatShortDate(row.last_session) : "–"}
+                    {row.last_session ? formatShortDate(parseDateStr(String(row.last_session).slice(0, 10))) : "–"}
                   </td>
                 </tr>
               {/each}
@@ -408,7 +547,7 @@
         />
       </svelte:fragment>
       {#if instructorError}
-        <Banner tone="error" message={instructorError} onRetry={loadInstructorStats} />
+        <Banner tone="error" message={instructorError} onRetry={loadAll} />
       {:else if !instructorRows.length}
         <EmptyState
           title="No instructors yet"
@@ -445,7 +584,7 @@
                   <td class="px-3 py-2.5 text-right tabular-nums text-ink/80">{avgCheckedIn(row.avg_checked_in)}</td>
                   <td class="px-3 py-2.5 text-right tabular-nums text-ink/80">{classTypesCount(row.class_types)}</td>
                   <td class="px-3 py-2.5 text-right whitespace-nowrap text-ink/65">
-                    {row.last_session ? formatShortDate(row.last_session) : "–"}
+                    {row.last_session ? formatShortDate(parseDateStr(String(row.last_session).slice(0, 10))) : "–"}
                   </td>
                 </tr>
               {/each}
@@ -457,8 +596,10 @@
     </Panel>
   {/if}
 
-  <p class="text-sm leading-6 text-ink/65">
-    Data source: imported MarianaTek session history, Sep 2025 - Jun 2026 (2,846 sessions).
-    Utilization is checked-in attendance relative to capacity.
-  </p>
+  {#if sourceText}
+    <p class="text-sm leading-6 text-ink/65">
+      Data source: uploaded MarianaTek session history, {sourceText}.
+      Utilization is checked-in attendance relative to capacity.
+    </p>
+  {/if}
 </div>
