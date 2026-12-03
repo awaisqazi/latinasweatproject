@@ -1,11 +1,13 @@
 // Class requests (Studio Spaces): a request form per schedule plan, ranked
 // answers from instructors, and the helpers that assign from them.
 // Server contract: supabase/migrations/20261204120000_class_requests.sql
+// and 20261206120000_class_requests_no_email.sql
 //
 // Model
 //   One request form per plan (class_request_forms.plan_id). It offers some
 //   of the plan's slots (class_request_form_slots). Each person answers once
-//   per form (class_requests, unique by email) with ranked picks
+//   per form (class_requests: one per roster person, or per typed name when
+//   they are not on the list; older answers may carry an email) with ranked picks
 //   (class_request_picks.rank, 1 = most wanted, gaps allowed). An answer may
 //   be linked to a roster person (instructor_id).
 //
@@ -198,10 +200,11 @@ export function buildRequestIndex({ requests = [], picks = [], roster } = {}) {
   answers.sort((a, b) => byText(a.name, b.name) || byText(a.request.id, b.request.id));
 
   // When two answers land on one person, the one that looks most like that
-  // person speaks for them: an email equal to their roster email first, then
-  // a typed name equal to their roster name, then the most recent. The
-  // public form lets anyone pick a name from the list, so "most recent"
-  // alone would let any later answer replace the real one in the drafts.
+  // person speaks for them: an email equal to their roster email first (only
+  // older answers carry an email), then a typed name equal to their roster
+  // name, then the most recent. The public form lets anyone pick a name from
+  // the list, so "most recent" alone would let any later answer replace the
+  // real one in the drafts.
   const trust = (a) => {
     if (!a.person) return 0;
     const rosterEmail = String(a.person.email || "").trim().toLowerCase();
@@ -735,8 +738,8 @@ function buildDraft(def, { active, roster, idx, typeStats }) {
   let firstChoices = 0;
   let topThree = 0;
   let peopleWithNothing = 0;
-  // One count per person: two answers that land on one person (two emails)
-  // are one person, read from the answer that wins in byPerson.
+  // One count per person: two answers that land on one person (say, one
+  // linked by hand) are one person, read from the answer that wins in byPerson.
   for (const [key, a] of idx.byPerson) {
     const mine = holds.get(key) || NONE;
     const onPlan = a.picks.filter((p) => slotById.has(p.slot_id));
@@ -1103,7 +1106,7 @@ const PUBLIC_REASONS = {
   closed: "This form is closed.",
   none_open: "There is no class request form open right now.",
   slots_unavailable: "The classes you picked are no longer on the form. Pick again from what is listed now.",
-  invalid_input: "Something in the form looks off. Check your name, email and picks, then try again.",
+  invalid_input: "Something in the form looks off. Check your name and picks, then try again.",
   form_full: "This form is not taking more answers. Please message the studio team directly.",
 };
 
@@ -1135,8 +1138,11 @@ export async function fetchOpenForm(supabase, month = null, { timeoutMs = PUBLIC
  * Public: sends an answer (submit_class_request), 10 second timeout.
  * data is the RPC answer as is. When it says ok:false, error is a plain
  * sentence and code is the reason (closed, slots_unavailable, ...).
+ * The form does not collect an email: p_email is always null. The person is
+ * known by instructorId (their roster pick) or, when they are not on the
+ * list, by name. Sending again as the same person replaces their answer.
  * @param {object|null} supabase
- * @param {{ formId: string, name: string, email: string, slotIds: string[], wantedPerWeek?: number|null, notes?: string|null, instructorId?: string|null }} payload
+ * @param {{ formId: string, name: string, slotIds: string[], wantedPerWeek?: number|null, notes?: string|null, instructorId?: string|null }} payload
  * @param {{ timeoutMs?: number }} [options]
  */
 export async function submitRequest(supabase, payload = {}, { timeoutMs = PUBLIC_TIMEOUT_MS } = {}) {
@@ -1148,7 +1154,7 @@ export async function submitRequest(supabase, payload = {}, { timeoutMs = PUBLIC
       supabase.rpc("submit_class_request", {
         p_form_id: payload.formId,
         p_name: String(payload.name ?? "").trim(),
-        p_email: String(payload.email ?? "").trim(),
+        p_email: null,
         // The database refuses an answer with more than MAX_PICKS classes
         // outright; send the first MAX_PICKS distinct ones instead.
         p_slot_ids: Array.isArray(payload.slotIds) ? [...new Set(payload.slotIds.filter(Boolean))].slice(0, MAX_PICKS) : [],

@@ -546,13 +546,18 @@ describe("draftOptions: stress fixes", () => {
     eq(choices.metrics.lostEveryClass, 0);
     checkHardRules(choices, slots, idx);
   });
-  it("two answers from one person (two emails) count once in peopleWithNothing", () => {
+  it("two answers from one person (two emails, or none) count once in peopleWithNothing", () => {
     const slots = [slot("a", 1, "09:00", GP, "Yoga Flow", "Gil Torres")];
     const idx = buildRequestIndex({
       requests: [req("r-1", "Fia Ramos", "fia@example.com", 1, "p-fia"), req("r-2", "Fia Ramos", "fia.r@example.com", 1, "p-fia", "2026-12-02T10:00:00Z")],
       roster,
     });
     for (const d of draftOptions({ planSlots: slots, roster, index: idx })) eq(d.metrics.peopleWithNothing, 1, d.id);
+    const noEmail = buildRequestIndex({
+      requests: [req("r-1", "Fia Ramos", null, 1, "p-fia"), req("r-2", "Fia Ramos", null, 1, "p-fia", "2026-12-02T10:00:00Z")],
+      roster,
+    });
+    for (const d of draftOptions({ planSlots: slots, roster, index: noEmail })) eq(d.metrics.peopleWithNothing, 1, d.id);
   });
 });
 
@@ -570,6 +575,20 @@ describe("buildRequestIndex: who speaks for a person (stress fix)", () => {
     eq(buildRequestIndex({ requests: [named, later], roster: noEmail }).byPerson.get("ana prado").request.id, "r-named");
     const again = req("r-again", "Ana Prado", "ana3@example.com", 1, "p-ana", "2026-12-04T10:00:00Z");
     eq(buildRequestIndex({ requests: [named, again], roster: noEmail }).byPerson.get("ana prado").request.id, "r-again");
+  });
+  it("answers sent without an email (the current form): their name beats another name, equal trust keeps the newest", () => {
+    const a = req("r-a", "Ana Prado", null, 2, "p-ana", "2026-12-01T10:00:00Z");
+    const b = req("r-b", "Not Ana", null, 4, "p-ana", "2026-12-02T10:00:00Z");
+    const c = req("r-c", "ana  prado", null, 1, "p-ana", "2026-12-03T10:00:00Z");
+    eq(buildRequestIndex({ requests: [a, b], roster: people }).byPerson.get("ana prado").request.id, "r-a");
+    eq(buildRequestIndex({ requests: [b, a, c], roster: people }).byPerson.get("ana prado").request.id, "r-c");
+    const idx = buildRequestIndex({ requests: [real, b], roster: people });
+    eq(idx.byPerson.get("ana prado").request.id, "r-real", "an older answer with their roster email still wins");
+  });
+  it("an unlinked answer with no email reads by its typed name", () => {
+    const idx = buildRequestIndex({ requests: [req("r-x", "  Zoe   Inventada ", null, 1, null)], roster: people });
+    const a = idx.byPerson.get("zoe inventada");
+    ok(a && a.person === null && a.name === "Zoe   Inventada".trim(), "unlinked answer keyed by name");
   });
 });
 
@@ -785,16 +804,21 @@ describe("data calls: public", () => {
     eq((await submitRequest(fakeClient({ "rpc:submit_class_request": "hang" }), { formId: "f" }, { timeoutMs: 20 })).code, TIMED_OUT);
     ok(/Check your connection/.test((await fetchOpenForm(fakeClient({ "rpc:get_class_request_form": "throw" }))).error));
   });
-  it("submitRequest sends a clean payload", async () => {
+  it("submitRequest sends a clean payload with no email", async () => {
     const c = fakeClient({ "rpc:submit_class_request": { data: { ok: true, id: "r", result: "inserted", accepted: 2, dropped: 0 }, error: null } });
-    const r = await submitRequest(c, { formId: "f", name: " Ana Prado ", email: " ANA@example.com ", slotIds: ["a", "b"], wantedPerWeek: 2, notes: "  ", instructorId: "p-ana" });
-    deepEq(c.calls[0][2], { p_form_id: "f", p_name: "Ana Prado", p_email: "ANA@example.com", p_slot_ids: ["a", "b"], p_wanted_per_week: 2, p_notes: null, p_instructor_id: "p-ana" });
+    const r = await submitRequest(c, { formId: "f", name: " Ana Prado ", slotIds: ["a", "b"], wantedPerWeek: 2, notes: "  ", instructorId: "p-ana" });
+    deepEq(c.calls[0][2], { p_form_id: "f", p_name: "Ana Prado", p_email: null, p_slot_ids: ["a", "b"], p_wanted_per_week: 2, p_notes: null, p_instructor_id: "p-ana" });
     deepEq([r.error, r.code, r.data.result], [null, null, "inserted"]);
+  });
+  it("submitRequest never sends an email, even when a caller passes one", async () => {
+    const c = fakeClient({ "rpc:submit_class_request": { data: { ok: true, id: "r", result: "updated", accepted: 1, dropped: 0 }, error: null } });
+    await submitRequest(c, { formId: "f", name: "Zoe Inventada", email: "zoe@example.com", slotIds: ["a"] });
+    deepEq(c.calls[0][2], { p_form_id: "f", p_name: "Zoe Inventada", p_email: null, p_slot_ids: ["a"], p_wanted_per_week: null, p_notes: null, p_instructor_id: null });
   });
   it("submitRequest sends at most 100 distinct picks in order, so a long list is not refused outright", async () => {
     const c = fakeClient({ "rpc:submit_class_request": { data: { ok: true, id: "r", result: "inserted", accepted: 100, dropped: 0 }, error: null } });
     const ids = Array.from({ length: 130 }, (_, i) => `s${i}`);
-    await submitRequest(c, { formId: "f", name: "Ana Prado", email: "ana@example.com", slotIds: ["s5", "s5", null, ...ids] });
+    await submitRequest(c, { formId: "f", name: "Ana Prado", slotIds: ["s5", "s5", null, ...ids] });
     const sent = c.calls[0][2].p_slot_ids;
     eq(sent.length, 100);
     deepEq(sent.slice(0, 3), ["s5", "s0", "s1"]);
@@ -805,6 +829,11 @@ describe("data calls: public", () => {
       eq(r.code, reason);
       ok(r.error && !/\u2014/.test(r.error), reason);
     }
+  });
+  it("invalid_input no longer mentions an email", async () => {
+    const r = await submitRequest(fakeClient({ "rpc:submit_class_request": { data: { ok: false, reason: "invalid_input" }, error: null } }), { formId: "f" });
+    eq(r.error, "Something in the form looks off. Check your name and picks, then try again.");
+    ok(!/email/i.test(r.error));
   });
 });
 

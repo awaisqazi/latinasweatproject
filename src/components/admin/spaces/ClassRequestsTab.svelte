@@ -4,7 +4,7 @@
   answers from people not on the roster (link them or add them), and the
   way into assigning from them on the Schedule tab.
   Logic and data calls: src/lib/dashboard/classRequests.js.
-  Names, emails and notes come from the public form: text only.
+  Names and notes come from the public form: text only.
 -->
 <script>
   import { onMount, untrack } from "svelte";
@@ -191,10 +191,6 @@
     const ok = await copyText(text);
     say(ok ? done : "Could not copy. Try again, or select the text and copy it.");
   }
-  function copyEmails() {
-    const list = [...new Set(answers.map((a) => String(a.request.email || "").trim()).filter(Boolean))];
-    copy(list.join(", "), `Copied ${plural(list.length, "email")}.`);
-  }
   function copyNames() {
     const list = board.notAnswered.map((p) => p.name);
     copy(list.join(", "), `Copied ${plural(list.length, "name")}.`);
@@ -333,9 +329,6 @@
           {#if answers.length && isDraft}
             <Button variant="dark" onclick={() => onAssign(month)}>Assign from requests</Button>
           {/if}
-          {#if answers.length}
-            <Button variant="secondary" icon={Copy} onclick={copyEmails}>Copy emails</Button>
-          {/if}
           {#if formState(form, today) === "open"}
             <Button variant="secondary" icon={Copy} onclick={copyLink}>Copy link</Button>
           {/if}
@@ -403,7 +396,6 @@
               <li class="flex flex-col gap-2.5 px-4 py-3 md:flex-row md:items-center md:justify-between md:px-5" data-unlinked={a.request.id}>
                 <div class="min-w-0">
                   <p class="text-sm font-semibold text-ink">{a.request.name}</p>
-                  <p class="truncate text-[12.5px] text-ink/65">{a.request.email}</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 md:flex-nowrap">
                   <label class="sr-only" for={`link-${a.request.id}`}>Link {a.request.name} to someone on the roster</label>
@@ -472,7 +464,6 @@
                   <tr class="border-b border-ink/[0.06] align-top last:border-b-0" data-answer={a.request.id}>
                     <td class="px-5 py-2.5">
                       <p class="font-semibold text-ink">{a.name}</p>
-                      <p class="max-w-[14rem] truncate text-[12.5px] text-ink/65">{a.request.email}</p>
                     </td>
                     <td class="whitespace-nowrap px-3 py-2.5 text-right tabular-nums {a.wanted ? 'text-ink/85' : 'text-ink/65'}">{a.wanted ?? "Not given"}</td>
                     <td class="px-3 py-2.5 text-right tabular-nums text-ink/85">{pickCount(a)}</td>

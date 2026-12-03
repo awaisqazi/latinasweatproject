@@ -3,7 +3,10 @@
   want to teach next month and put them in order. One request form per
   schedule plan; the studio manager creates it from the Schedule tab in
   Studio Spaces. Server contract: get_class_request_form and
-  submit_class_request in supabase/migrations/20261204120000_class_requests.sql.
+  submit_class_request in supabase/migrations/20261204120000_class_requests.sql
+  and 20261206120000_class_requests_no_email.sql. The form asks for no email:
+  a person is their roster pick, or the name they type when they are not on
+  the list. Sending again as the same person replaces their earlier answers.
 
   Props
     client  a supabase-js client. Leave it out to use the site's client; the
@@ -11,7 +14,7 @@
     month   "YYYY-MM" to open that month's form. Leave it out to read ?m=
             from the address, else the latest open form.
 
-  Answers are remembered on the device per form (name, email, picks, order,
+  Answers are remembered on the device per form (name, picks, order,
   how many a week, note), so a reload or "Change my answers" starts filled in.
 -->
 <script>
@@ -57,7 +60,6 @@
   let personId = $state("");
   let notOnList = $state(false);
   let typedName = $state("");
-  let email = $state("");
   let picks = $state([]);
   let touched = $state(false);
   let wanted = $state(null);
@@ -120,9 +122,8 @@
   const pickSet = $derived(new Set(picks));
   const label = $derived(form ? monthLabel(form.month) : "");
   const monthName = $derived(label ? label.split(" ")[0] : "");
-  const emailOk = $derived(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()) && email.trim().length <= 160);
   const nameOk = $derived(!!person || (notOnList && displayName.length >= 2 && displayName.length <= 80));
-  const step1Ok = $derived(nameOk && emailOk);
+  const step1Ok = $derived(nameOk);
   const matches = $derived(findPeople(query, people));
   const dayCounts = $derived(countByDay(picks, slotById));
 
@@ -238,7 +239,7 @@
     personId = people.some((p) => p.id === who) ? who : "";
     notOnList = !personId && !!(saved.notOnList ?? me.notOnList);
     typedName = saved.typedName ?? me.typedName ?? "";
-    email = saved.email ?? me.email ?? "";
+    // Records saved by the older form also hold an email; it is ignored.
     picks = (Array.isArray(saved.picks) ? saved.picks : []).filter((id) => offered.has(id));
     touched = !!saved.touched && picks.length > 0;
     wanted = Number.isInteger(saved.wanted) ? saved.wanted : null;
@@ -311,7 +312,6 @@
       personId,
       notOnList,
       typedName,
-      email,
       picks: [...picks],
       touched,
       wanted,
@@ -319,7 +319,7 @@
       done: done ? { result: done.result, dropped: done.dropped, droppedNames: [...(done.droppedNames || [])], sent: [...done.sent], at: done.at } : null,
     };
     writeStore(storageKey(form.id), snapshot);
-    writeStore(`${STORE}:me`, { personId, notOnList, typedName, email });
+    writeStore(`${STORE}:me`, { personId, notOnList, typedName });
   });
 
   // The tab title carries the month once it is known.
@@ -423,16 +423,15 @@
   }
 
   // The name list goes away once a name is chosen, so focus moves on to
-  // the next field instead of falling to the page. A tap with the email
-  // already filled in moves to Next, so the phone keyboard stays down.
+  // the Next button instead of falling to the page (the phone keyboard
+  // goes down).
   function choosePerson(p, event) {
     personId = p.id;
     notOnList = false;
     query = "";
     const byKeyboard = event?.detail === 0;
     tick().then(() => {
-      const target = byKeyboard || !emailOk ? document.getElementById("cr-email") : rootEl?.querySelector(".cr-bar .cr-primary");
-      target?.focus({ preventScroll: !byKeyboard });
+      rootEl?.querySelector(".cr-bar .cr-primary")?.focus({ preventScroll: !byKeyboard });
     });
   }
   function changePerson() {
@@ -523,7 +522,6 @@
     const res = await submitRequest(sb, {
       formId: form.id,
       name: displayName,
-      email: email.trim(),
       slotIds: picks,
       wantedPerWeek: wanted,
       notes,
@@ -761,8 +759,6 @@
           <dl class="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-[15px]">
             <dt class="text-[#555]">Name</dt>
             <dd class="font-medium text-off-black">{displayName}</dd>
-            <dt class="text-[#555]">Email</dt>
-            <dd class="break-all font-medium text-off-black">{email}</dd>
             {#if wanted}
               <dt class="text-[#555]">Classes a week</dt>
               <dd class="font-medium text-off-black">{wanted}</dd>
@@ -770,7 +766,7 @@
           </dl>
 
           <button type="button" class="cr-focus cr-secondary mt-8 w-full sm:w-auto" onclick={changeAnswers}>Change my answers</button>
-          <p class="mt-3 text-[14px] text-[#666]">Sending again with the same email replaces these answers.</p>
+          <p class="mt-3 text-[14px] text-[#666]">Sending again replaces these answers.</p>
         </div>
       {:else}
         <!-- Steps 1 to 4 -->
@@ -800,7 +796,9 @@
                 autocomplete="name"
                 maxlength="80"
                 bind:value={typedName}
+                onkeydown={enterToNext}
                 aria-invalid={showErrors && !nameOk}
+                aria-describedby="cr-name-hint"
               />
               {#if showErrors && !nameOk}
                 <p class="mt-2 text-[14px] text-[#b42318]">Type your full name.</p>
@@ -819,7 +817,7 @@
                 bind:value={query}
                 onfocus={liftOnPhone}
                 aria-controls="cr-matches"
-                aria-describedby={showErrors && !nameOk ? "cr-find-error" : undefined}
+                aria-describedby={showErrors && !nameOk ? "cr-find-error cr-name-hint" : "cr-name-hint"}
               />
               {#if showErrors && !nameOk}
                 <p id="cr-find-error" class="mt-2 text-[14px] text-[#b42318]">Pick your name, or tap "I'm not on the list".</p>
@@ -840,25 +838,7 @@
               <button type="button" class="cr-focus cr-link mt-3" onclick={notListed}>I'm not on the list</button>
             {/if}
 
-            <label for="cr-email" class="mt-7 block text-[15px] font-semibold text-off-black">Email</label>
-            <input
-              id="cr-email"
-              class="cr-input mt-2"
-              type="email"
-              inputmode="email"
-              autocomplete="email"
-              maxlength="160"
-              bind:value={email}
-              onkeydown={enterToNext}
-              aria-invalid={showErrors && !emailOk}
-              aria-describedby={showErrors && !emailOk ? "cr-email-error cr-email-hint" : "cr-email-hint"}
-            />
-            {#if showErrors && !emailOk}
-              <p id="cr-email-error" class="mt-2 text-[14px] text-[#b42318]">Enter an email like name@example.com.</p>
-            {/if}
-            <p id="cr-email-hint" class="mt-2 text-[14px] leading-snug text-[#666]">
-              So the studio can reply. If you send the form again with this email, your new answers replace the old ones.
-            </p>
+            <p id="cr-name-hint" class="mt-5 text-[14px] leading-snug text-[#666]">Sending the form again replaces your earlier answers.</p>
           </div>
           <div class="cr-bar-slot"><div class="cr-bar" class:cr-floating={floating} style="--bar-left:{barLeft}px;--bar-width:{barWidth}px">
             <span class="cr-bar-text text-[15px] text-[#555]">{slots.length} classes to choose from</span>
