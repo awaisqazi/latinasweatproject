@@ -1,28 +1,38 @@
 // View helpers for the Schedule tab (Studio Spaces). Pure functions only;
 // the scheduling rules live in src/lib/dashboard/scheduleBuilder.js.
 
-import { DOW_FULL, ROOM_SHORT } from "../../../lib/dashboard/spacesAdmin.js";
+import { CLASS_ROOMS, DOW_FULL, ROOM_SHORT } from "../../../lib/dashboard/spacesAdmin.js";
 import { WEEK_ORDER, hhmm, monthLabel, nameKey } from "../../../lib/dashboard/scheduleBuilder.js";
 import { formatTime12 } from "../../../lib/dashboard/spacesAdmin.js";
 
-// Flat pastel fills for the format key. The room's most scheduled format
-// stays white; the rest take these in order. Brand-soft is kept for open
-// slots, so no warm yellow here.
+// Flat pastel fills for the format key, one per format. Nothing is left
+// white: the class that fills most of a room has to read as clearly as the
+// rest. Each class room starts at its own place in the list (half of it
+// apart), so the two rooms' main classes get different colours and
+// neighbours in the list contrast. Brand-soft is kept for open slots, so no
+// warm yellow here.
 const TINTS = [
-  { fill: "#e2ecf8", swatch: "#cfe0f3" }, // blue
   { fill: "#e3f1e3", swatch: "#cbe6cc" }, // green
-  { fill: "#f6e4ea", swatch: "#ecd0da" }, // rose
+  { fill: "#f8e5dc", swatch: "#efd3c6" }, // clay
   { fill: "#ebe6f7", swatch: "#d9d1f0" }, // violet
-  { fill: "#ddf0ec", swatch: "#c7e6e0" }, // teal
   { fill: "#f2eadb", swatch: "#e6dac4" }, // sand
   { fill: "#e7eaee", swatch: "#d3d8df" }, // slate
-  { fill: "#f8e5dc", swatch: "#efd3c6" }, // clay
+  { fill: "#e2ecf8", swatch: "#cfe0f3" }, // blue
+  { fill: "#f6e4ea", swatch: "#ecd0da" }, // rose
+  { fill: "#ecf0dc", swatch: "#dbe3c0" }, // sage
+  { fill: "#ddf0ec", swatch: "#c7e6e0" }, // teal
+  { fill: "#f3e4f3", swatch: "#e5cde6" }, // orchid
 ];
-const WHITE = { fill: "#ffffff", swatch: "#ffffff" };
+
+// The first class room starts at green, the second at blue.
+function tintStart(room) {
+  const i = CLASS_ROOMS.indexOf(room);
+  return i > 0 ? (i * (TINTS.length / 2)) % TINTS.length : 0;
+}
 
 /**
  * Format key for one room: [{ key, name, count, fill, swatch }], most
- * scheduled first. The first entry is white.
+ * scheduled first. Every entry has its own colour.
  */
 export function formatKey(slots, room) {
   const counts = new Map();
@@ -32,9 +42,10 @@ export function formatKey(slots, room) {
     if (!counts.has(key)) counts.set(key, { key, name: String(s.class_type || "").trim(), count: 0 });
     counts.get(key).count += 1;
   }
+  const start = tintStart(room);
   return [...counts.values()]
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
-    .map((f, i) => ({ ...f, ...(i === 0 ? WHITE : TINTS[(i - 1) % TINTS.length]) }));
+    .map((f, i) => ({ ...f, ...TINTS[(start + i) % TINTS.length] }));
 }
 
 /** nameKey(format) -> fill colour, from formatKey(). */
