@@ -1,6 +1,7 @@
 <!--
-  Studio Spaces · Instructors tab: a profile card for every instructor with
-  check-offs for the formats they teach. The check marks drive the Schedule
+  Studio Spaces · Instructors tab: every instructor in a compact list (one row
+  each, opening in place to tick the formats they teach and read their
+  details) or a dense Checklist table. The check marks drive the Schedule
   tab's suggestions. Logic and data calls: src/lib/dashboard/scheduleBuilder.js.
 
   Names, notes and formats come from the database: text only, never {@html}.
@@ -12,9 +13,8 @@
   import Button from "../ui/Button.svelte";
   import SearchInput from "../ui/SearchInput.svelte";
   import Skeleton from "../ui/Skeleton.svelte";
-  import SkeletonCard from "../ui/SkeletonCard.svelte";
   import Tabs from "../ui/Tabs.svelte";
-  import InstructorCard from "./InstructorCard.svelte";
+  import InstructorList from "./InstructorList.svelte";
   import InstructorChecklist from "./InstructorChecklist.svelte";
   import InstructorDrawer from "./InstructorDrawer.svelte";
   import { CLASS_ROOMS, ROOM_META, ROOM_SHORT } from "../../../lib/dashboard/spacesAdmin.js";
@@ -45,7 +45,7 @@
     { id: "ins-all", label: "All" },
   ];
   const VIEW_TABS = [
-    { id: "ins-cards", label: "Cards" },
+    { id: "ins-list", label: "List" },
     { id: "ins-checklist", label: "Checklist" },
   ];
 
@@ -61,7 +61,10 @@
   let query = $state("");
   let formatFilter = $state("");
   let statusTab = $state("ins-active");
-  let viewTab = $state("ins-cards");
+  let viewTab = $state("ins-list");
+  // Rows open in the List view, by instructor id. Kept here so it survives
+  // searching, filtering, reloads and switching views.
+  let openIds = $state.raw(new Set());
   let nothingChecked = $state(false);
   let notOnPlan = $state(false);
   let drawerTarget = $state.raw(null);
@@ -98,10 +101,22 @@
   function loadFor(person) {
     return (load.get(nameKey(person.name)) || []).length;
   }
-  function loadLine(person) {
-    const n = loadFor(person);
-    if (!plan) return "No plan yet";
-    return n ? `${n} a week on the ${planName} plan` : `Not on the ${planName} plan`;
+
+  const allShownOpen = $derived(people.length > 0 && people.every((p) => openIds.has(p.id)));
+  function toggleOpen(person) {
+    const next = new Set(openIds);
+    if (next.has(person.id)) next.delete(person.id);
+    else next.add(person.id);
+    openIds = next;
+  }
+  function openOrCloseAll() {
+    const next = new Set(openIds);
+    const close = allShownOpen;
+    for (const p of people) {
+      if (close) next.delete(p.id);
+      else next.add(p.id);
+    }
+    openIds = next;
   }
 
   /* ---------------- loading ---------------- */
@@ -126,6 +141,8 @@
     const s = ref ? await loadPlanSlots(supabase, ref.id) : { data: [], error: null };
     if (mine !== seq) return;
     rosterRows = r.data;
+    const ids = new Set((r.data.instructors || []).map((x) => x.id));
+    if ([...openIds].some((id) => !ids.has(id))) openIds = new Set([...openIds].filter((id) => ids.has(id)));
     plans = p.data;
     planSlots = s.error ? [] : s.data;
     typeStats = t.data;
@@ -224,6 +241,11 @@
       instructors: rosterRows.instructors.filter((p) => p.id !== person.id),
       links: rosterRows.links.filter((l) => l.instructor_id !== person.id),
     };
+    if (openIds.has(person.id)) {
+      const next = new Set(openIds);
+      next.delete(person.id);
+      openIds = next;
+    }
     toast = `${person.name} is removed.`;
     changed();
   }
@@ -242,10 +264,15 @@
     <div class="space-y-3" aria-busy="true" aria-label="Loading instructors">
       <Skeleton variant="text" class="h-5 w-80 max-w-full" />
       <Skeleton variant="text" class="h-10 w-full" />
-      <div class="grid gap-4 pt-2 md:grid-cols-2 xl:grid-cols-3">
-        <SkeletonCard lines={6} />
-        <SkeletonCard lines={6} />
-        <SkeletonCard lines={6} />
+      <div class="mt-2 divide-y divide-ink/[0.07] overflow-hidden rounded-card border border-ink/8 bg-white shadow-card">
+        {#each [0, 1, 2, 3, 4, 5] as i (i)}
+          <div class="flex min-h-[3.25rem] items-center gap-3 px-4 py-2.5">
+            <Skeleton variant="circle" class="h-8 w-8 shrink-0" />
+            <Skeleton variant="text" class="w-40 max-w-[40%] shrink-0" />
+            <div class="hidden flex-1 md:block"><Skeleton variant="text" class={i % 2 ? "w-1/2" : "w-2/3"} /></div>
+            <Skeleton variant="text" class="ml-auto w-16 shrink-0" />
+          </div>
+        {/each}
       </div>
     </div>
   {:else if phase === "off"}
@@ -304,7 +331,17 @@
           Not on the plan
         </label>
       </div>
-      <div class="xl:ml-auto">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2 xl:ml-auto">
+        <!-- On a laptop this button sits in the list's heading line instead. -->
+        {#if viewTab === "ins-list" && people.length}
+          <button
+            type="button"
+            class="inline-flex min-h-10 items-center rounded-control px-1 text-sm font-semibold text-accent-strong underline-offset-2 hover:underline md:hidden"
+            onclick={openOrCloseAll}
+          >
+            {allShownOpen ? "Close all" : "Open all"}
+          </button>
+        {/if}
         <Tabs tabs={VIEW_TABS} bind:active={viewTab} variant="segmented" label="View" hasPanels={false} />
       </div>
     </div>
@@ -334,11 +371,19 @@
     {:else if viewTab === "ins-checklist"}
       <InstructorChecklist {people} {groups} {roster} {loadFor} onToggle={toggle} onOpen={openPerson} />
     {:else}
-      <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3 min-[1700px]:grid-cols-4">
-        {#each people as person (person.id)}
-          <InstructorCard {person} {groups} {roster} loadLine={loadLine(person)} onToggle={toggle} onOpen={openPerson} />
-        {/each}
-      </div>
+      <InstructorList
+        {people}
+        {groups}
+        {roster}
+        {load}
+        planName={plan ? planName : ""}
+        {openIds}
+        allOpen={allShownOpen}
+        onToggleAll={openOrCloseAll}
+        onToggleOpen={toggleOpen}
+        onToggle={toggle}
+        onOpen={openPerson}
+      />
     {/if}
   {/if}
 </div>

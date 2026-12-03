@@ -62,6 +62,7 @@ import {
   formatUsage,
   referencePlan,
   rosterCounts,
+  checkedFormatShortNames,
   splitHistoryRows,
   unlistedFormats,
 } from "../scheduleBuilder.js";
@@ -1029,6 +1030,16 @@ describe("roster views", () => {
   it("rosterCounts leaves former people out", () => {
     deepEq(rosterCounts(roster, load), { total: 5, onPlan: 4, nothingChecked: 0, former: 1 });
     deepEq(rosterCounts(buildRoster()), { total: 0, onPlan: 0, nothingChecked: 0, former: 0 });
+  });
+  it("checkedFormatShortNames lists active checked formats, short names, in roster order", () => {
+    deepEq(checkedFormatShortNames(roster.instructorById.get("i-rosa"), roster), ["Pilates", "Yoga Sculpt"]);
+    deepEq(checkedFormatShortNames(roster.instructorById.get("i-nora"), roster), ["Yoga Flow", "Power"]);
+    deepEq(checkedFormatShortNames(roster.instructorById.get("i-ivy"), roster), []);
+    deepEq(checkedFormatShortNames(roster.instructorById.get("i-uma"), roster), ["Yoga Flow"], "a link to a deleted format is left out");
+    const archived = buildRoster({ formats: FORMATS.map((f) => (f.id === "f-flow" ? { ...f, active: false } : f)), instructors: INSTRUCTORS, links: LINKS });
+    deepEq(checkedFormatShortNames(archived.instructorById.get("i-nora"), archived), ["Power"], "archived formats are left out");
+    deepEq(checkedFormatShortNames(null, roster), []);
+    deepEq(checkedFormatShortNames({ formatIds: new Set(["f-sculpt"]) }, null), []);
   });
   it("formatUsage counts check marks and active plan slots", () => {
     const u = formatUsage(roster, PLAN);

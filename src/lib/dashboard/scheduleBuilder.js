@@ -1346,6 +1346,21 @@ export function rosterCounts(roster, load = new Map()) {
 }
 
 /**
+ * Short names of the ACTIVE formats an instructor is checked off for, in
+ * roster.formats order ("Flow, Sculpt, Pilates" once joined).
+ * @param {object} person a roster instructor (from buildRoster)
+ * @param {ReturnType<typeof buildRoster>} roster
+ * @returns {string[]}
+ */
+export function checkedFormatShortNames(person, roster) {
+  const ids = person?.formatIds;
+  if (!ids || !ids.size) return [];
+  return (roster?.formats || [])
+    .filter((f) => f.active !== false && ids.has(f.id))
+    .map((f) => shortFormatName(f.name, roster));
+}
+
+/**
  * Per format id: how many instructors are checked off for it and how many
  * active plan slots use it. { instructors, weekly }.
  * @param {ReturnType<typeof buildRoster>} roster
