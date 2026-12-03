@@ -7,7 +7,7 @@
   text only, never {@html}.
 -->
 <script>
-  import { onMount, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import {
     ChevronDown,
     ChevronLeft,
@@ -63,8 +63,38 @@
     splitInstructors,
   } from "../../../lib/dashboard/scheduleBuilder.js";
   import { plural, sourceLine } from "./scheduleUi.js";
+  import {
+    assignSlots,
+    buildRequestIndex,
+    draftOptions,
+    dropStates,
+    formShareLink,
+    isNotSetUp,
+    loadRequestForm,
+    loadRequests,
+    ordinal,
+    peopleBoard,
+    recommendWithRequests,
+    saveRequestForm,
+  } from "../../../lib/dashboard/classRequests.js";
+  import { setEligibility } from "../../../lib/dashboard/scheduleBuilder.js";
+  import RequestFormDrawer from "./RequestFormDrawer.svelte";
+  import ScheduleAssignBar from "./ScheduleAssignBar.svelte";
+  import ScheduleChoiceDialog from "./ScheduleChoiceDialog.svelte";
+  import ScheduleDraftOptions from "./ScheduleDraftOptions.svelte";
+  import SchedulePeopleRail from "./SchedulePeopleRail.svelte";
+  import ScheduleRequestStrip from "./ScheduleRequestStrip.svelte";
+  import { applyAssignments, askCounts, dropDecision, firstName, formState, previewMap, pushUndo } from "./assignUi.js";
+  import { trackDrag } from "./assignDrag.js";
+  import { copyText } from "./clipboard.js";
 
-  let { supabase, dataVersion = 0, onChanged = () => {} } = $props();
+  let {
+    supabase,
+    dataVersion = 0,
+    onChanged = () => {},
+    assignRequest = null, // { month, n, openForm? }: open this month in assign mode, or its request form (from Class Requests)
+    onShowAnswers = () => {}, // (month) => void: open the Class Requests tab on this month
+  } = $props();
 
   const today = chicagoToday();
   const thisMonth = monthStart(today);
@@ -103,6 +133,41 @@
   let refillOpen = $state(false);
   let railOpen = $state(false); // phone "Needs attention" row
 
+  // Request form and assign from requests
+  let reqPhase = $state("idle"); // idle | loading | off | error | ready
+  let reqError = $state("");
+  let reqPlanId = $state(null);
+  let reqForm = $state.raw(null);
+  let reqSlotIds = $state.raw([]);
+  let reqRows = $state.raw({ requests: [], picks: [] });
+  let formDrawerOpen = $state(false);
+  let linkCopied = $state(false);
+  let assignMode = $state(false);
+  let held = $state.raw(null); // { key, name, person, entry }
+  let heldVia = $state(""); // drag | select | keyboard
+  let dragPos = $state.raw(null); // { x, y } while dragging
+  let overId = $state(null); // slot under the pointer, or in focus while someone is held
+  let undoStack = $state.raw([]);
+  let pending = $state.raw(null); // a drop that needs a decision: { slot, held, decision }
+  let pendingBusy = $state(false);
+  let assignBusy = $state(false);
+  let draftsOpen = $state(false);
+  let draftList = $state.raw([]);
+  let preview = $state.raw(null);
+  let applyingId = $state(null);
+  let peopleOpen = $state(false); // phone "People" row
+  let phoneDay = $state(new Date().getDay());
+  let wide = $state(true); // lg and up: the week tables show
+  let xl = $state(true); // xl and up: the People rail sits beside the tables and drag is on
+  let touch = $state(false); // a touch screen: hints say tap
+  let barEl = $state(null);
+  let rootEl = $state(null);
+  // Sticky offsets follow the dashboard header above this tab (measured, kept
+  // current on resize) and the assign bar's own height.
+  let headTop = $state(0);
+  let barH = $state(0);
+  let confirmingFinal = $state(false);
+
   const roster = $derived(buildRoster(rosterRows));
   const hasRoster = $derived(roster.formats.length > 0 || roster.instructors.length > 0);
   const sortedPlans = $derived([...plans].sort((a, b) => (a.month < b.month ? -1 : 1)));
@@ -117,6 +182,8 @@
   const plan = $derived(plans.find((p) => p.month === viewMonth) || null);
   const running = $derived(currentPlan(plans, today));
   const readOnly = $derived(plan?.status === "final");
+  // An unplanned month: the latest plan before it keeps running there.
+  const runsOn = $derived(plan ? null : [...sortedPlans].reverse().find((p) => p.month < viewMonth) || null);
   const previousPlan = $derived(
     plan ? [...sortedPlans].reverse().find((p) => p.month < plan.month) || null : null,
   );
@@ -155,7 +222,21 @@
   });
   const railEmpty = $derived(!openSlots.length && !checks.length);
   const checkSlotCount = $derived(new Set(checks.map((c) => c.slot.id)).size);
-  const recsFor = (slot) => recommendInstructors({ slot, planSlots: active, roster, typeStats }).recommended;
+  // Open-slot suggestions. With answers in, people who asked for the class
+  // lead (same order and wording as the slot drawer), then the usual picks.
+  const recsFor = (slot) => {
+    if (!answerCount) return recommendInstructors({ slot, planSlots: active, roster, typeStats }).recommended;
+    const r = recommendWithRequests({ slot, planSlots: active, roster, typeStats, index });
+    const asked = r.asked
+      .filter((a) => a.person && a.eligible && !a.clash && a.rec)
+      .map((a) => ({ ...a.rec, note: askedNote(a) }));
+    const keys = new Set(asked.map((a) => nameKey(a.instructor.name)));
+    return [...asked, ...r.recommended.filter((x) => !keys.has(nameKey(x.instructor.name)))];
+  };
+  function askedNote(a) {
+    const load = a.rec.load === 0 ? "none yet" : `${a.rec.load} a week`;
+    return `Asked for this, ${ordinal(a.rank)} choice · ${load}${a.rec.wanted ? `, wants ${a.rec.wanted}` : ""}`;
+  }
 
   const knownNames = $derived.by(() => {
     const names = new Map();
@@ -169,6 +250,87 @@
   });
   const findName = $derived(knownNames.find((n) => nameKey(n) === findKey) || "");
   const findCount = $derived(findKey ? (instructorLoad(active).get(findKey) || []).length : 0);
+
+  /* ---------------- requests (derived) ---------------- */
+
+  const reqReady = $derived(reqPhase === "ready" && !!plan && reqPlanId === plan.id);
+  const index = $derived(buildRequestIndex({ requests: reqRows.requests, picks: reqRows.picks, roster }));
+  const answerCount = $derived(reqReady && reqForm ? reqRows.requests.length : 0);
+  const board = $derived(
+    reqReady && reqForm ? peopleBoard({ planSlots: active, roster, index }) : { people: [], notAnswered: [] },
+  );
+  const canAssign = $derived(!readOnly && reqReady && !!reqForm && answerCount > 0);
+  const inAssign = $derived(assignMode && canAssign);
+  const counts = $derived(askCounts(index));
+  const heldStates = $derived(
+    held && inAssign ? dropStates({ person: held.person || { name: held.name }, planSlots: active, roster, index }) : null,
+  );
+  const previewById = $derived(previewMap(preview));
+  const slotIndex = $derived(new Map(active.map((s) => [s.id, s])));
+  // Phone day tabs: dots on the days with the held person's picks, or with
+  // classes the previewed draft changes.
+  const heldDays = $derived.by(() => {
+    if (preview && previewById?.size) {
+      const days = new Set();
+      for (const id of previewById.keys()) days.add(Number(slotIndex.get(id)?.day_of_week));
+      return days;
+    }
+    if (!heldStates) return null;
+    const days = new Set();
+    for (const [id, st] of heldStates) {
+      if (st.state === "top" || st.state === "asked") days.add(Number(slotIndex.get(id)?.day_of_week));
+    }
+    return days;
+  });
+  // Room tabs: how many of the held person's picks sit in each room, so a
+  // room that is not shown still says where their picks are.
+  const heldRooms = $derived.by(() => {
+    if (!heldStates || preview) return null;
+    const out = new Map();
+    for (const [id, st] of heldStates) {
+      if (st.state !== "top" && st.state !== "asked") continue;
+      const room = slotIndex.get(id)?.room;
+      if (room) out.set(room, (out.get(room) || 0) + 1);
+    }
+    return out;
+  });
+  const roomTabs = $derived(
+    ROOM_TABS.map((t) => {
+      const n = t.id === "both" ? 0 : heldRooms?.get(t.id) || 0;
+      return n ? { ...t, label: `${t.label} · ${plural(n, "pick")}` } : t;
+    }),
+  );
+  // One line for the bar when the held person's picks are in a room that is
+  // not shown right now.
+  const elsewhere = $derived.by(() => {
+    if (!heldRooms || roomFilter === "both") return "";
+    const hidden = CLASS_ROOMS.filter((r) => r !== roomFilter && heldRooms.get(r));
+    if (!hidden.length) return "";
+    const n = hidden.reduce((sum, r) => sum + heldRooms.get(r), 0);
+    return `${n === 1 ? "1 of their picks is" : `${n} of their picks are`} in ${hidden.map((r) => ROOM_SHORT[r]).join(" and ")}, not shown. Switch rooms above or pick Both rooms.`;
+  });
+  const overInfo = $derived.by(() => {
+    if (!held || !overId || !heldStates) return null;
+    const slot = slotIndex.get(overId);
+    const st = heldStates.get(overId);
+    if (!slot || !st) return null;
+    const who = String(slot.instructor || "").trim();
+    let reason = st.reason;
+    if ((st.state === "top" || st.state === "asked" || st.state === "fine") && who) reason = `${reason}. ${who} teaches it now`;
+    return { label: slotLabel(slot), reason, blocked: st.state === "clash" };
+  });
+  const NO_EXTRAS = null;
+  function extrasFor(slot) {
+    return {
+      asked: counts.get(slot.id) || 0,
+      showAsked: inAssign && !preview,
+      drop: heldStates ? heldStates.get(slot.id) || null : null,
+      target: !!held && overId === slot.id && heldVia === "drag",
+      proposed: previewById.get(slot.id) || null,
+    };
+  }
+  const cellExtras = $derived(inAssign || preview ? extrasFor : NO_EXTRAS);
+  const cellPick = $derived(held ? pickSlot : preview ? () => {} : null);
 
   /* ---------------- loading ---------------- */
 
@@ -219,6 +381,7 @@
   async function loadMonth({ quiet = false, token = null } = {}) {
     const mine = ++monthSeq;
     const target = plans.find((p) => p.month === viewMonth) || null;
+    loadReq(target, { quiet });
     if (!target) {
       slots = [];
       slotsPlanId = null;
@@ -241,7 +404,180 @@
     monthPhase = "ready";
   }
 
-  onMount(() => loadAll());
+  // The month's request form and its answers. Never blocks the canvas: a
+  // database without the class requests update reads as "off".
+  let reqSeq = 0;
+  async function loadReq(target, { quiet = false } = {}) {
+    const mine = ++reqSeq;
+    if (!target) {
+      reqPhase = "idle";
+      reqPlanId = null;
+      reqForm = null;
+      reqSlotIds = [];
+      reqRows = { requests: [], picks: [] };
+      return;
+    }
+    if (!quiet || reqPlanId !== target.id) {
+      reqPhase = "loading";
+      if (reqPlanId !== target.id) {
+        reqForm = null;
+        reqRows = { requests: [], picks: [] };
+      }
+    }
+    reqError = "";
+    const f = await loadRequestForm(supabase, target.id);
+    if (mine !== reqSeq) return;
+    if (isNotSetUp(f.code)) {
+      reqPhase = "off";
+      reqPlanId = target.id;
+      reqForm = null;
+      return;
+    }
+    if (f.error) {
+      reqError = f.error;
+      reqPhase = "error";
+      return;
+    }
+    let rowsOut = { requests: [], picks: [] };
+    if (f.data) {
+      const r = await loadRequests(supabase, f.data.form.id);
+      if (mine !== reqSeq) return;
+      if (r.error) {
+        reqError = r.error;
+        reqPhase = isNotSetUp(r.code) ? "off" : "error";
+        return;
+      }
+      rowsOut = r.data;
+    }
+    reqForm = f.data ? f.data.form : null;
+    reqSlotIds = f.data ? f.data.slotIds : [];
+    reqRows = rowsOut;
+    reqPlanId = target.id;
+    reqPhase = "ready";
+  }
+
+  function retryReq() {
+    loadReq(plans.find((p) => p.month === viewMonth) || null);
+  }
+
+  onMount(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const mqXl = window.matchMedia("(min-width: 1280px)");
+    const mqTouch = window.matchMedia("(any-pointer: coarse)");
+    const read = () => {
+      wide = mq.matches;
+      xl = mqXl.matches;
+      touch = mqTouch.matches || navigator.maxTouchPoints > 0;
+    };
+    read();
+    const onChange = () => {
+      read();
+      if (dragPos) cancelDrag();
+    };
+    for (const m of [mq, mqXl, mqTouch]) m.addEventListener("change", onChange);
+    loadAll();
+    return () => {
+      for (const m of [mq, mqXl, mqTouch]) m.removeEventListener("change", onChange);
+    };
+  });
+
+  // The nearest sticky header above this tab (the dashboard's): its stuck
+  // bottom edge is where our sticky rows start.
+  function findStickyHeader(el) {
+    for (let node = el; node?.parentElement; node = node.parentElement) {
+      for (const sib of node.parentElement.children) {
+        if (sib === node || sib.tagName !== "HEADER") continue;
+        const pos = getComputedStyle(sib).position;
+        if (pos === "sticky" || pos === "fixed") return sib;
+      }
+    }
+    return null;
+  }
+  $effect(() => {
+    if (!rootEl) return;
+    const header = findStickyHeader(rootEl);
+    const measure = () => {
+      if (!header) {
+        headTop = 0;
+        return;
+      }
+      const top = parseFloat(getComputedStyle(header).top) || 0;
+      headTop = Math.max(0, Math.round(top + header.getBoundingClientRect().height));
+    };
+    measure();
+    const ro = header && typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    ro?.observe(header);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  });
+  $effect(() => {
+    if (!barEl) {
+      barH = 0;
+      return;
+    }
+    const measure = () => (barH = Math.round(barEl.getBoundingClientRect().height));
+    measure();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    ro?.observe(barEl);
+    return () => ro?.disconnect();
+  });
+
+  // Escape leaves a draft preview the same way Cancel does.
+  $effect(() => {
+    if (!preview || !inAssign) return;
+    const onKey = (event) => {
+      if (event.key !== "Escape" || applyingId) return;
+      if (document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      preview = null;
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  // Escape puts down whoever is picked up (a drag handles its own Escape).
+  $effect(() => {
+    if (!held) return;
+    const onKey = (event) => {
+      if (event.key !== "Escape" || pending || dragPos) return;
+      if (document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      putDown({ focusPerson: true });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  // Leaving the mode (or the plan going final) drops everything in hand.
+  $effect(() => {
+    if (inAssign) return;
+    untrack(() => {
+      if (held) held = null;
+      if (preview) preview = null;
+      dragPos = null;
+      overId = null;
+    });
+  });
+
+  // From the Class Requests tab: open a month in assign mode.
+  let seenAssignRequest = untrack(() => assignRequest?.n ?? 0);
+  $effect(() => {
+    const req = assignRequest;
+    untrack(() => {
+      if (!req || req.n === seenAssignRequest) return;
+      seenAssignRequest = req.n;
+      if (req.month && req.month !== viewMonth) goMonth(req.month);
+      if (req.openForm) {
+        formDrawerOpen = true;
+        return;
+      }
+      assignMode = true;
+      preview = null;
+    });
+  });
 
   let seenVersion = untrack(() => dataVersion);
   $effect(() => {
@@ -258,6 +594,10 @@
     viewMonth = m;
     findText = "";
     actionError = "";
+    held = null;
+    preview = null;
+    undoStack = [];
+    assignMode = false;
     loadMonth();
   }
 
@@ -348,6 +688,47 @@
     return res;
   }
 
+  // Mark final asks once, naming what is unfinished, and closes an open
+  // request form in the same step. Back to draft never reopens the form.
+  const formOpenNow = $derived(reqReady && !!reqForm && formState(reqForm, today) === "open");
+  const finalMessage = $derived.by(() => {
+    if (!plan) return "";
+    const open = summary.open;
+    const toCheck = warningsById.size;
+    const parts = [];
+    if (open || toCheck) {
+      const a = open ? `${plural(open, "class", "classes")} ${open === 1 ? "has" : "have"} no instructor` : "";
+      const b = toCheck ? `${plural(toCheck, "class", "classes")} ${toCheck === 1 ? "needs" : "need"} checking` : "";
+      parts.push(`${[a, b].filter(Boolean).join(" and ")}.`.replace(/^./, (c) => c.toUpperCase()));
+    }
+    if (formOpenNow) parts.push("The request form closes too, so no more answers come in.");
+    parts.push("You can reopen the plan later.");
+    return parts.join(" ");
+  });
+  async function markFinal() {
+    if (!plan || statusBusy) return;
+    const closeForm = formOpenNow ? reqForm : null;
+    const label = monthLabel(plan.month);
+    const planId = plan.id;
+    const res = await setStatus("final");
+    confirmingFinal = false;
+    if (res.error || !closeForm) return;
+    const f = await saveRequestForm(supabase, {
+      planId,
+      slotIds: null,
+      closesOn: closeForm.closes_on,
+      message: closeForm.message,
+      status: "closed",
+    });
+    if (f.error) {
+      actionError = `${label} is final, but its request form is still open. ${f.error}`;
+      return;
+    }
+    if (reqPlanId === planId) reqForm = f.data;
+    showToast({ tone: "success", message: `${label} is final and its request form is closed.` });
+    changed();
+  }
+
   async function removePlan() {
     if (!plan || deletingPlan) return;
     deletingPlan = true;
@@ -392,6 +773,301 @@
     changed();
   }
 
+  /* ---------------- request form ---------------- */
+
+  function handleFormSaved({ form, slotIds }) {
+    reqForm = form;
+    reqSlotIds = slotIds;
+    reqPlanId = plan?.id ?? reqPlanId;
+    reqPhase = "ready";
+    // Taking classes off the offer clears their picks on the server.
+    loadReq(plan, { quiet: true });
+    changed();
+  }
+
+  async function copyLink() {
+    if (!plan) return;
+    const ok = await copyText(formShareLink(plan.month, window.location.origin));
+    if (!ok) {
+      formDrawerOpen = true;
+      return;
+    }
+    linkCopied = true;
+    setTimeout(() => (linkCopied = false), 2500);
+  }
+
+  /* ---------------- assign from requests ---------------- */
+
+  function enterAssign() {
+    assignMode = true;
+    held = null;
+    preview = null;
+    roomFilter = "both";
+    findText = "";
+  }
+  function exitAssign() {
+    assignMode = false;
+    held = null;
+    preview = null;
+  }
+
+  function personButton(key) {
+    return document.querySelector(`[data-person-key="${CSS.escape(key)}"]`);
+  }
+  function cellFor(id) {
+    return [...document.querySelectorAll(`[data-drop-slot="${CSS.escape(id)}"]`)].find((el) => el.offsetParent !== null) || null;
+  }
+
+  async function selectPerson(h, { keyboard = false } = {}) {
+    if (preview) return;
+    if (held && held.key === h.key) {
+      putDown({ focusPerson: keyboard });
+      return;
+    }
+    held = h;
+    heldVia = keyboard ? "keyboard" : "select";
+    overId = null;
+    if (!xl) peopleOpen = false;
+    if (!wide) {
+      // Show the day of their best open pick, else their best pick not yet theirs.
+      const picks = h.entry?.picks || [];
+      const pick = picks.find((p) => p.state === "open") || picks.find((p) => p.state !== "theirs");
+      if (pick) phoneDay = Number(pick.slot.day_of_week);
+    }
+    if (keyboard || !xl) {
+      await tick();
+      const best = [...(heldStates || [])]
+        .filter(([, st]) => st.state === "top" || st.state === "asked")
+        .sort((a, b) => a[1].rank - b[1].rank)
+        .map(([id]) => cellFor(id))
+        .find(Boolean);
+      if (keyboard && best) {
+        best.focus();
+        overId = best.getAttribute("data-drop-slot");
+      }
+      // Phones switch to the day of their best pick: bring it into view when
+      // it is not on screen already. Wider screens stay where the manager is.
+      if (!wide && best && !inView(best)) best.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  }
+
+  function inView(el) {
+    const r = el.getBoundingClientRect();
+    return r.top >= headTop + barH && r.bottom <= window.innerHeight;
+  }
+
+  function putDown({ focusPerson = false } = {}) {
+    const key = held?.key;
+    held = null;
+    overId = null;
+    dragPos = null;
+    if (focusPerson && key) tick().then(() => personButton(key)?.focus());
+  }
+
+  let dragHandle = null;
+  function startDrag(event, h, markDragged) {
+    if (!inAssign || preview || !xl || pending) return;
+    dragHandle = trackDrag(event, {
+      topInset: () => (barEl ? Math.max(0, barEl.getBoundingClientRect().bottom) : 0),
+      onStart: (pos) => {
+        markDragged();
+        held = h;
+        heldVia = "drag";
+        dragPos = pos;
+      },
+      onMove: (pos, id) => {
+        dragPos = pos;
+        overId = id;
+      },
+      onDrop: (pos, id) => {
+        dragPos = null;
+        dragHandle = null;
+        const slot = id ? slotIndex.get(id) : null;
+        if (slot) placeOn(slot, h);
+        else putDown();
+      },
+      onCancel: () => {
+        dragHandle = null;
+        putDown();
+      },
+    });
+  }
+  function cancelDrag() {
+    dragHandle?.stop();
+    dragHandle = null;
+    putDown();
+  }
+
+  function pickSlot(slot) {
+    if (!held || preview) return;
+    placeOn(slot, held);
+  }
+
+  function placeOn(slot, h) {
+    if (!plan || assignBusy || readOnly) return;
+    const states = held?.key === h.key && heldStates
+      ? heldStates
+      : dropStates({ person: h.person || { name: h.name }, planSlots: active, roster, index });
+    const drop = states.get(slot.id) || null;
+    const decision = dropDecision({ slot, person: h.person, drop, roster });
+    const viaKeyboard = heldVia === "keyboard";
+    if (decision.kind === "theirs") {
+      showToast({ tone: "info", message: `${h.name} already teaches ${slotLabel(slot)}.` });
+      putDown({ focusPerson: viaKeyboard });
+      return;
+    }
+    if (decision.kind === "clash") {
+      showToast({ tone: "warning", message: `${h.name} cannot take ${slotLabel(slot)}. ${decision.reason}.` });
+      if (heldVia === "drag") putDown();
+      return;
+    }
+    if (decision.kind === "assign") {
+      runAssign(slot, h, { viaKeyboard });
+      return;
+    }
+    held = h;
+    pending = { slot, held: h, decision, viaKeyboard };
+  }
+
+  const pendingFormat = $derived(
+    pending ? roster.formatByName?.get(nameKey(pending.slot.class_type))?.name || String(pending.slot.class_type || "").trim() : "",
+  );
+  const pendingChoices = $derived.by(() => {
+    if (!pending || pending.decision.kind !== "unchecked") return [];
+    const verb = pending.decision.replacing ? "Replace" : "Assign";
+    return pending.decision.canCheckOff
+      ? [
+          { id: "check", label: `${verb} and check off`, variant: "primary" },
+          { id: "only", label: `${verb} only` },
+        ]
+      : [{ id: "only", label: `${verb} only`, variant: "primary" }];
+  });
+  const pendingMessage = $derived.by(() => {
+    if (!pending || pending.decision.kind !== "unchecked") return "";
+    const h = pending.held;
+    const parts = [];
+    if (!h.person) parts.push(`${h.name} is not on the instructor list yet, so no formats are checked off for them. Add them to the roster from Class Requests.`);
+    else if (pending.decision.canCheckOff) parts.push(`${h.name} is not checked off for ${pendingFormat}. Checking them off means they can teach it from now on.`);
+    else parts.push(`${pending.decision.reason}.`);
+    if (pending.decision.replacing) parts.push(`${pending.decision.from} teaches ${slotLabel(pending.slot)} now and would come off it.`);
+    return parts.join(" ");
+  });
+
+  async function resolvePending(choice) {
+    if (!pending) return;
+    const { slot, held: h, viaKeyboard } = pending;
+    pendingBusy = true;
+    await runAssign(slot, h, { checkOff: choice === "check", viaKeyboard });
+    pendingBusy = false;
+    pending = null;
+  }
+  function cancelPending() {
+    if (pendingBusy) return;
+    const via = pending?.viaKeyboard;
+    pending = null;
+    putDown({ focusPerson: via });
+  }
+
+  async function runAssign(slot, h, { checkOff = false, viaKeyboard = false } = {}) {
+    assignBusy = true;
+    actionError = "";
+    let checked = "";
+    if (checkOff && h.person) {
+      const format = roster.formatByName?.get(nameKey(slot.class_type));
+      if (format) {
+        const e = await setEligibility(supabase, h.person.id, format.id, true);
+        if (e.error) {
+          assignBusy = false;
+          actionError = e.error;
+          return;
+        }
+        rosterRows = { ...rosterRows, links: [...(rosterRows.links || []), { instructor_id: h.person.id, format_id: format.id }] };
+        checked = format.name;
+      }
+    }
+    const res = await assignSlots(supabase, plan.id, [{ slot_id: slot.id, instructor: h.name }]);
+    assignBusy = false;
+    if (res.error) {
+      actionError = res.error;
+      putDown({ focusPerson: viaKeyboard });
+      return;
+    }
+    slots = applyAssignments(slots, [{ slot_id: slot.id, instructor: h.name }]);
+    const from = String(slot.instructor || "").trim();
+    const label = `${h.name} on ${slotLabel(slot)}`;
+    undoStack = pushUndo(undoStack, { label, previous: res.data });
+    showToast({
+      tone: "success",
+      message: `${h.name} now teaches ${slotLabel(slot)}${from ? ` instead of ${from}` : ""}.${checked ? ` ${firstName(h.name)} is checked off for ${checked} now.` : ""}`,
+      undo: undoLast,
+    });
+    putDown({ focusPerson: viaKeyboard });
+    changed();
+  }
+
+  async function undoLast() {
+    const entry = undoStack[undoStack.length - 1];
+    if (!entry || !plan || assignBusy) return;
+    toast = null;
+    assignBusy = true;
+    const res = await assignSlots(supabase, plan.id, entry.previous);
+    assignBusy = false;
+    if (res.error) {
+      actionError = res.error;
+      return;
+    }
+    slots = applyAssignments(slots, entry.previous);
+    undoStack = undoStack.slice(0, -1);
+    showToast({ tone: "info", message: `Undone: ${entry.label}.` });
+    changed();
+  }
+
+  function openDrafts() {
+    if (!inAssign) return;
+    held = null;
+    draftList = draftOptions({ planSlots: active, roster, index, typeStats });
+    draftsOpen = true;
+  }
+  function previewDraft(d) {
+    toast = null;
+    preview = d;
+    held = null;
+    draftsOpen = false;
+  }
+  function backToOptions() {
+    preview = null;
+    openDrafts();
+  }
+  async function applyDraft(d) {
+    if (!plan || applyingId || !d?.assignments?.length) return;
+    applyingId = d.id;
+    actionError = "";
+    const res = await assignSlots(supabase, plan.id, d.assignments);
+    applyingId = null;
+    if (res.error) {
+      actionError = res.error;
+      draftsOpen = false;
+      return;
+    }
+    slots = applyAssignments(slots, d.assignments);
+    undoStack = pushUndo(undoStack, { label: `“${d.title}”, ${plural(d.assignments.length, "class", "classes")}`, previous: res.data });
+    draftsOpen = false;
+    preview = null;
+    showToast({
+      tone: "success",
+      message: `Applied “${d.title}”: ${plural(d.assignments.length, "class", "classes")} changed.`,
+      undo: undoLast,
+    });
+    changed();
+  }
+
+  // Keyboard path: Tab moves through the cells; the bar names the one in focus.
+  function trackFocus(event) {
+    if (!held || heldVia === "drag") return;
+    const id = event.target?.closest?.("[data-drop-slot]")?.getAttribute("data-drop-slot");
+    if (id) overId = id;
+  }
+
   const menuItems = $derived.by(() => {
     if (!plan) return [];
     const items = [];
@@ -415,7 +1091,7 @@
 
   const summaryParts = $derived.by(() => {
     if (!plan) return [];
-    const parts = [`${plural(summary.total, "class", "classes")} a week`, `${summary.open} open`, `${checkSlotCount} to check`, plural(summary.instructors, "instructor")];
+    const parts = [`${plural(summary.total, "class", "classes")} a week`, `${summary.open} open`, `${checkSlotCount} to check`, `${plural(summary.instructors, "instructor")} teaching`];
     if (summary.changed) parts.push(`${plural(summary.changed, "change")} since it started`);
     return parts;
   });
@@ -435,7 +1111,12 @@
   });
 </script>
 
-<div class="space-y-5">
+<div
+  class="space-y-5"
+  bind:this={rootEl}
+  style={`--sched-top: ${headTop}px; --sched-bar: ${inAssign ? barH : 0}px`}
+  data-sticky-days
+>
   {#if phase === "loading"}
     <div class="space-y-3" aria-busy="true" aria-label="Loading the schedule">
       <Skeleton variant="text" class="h-8 w-64" />
@@ -515,7 +1196,7 @@
           {#if readOnly}
             <Button variant="secondary" icon={LockOpen} loading={statusBusy} onclick={() => setStatus("draft")}>Reopen</Button>
           {:else}
-            <Button variant="primary" loading={statusBusy} onclick={() => setStatus("final")}>Mark final</Button>
+            <Button variant="primary" loading={statusBusy} onclick={() => (confirmingFinal = true)}>Mark final</Button>
           {/if}
           <ScheduleMoreMenu items={menuItems} />
         </div>
@@ -565,6 +1246,9 @@
       <section class="rounded-card border border-ink/8 bg-white p-5 shadow-card md:p-6" aria-label={`Start ${monthLabel(viewMonth)}`}>
         <p class="mb-5 max-w-2xl text-sm leading-6 text-ink/70">
           There is no plan for {monthLabel(viewMonth)} yet. {latest ? `Copying ${monthLabel(latest.month)} is the quickest start. An upload picks up changes made in MarianaTek since then.` : "Start it from an upload, or blank."}
+          {#if runsOn}
+            <span class="mt-2 block font-medium text-ink/85">If you do nothing, the {monthLabel(runsOn.month)} schedule keeps running until a newer plan is started.</span>
+          {/if}
         </p>
         <ScheduleStartPanel {supabase} mode="start" {plans} {rosterRows} month={viewMonth} onDone={handleStarted} />
       </section>
@@ -578,9 +1262,30 @@
     {:else}
       <p class="text-sm tabular-nums text-ink/75">{summaryParts.join(" · ")}</p>
 
+      {#if !inAssign}
+        <ScheduleRequestStrip
+          phase={reqReady || reqPhase === "off" || reqPhase === "error" ? reqPhase : "loading"}
+          error={reqError}
+          form={reqForm}
+          offered={reqSlotIds.length}
+          answers={answerCount}
+          notAnswered={board.notAnswered.length}
+          {today}
+          month={plan.month}
+          {readOnly}
+          copied={linkCopied}
+          onOpenForm={() => (formDrawerOpen = true)}
+          onCopyLink={copyLink}
+          onAssign={enterAssign}
+          onShowAnswers={() => onShowAnswers(plan.month)}
+          onRetry={retryReq}
+        />
+      {/if}
+
       <!-- Tools -->
       <div class="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center">
-        <Tabs tabs={ROOM_TABS} bind:active={roomFilter} variant="segmented" label="Rooms shown" hasPanels={false} />
+        <Tabs tabs={roomTabs} bind:active={roomFilter} variant="segmented" label="Rooms shown" hasPanels={false} />
+        {#if !inAssign}
         <div class="relative w-full md:w-72">
           <label for="schedule-find" class="sr-only">Find an instructor</label>
           <input
@@ -616,6 +1321,7 @@
           </span>
           Show changes
         </label>
+        {/if}
       </div>
       {#if findKey}
         <p class="-mt-1 text-sm text-ink/75" role="status">
@@ -624,7 +1330,7 @@
         </p>
       {/if}
 
-      {#if toast}
+      {#if toast && !inAssign}
         <Banner
           tone={toast.tone}
           message={toast.message}
@@ -634,8 +1340,115 @@
         />
       {/if}
 
-      <div class="grid items-start gap-5 {railEmpty ? '' : 'xl:grid-cols-[minmax(0,1fr)_20rem]'}">
-        {#if railEmpty}
+      {#snippet assignBar()}
+        <div class="sticky z-[15] -mt-2 space-y-2 bg-canvas pb-1 pt-2" style={`top: ${headTop}px`} bind:this={barEl}>
+          <ScheduleAssignBar
+            {held}
+            canDrag={xl}
+            {touch}
+            dayDots={!wide}
+            target={overInfo}
+            note={elsewhere}
+            {preview}
+            undoLabel={undoStack.length ? undoStack[undoStack.length - 1].label : ""}
+            busy={assignBusy}
+            applying={!!applyingId}
+            onDrafts={openDrafts}
+            onUndo={undoLast}
+            onDone={exitAssign}
+            onPutDown={() => putDown({ focusPerson: heldVia === "keyboard" })}
+            onApplyPreview={() => applyDraft(preview)}
+            onCancelPreview={() => (preview = null)}
+            onBackToOptions={backToOptions}
+          />
+          {#if !xl}
+            <!-- Below xl: one People row under the bar. The list opens over the
+                 timetable, scrolls inside itself and closes once someone is picked. -->
+            <div class="relative" aria-label="People who answered" role="group">
+              <div class="border border-ink/8 bg-white shadow-card {peopleOpen ? 'rounded-t-card' : 'rounded-card'}">
+                <button
+                  type="button"
+                  class="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2 text-left"
+                  aria-expanded={peopleOpen}
+                  aria-controls="people-phone"
+                  onclick={() => (peopleOpen = !peopleOpen)}
+                >
+                  <span class="min-w-0">
+                    <span class="block text-sm font-bold text-ink">People</span>
+                    <span class="block truncate text-[13px] tabular-nums text-ink/70">
+                      {board.people.filter((p) => p.status === "nothing").length} with nothing yet · {plural(board.people.length, "answer")}
+                    </span>
+                  </span>
+                  <span class="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-accent-strong">
+                    {peopleOpen ? "Hide" : "Show"}
+                    <ChevronDown class="h-4 w-4 transition-transform {peopleOpen ? 'rotate-180' : ''}" aria-hidden="true" />
+                  </span>
+                </button>
+              </div>
+              {#if peopleOpen}
+                <div
+                  id="people-phone"
+                  class="absolute inset-x-0 top-full flex flex-col rounded-b-card border border-t-0 border-ink/8 bg-white shadow-pop"
+                  style={`max-height: max(16rem, calc(100dvh - ${headTop + barH}px - 0.75rem))`}
+                  data-people-list
+                >
+                  <div class="flex min-h-0 flex-1 flex-col border-t border-ink/8">
+                    <SchedulePeopleRail
+                      bare
+                      people={board.people}
+                      notAnswered={board.notAnswered}
+                      {roster}
+                      heldKey={held?.key || ""}
+                      canDrag={false}
+                      paused={!!preview}
+                      onSelect={selectPerson}
+                      onPlace={(h, slot) => {
+                        peopleOpen = false;
+                        placeOn(slot, h);
+                      }}
+                    />
+                  </div>
+                </div>
+              {/if}
+            </div>
+          {/if}
+          {#if toast}
+            <Banner
+              tone={toast.tone}
+              message={toast.message}
+              onRetry={toast.undo || null}
+              retryLabel="Undo"
+              onDismiss={() => (toast = null)}
+              class="shadow-pop"
+            />
+          {/if}
+        </div>
+      {/snippet}
+      {#if inAssign && !xl}{@render assignBar()}{/if}
+
+      <div class="grid items-start gap-5 {railEmpty && !inAssign ? '' : 'xl:grid-cols-[minmax(0,1fr)_20rem]'}">
+        {#if inAssign}
+          {#if xl}
+            <aside
+              class="sticky order-2 flex flex-col"
+              style={`top: ${headTop + 8}px; max-height: calc(100vh - ${headTop + 16}px)`}
+              aria-label="People who answered"
+            >
+              <SchedulePeopleRail
+                people={board.people}
+                notAnswered={board.notAnswered}
+                {roster}
+                heldKey={held?.key || ""}
+                canDrag={true}
+                {touch}
+                paused={!!preview}
+                onSelect={selectPerson}
+                onDragStart={startDrag}
+                onPlace={(h, slot) => placeOn(slot, h)}
+              />
+            </aside>
+          {/if}
+        {:else if railEmpty}
           <p class="flex items-center gap-2 text-sm text-ink/75" role="status">
             <CircleCheck class="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
             Every class has an instructor and nothing needs checking.
@@ -691,8 +1504,10 @@
           </aside>
         {/if}
 
-        <div class="min-w-0 xl:order-1">
-          <div class="hidden space-y-5 lg:block">
+        <div class="min-w-0 space-y-4 xl:order-1">
+          {#if inAssign && xl}{@render assignBar()}{/if}
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div class="hidden space-y-5 lg:block" onfocusin={trackFocus}>
             {#each rooms as room (room)}
               <ScheduleRoomTable
                 {room}
@@ -700,9 +1515,12 @@
                 slots={active}
                 {roster}
                 {warningsFor}
-                {showChanges}
-                {findKey}
-                {readOnly}
+                showChanges={showChanges && !inAssign}
+                findKey={inAssign ? "" : findKey}
+                readOnly={readOnly || !!held || !!preview}
+                keepSpace={!readOnly}
+                extrasFor={cellExtras}
+                onPick={cellPick}
                 onOpen={openSlot}
                 onAdd={addSlot}
               />
@@ -714,9 +1532,14 @@
               {rooms}
               {roster}
               {warningsFor}
-              {showChanges}
-              {findKey}
-              {readOnly}
+              showChanges={showChanges && !inAssign}
+              findKey={inAssign ? "" : findKey}
+              readOnly={readOnly || !!held || !!preview}
+              keepSpace={!readOnly}
+              extrasFor={cellExtras}
+              onPick={cellPick}
+              markDays={heldDays}
+              bind:day={phoneDay}
               onOpen={openSlot}
               onAdd={addSlot}
             />
@@ -736,6 +1559,7 @@
   {typeStats}
   {bookings}
   {readOnly}
+  index={answerCount ? index : null}
   onClose={() => (drawerTarget = null)}
   onSaved={handleSaved}
   onDeleted={handleDeleted}
@@ -761,6 +1585,7 @@
           {rosterRows}
           {plan}
           slotCount={active.length}
+          {answerCount}
           initialSource={refill.source}
           onDone={handleStarted}
           onCancel={() => (refillOpen = false)}
@@ -771,10 +1596,21 @@
 </SlideOver>
 
 <ConfirmDialog
+  open={confirmingFinal}
+  title={plan ? `Mark ${monthLabel(plan.month)} final?` : "Mark this plan final?"}
+  message={finalMessage}
+  confirmLabel="Mark final"
+  tone="primary"
+  busy={statusBusy}
+  onConfirm={markFinal}
+  onCancel={() => (confirmingFinal = false)}
+/>
+
+<ConfirmDialog
   open={confirmingDelete}
   title={plan ? `Delete the ${monthLabel(plan.month)} plan?` : "Delete this plan?"}
   message={plan
-    ? `Its ${plural(active.length, "class", "classes")} go with it, including every instructor assigned here.${previousPlan ? ` ${monthLabel(previousPlan.month)} runs on in its place until the next plan.` : ""} This cannot be undone.`
+    ? `Its ${plural(active.length, "class", "classes")} go with it, including every instructor assigned here.${reqForm ? ` Its request form goes too${answerCount ? `, with ${plural(answerCount, "answer")}` : ""}.` : ""}${previousPlan ? ` ${monthLabel(previousPlan.month)} runs on in its place until the next plan.` : ""} This cannot be undone.`
     : ""}
   confirmLabel="Delete plan"
   tone="danger"
@@ -782,3 +1618,87 @@
   onConfirm={removePlan}
   onCancel={() => (confirmingDelete = false)}
 />
+
+<RequestFormDrawer
+  {supabase}
+  open={formDrawerOpen}
+  {plan}
+  slots={active}
+  {roster}
+  form={reqForm}
+  slotIds={reqSlotIds}
+  {index}
+  answers={answerCount}
+  notAnswered={board.notAnswered.length}
+  {today}
+  onClose={() => (formDrawerOpen = false)}
+  onSaved={handleFormSaved}
+/>
+
+<ScheduleDraftOptions
+  open={draftsOpen}
+  {plan}
+  drafts={draftList}
+  total={active.length}
+  answers={answerCount}
+  {applyingId}
+  onPreview={previewDraft}
+  onApply={applyDraft}
+  onClose={() => (draftsOpen = false)}
+/>
+
+<ConfirmDialog
+  open={!!pending && pending.decision.kind === "replace"}
+  title={pending ? `Replace ${pending.decision.from}?` : ""}
+  message={pending
+    ? `${pending.held.name} takes ${slotLabel(pending.slot)} (${pendingFormat}) and ${pending.decision.from} comes off it. You can undo this.`
+    : ""}
+  confirmLabel={pending ? `Give it to ${firstName(pending.held.name)}` : "Replace"}
+  tone="primary"
+  busy={pendingBusy}
+  onConfirm={() => resolvePending("only")}
+  onCancel={cancelPending}
+/>
+
+<ScheduleChoiceDialog
+  open={!!pending && pending.decision.kind === "unchecked"}
+  title={pending ? (pending.held.person ? `${firstName(pending.held.name)} is not checked off for ${pendingFormat}` : `${firstName(pending.held.name)} is not on the roster`) : ""}
+  message={pendingMessage}
+  choices={pendingChoices}
+  busy={pendingBusy}
+  onChoose={resolvePending}
+  onCancel={cancelPending}
+/>
+
+{#if dragPos && held}
+  <div
+    class="pointer-events-none fixed left-0 top-0 z-[80] max-w-[16rem] rounded-control border border-ink/15 bg-ink px-3 py-2 text-white shadow-pop"
+    style={`transform: translate(${dragPos.x + 14}px, ${dragPos.y + 12}px)`}
+    aria-hidden="true"
+    data-drag-label
+  >
+    <p class="truncate text-sm font-semibold">{held.name}</p>
+    {#if overInfo}
+      <p class="truncate text-[12px] {overInfo.blocked ? 'text-red-200' : 'text-white/80'}">{overInfo.reason}</p>
+    {:else}
+      <p class="text-[12px] text-white/80">Drop on a class</p>
+    {/if}
+  </div>
+{/if}
+
+<style>
+  /* The site layout puts overflow-x: hidden on both html and body, which
+     makes body a scroll container that never scrolls, so position: sticky
+     never sticks. On this tab clip instead (same look, no scroll container)
+     so the day headers, the assign bar and the People rail stay in view. */
+  :global(html:has([data-assign-bar]) body),
+  :global(html:has([data-sticky-days]) body) {
+    overflow-x: clip;
+  }
+  :global(html.lsp-dragging),
+  :global(html.lsp-dragging *) {
+    cursor: grabbing !important;
+    user-select: none !important;
+    -webkit-user-select: none !important;
+  }
+</style>

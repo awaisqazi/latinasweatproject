@@ -18,7 +18,7 @@
   import RoomsFormatsTab from "./RoomsFormatsTab.svelte";
   import SpaceCalendarTab from "./SpaceCalendarTab.svelte";
   import EventRequestsTab from "./EventRequestsTab.svelte";
-  import ShiftInterestTab from "./ShiftInterestTab.svelte";
+  import ClassRequestsTab from "./ClassRequestsTab.svelte";
   import InsightsTab from "./InsightsTab.svelte";
   import { chicagoToday, currentPlan, loadPlans, monthLabel } from "../../../lib/dashboard/scheduleBuilder.js";
 
@@ -60,7 +60,7 @@
       icon: Inbox,
       count: pendingRequests > 0 ? pendingRequests : undefined,
     },
-    { id: "interest", label: "Shift Interest", icon: CalendarCheck },
+    { id: "classrequests", label: "Class Requests", icon: CalendarCheck },
     { id: "insights", label: "Insights", icon: ChartColumn },
   ]);
 
@@ -103,9 +103,11 @@
     if (mine !== statsSeq) return;
 
     classesAWeek = now ? nowCount.count || 0 : null;
-    classesHint = now ? monthLabel(now.month) : "No plan yet";
+    // Each card says what it counts: the plan running now, the latest plan's
+    // open classes, and active people on the roster.
+    classesHint = now ? `Running now · ${monthLabel(now.month)} plan` : "No plan yet";
     openSlots = latest ? openCount.count || 0 : null;
-    openHint = latest ? `In ${monthLabel(latest.month)}` : "No plan yet";
+    openHint = latest ? `In the ${monthLabel(latest.month)} plan` : "No plan yet";
     instructorCount = instructorsRes.error ? null : instructorsRes.count || 0;
     formatCount = formatsRes.error ? null : formatsRes.count || 0;
     bookingsThisWeek = bookingsRes.count || 0;
@@ -129,6 +131,26 @@
   function handleDataChanged() {
     dataVersion += 1;
     loadStats();
+  }
+
+  // Class Requests and the Schedule tab hand each other a month.
+  let assignRequest = $state.raw(null); // { month, n, openForm? }
+  let showRequestsMonth = $state.raw(null); // { month, n }
+  let handoff = 0;
+  function assignFromRequests(month) {
+    handoff += 1;
+    assignRequest = { month, n: handoff };
+    activeTab = "schedule";
+  }
+  function chooseOffer(month) {
+    handoff += 1;
+    assignRequest = { month, n: handoff, openForm: true };
+    activeTab = "schedule";
+  }
+  function showAnswers(month) {
+    handoff += 1;
+    showRequestsMonth = { month, n: handoff };
+    activeTab = "classrequests";
   }
 </script>
 
@@ -156,7 +178,7 @@
     <StatCard
       label="Instructors"
       value={instructorCount === null ? "–" : instructorCount}
-      hint={formatCount === null ? "Not set up yet" : `${formatCount} ${formatCount === 1 ? "format" : "formats"}`}
+      hint={formatCount === null ? "Not set up yet" : `Active on the roster · ${formatCount} ${formatCount === 1 ? "format" : "formats"}`}
       icon={Users}
       tone="gold"
       loading={statsLoading}
@@ -175,7 +197,7 @@
   <Tabs tabs={moduleTabs} bind:active={activeTab} label="Studio space sections" />
 
   <div id="tabpanel-schedule" role="tabpanel" aria-labelledby="tab-schedule" class:hidden={activeTab !== "schedule"}>
-    <ScheduleBuilderTab {supabase} {dataVersion} onChanged={handleDataChanged} />
+    <ScheduleBuilderTab {supabase} {dataVersion} onChanged={handleDataChanged} {assignRequest} onShowAnswers={showAnswers} />
   </div>
 
   {#if visited.instructors}
@@ -202,9 +224,17 @@
     </div>
   {/if}
 
-  {#if visited.interest}
-    <div id="tabpanel-interest" role="tabpanel" aria-labelledby="tab-interest" class:hidden={activeTab !== "interest"}>
-      <ShiftInterestTab {supabase} {dataVersion} />
+  {#if visited.classrequests}
+    <div id="tabpanel-classrequests" role="tabpanel" aria-labelledby="tab-classrequests" class:hidden={activeTab !== "classrequests"}>
+      <ClassRequestsTab
+        {supabase}
+        {dataVersion}
+        onChanged={handleDataChanged}
+        onAssign={assignFromRequests}
+        onChooseClasses={chooseOffer}
+        onOpenSchedule={() => (activeTab = "schedule")}
+        showMonth={showRequestsMonth}
+      />
     </div>
   {/if}
 

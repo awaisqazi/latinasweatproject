@@ -10,7 +10,6 @@
   import Button from "../ui/Button.svelte";
   import ConfirmDialog from "../ui/ConfirmDialog.svelte";
   import { CLASS_ROOMS, ROOM_SHORT } from "../../../lib/dashboard/spacesAdmin.js";
-  import { parseCSV } from "../../../lib/geminiUtils.js";
   import {
     chicagoToday,
     importHistoryRows,
@@ -37,6 +36,7 @@
     monthChoices = [], // first run: months to choose from
     plan = null, // refill target
     slotCount = 0, // refill: classes on the canvas now
+    answerCount = 0, // refill: answers to the plan's request form (their picks are cleared)
     initialSource = "",
     onDone = () => {},
     onCancel = null,
@@ -135,7 +135,9 @@
       readError = "Could not read that file. Try exporting it again.";
       return;
     }
-    const result = parseScheduleUpload(parseCSV(text), { today });
+    // The raw text goes in, so a quoted line break stays inside its cell and
+    // lines with the wrong number of columns are reported, not dropped.
+    const result = parseScheduleUpload(text, { today });
     parsed = result;
     includeEnded = false;
     input.value = "";
@@ -254,6 +256,11 @@
   {#if mode === "refill"}
     <div class="rounded-control border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm leading-6 text-amber-900">
       This replaces all {plural(slotCount, "class", "classes")} on the {targetLabel} canvas, including changes made here.
+      {#if answerCount}
+        <strong class="mt-1 block font-semibold">
+          The {plural(answerCount, "answer")} to the {targetLabel} request form lose every pick, because the classes they picked are replaced. Instructors would need to answer again.
+        </strong>
+      {/if}
     </div>
   {/if}
 
@@ -461,7 +468,7 @@
 <ConfirmDialog
   open={confirming}
   title={`Replace the ${targetLabel} classes?`}
-  message={`All ${plural(slotCount, "class", "classes")} on the ${targetLabel} canvas are removed, including changes made here, and the canvas is filled again ${source === "copy" ? `from ${prevLabel}` : source === "blank" ? "with nothing" : "from the upload"}. This cannot be undone.`}
+  message={`All ${plural(slotCount, "class", "classes")} on the ${targetLabel} canvas are removed, including changes made here, and the canvas is filled again ${source === "copy" ? `from ${prevLabel}` : source === "blank" ? "with nothing" : "from the upload"}.${answerCount ? ` The ${plural(answerCount, "answer")} to the request form lose their picks.` : ""} This cannot be undone.`}
   confirmLabel="Replace classes"
   tone="danger"
   onConfirm={run}

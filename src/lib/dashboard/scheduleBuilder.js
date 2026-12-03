@@ -87,11 +87,19 @@ export function nameKey(name) {
  * @returns {string[]}
  */
 export function splitInstructors(cell) {
-  return String(cell ?? "")
+  const parts = String(cell ?? "")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
+  // "Dana Lopez, Jr." is one person: a name suffix joins the name before it.
+  const out = [];
+  for (const p of parts) {
+    if (out.length && NAME_SUFFIX.test(p)) out[out.length - 1] = `${out[out.length - 1]}, ${p}`;
+    else out.push(p);
+  }
+  return out;
 }
+const NAME_SUFFIX = /^(jr|sr)\.?$|^(ii|iii|iv)$/i;
 
 /**
  * Normalizes a time to "HH:MM" 24 hour ("6:00" -> "06:00",
@@ -378,13 +386,20 @@ function readUploadRow(r) {
   const classroom = String(r["Classroom"] ?? "").trim();
   const classType = String(r["Class Type"] ?? "").trim().replace(/\s+/g, " ");
   if (!date || !time || !classroom || !classType) return null;
+  // 12 hour clock only: "13:00 PM" or "0:30 AM" is not a time.
+  if (Number(time[1]) < 1 || Number(time[1]) > 12 || Number(time[2]) > 59) return null;
   let hour = Number(time[1]) % 12;
   if (/pm/i.test(time[3])) hour += 12;
   const sessionDate = `${date[3]}-${date[1].padStart(2, "0")}-${date[2].padStart(2, "0")}`;
+  // "2/30/2026" is not a date (Date.UTC would roll it into March).
+  if (addDays(sessionDate, 0) !== sessionDate) return null;
   const dow = weekdayOf(sessionDate);
   if (dow < 0) return null;
   const capacity = parseInt(String(r["Layout Capacity"] ?? "").trim(), 10);
-  const instructor = splitInstructors(r["Instructors"]).join(", ");
+  // Inner spaces collapse ("Ana  Prueba" is "Ana Prueba"): the roster sync
+  // matches names on trimmed lower case only, so a doubled space would add
+  // the same person twice.
+  const instructor = splitInstructors(r["Instructors"]).map((n) => n.replace(/\s+/g, " ")).join(", ");
   return {
     date: sessionDate,
     time: `${String(hour).padStart(2, "0")}:${time[2]}`,
@@ -396,6 +411,75 @@ function readUploadRow(r) {
     sub: String(r["Has Substitute?"] ?? "").trim().toLowerCase() === "true",
     capacity: Number.isFinite(capacity) ? capacity : null,
   };
+}
+
+/**
+ * Reads CSV text into row objects keyed by the header line. Handles a byte
+ * order mark, CRLF or LF line ends, and quoted fields holding commas,
+ * doubled quotes and line breaks. Blank lines are ignored. A line with the
+ * wrong number of fields is not guessed at: its line number goes in
+ * `skipped` (numbered as a spreadsheet shows them, header = 1).
+ * @param {string} text
+ * @returns {{ rows: Array<Record<string,string>>, skipped: number[] }}
+ */
+export function readCsvText(text) {
+  const src = String(text ?? "").replace(/^﻿/, "");
+  const records = [];
+  let field = "";
+  let record = [];
+  let quoted = false;
+  let line = 1;
+  let startLine = 1;
+  for (let i = 0; i < src.length; i += 1) {
+    const ch = src[i];
+    if (quoted) {
+      if (ch === '"' && src[i + 1] === '"') {
+        field += '"';
+        i += 1;
+      } else if (ch === '"') {
+        quoted = false;
+      } else {
+        if (ch === "\n") line += 1;
+        field += ch;
+      }
+    } else if (ch === '"') {
+      quoted = true;
+    } else if (ch === ",") {
+      record.push(field);
+      field = "";
+    } else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && src[i + 1] === "\n") i += 1;
+      record.push(field);
+      records.push({ fields: record, line: startLine });
+      record = [];
+      field = "";
+      line += 1;
+      startLine = line;
+    } else {
+      field += ch;
+    }
+  }
+  if (field !== "" || record.length) {
+    record.push(field);
+    records.push({ fields: record, line: startLine });
+  }
+  const filled = records.filter((r) => r.fields.some((f) => f.trim() !== ""));
+  if (!filled.length) return { rows: [], skipped: [] };
+  const headers = filled[0].fields.map((h) => h.trim());
+  const rows = [];
+  const skipped = [];
+  for (const r of filled.slice(1)) {
+    if (r.fields.length !== headers.length) {
+      skipped.push(r.line);
+      continue;
+    }
+    const row = {};
+    headers.forEach((h, i) => {
+      row[h] = r.fields[i].trim();
+    });
+    rows.push(row);
+  }
+  return { rows, skipped };
 }
 
 function compareSessions(a, b) {
@@ -454,7 +538,10 @@ function changeText(prev, cur) {
  * }}
  */
 export function parseScheduleUpload(csvRows, { today } = {}) {
-  const rows = Array.isArray(csvRows) ? csvRows : [];
+  // Text is read here (readCsvText) so lines that do not parse are counted
+  // instead of silently disappearing; rows from another reader still work.
+  const read = typeof csvRows === "string" ? readCsvText(csvRows) : null;
+  const rows = read ? read.rows : Array.isArray(csvRows) ? csvRows : [];
   const todayStr = today || chicagoToday();
   const empty = {
     ok: false,
@@ -469,8 +556,13 @@ export function parseScheduleUpload(csvRows, { today } = {}) {
     historyRows: [],
   };
 
+  const badLines = read?.skipped || [];
+  const badLineText = badLines.length
+    ? `${badLines.length} line${badLines.length === 1 ? "" : "s"} had the wrong number of columns and ${badLines.length === 1 ? "was" : "were"} left out (line ${badLines.slice(0, 8).join(", ")}${badLines.length > 8 ? ` and ${badLines.length - 8} more` : ""}). Export the file again before using it.`
+    : "";
   if (!rows.length) {
     empty.errors.push("This file has no class sessions in it.");
+    if (badLineText) empty.errors.push(badLineText);
     return empty;
   }
   const missing = REQUIRED_COLUMNS.filter((c) => !rows.some((r) => r && c in r));
@@ -481,7 +573,7 @@ export function parseScheduleUpload(csvRows, { today } = {}) {
     return empty;
   }
 
-  const errors = [];
+  const errors = badLineText ? [badLineText] : [];
   const unreadable = [];
   const otherRooms = new Map();
   const sessions = [];
@@ -518,19 +610,33 @@ export function parseScheduleUpload(csvRows, { today } = {}) {
     return { ...empty, errors };
   }
 
-  // Room x weekday -> dates on which any class ran there.
+  // Room x weekday -> date -> how many classes ran there that day.
   const roomDayDates = new Map();
   const groups = new Map();
   for (const s of sessions) {
     const rd = `${s.room}|${s.dow}`;
-    if (!roomDayDates.has(rd)) roomDayDates.set(rd, new Set());
-    roomDayDates.get(rd).add(s.date);
+    if (!roomDayDates.has(rd)) roomDayDates.set(rd, new Map());
+    const perDate = roomDayDates.get(rd);
+    perDate.set(s.date, (perDate.get(s.date) || 0) + 1);
     const key = `${s.room}|${s.dow}|${s.time}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(s);
   }
+  // A short day (under half the usual number of classes for that room and
+  // weekday, such as Thanksgiving) does not decide which classes ended: the
+  // reference is the room's last full day for that weekday. Without this, an
+  // export ending on a holiday week drops every class that skipped the
+  // holiday.
   const lastRoomDay = new Map();
-  for (const [rd, dates] of roomDayDates) lastRoomDay.set(rd, [...dates].sort().pop());
+  const shortDays = new Map();
+  for (const [rd, perDate] of roomDayDates) {
+    const dates = [...perDate.keys()].sort();
+    const counts = [...perDate.values()].sort((a, b) => a - b);
+    const usual = counts[Math.floor(counts.length / 2)];
+    const full = dates.filter((d) => perDate.get(d) * 2 >= usual);
+    shortDays.set(rd, new Set(dates.filter((d) => perDate.get(d) * 2 < usual)));
+    lastRoomDay.set(rd, full.length ? full[full.length - 1] : dates[dates.length - 1]);
+  }
 
   const slots = [];
   const ended = [];
@@ -588,8 +694,17 @@ export function parseScheduleUpload(csvRows, { today } = {}) {
       previous,
     };
 
-    const roomLast = lastRoomDay.get(`${first.room}|${first.dow}`);
-    if (roomLast && lastDate < roomLast) {
+    const rd = `${first.room}|${first.dow}`;
+    const roomLast = lastRoomDay.get(rd);
+    const short = shortDays.get(rd);
+    const onlyShortDays = short.size > 0 && list.every((s) => short.has(s.date));
+    if (onlyShortDays) {
+      // A one-off on a short day (a holiday special) is not a weekly class.
+      const dates = [...new Set(list.map((s) => s.date))].map(shortDate);
+      slot.note = `Only ran on ${listText(dates)}, a day with fewer classes than usual`;
+      ended.push(slot);
+      for (const s of list) endedSessions.add(s);
+    } else if (roomLast && lastDate < roomLast) {
       ended.push(slot);
       for (const s of list) endedSessions.add(s);
     } else {
@@ -652,14 +767,16 @@ export function parseScheduleUpload(csvRows, { today } = {}) {
     const floor = addDays(latestInRoom.get(r), -6);
     const counts = new Map();
     for (const s of sessions) {
-      if (s.room !== r || s.date < floor || s.capacity == null) continue;
+      if (s.room !== r || s.date < floor || !(s.capacity > 0)) continue;
       counts.set(s.capacity, (counts.get(s.capacity) || 0) + 1);
     }
     const best = [...counts.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0];
     return { name: r, capacity: best ? best[0] : null };
   });
 
-  const historyRows = parseHistoryCsvRows(rows).rows.filter((r) => r.session_date < todayStr);
+  const historyRows = parseHistoryCsvRows(rows).rows.filter(
+    (r) => r.session_date < todayStr && addDays(r.session_date, 0) === r.session_date,
+  );
 
   return {
     ok: slots.length > 0,

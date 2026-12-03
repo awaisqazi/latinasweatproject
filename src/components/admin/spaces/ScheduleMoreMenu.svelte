@@ -11,7 +11,7 @@
   let open = $state(false);
   let root = $state(null);
   let trigger = $state(null);
-  const buttons = [];
+  const buttons = $state([]);
   const menuId = `menu-${Math.random().toString(36).slice(2)}`;
 
   async function show(focusIndex = 0) {

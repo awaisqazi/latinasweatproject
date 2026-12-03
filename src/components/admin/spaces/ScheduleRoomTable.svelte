@@ -26,6 +26,9 @@
     showChanges = false,
     findKey = "",
     readOnly = false,
+    keepSpace = false, // read only for a moment (someone picked up, a preview): keep the footer's space so nothing jumps
+    extrasFor = null, // (slot) => cell extras, assign from requests
+    onPick = null, // set while someone is picked up or a draft is previewed
     onOpen = () => {},
     onAdd = () => {},
   } = $props();
@@ -35,6 +38,12 @@
   const tints = $derived(new Map(key.map((f) => [f.key, f.fill])));
   const meta = $derived(ROOM_META[room] || { short: room, focus: "", capacity: null });
   const titleId = $derived(`room-${nameKey(room).replace(/[^a-z]+/g, "-")}`);
+
+  // The day names sit in their own row that sticks under the dashboard
+  // header (and the assign bar) while this table is read. The table scrolls
+  // sideways inside its panel, which would stop a sticky thead, so the row is
+  // a copy outside that scroller kept in line with its scroll position.
+  let scrollX = $state(0);
 
   function highlightFor(slot) {
     if (!findKey) return null;
@@ -69,7 +78,31 @@
   </header>
 
   {#if matrix.times.length}
-    <div class="thin-scroll overflow-x-auto border-t border-ink/8">
+    <div
+      class="sticky z-[12] overflow-hidden border-t border-ink/8 bg-white shadow-[0_1px_0_rgb(0_0_0/0.06)]"
+      style="top: calc(var(--sched-top, 0px) + var(--sched-bar, 0px))"
+      aria-hidden="true"
+      data-day-head
+    >
+      <table class="w-full min-w-[640px] table-fixed border-separate border-spacing-0" style={`transform: translateX(${-scrollX}px)`}>
+        <colgroup>
+          <col class="w-[4.5rem]" />
+          {#each matrix.days as d (d)}
+            <col />
+          {/each}
+        </colgroup>
+        <tbody>
+          <tr>
+            <td class="px-3 py-2"></td>
+            {#each matrix.days as d (d)}
+              <td class="px-1 py-2 text-left text-[12px] font-semibold text-ink/75">{DOW_LABELS[d]}</td>
+            {/each}
+          </tr>
+        </tbody>
+      </table>
+      <span class="absolute inset-y-0 left-0 w-[4.5rem] bg-white"></span>
+    </div>
+    <div class="thin-scroll overflow-x-auto" onscroll={(e) => (scrollX = e.currentTarget.scrollLeft)}>
       <table class="w-full min-w-[640px] table-fixed border-separate border-spacing-0">
         <caption class="sr-only">{room} weekly timetable for {monthLabel(plan?.month)}</caption>
         <colgroup>
@@ -78,15 +111,12 @@
             <col />
           {/each}
         </colgroup>
+        <!-- Column names for screen readers; the visible row is the sticky copy above. -->
         <thead>
           <tr>
-            <th scope="col" class="sticky left-0 z-10 bg-white px-3 py-2 text-left text-[11px] font-semibold text-ink/60">
-              <span class="sr-only">Start time</span>
-            </th>
+            <th scope="col" class="h-0 p-0"><span class="sr-only">Start time</span></th>
             {#each matrix.days as d (d)}
-              <th scope="col" class="px-1 py-2 text-left text-[12px] font-semibold text-ink/75">
-                <abbr title={DOW_FULL[d]} class="no-underline">{DOW_LABELS[d]}</abbr>
-              </th>
+              <th scope="col" class="h-0 p-0"><span class="sr-only">{DOW_FULL[d]}</span></th>
             {/each}
           </tr>
         </thead>
@@ -112,6 +142,8 @@
                     highlight={highlightFor(slot)}
                     {readOnly}
                     emptyLabel={`Add a class on ${DOW_FULL[d]} at ${time12(t)} in ${meta.short}`}
+                    extras={slot && extrasFor ? extrasFor(slot) : null}
+                    {onPick}
                     {onOpen}
                     onAdd={() => onAdd({ room, day_of_week: d, start_time: t })}
                   />
@@ -126,10 +158,12 @@
     <p class="border-t border-ink/8 px-4 py-6 text-sm text-ink/65 md:px-5">No classes in this room yet.</p>
   {/if}
 
-  {#if !readOnly}
-    <div class="border-t border-ink/8 px-2.5 py-2">
+  {#if !readOnly || keepSpace}
+    <div class="border-t border-ink/8 px-2.5 py-2" class:invisible={readOnly} aria-hidden={readOnly ? "true" : undefined}>
       <button
         type="button"
+        tabindex={readOnly ? -1 : undefined}
+        disabled={readOnly}
         class="inline-flex min-h-9 items-center gap-1.5 rounded-control px-2.5 text-sm font-semibold text-accent-strong transition-colors hover:bg-accent-soft"
         onclick={() => onAdd({ room, day_of_week: 1, start_time: "" })}
       >

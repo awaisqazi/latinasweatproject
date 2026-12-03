@@ -9,6 +9,7 @@
 
 import {
   WEEK_ORDER,
+  readCsvText,
   addDays,
   addMonths,
   buildRoster,
@@ -395,6 +396,74 @@ describe("parseScheduleUpload", () => {
     const c = parseScheduleUpload([row("11/20/2026", "5:00 PM", "Cafe Host", "Cafe", "Coffee Social")], { today: TODAY });
     eq(c.ok, false);
     ok(c.errors.some((e) => /No La Villita or Gage Park sessions/.test(e)));
+  });
+});
+
+describe("upload parser under sloppy input (stress fixes)", () => {
+  const HEAD = Object.keys(row("11/16/2026", "6:00 AM", "A", LV, "Yoga Sculpt"));
+  const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
+  const line = (r) => HEAD.map((h) => q(r[h])).join(",");
+  const text = (rows, eol = "\n") => [HEAD.map(q).join(","), ...rows.map(line)].join(eol) + eol;
+  const mondays = ["11/16/2026", "11/23/2026", "11/30/2026"];
+
+  it("readCsvText: BOM, CRLF, quoted commas, doubled quotes and line breaks; a short line is reported", () => {
+    const rows = [row("11/16/2026", "6:00 AM", "Ana Prueba", LV, "Yoga Sculpt")];
+    rows[0]["Class Tags"] = 'Standard, "Holiday"\nLate';
+    const t = "\uFEFF" + text(rows, "\r\n") + '"Chicago","11/23/2026"\r\n\r\n';
+    const r = readCsvText(t);
+    eq(r.rows.length, 1);
+    eq(r.rows[0].Location, "Chicago", "BOM removed from the first header");
+    eq(r.rows[0]["Class Tags"], 'Standard, "Holiday"\nLate');
+    deepEq(r.skipped, [4], "the short line, numbered as in a spreadsheet");
+    deepEq(readCsvText(""), { rows: [], skipped: [] });
+  });
+  it("a line break inside a quoted field on the latest session no longer ends the class", () => {
+    const rows = mondays.flatMap((d) => [row(d, "6:00 AM", "Ana Prueba", LV, "Yoga Sculpt"), row(d, "7:00 AM", "Bea Prueba", LV, "Yoga Sculpt")]);
+    rows[5]["Class Tags"] = "Standard\nHoliday";
+    const p = parseScheduleUpload(text(rows), { today: TODAY });
+    deepEq([p.slots.length, p.ended.length, p.sessionCount], [2, 0, 6]);
+  });
+  it("lines with the wrong number of columns are counted, not silently dropped", () => {
+    const rows = mondays.map((d) => row(d, "6:00 AM", "Ana Prueba", LV, "Yoga Sculpt"));
+    const p = parseScheduleUpload(text(rows) + '"Chicago","12/7/2026","6:00 AM"\n', { today: TODAY });
+    eq(p.ok, true);
+    ok(/1 line had the wrong number of columns and was left out \(line 5\)/.test(p.errors[0]), p.errors[0]);
+  });
+  it("an export that ends on a holiday week does not end every class that skipped the holiday", () => {
+    const rows = [];
+    for (const d of ["11/5/2026", "11/12/2026", "11/19/2026", "11/26/2026"]) {
+      for (const t of d === "11/26/2026" ? ["9:00 AM"] : ["6:00 AM", "9:00 AM", "5:30 PM", "6:30 PM"]) rows.push(row(d, t, "Ana Prueba", LV, "Yoga Sculpt"));
+    }
+    const p = parseScheduleUpload(rows, { today: TODAY });
+    deepEq([p.slots.length, p.ended.length], [4, 0]);
+  });
+  it("a one-off class on a short day goes to ended with a note; a class that stopped on a full day still ends", () => {
+    const rows = [];
+    for (const d of ["11/5/2026", "11/12/2026", "11/19/2026"]) for (const t of ["6:00 AM", "9:00 AM", "5:30 PM", "6:30 PM"]) rows.push(row(d, t, "Ana Prueba", LV, "Yoga Sculpt"));
+    rows.push(row("11/26/2026", "10:00 AM", "Ana Prueba", LV, "Yoga Sculpt"));
+    for (const t of ["6:00 AM", "9:00 AM", "5:30 PM"]) rows.push(row("12/3/2026", t, "Ana Prueba", LV, "Yoga Sculpt"));
+    const p = parseScheduleUpload(rows, { today: TODAY });
+    deepEq(p.slots.map((s) => s.start_time), ["06:00", "09:00", "17:30"]);
+    deepEq(p.ended.map((s) => s.start_time).sort(), ["10:00", "18:30"]);
+    eq(p.ended.find((s) => s.start_time === "10:00").note, "Only ran on Nov 26, a day with fewer classes than usual");
+  });
+  it("a name suffix stays with the name ('Dana Lopez, Jr.' is one person)", () => {
+    deepEq(splitInstructors("Dana Lopez, Jr., Bea Prueba"), ["Dana Lopez, Jr.", "Bea Prueba"]);
+    deepEq(splitInstructors("Ana Prueba, Sr, Bo Ruiz, III"), ["Ana Prueba, Sr", "Bo Ruiz, III"]);
+    const p = parseScheduleUpload(mondays.map((d) => row(d, "6:00 AM", "Dana Lopez, Jr.", LV, "Yoga Sculpt")), { today: TODAY });
+    deepEq(p.instructors.map((x) => x.name), ["Dana Lopez, Jr."]);
+  });
+  it("impossible dates and 24 hour times with AM/PM are unreadable rows, not guessed", () => {
+    const p = parseScheduleUpload([row("2/30/2026", "6:00 AM", "Ana Prueba", LV, "Yoga Sculpt"), row("11/16/2026", "13:00 PM", "Ana Prueba", LV, "Yoga Sculpt"), row("11/16/2026", "0:30 AM", "Ana Prueba", LV, "Yoga Sculpt")], { today: TODAY });
+    eq(p.ok, false);
+    ok(/3 rows could not be read \(row 2, 3, 4\)/.test(p.errors[0]), p.errors[0]);
+    eq(p.historyRows.length, 0, "no impossible date reaches class_history");
+  });
+  it("a zero capacity (cancelled) session does not set the room's capacity", () => {
+    const rows = [row("11/16/2026", "6:00 AM", "Ana Prueba", LV, "Yoga Sculpt"), row("11/23/2026", "6:00 AM", "", LV, "Yoga Sculpt", { cap: 0 })];
+    eq(parseScheduleUpload(rows, { today: TODAY }).rooms[0].capacity, null);
+    rows.push(row("11/22/2026", "9:00 AM", "Ana Prueba", LV, "Yoga Sculpt"));
+    eq(parseScheduleUpload(rows, { today: TODAY }).rooms[0].capacity, 55);
   });
 });
 

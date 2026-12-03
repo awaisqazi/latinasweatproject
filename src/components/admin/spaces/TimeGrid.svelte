@@ -19,6 +19,11 @@
 
   $: laneRooms = rooms.length ? rooms : ["La Villita Room"];
   $: laneCount = laneRooms.length;
+  // Each room lane keeps at least 4.5rem so a class name stays readable; with
+  // more lanes the week grows wider and scrolls sideways inside its card.
+  $: dayMinRem = Math.max(8, laneCount * 4.5);
+  $: gridMinRem = 3.5 + 7 * dayMinRem;
+  $: columns = `3.5rem repeat(7, minmax(${dayMinRem}rem, 1fr))`;
 
   $: allItems = days.flatMap((day) => day.items);
   $: axisStartMin = allItems.length
@@ -71,10 +76,10 @@
   </div>
 {/if}
 
-<div class="thin-scroll overflow-x-auto">
-  <div class="min-w-[64rem]">
+<div class="thin-scroll overflow-x-auto rounded-card">
+  <div style="min-width: {gridMinRem}rem;">
     <!-- Day header row -->
-    <div class="grid" style="grid-template-columns: 3.5rem repeat(7, minmax(0, 1fr));">
+    <div class="grid" style="grid-template-columns: {columns};">
       <div></div>
       {#each days as day (day.dateStr)}
         <div class="px-1 pb-1.5 text-center text-xs font-bold {day.isToday ? 'text-accent' : 'text-ink/65'}">
@@ -86,7 +91,7 @@
     <!-- Time grid -->
     <div
       class="relative grid rounded-card border border-ink/8 bg-white shadow-card"
-      style="grid-template-columns: 3.5rem repeat(7, minmax(0, 1fr)); height: {gridHeight}px;"
+      style="grid-template-columns: {columns}; height: {gridHeight}px;"
     >
       <!-- Gutter -->
       <div class="relative border-r border-ink/8">

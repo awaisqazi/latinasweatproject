@@ -2,6 +2,13 @@
   Schedule tab below lg: a day switcher and that day's classes by time, the
   room named on each row. Same cells and drawer as the room tables.
 -->
+<script module>
+  function todayDow() {
+    const d = new Date().getDay();
+    return Number.isInteger(d) ? d : 1;
+  }
+</script>
+
 <script>
   import { Plus } from "@lucide/svelte";
   import { DOW_FULL, DOW_LABELS } from "../../../lib/dashboard/spacesAdmin.js";
@@ -23,15 +30,15 @@
     showChanges = false,
     findKey = "",
     readOnly = false,
+    keepSpace = false, // read only for a moment (someone picked up, a preview): keep the footer's space so nothing jumps
+    extrasFor = null, // (slot) => cell extras, assign from requests
+    onPick = null, // set while someone is picked up or a draft is previewed
+    markDays = null, // Set of days to mark instead of open days (the picked-up person's picks)
+    day = $bindable(todayDow()),
     onOpen = () => {},
     onAdd = () => {},
   } = $props();
 
-  function todayDow() {
-    const d = new Date().getDay();
-    return Number.isInteger(d) ? d : 1;
-  }
-  let day = $state(todayDow());
 
   const active = $derived(slots.filter((s) => s.active !== false && rooms.includes(s.room)));
   const counts = $derived.by(() => {
@@ -60,6 +67,8 @@
 </script>
 
 <div>
+  <!-- The day switcher stays under the dashboard header (and the assign bar) while the day's classes scroll. -->
+  <div class="sticky z-[12] -mx-1 bg-canvas px-1 py-1" style="top: calc(var(--sched-top, 0px) + var(--sched-bar, 0px))" data-day-head>
   <div class="grid grid-cols-7 gap-1 rounded-control border border-ink/10 bg-ink/[0.04] p-1" role="group" aria-label="Day">
     {#each WEEK_ORDER as d (d)}
       <button
@@ -71,14 +80,19 @@
       >
         {DOW_LABELS[d]}
         <span class="text-[11px] font-medium tabular-nums text-ink/60">{counts.get(d) || 0}</span>
-        {#if openDays.has(d)}
+        {#if markDays}
+          {#if markDays.has(d)}
+            <span class="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true"></span>
+          {/if}
+        {:else if openDays.has(d)}
           <span class="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-brand-strong" aria-hidden="true"></span>
         {/if}
       </button>
     {/each}
   </div>
+  </div>
 
-  <section class="mt-3 rounded-card border border-ink/8 bg-white shadow-card" aria-label={`${DOW_FULL[day]} classes`}>
+  <section class="mt-2 rounded-card border border-ink/8 bg-white shadow-card" aria-label={`${DOW_FULL[day]} classes`}>
     <h3 class="border-b border-ink/8 px-4 py-3 text-base font-bold text-ink">{DOW_FULL[day]}</h3>
     {#if list.length}
       <ul class="divide-y divide-ink/[0.06]">
@@ -96,6 +110,8 @@
                 highlight={highlightFor(slot)}
                 {readOnly}
                 showRoom={true}
+                extras={extrasFor ? extrasFor(slot) : null}
+                {onPick}
                 {onOpen}
               />
             </div>
@@ -105,10 +121,12 @@
     {:else}
       <p class="px-4 py-6 text-sm text-ink/65">No classes on {DOW_FULL[day]}.</p>
     {/if}
-    {#if !readOnly}
-      <div class="border-t border-ink/8 px-2.5 py-2">
+    {#if !readOnly || keepSpace}
+      <div class="border-t border-ink/8 px-2.5 py-2" class:invisible={readOnly} aria-hidden={readOnly ? "true" : undefined}>
         <button
           type="button"
+          tabindex={readOnly ? -1 : undefined}
+          disabled={readOnly}
           class="inline-flex min-h-10 items-center gap-1.5 rounded-control px-2.5 text-sm font-semibold text-accent-strong transition-colors hover:bg-accent-soft"
           onclick={() => onAdd({ room: rooms[0], day_of_week: day, start_time: "" })}
         >

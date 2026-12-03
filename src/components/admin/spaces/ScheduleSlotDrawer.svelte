@@ -23,6 +23,7 @@
     slotLabel,
     slotWarnings,
   } from "../../../lib/dashboard/scheduleBuilder.js";
+  import { ordinal, recommendWithRequests } from "../../../lib/dashboard/classRequests.js";
   import { plural, time12 } from "./scheduleUi.js";
 
   let {
@@ -34,6 +35,7 @@
     typeStats = [],
     bookings = [],
     readOnly = false,
+    index = null, // buildRequestIndex() when the plan's request form has answers
     onClose = () => {},
     onSaved = () => {},
     onDeleted = () => {},
@@ -103,8 +105,15 @@
   const others = $derived(planSlots.filter((s) => !original || s.id !== original.id));
   const warnings = $derived(ready ? slotWarnings(draft, { planSlots: others, roster, bookings, plan }) : []);
   const recs = $derived(
-    ready && roster ? recommendInstructors({ slot: draft, planSlots: others, roster, typeStats }) : { recommended: [], busy: [], others: [] },
+    ready && roster
+      ? index
+        ? recommendWithRequests({ slot: draft, planSlots: others, roster, typeStats, index })
+        : recommendInstructors({ slot: draft, planSlots: others, roster, typeStats })
+      : { recommended: [], busy: [], others: [] },
   );
+  // Asked for this: only for a saved slot that people could pick.
+  const askedList = $derived(index && original?.id && recs.asked ? recs.asked : []);
+  const askedKeys = $derived(new Set(askedList.map((a) => nameKey(a.name))));
   const change = $derived(original ? describeChange(original) : null);
 
   const roomFormats = $derived((roster?.formats || []).filter((f) => f.active !== false && f.room === form.room));
@@ -118,7 +127,8 @@
 
   const q = $derived(nameKey(query));
   const filter = (list) => (q ? list.filter((r) => nameKey(r.instructor.name).includes(q)) : list);
-  const shownRecommended = $derived(filter(recs.recommended));
+  const shownAsked = $derived(q ? askedList.filter((a) => nameKey(a.name).includes(q)) : askedList);
+  const shownRecommended = $derived(filter(recs.recommended).filter((r) => !askedKeys.has(nameKey(r.instructor.name))));
   const shownBusy = $derived(filter(recs.busy));
   const shownOthers = $derived(filter(recs.others));
   const exactInRoster = $derived(!!q && !!roster?.instructorByName?.get(q));
@@ -199,6 +209,14 @@
   }
 
   const fieldId = (name) => `slot-${name}`;
+
+  const LOAD_REASON = /^Teaches \d+ a week in this plan$|^Not on this plan yet$|^Asked for this, /;
+  function askedReason(a) {
+    if (!a.person) return "Not on the roster";
+    if (a.clash) return `Teaching ${a.clash.class_type} at ${time12(a.clash.start_time)} that day`;
+    if (!a.eligible) return a.person.status !== "active" ? "Not active on the roster" : `Not checked off for ${formatLabel}`;
+    return (a.rec?.reasons || []).filter((r) => !LOAD_REASON.test(r)).join(" · ");
+  }
 </script>
 
 {#snippet recRow(rec, tone)}
@@ -423,9 +441,45 @@
             <p class="mt-2 text-sm">{form.instructor || "Open, no instructor yet"}</p>
           {/if}
 
+          {#if ready && askedList.length}
+            <div class="mt-4" data-asked-list>
+              <h5 class="text-[13px] font-semibold text-ink">Asked for this <span class="font-normal text-ink/60">({shownAsked.length})</span></h5>
+              {#if shownAsked.length}
+                <ul class="divide-y divide-ink/[0.07]">
+                  {#each shownAsked as a (a.request.id)}
+                    {@const selected = currentKeys.has(nameKey(a.name))}
+                    {@const fits = !!a.person && a.eligible && !a.clash}
+                    <li class="flex items-start justify-between gap-3 py-2.5">
+                      <div class="min-w-0">
+                        <p class="text-sm font-semibold text-ink">
+                          {a.name}
+                          <span class="ml-1 font-normal text-ink/65">{ordinal(a.rank)} choice{a.rec ? ` · ${a.rec.load === 0 ? "none yet" : `${a.rec.load} a week`}` : ""}{a.rec?.wanted ? `, wants ${a.rec.wanted}` : ""}</span>
+                        </p>
+                        <p class="mt-0.5 line-clamp-2 text-[12.5px] leading-[1.4] {fits ? 'text-ink/65' : 'text-amber-900'}">{askedReason(a)}</p>
+                      </div>
+                      <button
+                        type="button"
+                        class="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-control border px-2.5 text-[13px] font-semibold transition-colors {selected
+                          ? 'border-accent bg-accent text-white'
+                          : 'border-ink/15 bg-white text-ink hover:border-accent/60 hover:bg-accent-soft'}"
+                        aria-pressed={selected}
+                        aria-label={selected ? `${a.name} is selected` : `Select ${a.name}`}
+                        onclick={() => choose(a.name)}
+                      >
+                        {#if selected}<Check class="h-3.5 w-3.5" aria-hidden="true" />Selected{:else}Select{/if}
+                      </button>
+                    </li>
+                  {/each}
+                </ul>
+              {:else}
+                <p class="mt-1.5 text-[13px] text-ink/65">No one who asked matches that name.</p>
+              {/if}
+            </div>
+          {/if}
+
           {#if hasRoster && ready}
             <div class="mt-4">
-              <h5 class="text-[13px] font-semibold text-ink">Suggested <span class="font-normal text-ink/60">({shownRecommended.length})</span></h5>
+              <h5 class="text-[13px] font-semibold text-ink">{askedList.length ? "Also suggested" : "Suggested"} <span class="font-normal text-ink/60">({shownRecommended.length})</span></h5>
               {#if shownRecommended.length}
                 <ul class="divide-y divide-ink/[0.07]">
                   {#each shownRecommended as rec (rec.instructor.id)}

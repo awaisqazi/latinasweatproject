@@ -1,6 +1,8 @@
 <!--
   "Needs attention" rail (Schedule tab): open slots with one-click
-  suggestions, then everything to check. Names are text only.
+  suggestions, then everything to check. When the plan's request form has
+  answers, recsFor() puts the people who asked for the class first, with a
+  note such as "Asked for this, 1st choice". Names are text only.
 -->
 <script>
   import { TriangleAlert } from "@lucide/svelte";
@@ -65,7 +67,7 @@
                         >
                           <span class="min-w-0">
                             <span class="block truncate text-[13px] font-semibold text-ink">{rec.instructor.name}</span>
-                            <span class="line-clamp-2 block text-[12px] leading-4 text-ink/65">{rec.reasons[0]}</span>
+                            <span class="line-clamp-2 block text-[12px] leading-4 text-ink/65">{rec.note || rec.reasons[0]}</span>
                           </span>
                           <span class="shrink-0 text-[12px] font-semibold text-accent-strong opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Assign</span>
                         </button>
