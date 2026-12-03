@@ -173,8 +173,8 @@
   function slotShort(s) {
     return `${DOW_LABELS[Number(s.day_of_week)]} ${slotTimeRange(s)}`;
   }
-  // Offered classes carry their instructor only so the form can tell
-  // "Yours now" and "Needs an instructor"; no one else's name is shown.
+  // Each offered class says who has it today: "Yours now", "Now: <name>",
+  // or "Needs an instructor" when nobody does.
   function hasInstructor(s) {
     return typeof s.instructor === "string" && s.instructor.trim() !== "";
   }
@@ -916,6 +916,8 @@
                               <span class="text-[13px] font-semibold text-[#7a6553]">Yours now</span>
                             {:else if !hasInstructor(s)}
                               <span class="text-[13px] font-semibold text-[#7a6553]">Needs an instructor</span>
+                            {:else}
+                              <span class="text-[13px] text-[#555]">Now: {s.instructor.trim()}</span>
                             {/if}
                           </span>
                           <span class="mt-0.5 block text-[15px] leading-snug text-[#555]">{s.class_type}<span class="whitespace-nowrap">{" · "}{ROOM_SHORT[s.room] || s.room}</span></span>
