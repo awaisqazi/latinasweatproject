@@ -6,7 +6,7 @@
   // opening) or all time; before that database update they fall back to
   // the three all-time stats views and the era switch stays hidden.
   import { onMount } from "svelte";
-  import { ChartColumn, FileUp, GraduationCap, Users } from "@lucide/svelte";
+  import { ArrowDown, ArrowUp, ChartColumn, ChevronsUpDown, FileUp, GraduationCap, Users } from "@lucide/svelte";
   import Panel from "../ui/Panel.svelte";
   import Badge from "../ui/Badge.svelte";
   import Banner from "../ui/Banner.svelte";
@@ -290,6 +290,76 @@
       )
     : instructorRows;
 
+  // ---- Column sorting -----------------------------------------------------
+  // Click a column heading to sort by it, click it again to flip the order.
+  // Names start A to Z; numbers and dates start with the highest or newest.
+  // The tables open the way they always have: class types by utilization,
+  // instructors by sessions.
+
+  const TYPE_COLUMNS = [
+    { key: "class_type", label: "Class type", kind: "text" },
+    { key: "sessions", label: "Sessions", kind: "number" },
+    { key: "avg_utilization", label: "Avg utilization", kind: "number" },
+    { key: "avg_checked_in", label: "Avg checked in", kind: "number" },
+    { key: "last_session", label: "Last offered", kind: "date" },
+  ];
+  const INSTRUCTOR_COLUMNS = [
+    { key: "instructor", label: "Instructor", kind: "text" },
+    { key: "sessions", label: "Sessions", kind: "number" },
+    { key: "avg_utilization", label: "Avg utilization", kind: "number" },
+    { key: "avg_checked_in", label: "Avg checked in", kind: "number" },
+    { key: "class_types", label: "Class types", kind: "count" },
+    { key: "last_session", label: "Last taught", kind: "date" },
+  ];
+
+  let typeSort = { key: "avg_utilization", dir: "desc" };
+  let instructorSort = { key: "sessions", dir: "desc" };
+
+  // The stats can arrive as text ("9.5"), so numbers are read as numbers.
+  function sortValue(row, col) {
+    const value = row?.[col.key];
+    if (col.kind === "count") return classTypesCount(value);
+    if (value == null || value === "") return null;
+    if (col.kind === "text") return String(value).trim() || null;
+    if (col.kind === "date") return String(value).slice(0, 10);
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function sortRows(rows, columns, sort, nameKey) {
+    const col = columns.find((c) => c.key === sort.key) || columns[0];
+    const flip = sort.dir === "asc" ? 1 : -1;
+    const byName = (a, b) =>
+      String(a?.[nameKey] ?? "").localeCompare(String(b?.[nameKey] ?? ""), undefined, { sensitivity: "base" });
+    return [...(rows || [])].sort((a, b) => {
+      const va = sortValue(a, col);
+      const vb = sortValue(b, col);
+      // Rows with nothing in this column stay at the bottom either way.
+      if (va == null || vb == null) {
+        if (va == null && vb == null) return byName(a, b);
+        return va == null ? 1 : -1;
+      }
+      const cmp =
+        typeof va === "number" && typeof vb === "number"
+          ? va - vb
+          : String(va).localeCompare(String(vb), undefined, { sensitivity: "base" });
+      return cmp * flip || byName(a, b);
+    });
+  }
+
+  function nextSort(sort, col) {
+    if (sort.key === col.key) return { key: col.key, dir: sort.dir === "asc" ? "desc" : "asc" };
+    return { key: col.key, dir: col.kind === "text" ? "asc" : "desc" };
+  }
+
+  function ariaSort(sort, col) {
+    if (sort.key !== col.key) return undefined;
+    return sort.dir === "asc" ? "ascending" : "descending";
+  }
+
+  $: sortedTypes = sortRows(typeRows, TYPE_COLUMNS, typeSort, "class_type");
+  $: sortedInstructors = sortRows(filteredInstructors, INSTRUCTOR_COLUMNS, instructorSort, "instructor");
+
   // ---- History CSV import --------------------------------------------------
   // The dedupe unique index on class_history plus ignoreDuplicates makes
   // re-uploading overlapping exports safe: only new sessions land. Only
@@ -505,15 +575,28 @@
           <table class="w-full min-w-[560px] text-left text-sm">
             <thead>
               <tr class="border-b border-ink/10 bg-canvas/70">
-                <th scope="col" class="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink/65">Class type</th>
-                <th scope="col" class="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-[0.1em] text-ink/65">Sessions</th>
-                <th scope="col" class="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-[0.1em] text-ink/65">Avg utilization</th>
-                <th scope="col" class="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-[0.1em] text-ink/65">Avg checked in</th>
-                <th scope="col" class="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-[0.1em] text-ink/65">Last offered</th>
+                {#each TYPE_COLUMNS as col (col.key)}
+                  {@const active = typeSort.key === col.key}
+                  <th scope="col" aria-sort={ariaSort(typeSort, col)} class="p-0">
+                    <button
+                      type="button"
+                      class="sort-head {col.kind === 'text' ? '' : 'justify-end'} {active ? 'text-ink' : 'text-ink/65'}"
+                      onclick={() => (typeSort = nextSort(typeSort, col))}
+                    >
+                      {#if col.kind === "text"}{col.label}{/if}
+                      {#if active}
+                        <svelte:component this={typeSort.dir === "asc" ? ArrowUp : ArrowDown} class="h-3 w-3 shrink-0" aria-hidden="true" />
+                      {:else}
+                        <ChevronsUpDown class="h-3 w-3 shrink-0 opacity-40" aria-hidden="true" />
+                      {/if}
+                      {#if col.kind !== "text"}{col.label}{/if}
+                    </button>
+                  </th>
+                {/each}
               </tr>
             </thead>
             <tbody>
-              {#each typeRows as row (row.class_type)}
+              {#each sortedTypes as row (row.class_type)}
                 <tr class="border-b border-ink/6 last:border-b-0">
                   <td class="px-3 py-2.5 font-semibold text-ink">{row.class_type}</td>
                   <td class="px-3 py-2.5 text-right tabular-nums text-ink/80">{row.sessions}</td>
@@ -565,16 +648,28 @@
           <table class="w-full min-w-[640px] text-left text-sm">
             <thead>
               <tr class="border-b border-ink/10 bg-canvas/70">
-                <th scope="col" class="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink/65">Instructor</th>
-                <th scope="col" class="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-[0.1em] text-ink/65">Sessions</th>
-                <th scope="col" class="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-[0.1em] text-ink/65">Avg utilization</th>
-                <th scope="col" class="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-[0.1em] text-ink/65">Avg checked in</th>
-                <th scope="col" class="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-[0.1em] text-ink/65">Class types</th>
-                <th scope="col" class="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-[0.1em] text-ink/65">Last taught</th>
+                {#each INSTRUCTOR_COLUMNS as col (col.key)}
+                  {@const active = instructorSort.key === col.key}
+                  <th scope="col" aria-sort={ariaSort(instructorSort, col)} class="p-0">
+                    <button
+                      type="button"
+                      class="sort-head {col.kind === 'text' ? '' : 'justify-end'} {active ? 'text-ink' : 'text-ink/65'}"
+                      onclick={() => (instructorSort = nextSort(instructorSort, col))}
+                    >
+                      {#if col.kind === "text"}{col.label}{/if}
+                      {#if active}
+                        <svelte:component this={instructorSort.dir === "asc" ? ArrowUp : ArrowDown} class="h-3 w-3 shrink-0" aria-hidden="true" />
+                      {:else}
+                        <ChevronsUpDown class="h-3 w-3 shrink-0 opacity-40" aria-hidden="true" />
+                      {/if}
+                      {#if col.kind !== "text"}{col.label}{/if}
+                    </button>
+                  </th>
+                {/each}
               </tr>
             </thead>
             <tbody>
-              {#each filteredInstructors as row (row.instructor)}
+              {#each sortedInstructors as row (row.instructor)}
                 <tr class="border-b border-ink/6 last:border-b-0">
                   <td class="px-3 py-2.5 font-semibold text-ink">{row.instructor}</td>
                   <td class="px-3 py-2.5 text-right tabular-nums text-ink/80">{row.sessions}</td>
@@ -603,3 +698,35 @@
     </p>
   {/if}
 </div>
+
+<style>
+  /* A column heading you can click to sort: the whole cell is the button. */
+  .sort-head {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.625rem 0.75rem;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 120ms ease, background-color 120ms ease;
+  }
+  .sort-head:hover {
+    color: var(--color-ink);
+    background-color: color-mix(in srgb, var(--color-ink) 5%, transparent);
+  }
+  .sort-head:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
+  /* Room for a thumb on phones and tablets. */
+  @media (pointer: coarse) {
+    .sort-head {
+      min-height: 2.75rem;
+    }
+  }
+</style>
