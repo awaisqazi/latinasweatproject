@@ -37,7 +37,6 @@
   export let onChanged = () => {};
 
   const MIN_SESSIONS = 3;
-  const INSTRUCTOR_LIMIT = 30;
   // The RPC is missing until the schedule builder database update runs.
   const RPC_MISSING = new Set(["PGRST202", "42883"]);
   const LOAD_ERROR = "Could not load the class history. Check your connection and try again.";
@@ -137,8 +136,7 @@
     slotRows = Array.isArray(data.slots) ? data.slots : [];
     typeRows = (Array.isArray(data.types) ? [...data.types] : []).sort(byUtilization);
     instructorRows = (Array.isArray(data.instructors) ? [...data.instructors] : [])
-      .sort((a, b) => Number(b.sessions) - Number(a.sessions) || String(a.instructor).localeCompare(String(b.instructor)))
-      .slice(0, INSTRUCTOR_LIMIT);
+      .sort((a, b) => Number(b.sessions) - Number(a.sessions) || String(a.instructor).localeCompare(String(b.instructor)));
     setLoading(false);
   }
 
@@ -188,8 +186,7 @@
     const { data, error } = await supabase
       .from("class_history_instructor_stats")
       .select("*")
-      .order("sessions", { ascending: false })
-      .limit(INSTRUCTOR_LIMIT);
+      .order("sessions", { ascending: false });
     if (error) {
       instructorError = error.message;
       instructorRows = [];
@@ -289,6 +286,12 @@
         (r.instructor || "").toLowerCase().includes(instructorQuery.trim().toLowerCase()),
       )
     : instructorRows;
+
+  // "66 instructors", or "12 of 66 instructors" while the filter is on.
+  function instructorCountText(shown, total) {
+    const noun = `instructor${total === 1 ? "" : "s"}`;
+    return shown === total ? `${total} ${noun}` : `${shown} of ${total} ${noun}`;
+  }
 
   // ---- Column sorting -----------------------------------------------------
   // Click a column heading to sort by it, click it again to flip the order.
@@ -640,7 +643,7 @@
       {:else if !filteredInstructors.length}
         <EmptyState
           title="No matching instructors"
-          message={`Nobody in the top ${INSTRUCTOR_LIMIT} matches "${instructorQuery.trim()}".`}
+          message={`Nobody matches "${instructorQuery.trim()}".`}
           icon={Users}
         />
       {:else}
@@ -686,7 +689,7 @@
             </tbody>
           </table>
         </div>
-        <p class="mt-3 text-xs text-ink/45">Showing the {INSTRUCTOR_LIMIT} most active instructors by session count.</p>
+        <p class="mt-3 text-xs text-ink/45">{instructorCountText(filteredInstructors.length, instructorRows.length)}</p>
       {/if}
     </Panel>
   {/if}
