@@ -185,7 +185,7 @@
                 {@const facts = [formatClockTime(task.time), whenLabel(task.when), task.employee_id ? `For ${name}` : ""].filter(Boolean).join(" · ")}
                 <li class="flex items-start justify-between gap-3 py-2 text-sm leading-5">
                   <span class="min-w-0 break-words">
-                    <span class="block text-ink">{plain(task.text || "")}{#if facts}<span class="text-xs text-ink/60"> · {facts}</span>{/if}</span>
+                    <span class="block text-ink">{plain(task.text || "")}{#if facts}{" "}<span class="text-xs text-ink/60">· {facts}</span>{/if}</span>
                     {#if hasText(task.note)}
                       <span class="mt-0.5 block text-xs text-ink/60">Note from the chair: {task.note}</span>
                     {/if}

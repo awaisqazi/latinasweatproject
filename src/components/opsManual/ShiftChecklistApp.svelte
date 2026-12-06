@@ -992,7 +992,7 @@
         ? "Not saved yet. Will keep trying."
         : saveState === "saved"
           ? savedLabel
-            ? `Saved ${savedLabel}`
+            ? `Saved ${savedLabel.replace(/\s/g, "\u00a0")}` // "11:12 AM" never splits before AM
             : "Saved"
           : "",
   );
