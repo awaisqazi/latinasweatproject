@@ -36,7 +36,9 @@ opened and locked, so its text is never committed:
   import them, and do not copy lines from them into tracked files. Tests and
   fixtures use invented text.
 - Employee data from the time clock never reaches an anonymous caller beyond
-  "first name, last initial" and a punch id (`on_shift` on the board).
+  "first name, last initial" and a punch id (`on_shift` on the board, and
+  `for_name` / `for_punches` on a task for one coordinator). No employee id,
+  full name, email, PIN or RFID tag is in any anonymous answer.
 
 ## Pieces
 
@@ -46,7 +48,7 @@ opened and locked, so its text is never committed:
 | Apps and views | `src/components/opsManual/*.svelte`, `ops.css` |
 | Client (schema, checklist maths, assigned tasks, RPC, local driver) | `src/lib/opsManual/*.js` |
 | Tests | `node src/lib/opsManual/test/run.mjs`, `node src/lib/opsManual/test/api.test.mjs`, `node src/lib/dashboard/test/studioOps.test.mjs`, `node src/lib/dashboard/test/shiftTasks.test.mjs` |
-| Schema, RPCs | `supabase/migrations/20261206150000_studio_ops.sql` |
+| Schema, RPCs | `supabase/migrations/20261206150000_studio_ops.sql` (applied), then `supabase/migrations/20261206170000_studio_ops_person_tasks.sql` (tasks for one coordinator) |
 | Content working copy (gitignored) | `private/ops-manual/content.json` |
 | Seed assignments (gitignored) | `private/ops-manual/assignments.json` |
 | Check, push, pull, status, assignments-push | `scripts/ops-manual.mjs` (seed checks and SQL in `scripts/ops-manual-assignments.mjs`) |
@@ -146,6 +148,8 @@ as every RPC answers it:
   skip_dates: [ "YYYY-MM-DD" ],      // weekly and daily, sorted, unique, at most 60
   at_time: "HH:MM" | null,
   note: "<1..80>" | null,
+  employee_id: uuid | null,          // null = any coordinator; else only this one
+  employee_name: "<full name>" | null,   // read-only, from the time clock
   created_at: "YYYY-MM-DDTHH:MM:SS.ffffffZ",   // fixed-width UTC, sorts as text
   updated_at, updated_by_name }
 ```
@@ -154,9 +158,9 @@ Rules on save (the server's `app_private.studio_ops_clean_assignment` and the
 client's `validateAssignment(a, doc)` are the same):
 
 - Allowed keys: `id`, `task_id`, `text`, `shift`, `repeat`, `on_date`,
-  `weekdays`, `starts_on`, `ends_on`, `skip_dates`, `at_time`, `note`. The
-  read-only row keys `slug`, `created_at`, `updated_at`, `updated_by`,
-  `updated_by_name` are ignored, so a row read back can be sent as is. Any
+  `weekdays`, `starts_on`, `ends_on`, `skip_dates`, `at_time`, `note`,
+  `employee_id`. The read-only row keys `slug`, `created_at`, `updated_at`,
+  `updated_by`, `updated_by_name`, `employee_name` are ignored, so a row read back can be sent as is. Any
   other key refuses.
 - `id`, when given, is a UUID (any case; stored lower case). With an id the
   save replaces that row; without one it creates a row.
@@ -173,11 +177,19 @@ client's `validateAssignment(a, doc)` are the same):
     newest 60).
 - `at_time` is `HH:MM` or `HH:MM:SS` (00:00 to 23:59), stored as `HH:MM`.
 - `note` is trimmed; empty is null; more than 80 characters refuses.
+- `employee_id` is null or a UUID (any case; stored lower case). Missing is
+  null, so a save with an id and no `employee_id` makes the task for any
+  coordinator again (the save replaces the whole row).
 - Any failure above answers `bad-assignment`. Checked last, and only against
   the slug's manual: a `task_id` must be an assignable task (a checklist task
   of any part; not `remind`; not `checklist: false`), else `bad-task`. When
   that task's part is `opening` or `closing`, `shift` is stored null (the part
   decides).
+- Then, server only: a non-null `employee_id` must be a time clock employee
+  that is not deleted and whose `profile_role` is `coordinator` or `both`,
+  else `bad-employee`. Being inactive does not matter. Deleting the employee
+  row deletes their assignments (on delete cascade). A row whose employee is
+  later made an instructor stays, still for them.
 - A stored manual assignment is not rechecked when the manual changes: the
   resolver skips what it cannot find.
 - At most 300 assignments per slug (`too-many` on create).
@@ -197,8 +209,11 @@ apply on a date into:
 
 ```
 { key, assignment_id, task_id, text, note, time, when, repeat, part, scope,
-  group_id, group_title }
+  group_id, group_title, employee_id }
 ```
+
+`employee_id` is the assignment's (lower case) or null. It is in the
+dashboard's and the kiosk's lists only: the board replaces it (see "Board").
 
 - `key` and `assignment_id` are the assignment id. `scope` is `day` for every
   item. `time` is `HH:MM` or null; `note` is null when there is none.
@@ -217,19 +232,31 @@ apply on a date into:
 
 ### Applicability, done-ness
 
-- Applicability to a run (`assignedFor(assigned, parts)` and
+- Applicability to a run (`assignedFor(assigned, parts, punchId)` and
   `app_private.studio_ops_applicable`): an item whose `when` is null applies
   to every run; `opening` or `closing` only when the run's parts include it.
   An item without a `when` key (an older answer) falls back to its part.
+- A task for one coordinator applies only to a run whose `employee_id` is
+  theirs (server: `app_private.studio_ops_for_employee`). On the page the
+  board item's `for_punches` stands in for the employee: it applies only when
+  the run's punch id is in it (`forPunch`), so typed-name runs never see it.
+  This holds for the snapshot, the assigned record, `assigned_count`,
+  `assigned_done` and follow-through.
+- A tick on another person's task key is dropped when a run is saved or
+  submitted, and by the kiosk sign-off (`app_private.studio_ops_drop_foreign`,
+  any of the slug's tasks for one coordinator, not only today's). Such a tick
+  never credits the task in the day lists either (`studio_ops_latest_ticks`
+  skips it, which also covers a tick stored before the task became someone's).
 - Ticks on an assigned item are stored under its `key` (the assignment id; it
   matches the tick key pattern) in `ticks`, exactly like a task id.
 - Done-ness for a run: the run's own tick on the key, else the latest tick on
   the key by any run of the slug that Chicago day.
-- On the page: `assignedFor(board.assigned, parts)` then
-  `assignedProgress(that, ticks, board)`; show the rest of the checklist with
+- On the page: `assignedFor(board.assigned, parts, punchId)` then
+  `assignedProgress(that, ticks, board, punchId)`; show the rest of the checklist with
   `restChecklist(checklist, that)` so a manual task is never shown twice.
-- On `/checklist` the second line of an assigned row reads time, room (the
-  group title of a maintenance task), note, joined with " · ".
+- On `/checklist` the second line of an assigned row reads "Just for you"
+  (a task for one coordinator), time, room (the group title of a maintenance
+  task), note, joined with " · ".
 
 ## Server contract
 
@@ -263,7 +290,8 @@ dashboard policies noted below):
 - `studio_ops_assignments(id uuid pk, slug, task_id text, text text, shift
   text, repeat text, on_date date, weekdays smallint[], starts_on date,
   ends_on date, skip_dates date[] default '{}', at_time time, note text,
-  created_at, updated_at, updated_by uuid, updated_by_name text)`
+  created_at, updated_at, updated_by uuid, updated_by_name text, employee_id
+  uuid references timeclock_employees on delete cascade)`
   check constraints hold the shape in "Assignments" (task_id XOR text, text 1
   to 200, shift, the fields of each repeat, `ends_on >= starts_on`, at most 60
   skips, note 1 to 80); index on `slug`. Select for `authenticated` where
@@ -289,7 +317,8 @@ studio_ops_board(p_slug text)
             day:  [ { task_id, name, at } ],     // latest tick per key today
             week: [ { task_id, name, at } ],     // latest tick per key this week
             handoff: [ { name, note, submitted_at } ],   // newest 3 notes, last 4 days
-            assigned: [ Resolved ],              // today's resolved list, all parts
+            assigned: [ Resolved without employee_id & { for_name, for_punches } ],
+                                                 // today's resolved list, all parts
             on_shift: [ { punch_id, name } ] }   // name like "Ana R."
   fail -> { ok: false, reason: "no-manual" }
 
@@ -326,6 +355,11 @@ Rules:
   `clock_in_at`. `name` is the first name, a space, the last initial and a
   period ("Ana R."; just "Ana" with no last name; "Coordinator" with neither;
   at most 40 characters). Nothing else about the employee is returned.
+- `assigned` on the board: each item without `employee_id`, plus `for_name`
+  and `for_punches`, both null for a task for anyone. A task for one
+  coordinator is listed only while that employee has an open coordinator
+  punch by the `on_shift` rule; then `for_name` is their "Ana R." name and
+  `for_punches` their punch ids in `on_shift` order. Order is unchanged.
 - `run_start` with `p_punch_id`: the punch must be an open coordinator punch
   (not deleted, employee not deleted), else `bad-punch`. `p_name` is ignored;
   the run gets `punch_id`, `employee_id`, `employee_name` (full) and
@@ -389,9 +423,10 @@ Rules:
   list also counts as done in the checklist record. The stored `ticks` are
   not changed.
 - `submit` also writes `assigned`: one entry per APPLICABLE item of the
-  resolved list for the run's `shift_date`, in resolved order:
-  `{ key, assignment_id, task_id, text, note, time, when, part, done_at,
-  done_by }`. `done_at` is the run's own tick on the key, else the latest
+  resolved list for the run's `shift_date` (a task for one coordinator only
+  on that person's run), in resolved order:
+  `{ key, assignment_id, task_id, text, note, time, when, part, employee_id,
+  done_at, done_by }`. `done_at` is the run's own tick on the key, else the latest
   tick on the key by another run of the slug on `shift_date`; `done_by` is
   null for the run's own tick and that other run's `coordinator_name`
   otherwise. `assigned_count` is its length, `assigned_done` the entries with
@@ -410,13 +445,14 @@ Each answers `{ ok: false, reason: "forbidden" }` when the caller does not hold
 studio_ops_assign_list(p_slug text, p_from date, p_to date)
   ok   -> { ok: true, today: "YYYY-MM-DD",
             assignments: [ Assignment ],          // every row of the slug, oldest first
-            days: { "YYYY-MM-DD": [ Resolved & { done: null | { name, at } } ] } }
+            days: { "YYYY-MM-DD": [ Resolved & { done: null | { name, at } } ] },
+            coordinators: [ { id, name } ] }      // who a task can be for
   fail -> { ok: false, reason: "forbidden" | "no-manual" | "bad-range" }
 
 studio_ops_assign_save(p_slug text, p_assignment jsonb)
   ok   -> { ok: true, assignment: Assignment }
   fail -> { ok: false, reason: "forbidden" | "no-manual" | "bad-assignment" | "bad-task"
-                              | "not-found" | "too-many" }
+                              | "bad-employee" | "not-found" | "too-many" }
 
 studio_ops_assign_delete(p_slug text, p_id uuid)
   ok   -> { ok: true }                         // also when there was nothing to remove
@@ -439,9 +475,13 @@ studio_ops_followthrough(p_slug text, p_from date, p_to date)
   key per date in range, each the resolved list for that date with `done`:
   the latest tick on the item's key by any run of the slug that date (`name`
   is the run's `coordinator_name`), or null. One call draws a week.
+  `coordinators`: time clock employees that are active, not deleted and
+  `coordinator` or `both`, sorted by name; `name` is the full name. A row
+  whose employee is no longer one of them still lists, with its
+  `employee_name`.
 - `assign_save`: check order `forbidden`, `no-manual` (the slug has no
-  manual), the rules in "Assignments" (`bad-assignment`, then `bad-task`),
-  then with an `id`: `not-found` when the slug has no such row (the row is
+  manual), the rules in "Assignments" (`bad-assignment`, then `bad-task`,
+  then `bad-employee`), then with an `id`: `not-found` when the slug has no such row (the row is
   replaced whole, `created_at` kept); without one: `too-many` when the slug
   already has 300. Stamps `updated_at`, `updated_by = auth.uid()` and
   `updated_by_name`.
@@ -500,9 +540,11 @@ Use slug `studio` (or `studio-dev` for tests).
 
 1. Plan: call `studio_ops_kiosk_plan` when the app starts, at each coordinator
    clock-in, and every few minutes while online; cache the answer for offline
-   use. `assigned` is today's resolved list (every item; show one whose
-   `when` is `opening` only to someone who opened and `closing` only to
-   someone closing; `time` and `note` may be shown with it); `day` is who
+   use. `assigned` is today's resolved list (every item, including tasks for
+   one coordinator whether or not they are clocked in; show one whose `when`
+   is `opening` only to someone who opened and `closing` only to someone
+   closing, and show an item only when its `employee_id` is null or equals
+   the punch's employee; `time` and `note` may be shown with it); `day` is who
    already did what today, by key; `runs` tells
    what each linked run has ticked so far and whether it is signed off.
 2. At clock-out of a COORDINATOR punch, show the applicable assigned tasks,
@@ -529,6 +571,8 @@ Use slug `studio` (or `studio-dev` for tests).
      `bad-punch`, which will not get better on retry: drop it.
    - `p_done`: at most 400 keys, each matching `^[a-z0-9][a-z0-9-]{1,59}$`,
      else `bad-done` (also when the run would end up with more than 400 ticks).
+     A well-formed key of a task for another coordinator is ignored, never
+     an error, and is not counted.
      Every check runs before a run is created, so a refused call leaves
      nothing behind and changes nothing.
    - `p_at` null, or more than 5 minutes in the future, becomes the server's
@@ -571,8 +615,12 @@ Use slug `studio` (or `studio-dev` for tests).
   - `appliesOn(assignment, date) -> boolean`
   - `resolveAssignments(doc, assignments, date) -> [ Resolved ]` (same output
     and order as the server)
-  - `assignedFor(assigned, parts) -> [ Resolved ]` (the applicability filter)
-  - `assignedProgress(assigned, ticks, board) -> { done, total, open: [
+  - `assignedFor(assigned, parts, punchId?) -> [ Resolved ]` (the
+    applicability filter; a board item with `for_punches` applies only when
+    `punchId` is in it)
+  - `forPunch(item, punchId)`, `forEmployee(assigned, employeeId)` (the same
+    rule on a board item and on a resolved item)
+  - `assignedProgress(assigned, ticks, board, punchId?) -> { done, total, open: [
     Resolved ], rows: [ { ...Resolved, done: null | { at, name, mine } } ] }`
   - `restChecklist(checklist, assigned) -> checklist` (assigned task ids
     removed, empty groups and parts dropped; reminders stay)
@@ -593,7 +641,7 @@ Use slug `studio` (or `studio-dev` for tests).
   punchId })`, `saveRun({ ticks, parts, handoffNote, staffNote, skipNote })`,
   `resumeRun()`, `resumeLinked(punchId)`, `submitRun({ ...same as save })`,
   plus `storedRun()`, `clearRun()`, `punchRun(punchId)`, `savedName()`,
-  `saveName(name)`, `opsSlug()`, `localMode()`, `localDriverClient()`.
+  `saveName(name)`, `rememberedMe()`, `rememberMe(name)`, `opsSlug()`, `localMode()`, `localDriverClient()`.
   Answers come back exactly as the RPCs give them (snake_case). Nothing
   throws: a dead network, a timeout (12 s) or a reason the RPC does not list
   is `{ ok: false, reason: "network" }`, missing config `{ ok: false, reason:
@@ -602,7 +650,20 @@ Use slug `studio` (or `studio-dev` for tests).
   `bad-punch` without calling. The current run's id and token live in
   localStorage under `lsp.opsManual.<slug>.run`; the coordinator's name under
   `lsp.opsManual.name`. `startRun` stores both on success (an empty name is
-  not stored). Run calls take `{ runId, token }` to override the stored run.
+  not stored). The stored run also keeps `punch_id` (null for a typed-name
+  run), so a reload knows which punch the run belongs to. Run calls take `{
+  runId, token }` to override the stored run.
+- Who this phone remembers, `lsp.opsManual.<slug>.me`: `{ name, at }`.
+  `/checklist` writes it (`rememberMe`) when a run is started or resumed by
+  tapping a name, and when a typed-name run starts. `rememberedMe()` answers
+  the name, or "" and removes the entry when it is older than 120 days or
+  malformed. `clearRun()` does not touch it, and there is no control to
+  forget it: tapping another name replaces it. When exactly one `on_shift`
+  name matches it, the start screen reads "Welcome back, Ana R." with "Tap
+  your name to start today's checklist.", that person's button first, then
+  "Not you? Pick your name." (only when others are on shift) and the other
+  names. Otherwise the screen is unchanged. Nothing starts on its own. "I'm
+  not on this list" fills the name field with it.
 - The punch map, `lsp.opsManual.<slug>.punchRuns`: `{ "<punch id>": {
   run_id, token, started_at } }`, every linked run this device started (the
   server hands that token out once). A successful linked `startRun` writes
@@ -651,13 +712,18 @@ Use slug `studio` (or `studio-dev` for tests).
   slug's runs and assignment edits.
 - The time clock is faked by `LOCAL_PUNCHES`: two invented coordinators, "Test
   Ana R." and "Test Beto M.", with fixed punch ids, clocked in 3 and 2 hours
-  before now and never clocked out. Every caller holds both modules. The
+  before now and never clocked out. Every caller holds both modules. Its
+  employees are one coordinator per punch's employee (or `employees`), so
+  `bad-employee`, `coordinators` and the person rules match the server.
+  `/checklist?local=1` and the dashboard preview (`practice: true`) add one
+  invented task for Test Beto M. only (`PRACTICE_PERSONAL`). The
   driver and the punch map share one browser's localStorage, so to see
   `in-use` start a linked run, then remove
   `lsp.opsManual.local-preview.punchRuns` (the "other phone" has no token)
   and tap the same name again.
 - Exports for tests: `createLocalDriver({ loadContent, loadAssignments?,
-  storage, now?, punches?, modules? })`, `LOCAL_PUNCHES`, `seedAssignmentId`,
+  storage, now?, punches?, modules?, employees?, practice? })`,
+  `LOCAL_PUNCHES`, `PRACTICE_PERSONAL`, `seedAssignmentId`,
   `shortName`, `fullName`, `isoWeekday`, `chicagoDate`, `weekStartOf`,
   `normalizeTick`, `cleanParts`, `cleanTicks`, `cleanNote`, `buildSnapshot`,
   `buildAssignedRecord`, `assignedDone`.
@@ -668,7 +734,9 @@ A JSON array of at most 300 assignments in the shape of "Assignments",
 without `id` (the database makes ids) and without the read-only keys. File
 order is kept as `created_at` order. Each entry is checked with
 `validateAssignment(a, content)`, so a `task_id` must be assignable in
-`content.json`.
+`content.json`. An optional `employee_id` (a time clock employee's uuid)
+makes it a task for that coordinator; the push does not check the role, and
+the database refuses an id that does not exist.
 
 ## Dashboard helpers (`src/lib/dashboard/studioOps.js`)
 
@@ -682,14 +750,15 @@ sentence or null.
 - `deleteRun(supabase, id) -> { error }`
 - `loadManual(supabase, slug) -> { content, error }`
 - `loadAssignments(supabase, { slug, from, to }) -> { today, assignments,
-  days: { "YYYY-MM-DD": [ item ] }, error, reason? }` (`studio_ops_assign_list`)
+  days: { "YYYY-MM-DD": [ item ] }, coordinators: [ { id, name } ], error,
+  reason? }` (`studio_ops_assign_list`)
 - `saveAssignment(supabase, { slug, assignment }) -> { assignment | null,
   error, reason? }` (creates without `id`, replaces with it)
 - `deleteAssignment(supabase, { slug, id }) -> { error, reason? }`
 - `skipAssignment(supabase, { slug, id, date, skip = true }) -> {
   assignment | null, error, reason? }`
 - Each assignment reason gets its own sentence in `error` (`bad-assignment`,
-  `bad-task`, `not-found`, `too-many`, `bad-range`); other reasons read as in
+  `bad-task`, `bad-employee`, `not-found`, `too-many`, `bad-range`); other reasons read as in
   every dashboard call.
 - `loadFollowthrough(supabase, { slug, from, to }) -> { rows, error }`
 - `groupLibrary(doc) -> [ { id, title, part, label, tasks: [ { id, text,
@@ -747,6 +816,23 @@ directly), the real content and seed resolved by both resolvers for 14 days
 and found equal, and the `assignments-push` statement (refusal, `--force`,
 order kept). The same behaviour runs against the local driver in
 `test/api.test.mjs`.
+
+`20261206170000_studio_ops_person_tasks.sql` was applied on top of that
+migration (twice, to prove it reruns) and every case above was run again,
+with exact-shape checks widened only by the new keys (364 checks in all).
+Added: `bad-employee` (unknown, deleted, instructor; inactive allowed) and
+its place in the check order, the `coordinators` list, the board listing a
+person's task only while they have an open coordinator punch, no
+`employee`, `rfid`, `pin` or `email` text in any anonymous answer (board,
+start, resume, save, submit), counts for the person's run, another person's
+run and a typed-name run (assigned record, counts, snapshot credit,
+follow-through), another person's tick dropped on save and submit and never
+crediting the day lists (also a tick stored before the task became
+someone's), the kiosk plan's `employee_id` and a kiosk sign-off ignoring
+another person's key while `bad-done` is unchanged, an old client's save
+(no `employee_id`) making the task for anyone again, the cascade when an
+employee row is deleted, order unchanged, and the new private helpers denied
+to `anon` and `authenticated`.
 
 ## Editing the manual and the seed assignments
 

@@ -96,13 +96,14 @@
   let pendingCount = $state(0);
   let savedOnce = $state(false);
   let saveError = $state.raw(null); // { message, retry }
+  let coordinators = $state.raw([]); // [{ id, name }]: who a task can be for
 
   const tasks = $derived(assignableTasks(doc));
   const days = $derived(daysFrom(doc, assignments, weekDates, doneIndex));
   const items = $derived(days[selected] || []);
   const isPast = $derived(selected < today);
   const progress = $derived(progressLine(items, selected, today));
-  const groups = $derived(repeatingGroups(assignments, doc, today));
+  const groups = $derived(repeatingGroups(assignments, doc, today, coordinators));
   const repeatingCount = $derived(groups.reduce((n, g) => n + g.items.length, 0));
 
   /* ---------------- loading ---------------- */
@@ -139,6 +140,7 @@
     }
     if (res.today) today = res.today;
     doneIndex = doneIndexFrom(res.days);
+    coordinators = res.coordinators;
     // A change still on its way would be undone by this answer; it reloads after.
     if (pendingCount === 0) assignments = res.assignments;
     listError = "";
@@ -390,6 +392,7 @@
     task={taskInfo(row)}
     {date}
     {today}
+    {coordinators}
     idBase={`st-edit-${row ? row.id : "new"}`}
     onSave={update}
     onCreate={createOwn}
@@ -522,6 +525,7 @@
                 {row}
                 date={selected}
                 {today}
+                {coordinators}
                 idBase="st-edit-new"
                 onSave={update}
                 onCreate={createOwn}
@@ -542,7 +546,7 @@
                         <p class="break-words text-sm leading-6 text-ink">
                           {plain(item.text)}{#if room}{" "}<span class="text-ink/60">· {room}</span>{/if}
                         </p>
-                        <p class="text-xs leading-5 text-ink/65">{factsLine(item, row, { date: selected, today })}</p>
+                        <p class="text-xs leading-5 text-ink/65">{factsLine(item, row, { date: selected, today, coordinators })}</p>
                       </div>
                       {#if !isPast && !open && editing?.id !== item.key}
                         <button type="button" class={linkClass} onclick={() => (editing = { kind: "row", id: item.key })}>

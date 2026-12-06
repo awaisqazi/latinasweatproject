@@ -8,6 +8,9 @@ import { validateAssignment, assignableTasks } from "../src/lib/opsManual/schema
 /**
  * assignments.json: a JSON array of assignments without ids (README,
  * "Assignments"). Each is checked against the content with the server's rules.
+ * An optional employee_id (a time clock employee's uuid) makes it a task for
+ * that coordinator only; whether they are one is not checked here (the
+ * database refuses an id that does not exist).
  * @returns {{ ok: boolean, assignments: object[], errors: string[] }}
  */
 export function checkAssignments(list, doc) {
@@ -30,7 +33,7 @@ export function checkAssignments(list, doc) {
   return { ok: errors.length === 0, assignments, errors };
 }
 
-const COLUMNS = "task_id, text, shift, repeat, on_date, weekdays, starts_on, ends_on, skip_dates, at_time, note";
+const COLUMNS = "task_id, text, shift, repeat, on_date, weekdays, starts_on, ends_on, skip_dates, at_time, note, employee_id";
 
 /**
  * One statement for assignments-push. Without force it inserts only when the
@@ -48,7 +51,7 @@ export function assignmentsPushSql(slug, assignments, force) {
       from jsonb_array_elements(convert_from(decode('${enc}', 'base64'), 'utf8')::jsonb) with ordinality e(value, ord)
       cross join lateral jsonb_to_record(e.value) as x(
         task_id text, text text, shift text, repeat text, on_date date, weekdays smallint[],
-        starts_on date, ends_on date, skip_dates date[], at_time time, note text)
+        starts_on date, ends_on date, skip_dates date[], at_time time, note text, employee_id uuid)
     ),
     gone as (
       delete from public.studio_ops_assignments where slug = '${slug}' and ${force ? "true" : "false"}

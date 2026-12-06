@@ -17,6 +17,7 @@ import {
   doneText,
   factsLine,
   fixedWhen,
+  forLabel,
   fixedWhenLine,
   formFrom,
   formProblems,
@@ -76,6 +77,11 @@ const ROWS = [
   row(5, { task_id: "wipe-mirror", repeat: "once", on_date: "2026-12-07", at_time: "13:00" }),
   row(6, { text: "Bins out", repeat: "weekly", weekdays: [1, 2, 3, 4, 5, 6, 7] }),
 ];
+// Tasks for one coordinator (invented people).
+const ANA = "0000a001-0000-4000-8000-000000000001";
+const BETO = "0000a002-0000-4000-8000-000000000002";
+const PEOPLE = [{ id: ANA, name: "Test Ana Rivera" }, { id: BETO, name: "Test Beto Mora" }];
+const MINE = row(7, { text: "Fold the blankets", employee_id: ANA, employee_name: "Test Ana Rivera", at_time: "09:30" });
 
 describe("days", () => {
   it("ISO weekdays and names", () => {
@@ -123,6 +129,17 @@ describe("wording", () => {
     eq(factsLine(fern, ROWS[2], { date: "2026-12-07", today: "2026-12-06" }), "Closing shift · This day only");
     eq(factsLine({ ...fern, done: { name: "Ana R.", at: "2026-12-07T15:12:00.000Z" } }, ROWS[2], { date: "2026-12-07", today: "2026-12-08" }), "Closing shift · This day only · Done, Ana R. 9:12 AM");
     eq(factsLine(null, ROWS[1]), "Every shift · Every Monday, Wednesday and Friday until Dec 20");
+  });
+  it("for one coordinator: For <name> after the shift", () => {
+    eq(forLabel(null, MINE), "For Test Ana Rivera");
+    eq(forLabel({ employee_id: BETO.toUpperCase() }, null, PEOPLE), "For Test Beto Mora", "from the coordinators list");
+    eq(forLabel({ employee_id: BETO }, null, []), "For one coordinator");
+    eq(forLabel({ employee_id: null }, MINE), "", "the day item wins");
+    eq(forLabel(null, ROWS[0], PEOPLE), "");
+    const item = daysFrom(VALID, [MINE], ["2026-12-07"])["2026-12-07"][0];
+    eq(item.employee_id, ANA);
+    eq(factsLine(item, MINE, { date: "2026-12-07", today: "2026-12-06", coordinators: PEOPLE }), "9:30 AM · Every shift · For Test Ana Rivera · Every day");
+    eq(factsLine(item, { ...MINE, employee_name: undefined }, { coordinators: PEOPLE }), "9:30 AM · Every shift · For Test Ana Rivera · Every day");
   });
   it("done text and lines", () => {
     eq(doneText({ done: null }, "2026-12-05", "2026-12-06"), "Not done");
@@ -179,6 +196,17 @@ describe("the editor", () => {
       deepEq(v.assignment, validateAssignment(stored).assignment, r.id);
     }
   });
+  it("the person goes through the form, and Any coordinator is null", () => {
+    const f = formFrom({ ...MINE, employee_id: ANA.toUpperCase() });
+    eq(f.employee_id, ANA);
+    const back = formToAssignment(f);
+    eq(back.employee_id, ANA);
+    ok(validateAssignment(back).ok);
+    eq(formToAssignment({ ...f, employee_id: "" }).employee_id, null);
+    eq(formFrom(ROWS[0]).employee_id, "");
+    eq(formToAssignment(formFrom(ROWS[0])).employee_id, null);
+    eq(newOnce({ text: "x" }, "2026-12-07").employee_id, null);
+  });
   it("switching repeat keeps the day in view", () => {
     let f = formFrom(ROWS[2]);
     f = switchRepeat(f, "weekly", "2026-12-09");
@@ -221,6 +249,9 @@ describe("repeating tasks", () => {
     deepEq([groups[0].items[1].title, groups[0].items[1].part], ["Bins out", "assigned"]);
   });
   it("nothing repeating is no groups", () => deepEq(repeatingGroups([ROWS[2]], VALID), []));
+  it("a task for one coordinator says so", () => {
+    eq(repeatingGroups([MINE], VALID, "2026-12-01", PEOPLE)[0].items[0].facts, "9:30 AM · Every shift · For Test Ana Rivera · Every day");
+  });
 });
 
 const total = passed + failures.length;

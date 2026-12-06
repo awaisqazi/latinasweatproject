@@ -16,8 +16,10 @@
 // resolveAssignments(doc, assignments, date) -> [ Resolved ] in coordinator order
 // describeRepeat(assignment)      -> "Every Monday and Friday until Dec 20"
 // formatTime("14:30")             -> "2:30 PM"
-// assignedFor(assigned, parts)    -> the items that apply to a run with these parts
-// assignedProgress(assigned, ticks, board) -> { done, total, open, rows }
+// assignedFor(assigned, parts, punchId?) -> the items that apply to a run with these parts (and punch)
+// assignedProgress(assigned, ticks, board, punchId?) -> { done, total, open, rows }
+// forPunch(item, punchId)        -> is the item for the run with this punch (a person's item or anyone's)
+// forEmployee(assigned, employeeId) -> the resolved items for one employee (the server's rule for runs)
 // restChecklist(checklist, assigned) -> the checklist without the assigned tasks
 // snapshotTicks(ticks, assigned)  -> ticks with assigned manual tasks credited to their task id
 
@@ -394,9 +396,10 @@ export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)(:[0-5]\d)?$/;
 // Keys the server ignores on save (they come back on every row).
-const ASSIGN_READ_ONLY = new Set(["slug", "created_at", "updated_at", "updated_by", "updated_by_name"]);
+const ASSIGN_READ_ONLY = new Set(["slug", "created_at", "updated_at", "updated_by", "updated_by_name", "employee_name"]);
 const ASSIGN_KEYS = new Set([
   "id", "task_id", "text", "shift", "repeat", "on_date", "weekdays", "starts_on", "ends_on", "skip_dates", "at_time", "note",
+  "employee_id",
 ]);
 
 /** "YYYY-MM-DD" when it is a real calendar date, else null. */
@@ -453,7 +456,9 @@ export function assignableTasks(doc) {
  *   task_id XOR text; shift null | "opening" | "closing"; repeat once | weekly | daily;
  *   once: on_date; weekly: weekdays (1..7, sorted, unique); weekly and daily:
  *   optional starts_on <= ends_on and skip_dates (sorted, unique, newest 60);
- *   at_time "HH:MM" optional; note at most 80, trimmed, empty is null.
+ *   at_time "HH:MM" optional; note at most 80, trimmed, empty is null;
+ *   employee_id null (any coordinator) or a uuid (stored lower case). Whether
+ *   that employee is a coordinator only the server knows ("bad-employee").
  * Fields that do not belong to the repeat kind are nulled without being read.
  * With `doc`, a manual task must be assignable (else reason "bad-task"), and
  * its shift is nulled when its part is opening or closing.
@@ -468,7 +473,7 @@ export function validateAssignment(a, doc = null) {
   }
   const out = {
     task_id: null, text: null, shift: null, repeat: null, on_date: null, weekdays: null,
-    starts_on: null, ends_on: null, skip_dates: [], at_time: null, note: null,
+    starts_on: null, ends_on: null, skip_dates: [], at_time: null, note: null, employee_id: null,
   };
   if (a.id !== undefined && a.id !== null) {
     if (typeof a.id !== "string" || !UUID_RE.test(a.id.toLowerCase())) errors.push("id: must be a uuid");
@@ -538,6 +543,10 @@ export function validateAssignment(a, doc = null) {
       else out.note = note || null;
     }
   }
+  if (a.employee_id !== undefined && a.employee_id !== null) {
+    if (typeof a.employee_id !== "string" || !UUID_RE.test(a.employee_id.toLowerCase())) errors.push("employee_id: must be a uuid or null");
+    else out.employee_id = a.employee_id.toLowerCase();
+  }
   const ok = errors.length === 0;
   return { ok, assignment: ok ? out : null, errors, reason: ok ? null : badTask ? "bad-task" : "bad-assignment" };
 }
@@ -561,8 +570,9 @@ const WHEN_RANK = { opening: 0, closing: 2 };
  * The resolved assigned list for a date, in the order coordinators see it
  * (same output as app_private.studio_ops_resolve_assignments):
  *   { key, assignment_id, task_id, text, note, time, when, repeat, part, scope,
- *     group_id, group_title }
- * key = assignment id. scope is "day" for every item. A manual assignment
+ *     group_id, group_title, employee_id }
+ * key = assignment id. scope is "day" for every item. employee_id is the one
+ * coordinator the item is for (lower case), or null for anyone. A manual assignment
  * resolves only while its task is assignable; `when` is the part for an
  * opening or closing task, else the assignment's shift. Order: opening, then
  * every shift, then closing; then time (none last); then manual tasks in
@@ -576,6 +586,7 @@ export function resolveAssignments(doc, assignments, date) {
     const time = typeof a.at_time === "string" && TIME_RE.test(a.at_time) ? a.at_time.slice(0, 5) : null;
     const note = typeof a.note === "string" && a.note.trim() ? a.note : null;
     const shift = ASSIGN_SHIFTS.includes(a.shift) ? a.shift : null;
+    const employee_id = typeof a.employee_id === "string" && UUID_RE.test(a.employee_id.toLowerCase()) ? a.employee_id.toLowerCase() : null;
     let item;
     let pos;
     if (typeof a.task_id === "string") {
@@ -585,13 +596,13 @@ export function resolveAssignments(doc, assignments, date) {
       item = {
         key: a.id, assignment_id: a.id, task_id: a.task_id, text: t.text, note, time,
         when: PICKABLE_PARTS.includes(t.part) ? t.part : shift,
-        repeat: a.repeat, part: t.part, scope: "day", group_id: t.group_id, group_title: t.group_title,
+        repeat: a.repeat, part: t.part, scope: "day", group_id: t.group_id, group_title: t.group_title, employee_id,
       };
     } else if (typeof a.text === "string") {
       pos = Infinity;
       item = {
         key: a.id, assignment_id: a.id, task_id: null, text: a.text, note, time, when: shift,
-        repeat: a.repeat, part: ASSIGNED_PART, scope: "day", group_id: null, group_title: null,
+        repeat: a.repeat, part: ASSIGNED_PART, scope: "day", group_id: null, group_title: null, employee_id,
       };
     } else continue;
     rows.push({ item, pos, created: typeof a.created_at === "string" ? a.created_at : "" });
@@ -664,32 +675,61 @@ function whenOf(a) {
 }
 
 /**
+ * Is a board item for the run with this punch? An item for anyone
+ * (`for_punches` null or absent) is for every run; a person's item only for a
+ * run linked to one of that person's open punches. A run without a punch (a
+ * typed name) never gets a person's item.
+ */
+export function forPunch(item, punchId) {
+  if (!isObj(item)) return false;
+  if (item.for_punches === null || item.for_punches === undefined) return true;
+  if (!Array.isArray(item.for_punches) || typeof punchId !== "string" || !punchId) return false;
+  const p = punchId.toLowerCase();
+  return item.for_punches.some((x) => typeof x === "string" && x.toLowerCase() === p);
+}
+
+/**
  * The assigned items that apply to a run: an item is for every shift (`when`
  * null), or for the opening or closing shift and applies only when the run's
- * parts include it.
+ * parts include it; and it is for anyone, or for the person whose punch the
+ * run is linked to (forPunch).
  */
-export function assignedFor(assigned, parts) {
+export function assignedFor(assigned, parts, punchId = null) {
   const picked = new Set(Array.isArray(parts) ? parts : []);
   return (Array.isArray(assigned) ? assigned : []).filter((a) => {
-    if (!isObj(a)) return false;
+    if (!isObj(a) || !forPunch(a, punchId)) return false;
     const w = whenOf(a);
     return w === null || picked.has(w);
   });
 }
 
 /**
- * Progress on the assigned items (pass them through assignedFor first).
+ * The resolved items (resolveAssignments) for one employee: every item for
+ * anyone, plus that employee's own. With no employee (a typed-name run) only
+ * the items for anyone. The server's rule for what a run counts
+ * (app_private.studio_ops_for_employee).
+ */
+export function forEmployee(assigned, employeeId) {
+  const id = typeof employeeId === "string" ? employeeId.toLowerCase() : null;
+  return (Array.isArray(assigned) ? assigned : []).filter(
+    (a) => isObj(a) && (typeof a.employee_id !== "string" || (id !== null && a.employee_id.toLowerCase() === id)),
+  );
+}
+
+/**
+ * Progress on the assigned items (pass them through assignedFor first; with
+ * punchId, a person's item for someone else is left out here too).
  * A row is done by the run's own tick on its key, else (day and week scopes)
  * by the board's latest tick for its key.
  * @returns {{ done: number, total: number, open: object[], rows: object[] }}
  *   rows: [ { ...item, done: null | { at, name, mine } } ]
  */
-export function assignedProgress(assigned, ticks, board) {
+export function assignedProgress(assigned, ticks, board, punchId = null) {
   const rows = [];
   const open = [];
   let done = 0;
   for (const item of Array.isArray(assigned) ? assigned : []) {
-    if (!isObj(item) || typeof item.key !== "string") continue;
+    if (!isObj(item) || typeof item.key !== "string" || !forPunch(item, punchId)) continue;
     const d = taskDone({ id: item.key }, item.scope, ticks, board);
     rows.push({ ...item, done: d });
     if (d) done++;

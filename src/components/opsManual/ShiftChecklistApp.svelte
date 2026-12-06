@@ -17,6 +17,17 @@
   usable for anyone else. ?punch=<uuid> (from the Time Clock) preselects that
   person when they are on shift; nothing else is read from the URL.
 
+  Remembered name: starting a run by tapping a name, or with a typed name,
+  stores it (rememberMe, lsp.opsManual.<slug>.me, forgotten after 120 days;
+  Start over keeps it). When exactly one name on shift matches it, "Who are
+  you?" becomes "Welcome back, <name>" with that button first and "Not you?
+  Pick your name." above the rest. Nothing starts on its own. "I'm not on
+  this list" fills the typed name with it.
+
+  A task for one coordinator (board item with for_punches) shows in "Your
+  tasks today" only on a run linked to one of those punches, with "Just for
+  you" first in its quiet line. Typed-name runs never see it.
+
   Running: "Your tasks today" (assignedFor + assignedProgress) first, then
   "The rest of the checklist" (restChecklist), optional, so no task shows
   twice. Sign off opens a review: open assigned tasks stay tickable, one
@@ -67,6 +78,8 @@
     clearRun,
     punchRun,
     savedName,
+    rememberedMe,
+    rememberMe,
     opsSlug,
   } from "../../lib/opsManual/remote.js";
   import { arr, str, clock, longDay, doneByLine, handoffLine, tasksWord } from "./format.js";
@@ -172,6 +185,8 @@
   let startParts = $state([]);
   let startPartsTouched = $state(false);
   let showTyped = $state(false);
+  // The name this phone last started a run with (rememberedMe), read on the start screen.
+  let me = $state("");
   /** "" when idle, else which button is starting (a punch id, a shift choice id, "typed") */
   let startBusy = $state("");
   let startError = $state("");
@@ -232,6 +247,12 @@
       .map((p) => ({ punch_id: cleanPunch(p.punch_id), name: str(p.name) })),
   );
   const pickPerson = $derived(pickId ? onShift.find((p) => p.punch_id === pickId) || null : null);
+  // Welcome back: only when exactly one person on shift has the remembered name.
+  const welcome = $derived.by(() => {
+    const same = me ? onShift.filter((p) => p.name === me) : [];
+    return same.length === 1 ? same[0] : null;
+  });
+  const otherShift = $derived(welcome ? onShift.filter((p) => p.punch_id !== welcome.punch_id) : onShift);
 
   const effectiveBoard = $derived.by(() => {
     if (!board) return null;
@@ -261,8 +282,8 @@
   });
   const assignedKnown = $derived(assignedSource !== null);
   const assignedToday = $derived(arr(assignedSource));
-  const assignedHere = $derived(assignedFor(assignedToday, parts));
-  const assigned = $derived(assignedProgress(assignedHere, ticks, effectiveBoard));
+  const assignedHere = $derived(assignedFor(assignedToday, parts, punchId || null));
+  const assigned = $derived(assignedProgress(assignedHere, ticks, effectiveBoard, punchId || null));
   const hasAssigned = $derived(assigned.total > 0);
   const openCount = $derived(assigned.total - assigned.done);
 
@@ -274,7 +295,14 @@
         scope: r.scope,
         text: str(r.text) || str(t?.text),
         // A room list has four tasks called "Sweep": say which room.
-        note: [formatTime(r.time), r.part === "cleaning" ? str(r.group_title) : "", str(r.note)].filter(Boolean).join(" · "),
+        note: [
+          Array.isArray(r.for_punches) ? "Just for you" : "",
+          formatTime(r.time),
+          r.part === "cleaning" ? str(r.group_title) : "",
+          str(r.note),
+        ]
+          .filter(Boolean)
+          .join(" · "),
         items: arr(t?.items),
         lead: !!t?.lead,
         done: !!r.done,
@@ -467,6 +495,7 @@
     stopTimers();
     phase = "start";
     leftNote = note;
+    me = rememberedMe();
     startName = startName || savedName();
     startError = "";
     signedOffName = "";
@@ -617,7 +646,7 @@
     const res = await resumeRun();
     if (res.ok) {
       const run = res.run;
-      enterFromServer(run, local && local.run_id === run.run_id ? local : null);
+      enterFromServer(run, local && local.run_id === run.run_id ? local : null, { punch: cleanPunch(stored.punch_id) });
       return;
     }
     if (res.reason in LEFT) {
@@ -674,6 +703,7 @@
       const back = await resumeLinked(person.punch_id);
       if (back.ok) {
         startBusy = "";
+        rememberMe(person.name);
         const draft = readJson(DRAFT_KEY);
         enterFromServer(back.run, draft && draft.run_id === back.run.run_id ? draft : null, {
           parts: chosen,
@@ -710,6 +740,7 @@
       return;
     }
 
+    rememberMe(person.name);
     enterRun({
       run_id: res.run_id,
       name: person.name,
@@ -747,6 +778,7 @@
       startError = startFailLine(res.reason);
       return;
     }
+    rememberMe(n);
     enterRun({
       run_id: res.run_id,
       name: n,
@@ -762,6 +794,8 @@
 
   async function revealTyped() {
     showTyped = true;
+    me = rememberedMe();
+    if (me) startName = me;
     signedOffName = "";
     inUseName = "";
     pickId = "";
@@ -1065,15 +1099,30 @@
 
           {#if onShift.length}
             <section class="ops-who" aria-labelledby="ops-who-h">
-              <h2 class="ops-h2" id="ops-who-h">Who are you?</h2>
-              <p class="ops-hint ops-who__hint">Tap your name to start. These are the coordinators clocked in on the Time Clock.</p>
-              <div class="ops-picks">
-                {#each onShift as p (p.punch_id)}
-                  <button type="button" class="ops-pick" disabled={!!startBusy} onclick={() => tapName(p)}>
-                    {startBusy === p.punch_id ? "Starting…" : p.name}
+              {#if welcome}
+                <h2 class="ops-h2" id="ops-who-h">Welcome back, {welcome.name}</h2>
+                <p class="ops-hint ops-who__hint">Tap your name to start today's checklist.</p>
+                <div class="ops-picks">
+                  <button type="button" class="ops-pick" disabled={!!startBusy} onclick={() => tapName(welcome)}>
+                    {startBusy === welcome.punch_id ? "Starting…" : welcome.name}
                   </button>
-                {/each}
-              </div>
+                </div>
+                {#if otherShift.length}
+                  <p class="ops-hint ops-who__hint">Not you? Pick your name.</p>
+                {/if}
+              {:else}
+                <h2 class="ops-h2" id="ops-who-h">Who are you?</h2>
+                <p class="ops-hint ops-who__hint">Tap your name to start. These are the coordinators clocked in on the Time Clock.</p>
+              {/if}
+              {#if otherShift.length}
+                <div class="ops-picks">
+                  {#each otherShift as p (p.punch_id)}
+                    <button type="button" class="ops-pick" disabled={!!startBusy} onclick={() => tapName(p)}>
+                      {startBusy === p.punch_id ? "Starting…" : p.name}
+                    </button>
+                  {/each}
+                </div>
+              {/if}
               {#if !showTyped}
                 <button type="button" class="ops-textbtn" onclick={revealTyped}>I'm not on this list</button>
               {/if}

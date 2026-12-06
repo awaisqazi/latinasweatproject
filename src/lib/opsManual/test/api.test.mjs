@@ -8,8 +8,9 @@
 //
 // PRIVACY: every name and sentence below is invented for this file.
 
-import { createOpsApi, runKey, NAME_KEY, punchRunsKey } from "../api.js";
-import { createLocalDriver, chicagoDate, weekStartOf, normalizeTick, shortName, fullName, isoWeekday, LOCAL_PUNCHES, seedAssignmentId } from "../localDriver.js";
+import { createOpsApi, runKey, NAME_KEY, punchRunsKey, meKey, ME_MAX_AGE_MS } from "../api.js";
+import { createLocalDriver, chicagoDate, weekStartOf, normalizeTick, shortName, fullName, isoWeekday, LOCAL_PUNCHES, seedAssignmentId, PRACTICE_PERSONAL } from "../localDriver.js";
+import { assignedFor, assignedProgress } from "../schema.js";
 import { VALID } from "./fixture.mjs";
 
 /* ------------------------------------------------------------------ *
@@ -114,7 +115,7 @@ describe("api: calls and storage", () => {
     deepEq(db.calls[0].args, { p_slug: "studio", p_name: " Ana Example ", p_parts: ["opening"] });
     eq(runKey("studio"), "lsp.opsManual.studio.run");
     eq(NAME_KEY, "lsp.opsManual.name");
-    deepEq(JSON.parse(storage.getItem("lsp.opsManual.studio.run")), { run_id: RUN_ID, token: TOKEN, shift_date: "2026-12-01", started_at: "2026-12-01T15:00:00Z" });
+    deepEq(JSON.parse(storage.getItem("lsp.opsManual.studio.run")), { run_id: RUN_ID, token: TOKEN, shift_date: "2026-12-01", started_at: "2026-12-01T15:00:00Z", punch_id: null });
     eq(storage.getItem("lsp.opsManual.name"), "Ana Example");
     eq(api.savedName(), "Ana Example");
   });
@@ -198,7 +199,7 @@ describe("api: calls and storage", () => {
     eq(api.storedRun(), null);
     eq((await api.resumeLinked(LOCAL_PUNCHES[0].id)).ok, true);
     deepEq(db.calls[0], { name: "studio_ops_run_resume", args: { p_run_id: RUN_ID, p_token: TOKEN } });
-    deepEq(api.storedRun(), { run_id: RUN_ID, token: TOKEN, shift_date: "2026-12-01", started_at: "s" });
+    deepEq(api.storedRun(), { run_id: RUN_ID, token: TOKEN, shift_date: "2026-12-01", started_at: "s", punch_id: LOCAL_PUNCHES[0].id });
     deepEq(await api.resumeLinked(LOCAL_PUNCHES[1].id), { ok: false, reason: "no-run" });
     eq(db.calls.length, 1);
   });
@@ -486,7 +487,7 @@ const S = seedAssignmentId;
 const [PA, PB] = LOCAL_PUNCHES;
 const WED = [S(1), S(2), S(3), S(6), S(4)];
 
-function planDriver({ now = () => NOW, modules, punches, seed = SEED } = {}) {
+function planDriver({ now = () => NOW, modules, punches, employees, seed = SEED } = {}) {
   const driverStorage = memoryStorage();
   const driver = createLocalDriver({
     loadContent: async (s) => (s === "studio-dev" ? VALID : null),
@@ -495,6 +496,7 @@ function planDriver({ now = () => NOW, modules, punches, seed = SEED } = {}) {
     now,
     ...(modules ? { modules } : {}),
     ...(punches ? { punches } : {}),
+    ...(employees ? { employees } : {}),
   });
   const rpc = async (name, args) => (await driver.rpc(name, args)).data;
   const api = (storage = memoryStorage()) => createOpsApi({ db: driver, slug: "studio-dev", storage, now });
@@ -601,7 +603,8 @@ describe("local driver: punch-linked runs", () => {
     const run = JSON.parse(driverStorage.getItem("lsp.opsManual.local.runs")).find((r) => r.id === s.run_id);
     eq(run.skip_note, "Towels were out");
     deepEq(run.assigned.map((a) => [a.key, a.done_by]), [[S(1), null], [S(2), "Cleo"], [S(3), null], [S(6), "Cleo"]]);
-    deepEq(Object.keys(run.assigned[0]).sort(), ["assignment_id", "done_at", "done_by", "key", "note", "part", "task_id", "text", "time", "when"]);
+    deepEq(Object.keys(run.assigned[0]).sort(), ["assignment_id", "done_at", "done_by", "employee_id", "key", "note", "part", "task_id", "text", "time", "when"]);
+    ok(run.assigned.every((a) => a.employee_id === null));
     deepEq(run.assigned.map((a) => a.when), ["opening", null, null, null]);
     eq(run.assigned[2].done_at, null);
     eq(run.snapshot.find((t) => t.task_id === "unlock-door").done_at, "2026-12-02T14:00:00.000Z", "the assigned tick counts for the task");
@@ -808,6 +811,149 @@ describe("local driver: followthrough", () => {
     deepEq(Object.keys(ft.rows[0]).sort(), ["assigned_count", "assigned_done", "clock_in_at", "clock_out_at", "employee_id", "has_skip_note", "name", "punch_id", "run_id", "shift_date", "source", "status"]);
     eq((await rpc("studio_ops_followthrough", { p_slug: "studio-dev", p_from: "2026-12-02", p_to: "2026-12-01" })).reason, "bad-range");
     eq((await rpc("studio_ops_followthrough", { p_slug: "studio-dev", p_from: "2026-01-01", p_to: "2026-05-01" })).reason, "bad-range");
+  });
+});
+
+describe("api: who this phone remembers", () => {
+  it("remembers the last name, forgets after 120 days, ignores junk", () => {
+    let now = NOW;
+    const storage = memoryStorage();
+    const api = createOpsApi({ db: null, slug: "studio", storage, now: () => now });
+    eq(meKey("studio"), "lsp.opsManual.studio.me");
+    eq(api.rememberedMe(), "");
+    api.rememberMe("  Ana R.  ");
+    deepEq(JSON.parse(storage.getItem("lsp.opsManual.studio.me")), { name: "Ana R.", at: new Date(NOW).toISOString() });
+    eq(api.rememberedMe(), "Ana R.");
+    api.rememberMe("   ");
+    eq(api.rememberedMe(), "Ana R.", "an empty name changes nothing");
+    api.rememberMe("Beto M.");
+    eq(api.rememberedMe(), "Beto M.", "another name replaces it");
+    now = NOW + ME_MAX_AGE_MS - 1000;
+    eq(api.rememberedMe(), "Beto M.");
+    now = NOW + ME_MAX_AGE_MS + 1000;
+    eq(api.rememberedMe(), "");
+    eq(storage.getItem("lsp.opsManual.studio.me"), null, "an old entry is removed");
+    for (const junk of ["{oops", JSON.stringify({ name: 5, at: new Date(NOW).toISOString() }), JSON.stringify({ name: "Ana", at: "never" })]) {
+      storage.setItem("lsp.opsManual.studio.me", junk);
+      eq(api.rememberedMe(), "", junk);
+    }
+  });
+  it("clearRun (Start over) keeps it; each slug has its own", () => {
+    const storage = memoryStorage();
+    const api = createOpsApi({ db: null, slug: "studio", storage, now: () => NOW });
+    api.rememberMe("Ana R.");
+    api.clearRun();
+    eq(api.rememberedMe(), "Ana R.");
+    eq(createOpsApi({ db: null, slug: "studio-dev", storage, now: () => NOW }).rememberedMe(), "");
+  });
+  it("a linked start stores the punch id on the run", async () => {
+    const storage = memoryStorage();
+    const db = fakeClient({ data: { ok: true, run_id: RUN_ID, token: TOKEN, shift_date: "2026-12-01", started_at: "2026-12-01T15:00:00Z" }, error: null });
+    const api = createOpsApi({ db, slug: "studio", storage });
+    eq((await api.startRun({ name: "", parts: [], punchId: LOCAL_PUNCHES[1].id.toUpperCase() })).ok, true);
+    eq(api.storedRun().punch_id, LOCAL_PUNCHES[1].id);
+  });
+});
+
+describe("local driver: a task for one coordinator", () => {
+  const BETO = PB.employee_id;
+  async function setup(opts = {}) {
+    const d = planDriver({ seed: [{ text: "Everyone's", repeat: "daily" }], ...opts });
+    const mine = await saveA(d.rpc, { task_id: "count-mats", repeat: "daily", employee_id: BETO.toUpperCase(), note: "Just Beto" });
+    return { ...d, mine, K: mine.assignment.id, A: S(1) };
+  }
+  it("save: bad-employee for someone who is not a coordinator; the name comes back", async () => {
+    const employees = [
+      { id: PA.employee_id, first_name: "Test Ana", last_name: "Rivera", profile_role: "coordinator" },
+      { id: BETO, first_name: "Test Beto", last_name: "Mora", profile_role: "both" },
+      { id: "0000b003-0000-4000-8000-000000000003", first_name: "Test Ines", last_name: "Teach", profile_role: "instructor" },
+      { id: "0000b004-0000-4000-8000-000000000004", first_name: "Test Gone", last_name: "Person", profile_role: "coordinator", deleted: true },
+      { id: "0000b005-0000-4000-8000-000000000005", first_name: "Test Idle", last_name: "Coord", profile_role: "coordinator", is_active: false },
+    ];
+    const { rpc } = planDriver({ employees, seed: [] });
+    for (const id of ["0000b003-0000-4000-8000-000000000003", "0000b004-0000-4000-8000-000000000004", "0000b009-0000-4000-8000-000000000009"]) {
+      deepEq(await saveA(rpc, { text: "x", repeat: "daily", employee_id: id }), { ok: false, reason: "bad-employee" }, id);
+    }
+    eq((await saveA(rpc, { text: "x", repeat: "daily", employee_id: "nope" })).reason, "bad-assignment");
+    eq((await saveA(rpc, { task_id: "be-kind", repeat: "daily", employee_id: "0000b009-0000-4000-8000-000000000009" })).reason, "bad-task");
+    const ok1 = await saveA(rpc, { text: "Beto's", repeat: "daily", employee_id: BETO });
+    deepEq([ok1.ok, ok1.assignment.employee_id, ok1.assignment.employee_name], [true, BETO, "Test Beto Mora"]);
+    eq((await saveA(rpc, { text: "Idle's", repeat: "daily", employee_id: "0000b005-0000-4000-8000-000000000005" })).ok, true, "inactive but a coordinator");
+    const l = await listA(rpc, "2026-12-02");
+    deepEq(l.coordinators, [
+      { id: PA.employee_id, name: "Test Ana Rivera" },
+      { id: BETO, name: "Test Beto Mora" },
+    ]);
+    deepEq(l.assignments.map((a) => a.employee_name), ["Test Beto Mora", "Test Idle Coord"]);
+    eq(l.days["2026-12-02"][0].employee_id, BETO);
+    const plain = await saveA(rpc, { ...ok1.assignment, employee_id: undefined });
+    deepEq([plain.assignment.employee_id, plain.assignment.employee_name], [null, null], "a save without employee_id is for anyone");
+  });
+  it("board: the item shows only while the person is clocked in, without the employee id", async () => {
+    const { api, K, A } = await setup();
+    const b = await api().fetchBoard();
+    const item = b.assigned.find((a) => a.key === K);
+    deepEq([item.for_name, item.for_punches], ["Test Beto M.", [PB.id]]);
+    ok(!("employee_id" in item));
+    deepEq([b.assigned.find((a) => a.key === A).for_name, b.assigned.find((a) => a.key === A).for_punches], [null, null]);
+    ok(!/employee|0000b0/.test(JSON.stringify(b)), "no employee data");
+    deepEq(assignedFor(b.assigned, [], PB.id).map((a) => a.key), [K, A]);
+    deepEq(assignedFor(b.assigned, [], PA.id).map((a) => a.key), [A]);
+    const away = await setup({ punches: [LOCAL_PUNCHES[0], { ...PB, clock_out_at: "2026-12-02T15:00:00.000Z" }] });
+    ok(!(await away.api().fetchBoard()).assigned.some((a) => a.key === away.K), "clocked out: gone");
+  });
+  it("runs: counted for the person only; other people's ticks are dropped and never credit it", async () => {
+    const { api, rpc, driverStorage, K, A } = await setup();
+    const runs = () => JSON.parse(driverStorage.getItem("lsp.opsManual.local.runs"));
+    const ana = api();
+    const sa = await ana.startRun({ parts: [], punchId: PA.id });
+    eq((await ana.saveRun({ ticks: { [K]: "2026-12-02T15:00:00Z", [A]: "2026-12-02T15:00:00Z" } })).ok, true, "the save does not fail");
+    deepEq(Object.keys(runs().find((r) => r.id === sa.run_id).ticks), [A]);
+    const tess = api();
+    const st = await tess.startRun({ name: "Tess" });
+    await tess.saveRun({ ticks: { [K]: "2026-12-02T15:00:00Z" } });
+    deepEq(runs().find((r) => r.id === st.run_id).ticks, {});
+    // A tick stored before the task was Beto's.
+    const all = runs();
+    all.find((r) => r.id === st.run_id).ticks = { [K]: "2026-12-02T15:00:00.000Z" };
+    driverStorage.setItem("lsp.opsManual.local.runs", JSON.stringify(all));
+    const b = await api().fetchBoard();
+    ok(!b.day.some((d) => d.task_id === K), "never done for the day");
+    eq((await listA(rpc, "2026-12-02")).days["2026-12-02"].find((a) => a.key === K).done, null);
+    const sbA = await ana.submitRun({ ticks: { [K]: "2026-12-02T15:00:00Z", [A]: "2026-12-02T15:00:00Z" } });
+    deepEq([sbA.assigned_count, sbA.assigned_done], [1, 1]);
+    eq(runs().find((r) => r.id === sa.run_id).snapshot.find((t) => t.task_id === "count-mats").done_at, null);
+    const sbT = await tess.submitRun({ ticks: { [K]: "2026-12-02T15:00:00Z" } });
+    deepEq([sbT.assigned_count, sbT.assigned_done], [1, 1]);
+    const beto = api();
+    const sb = await beto.startRun({ parts: [], punchId: PB.id });
+    const sbB = await beto.submitRun({ ticks: { [K]: "2026-12-02T15:30:00Z" } });
+    deepEq([sbB.assigned_count, sbB.assigned_done], [2, 2]);
+    const brun = runs().find((r) => r.id === sb.run_id);
+    deepEq(brun.assigned.map((a) => [a.key, a.employee_id, a.done_by]), [[K, BETO, null], [A, null, "Test Ana R."]]);
+    eq(brun.snapshot.find((t) => t.task_id === "count-mats").done_at, "2026-12-02T15:30:00.000Z");
+    const ft = await rpc("studio_ops_followthrough", { p_slug: "studio-dev", p_from: "2026-12-02", p_to: "2026-12-02" });
+    deepEq(ft.rows.filter((r) => r.punch_id).map((r) => [r.punch_id, r.assigned_count]).sort(), [[PA.id, 1], [PB.id, 2]].sort());
+  });
+  it("kiosk: plan carries employee_id; sign-off ignores another person's key", async () => {
+    const { rpc, driverStorage, K, A } = await setup({ punches: [LOCAL_PUNCHES[0], { ...PB, clock_out_at: "2026-12-02T15:00:00.000Z" }] });
+    const kp = await rpc("studio_ops_kiosk_plan", { p_slug: "studio-dev" });
+    deepEq(kp.assigned.map((a) => [a.key, a.employee_id]), [[K, BETO], [A, null]], "listed though Beto is clocked out");
+    const k = await rpc("studio_ops_kiosk_signoff", { p_slug: "studio-dev", p_punch_id: PA.id, p_done: [K, A, "x-free"] });
+    deepEq([k.ok, k.assigned_count, k.assigned_done], [true, 1, 1]);
+    const run = JSON.parse(driverStorage.getItem("lsp.opsManual.local.runs")).find((r) => r.id === k.run_id);
+    deepEq(Object.keys(run.ticks).sort(), [A, "x-free"].sort());
+    eq((await rpc("studio_ops_kiosk_signoff", { p_slug: "studio-dev", p_punch_id: PA.id, p_done: ["Bad Key"] })).reason, "bad-done");
+    const kb = await rpc("studio_ops_kiosk_signoff", { p_slug: "studio-dev", p_punch_id: PB.id, p_done: [K] });
+    deepEq([kb.assigned_count, kb.assigned_done], [2, 2]);
+  });
+  it("practice preview: one invented task for Test Beto M. only", async () => {
+    const d = planDriver({ seed: [] });
+    eq((await listA(d.rpc, "2026-12-02")).assignments.length, 0, "off unless asked");
+    const driver = createLocalDriver({ loadContent: async () => VALID, loadAssignments: async () => [], storage: memoryStorage(), now: () => NOW, practice: true });
+    const b = (await driver.rpc("studio_ops_board", { p_slug: "studio-dev" })).data;
+    const item = b.assigned.find((a) => a.key === PRACTICE_PERSONAL.id);
+    deepEq([item.text, item.for_name, item.for_punches], [PRACTICE_PERSONAL.text, "Test Beto M.", [PB.id]]);
   });
 });
 

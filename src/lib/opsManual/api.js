@@ -21,6 +21,9 @@ export const runKey = (slug) => `lsp.opsManual.${slug}.run`;
 export const punchRunsKey = (slug) => `lsp.opsManual.${slug}.punchRuns`;
 export const PUNCH_RUN_MAX_AGE_MS = 36 * 60 * 60 * 1000;
 export const PUNCH_RUN_MAX = 10;
+/** Who this phone remembers: { name, at } with the name as shown on the start screen's button. */
+export const meKey = (slug) => `lsp.opsManual.${slug}.me`;
+export const ME_MAX_AGE_MS = 120 * 24 * 60 * 60 * 1000;
 
 export const REASONS = Object.freeze({
   studio_ops_manual_get: ["no-manual"],
@@ -86,7 +89,7 @@ export function createOpsApi({ db, slug, storage = null, timeoutMs = CALL_TIMEOU
 
   /* ---------------- stored run and name ---------------- */
 
-  /** { run_id, token, shift_date, started_at } or null. */
+  /** { run_id, token, shift_date, started_at, punch_id } or null (punch_id null for a typed name). */
   function storedRun() {
     try {
       const v = JSON.parse(store.get(runKey(slug)) || "null");
@@ -105,6 +108,7 @@ export function createOpsApi({ db, slug, storage = null, timeoutMs = CALL_TIMEOU
         token: run.token,
         shift_date: run.shift_date ?? null,
         started_at: run.started_at ?? null,
+        punch_id: typeof run.punch_id === "string" && UUID_RE.test(run.punch_id) ? run.punch_id.toLowerCase() : null,
       }),
     );
   }
@@ -184,6 +188,34 @@ export function createOpsApi({ db, slug, storage = null, timeoutMs = CALL_TIMEOU
     if (typeof name === "string" && name.trim()) store.set(NAME_KEY, name.trim().slice(0, 40));
   }
 
+  /* ---------------- who this phone remembers ---------------- */
+
+  // Written when a run is started or carried on by tapping a name (and when a
+  // typed-name run starts); read by the start screen to say "Welcome back".
+  // Entries older than 120 days are forgotten. Start over keeps it.
+
+  /** The remembered name, or "" (an entry older than 120 days is removed). */
+  function rememberedMe() {
+    let v = null;
+    try {
+      v = JSON.parse(store.get(meKey(slug)) || "null");
+    } catch {
+      v = null;
+    }
+    const at = isObj(v) ? Date.parse(v.at) : NaN;
+    if (!isObj(v) || typeof v.name !== "string" || !v.name.trim() || !Number.isFinite(at) || at < now() - ME_MAX_AGE_MS) {
+      if (v !== null) store.remove(meKey(slug));
+      return "";
+    }
+    return v.name.trim().slice(0, 40);
+  }
+
+  /** Remembers this name (replacing any other); an empty name is ignored. */
+  function rememberMe(name) {
+    if (typeof name !== "string" || !name.trim()) return;
+    store.set(meKey(slug), JSON.stringify({ name: name.trim().slice(0, 40), at: new Date(now()).toISOString() }));
+  }
+
   function who(opts) {
     const run_id = opts?.runId ?? storedRun()?.run_id;
     const token = opts?.token ?? storedRun()?.token;
@@ -219,6 +251,8 @@ export function createOpsApi({ db, slug, storage = null, timeoutMs = CALL_TIMEOU
     punchRun,
     savedName,
     saveName,
+    rememberedMe,
+    rememberMe,
 
     /** -> { ok, content, content_updated_at } | { ok: false, reason: "no-manual"|"network"|"config" } */
     fetchManual() {
@@ -251,7 +285,7 @@ export function createOpsApi({ db, slug, storage = null, timeoutMs = CALL_TIMEOU
       }
       const res = await call("studio_ops_run_start", args);
       if (res.ok && UUID_RE.test(res.run_id || "") && TOKEN_RE.test(res.token || "")) {
-        storeRun(res);
+        storeRun({ ...res, punch_id: args.p_punch_id ?? null });
         if (args.p_punch_id) rememberPunchRun(args.p_punch_id, res);
         saveName(name);
       } else if (res.ok) {
@@ -285,7 +319,7 @@ export function createOpsApi({ db, slug, storage = null, timeoutMs = CALL_TIMEOU
       const e = punchRun(punchId);
       if (!e) return { ok: false, reason: "no-run" };
       const res = await api.resumeRun({ runId: e.run_id, token: e.token });
-      if (res.ok) storeRun({ run_id: e.run_id, token: e.token, shift_date: res.run.shift_date, started_at: res.run.started_at });
+      if (res.ok) storeRun({ run_id: e.run_id, token: e.token, shift_date: res.run.shift_date, started_at: res.run.started_at, punch_id: punchId });
       return res;
     },
 

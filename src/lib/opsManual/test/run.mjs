@@ -8,7 +8,7 @@ import {
   validateManual, checklistFrom, progressOf, taskDone,
   PARTS, PART_LABELS, PART_SCOPES, PICKABLE_PARTS, ID_RE, LIMITS,
   validateAssignment, appliesOn, resolveAssignments, describeRepeat, formatTime, joinWords, isoDow,
-  assignedFor, assignedProgress, restChecklist, snapshotTicks,
+  assignedFor, assignedProgress, restChecklist, snapshotTicks, forPunch, forEmployee,
   ASSIGNED_PART, ASSIGN_LIMITS, ASSIGN_SHIFTS, REPEATS,
 } from "../schema.js";
 import { segments, plain, safeUrl } from "../text.js";
@@ -287,8 +287,19 @@ describe("validateAssignment", () => {
     eq(r.reason, null);
     deepEq(r.assignment, {
       task_id: "greet-guests", text: null, shift: "closing", repeat: "once", on_date: "2026-12-06", weekdays: null,
-      starts_on: null, ends_on: null, skip_dates: [], at_time: "08:05", note: "by 8 am",
+      starts_on: null, ends_on: null, skip_dates: [], at_time: "08:05", note: "by 8 am", employee_id: null,
     });
+  });
+  it("employee_id: null or a uuid (lower-cased); employee_name is read-only", () => {
+    const id = "E1000000-0000-4000-8000-0000000000AA";
+    const r = validateAssignment({ text: "Mine", repeat: "daily", employee_id: id, employee_name: "Someone" });
+    deepEq([r.ok, r.assignment.employee_id], [true, id.toLowerCase()]);
+    eq(validateAssignment({ text: "Mine", repeat: "daily", employee_id: null }).assignment.employee_id, null);
+    for (const bad of ["nope", 5, [], {}]) {
+      const b = validateAssignment({ text: "Mine", repeat: "daily", employee_id: bad });
+      deepEq([b.ok, b.reason], [false, "bad-assignment"], JSON.stringify(bad));
+      hasError(b, "employee_id");
+    }
   });
   it("weekly and daily: weekdays sorted and unique, bounds, newest 60 skips", () => {
     const w = validateAssignment({ text: "  Fern ", repeat: "weekly", weekdays: [5, 1, 5, 3], on_date: "x", starts_on: "2026-12-01", ends_on: "2026-12-31" });
@@ -388,12 +399,14 @@ describe("resolveAssignments", () => {
     deepEq(r[0], {
       key: A(3), assignment_id: A(3), task_id: "unlock-door", text: "Unlock the door", note: "by 8", time: "08:00",
       when: "opening", repeat: "daily", part: "opening", scope: "day", group_id: "open-front", group_title: "Open the front",
+      employee_id: null,
     });
   });
   it("custom item shape", () => {
     deepEq(r.at(-1), {
       key: A(1), assignment_id: A(1), task_id: null, text: "Fern", note: null, time: null,
       when: "closing", repeat: "daily", part: ASSIGNED_PART, scope: "day", group_id: null, group_title: null,
+      employee_id: null,
     });
   });
   it("the same task twice is two items with their own keys", () => {
@@ -416,6 +429,35 @@ describe("resolveAssignments", () => {
     const old = [{ key: "unlock-door", part: "opening" }, { key: CK, part: "assigned" }];
     deepEq(assignedFor(old, []).map((x) => x.key), [CK]);
     eq(assignedFor(old, ["opening"]).length, 2);
+  });
+  it("a person's task: the resolver carries employee_id, order unchanged", () => {
+    const EMP = "e1000000-0000-4000-8000-0000000000aa";
+    const withPerson = list.map((a) => (a.id === A(10) ? { ...a, employee_id: EMP.toUpperCase() } : a));
+    const rp = resolveAssignments(VALID, withPerson, D);
+    deepEq(rp.map((x) => x.key), r.map((x) => x.key));
+    eq(rp.find((x) => x.key === A(10)).employee_id, EMP);
+    ok(rp.filter((x) => x.key !== A(10)).every((x) => x.employee_id === null));
+    deepEq(forEmployee(rp, EMP).length, rp.length);
+    deepEq(forEmployee(rp, "e1000000-0000-4000-8000-0000000000bb").map((x) => x.key), r.filter((x) => x.key !== A(10)).map((x) => x.key));
+    ok(!forEmployee(rp, null).some((x) => x.key === A(10)), "a typed-name run never gets it");
+  });
+  it("a person's task on the board: only for a run linked to their punch", () => {
+    const P1 = "f1000000-0000-4000-8000-000000000001";
+    const P2 = "f1000000-0000-4000-8000-000000000002";
+    const board = [
+      { key: "k-any", scope: "day", when: null, for_name: null, for_punches: null },
+      { key: "k-gil", scope: "day", when: null, for_name: "Gil N.", for_punches: [P1, P2] },
+      { key: "k-old", scope: "day", when: null },
+    ];
+    deepEq(assignedFor(board, [], P1).map((x) => x.key), ["k-any", "k-gil", "k-old"]);
+    deepEq(assignedFor(board, [], P2.toUpperCase()).map((x) => x.key), ["k-any", "k-gil", "k-old"]);
+    deepEq(assignedFor(board, [], "f1000000-0000-4000-8000-000000000009").map((x) => x.key), ["k-any", "k-old"]);
+    deepEq(assignedFor(board, []).map((x) => x.key), ["k-any", "k-old"], "a typed name never sees it");
+    deepEq(assignedFor(board, [], "").map((x) => x.key), ["k-any", "k-old"]);
+    eq(forPunch({ key: "x", for_punches: "junk" }, P1), false);
+    const ticks = { "k-gil": "2026-12-06T15:00:00.000Z" };
+    deepEq([assignedProgress(board, ticks, null, P1).done, assignedProgress(board, ticks, null, P1).total], [1, 3]);
+    deepEq([assignedProgress(board, ticks, null).done, assignedProgress(board, ticks, null).total], [0, 2], "not counted for anyone else");
   });
 });
 

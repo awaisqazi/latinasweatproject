@@ -7,7 +7,9 @@
   Fields: the task (editable for the chair's own words, read-only for a manual
   task), Repeats (Just this day, Every week on with seven weekday boxes, Every
   day), From and Until for repeating tasks, Time with Clear, For (hidden and
-  explained for opening and closing tasks), Note. Done closes it. Remove asks,
+  explained for opening and closing tasks), Who ("Any coordinator", then the
+  coordinators on the Time Clock by name; a person no longer listed stays as
+  the current choice under the row's employee_name), Note. Done closes it. Remove asks,
   for a repeating task on a day, whether to leave out only that day or remove
   it everywhere.
   Text is rendered as text, never {@html}.
@@ -36,6 +38,7 @@
     task = null, // { text, part, room } for a manual task
     date = "", // the day being looked at; "" in the Repeating tab
     today = "",
+    coordinators = [], // [{ id, name }] a task can be for
     disabled = false,
     idBase = "st-edit",
     onSave = () => {},
@@ -69,6 +72,14 @@
   const fixed = $derived(task ? fixedWhen(task.part) : null);
   const repeating = $derived(form.repeat !== "once");
   const fid = (name) => `${idBase}-${name}`;
+  // Who: the coordinators, plus the current person when they are no longer listed.
+  const whoOptions = $derived.by(() => {
+    const list = (Array.isArray(coordinators) ? coordinators : []).map((c) => ({ id: String(c.id).toLowerCase(), name: c.name }));
+    if (form.employee_id && !list.some((c) => c.id === form.employee_id)) {
+      list.push({ id: form.employee_id, name: row?.employee_name || "Someone no longer on the Time Clock" });
+    }
+    return list;
+  });
   const selectClass = "select min-h-11! w-auto! max-w-full"; // `.select` is width: 100% outside any layer
   const linkClass =
     "min-h-11 rounded-control px-3 text-sm font-semibold text-accent-strong underline-offset-2 hover:underline disabled:cursor-not-allowed disabled:text-ink/35 disabled:no-underline";
@@ -248,6 +259,16 @@
         </select>
       </div>
     {/if}
+
+    <div>
+      <label for={fid("who")} class="block text-xs font-semibold text-ink/60">Who</label>
+      <select id={fid("who")} class={selectClass} bind:value={form.employee_id} {disabled} onchange={() => commit()}>
+        <option value="">Any coordinator</option>
+        {#each whoOptions as c (c.id)}
+          <option value={c.id}>{c.name}</option>
+        {/each}
+      </select>
+    </div>
   </div>
   {#if fixed}
     <p class="-mt-2 text-xs leading-5 text-ink/60">{fixedWhenLine(fixed)}</p>

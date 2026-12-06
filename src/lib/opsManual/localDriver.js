@@ -12,14 +12,17 @@
 // counts on submit. Tests hold the two to the same cases.
 //
 // The time clock is faked: two invented coordinators (LOCAL_PUNCHES) are
-// always on shift, clocked in 3 and 2 hours before "now". Every caller holds
-// both dashboard modules unless `modules` says otherwise.
+// always on shift, clocked in 3 and 2 hours before "now", and they are the
+// time clock's employees unless `employees` says otherwise. Every caller holds
+// both dashboard modules unless `modules` says otherwise. With `practice`
+// (the ?local=1 preview) the seed gets one invented task for Test Beto M.
+// only (PRACTICE_PERSONAL), so the preview shows a person's task.
 //
 // Not a security boundary: tokens sit in localStorage next to the runs.
 
 import {
   ID_RE, PART_SCOPES, PICKABLE_PARTS, LIMITS, checklistFrom,
-  validateAssignment, resolveAssignments, assignedFor, snapshotTicks, ASSIGN_LIMITS,
+  validateAssignment, resolveAssignments, assignedFor, forEmployee, snapshotTicks, ASSIGN_LIMITS,
 } from "./schema.js";
 
 export const SLUG_RE = /^[a-z0-9-]{3,40}$/;
@@ -61,7 +64,31 @@ export const LOCAL_PUNCHES = Object.freeze([
   }),
 ]);
 
+/** The practice preview's one task for one person (invented wording). */
+export const PRACTICE_PERSONAL = Object.freeze({
+  id: "00000000-5eed-4000-8000-000000000900",
+  text: "Practice task: check the lost and found shelf",
+  repeat: "daily",
+  note: "Only Test Beto sees this one",
+  employee_id: LOCAL_PUNCHES[1].employee_id,
+});
+
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/** { assignment id: employee id } for every person's assignment in a list of stored rows. */
+function personMap(rows) {
+  const map = new Map();
+  for (const a of Array.isArray(rows) ? rows : []) {
+    if (isObj(a) && typeof a.id === "string" && typeof a.employee_id === "string") map.set(a.id, a.employee_id.toLowerCase());
+  }
+  return map;
+}
+
+/** Is a tick on `key` by run `r` someone else's tick on a person's task? */
+function foreignTick(persons, key, r) {
+  if (!persons || !persons.has(key)) return false;
+  return persons.get(key) !== (typeof r?.employee_id === "string" ? r.employee_id.toLowerCase() : null);
+}
 
 /* ------------------------------------------------------------------ *
  * Chicago calendar (the server decides with America/Chicago too)
@@ -187,9 +214,11 @@ function randomUuid() {
 /**
  * Latest tick per task in [fromDate, toDate] (Chicago dates), skipping one run.
  * Like the server, reads only runs whose shift_date is from 3 days before the
- * window to 1 day after it, and only tick values in the stored shape.
+ * window to 1 day after it, and only tick values in the stored shape. With
+ * `persons` (personMap), a tick on a person's task counts only from that
+ * person's run.
  */
-function latestTicks(runs, fromDate, toDate, skipRunId) {
+function latestTicks(runs, fromDate, toDate, skipRunId, persons = null) {
   const best = new Map();
   const lo = addDays(fromDate, -3);
   const hi = addDays(toDate, 1);
@@ -198,6 +227,7 @@ function latestTicks(runs, fromDate, toDate, skipRunId) {
     if (typeof r.shift_date === "string" && (r.shift_date < lo || r.shift_date > hi)) continue;
     for (const [taskId, at] of Object.entries(r.ticks)) {
       if (typeof at !== "string" || !STORED_TICK_RE.test(at)) continue;
+      if (foreignTick(persons, taskId, r)) continue;
       const t = Date.parse(at);
       if (!Number.isFinite(t) || new Date(t).toISOString() !== at) continue;
       const day = chicagoDate(t);
@@ -212,12 +242,12 @@ function latestTicks(runs, fromDate, toDate, skipRunId) {
 }
 
 /** The submit snapshot: see the README ("submit"). The day and week are the run's shift_date's. */
-export function buildSnapshot(content, run, otherRuns, nowMs) {
+export function buildSnapshot(content, run, otherRuns, nowMs, persons = null) {
   const today = typeof run.shift_date === "string" ? run.shift_date : chicagoDate(nowMs);
   const weekStart = weekStartOf(today);
   const windows = {
-    day: new Map(latestTicks(otherRuns, today, today, run.id).map((e) => [e.task_id, e])),
-    week: new Map(latestTicks(otherRuns, weekStart, addDays(weekStart, 6), run.id).map((e) => [e.task_id, e])),
+    day: new Map(latestTicks(otherRuns, today, today, run.id, persons).map((e) => [e.task_id, e])),
+    week: new Map(latestTicks(otherRuns, weekStart, addDays(weekStart, 6), run.id, persons).map((e) => [e.task_id, e])),
   };
   const snapshot = [];
   for (const part of checklistFrom(content, run.parts)) {
@@ -252,17 +282,18 @@ export function buildSnapshot(content, run, otherRuns, nowMs) {
 
 /**
  * The assigned record a submit writes (README "submit"): one entry per
- * applicable assigned item for the run's shift date. Own tick first; for day
- * (week) scope the latest tick by another run on that date (in that week).
+ * applicable assigned item for the run's shift date that is for anyone or for
+ * the run's employee. Own tick first; for day (week) scope the latest tick by
+ * another run on that date (in that week).
  */
-export function buildAssignedRecord(assigned, run, runs) {
+export function buildAssignedRecord(assigned, run, runs, persons = null) {
   const date = run.shift_date;
   const weekStart = weekStartOf(date);
   const windows = {
-    day: new Map(latestTicks(runs, date, date, run.id).map((e) => [e.task_id, e])),
-    week: new Map(latestTicks(runs, weekStart, addDays(weekStart, 6), run.id).map((e) => [e.task_id, e])),
+    day: new Map(latestTicks(runs, date, date, run.id, persons).map((e) => [e.task_id, e])),
+    week: new Map(latestTicks(runs, weekStart, addDays(weekStart, 6), run.id, persons).map((e) => [e.task_id, e])),
   };
-  return assignedFor(assigned, run.parts).map((a) => {
+  return forEmployee(assignedFor(assigned, run.parts), run.employee_id).map((a) => {
     let doneAt = isObj(run.ticks) && typeof run.ticks[a.key] === "string" ? run.ticks[a.key] : null;
     let doneBy = null;
     if (!doneAt && (a.scope === "day" || a.scope === "week")) {
@@ -275,15 +306,16 @@ export function buildAssignedRecord(assigned, run, runs) {
     return {
       key: a.key, assignment_id: a.assignment_id ?? null, task_id: a.task_id, text: a.text, note: a.note,
       time: a.time ?? null, when: a.when ?? null, part: a.part, done_at: doneAt, done_by: doneBy,
+      employee_id: a.employee_id ?? null,
     };
   });
 }
 
 /** Latest tick per assigned key by any run: [ { key, name, at } ] in assigned order. */
-export function assignedDone(runs, date, assigned) {
+export function assignedDone(runs, date, assigned, persons = null) {
   const weekStart = weekStartOf(date);
-  const day = new Map(latestTicks(runs, date, date, null).map((e) => [e.task_id, e]));
-  const week = new Map(latestTicks(runs, weekStart, addDays(weekStart, 6), null).map((e) => [e.task_id, e]));
+  const day = new Map(latestTicks(runs, date, date, null, persons).map((e) => [e.task_id, e]));
+  const week = new Map(latestTicks(runs, weekStart, addDays(weekStart, 6), null, persons).map((e) => [e.task_id, e]));
   const out = [];
   for (const a of assigned) {
     const e = (a.scope === "week" ? week : day).get(a.key);
@@ -308,12 +340,16 @@ const createdAt = (ms) => new Date(ms).toISOString().replace(/\.(\d{3})Z$/, ".$1
  *           storage: Storage|null,
  *           now?: () => number,
  *           punches?: object[],
+ *           employees?: object[],
  *           modules?: string[],
- *           uid?: string|null }} opts
+ *           practice?: boolean }} opts
  *   loadAssignments answers the seed file (a list of assignments without ids);
  *   until the first edit of a slug its seed rows stand in, with fixed ids.
  *   punches replaces LOCAL_PUNCHES: { id, employee_id, first_name, last_name,
  *   shift_role, hoursAgo | clock_in_at, clock_out_at?, deleted? }.
+ *   employees replaces the employees read off the punches (each a
+ *   coordinator): { id, first_name, last_name, profile_role, is_active?, deleted? }.
+ *   practice adds PRACTICE_PERSONAL to the seed when its employee exists.
  */
 export function createLocalDriver({
   loadContent,
@@ -321,7 +357,9 @@ export function createLocalDriver({
   storage,
   now = () => Date.now(),
   punches = LOCAL_PUNCHES,
+  employees = null,
   modules = ["studio_ops", "time_clock"],
+  practice = false,
 }) {
   // Every slug's runs under one key, so a run id resolves without its slug,
   // as it does in the table.
@@ -384,6 +422,37 @@ export function createLocalDriver({
     }
   }
 
+  /** The fake time clock's employees: `employees`, else one coordinator per punch's employee. */
+  function clockEmployees() {
+    if (Array.isArray(employees)) {
+      return employees.filter(isObj).map((e) => ({
+        ...e,
+        id: String(e.id).toLowerCase(),
+        profile_role: e.profile_role ?? "coordinator",
+        is_active: e.is_active !== false,
+        deleted: e.deleted === true,
+      }));
+    }
+    const out = new Map();
+    for (const p of Array.isArray(punches) ? punches : []) {
+      if (!isObj(p) || typeof p.employee_id !== "string" || out.has(p.employee_id.toLowerCase())) continue;
+      out.set(p.employee_id.toLowerCase(), {
+        id: p.employee_id.toLowerCase(), first_name: p.first_name, last_name: p.last_name,
+        profile_role: "coordinator", is_active: true, deleted: false,
+      });
+    }
+    return [...out.values()];
+  }
+
+  const employeeById = (id) => clockEmployees().find((e) => e.id === String(id ?? "").toLowerCase()) || null;
+  const isCoordinator = (e) => !!e && !e.deleted && (e.profile_role === "coordinator" || e.profile_role === "both");
+
+  /** A stored row as the RPCs answer it: plus employee_name (the full name, whatever the role is now). */
+  function rowOut(row) {
+    const e = typeof row.employee_id === "string" ? employeeById(row.employee_id) : null;
+    return { ...row, employee_id: row.employee_id ?? null, employee_name: e ? fullName(e.first_name, e.last_name) : null };
+  }
+
   /** The seed file as stored rows: fixed ids and created_at, checked like a save. */
   async function seedRows(slug, doc) {
     let file = null;
@@ -404,6 +473,12 @@ export function createLocalDriver({
         updated_by_name: "seed",
       });
     });
+    if (practice && rows.length < ASSIGN_LIMITS.perSlug && employeeById(PRACTICE_PERSONAL.employee_id)) {
+      const v = validateAssignment(PRACTICE_PERSONAL, doc);
+      if (v.ok) {
+        rows.push({ ...v.assignment, id: PRACTICE_PERSONAL.id, created_at: "2026-01-01T00:00:00.000900Z", updated_at: null, updated_by_name: "seed" });
+      }
+    }
     return rows;
   }
 
@@ -468,10 +543,12 @@ export function createLocalDriver({
     const doc = await manual(r.slug);
     const slugRuns = all.filter((x) => x.slug === r.slug);
     const list = await assignedOn(r.slug, r.shift_date);
-    // An assigned manual task ticked under its assignment key counts for the task too.
-    const credited = { ...r, ticks: snapshotTicks(r.ticks, assignedFor(list, r.parts)) };
-    const snapshot = buildSnapshot(doc || {}, credited, slugRuns, nowMs);
-    const assigned = buildAssignedRecord(list, r, slugRuns);
+    const persons = personMap(await assignmentsOf(r.slug, doc || {}));
+    // An assigned manual task ticked under its assignment key counts for the
+    // task too, when the item is for this run's coordinator.
+    const credited = { ...r, ticks: snapshotTicks(r.ticks, forEmployee(assignedFor(list, r.parts), r.employee_id)) };
+    const snapshot = buildSnapshot(doc || {}, credited, slugRuns, nowMs, persons);
+    const assigned = buildAssignedRecord(list, r, slugRuns, persons);
     const at = new Date(nowMs).toISOString();
     Object.assign(r, {
       snapshot,
@@ -506,7 +583,7 @@ export function createLocalDriver({
         .slice(0, 3)
         .map((r) => ({ name: r.coordinator_name, note: r.handoff_note, submitted_at: r.submitted_at }));
       const signedOff = new Set(runs.filter((r) => r.punch_id && r.submitted_at).map((r) => r.punch_id));
-      const onShift = clockPunches()
+      const open = clockPunches()
         .filter(
           (p) =>
             p.shift_role === "coordinator" &&
@@ -516,16 +593,27 @@ export function createLocalDriver({
             !signedOff.has(p.id),
         )
         .sort((a, b) => Date.parse(a.clock_in_at) - Date.parse(b.clock_in_at))
-        .map((p) => ({ punch_id: p.id, name: shortName(p.first_name, p.last_name) }));
+        .map((p) => ({ punch_id: p.id, employee_id: String(p.employee_id ?? "").toLowerCase(), name: shortName(p.first_name, p.last_name) }));
+      const persons = personMap(await assignmentsOf(slug, doc));
+      // A person's item only while they are clocked in; the employee id stays here.
+      const assigned = [];
+      for (const { employee_id: emp, ...item } of await assignedOn(slug, today)) {
+        if (typeof emp !== "string") {
+          assigned.push({ ...item, for_name: null, for_punches: null });
+          continue;
+        }
+        const mine = open.filter((p) => p.employee_id === emp);
+        if (mine.length) assigned.push({ ...item, for_name: mine[0].name, for_punches: mine.map((p) => p.punch_id) });
+      }
       return {
         ok: true,
         today,
         week_start: weekStart,
-        day: latestTicks(runs, today, today, null),
-        week: latestTicks(runs, weekStart, addDays(weekStart, 6), null),
+        day: latestTicks(runs, today, today, null, persons),
+        week: latestTicks(runs, weekStart, addDays(weekStart, 6), null, persons),
         handoff,
-        assigned: await assignedOn(slug, today),
-        on_shift: onShift,
+        assigned,
+        on_shift: open.map((p) => ({ punch_id: p.punch_id, name: p.name })),
       };
     },
 
@@ -612,15 +700,24 @@ export function createLocalDriver({
       const slug = p_slug.trim();
       const rows = await assignmentsOf(slug, doc);
       const runs = readRuns(slug);
+      const persons = personMap(rows);
       const days = {};
       for (let d = p_from; d <= p_to; d = addDays(d, 1)) {
-        const done = new Map(latestTicks(runs, d, d, null).map((e) => [e.task_id, e]));
+        const done = new Map(latestTicks(runs, d, d, null, persons).map((e) => [e.task_id, e]));
         days[d] = resolveAssignments(doc, rows, d).map((a) => {
           const e = done.get(a.key);
           return { ...a, done: e ? { name: e.name, at: e.at } : null };
         });
       }
-      return { ok: true, today: chicagoDate(now()), assignments: rows, days };
+      const coordinators = clockEmployees()
+        .filter((e) => isCoordinator(e) && e.is_active)
+        .map((e) => ({ id: e.id, name: fullName(e.first_name, e.last_name) || "Coordinator" }))
+        .sort((a, b) => {
+          const x = a.name.toLowerCase();
+          const y = b.name.toLowerCase();
+          return x < y ? -1 : x > y ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+        });
+      return { ok: true, today: chicagoDate(now()), assignments: rows.map(rowOut), days, coordinators };
     },
 
     async studio_ops_assign_save({ p_slug, p_assignment }) {
@@ -629,6 +726,7 @@ export function createLocalDriver({
       if (!doc) return fail("no-manual");
       const v = validateAssignment(p_assignment, doc);
       if (!v.ok) return fail(v.reason);
+      if (v.assignment.employee_id && !isCoordinator(employeeById(v.assignment.employee_id))) return fail("bad-employee");
       const slug = p_slug.trim();
       const rows = await assignmentsOf(slug, doc);
       const at = createdAt(now());
@@ -644,7 +742,7 @@ export function createLocalDriver({
         rows.push(row);
       }
       writeStored({ ...readStored(), [slug]: rows });
-      return { ok: true, assignment: row };
+      return { ok: true, assignment: rowOut(row) };
     },
 
     async studio_ops_assign_delete({ p_slug, p_id }) {
@@ -672,7 +770,7 @@ export function createLocalDriver({
       const at = createdAt(now());
       rows[i] = { ...rows[i], skip_dates: [...set].sort().slice(-ASSIGN_LIMITS.skips), updated_at: at, updated_by_name: "Local preview" };
       writeStored({ ...readStored(), [slug]: rows });
-      return { ok: true, assignment: rows[i] };
+      return { ok: true, assignment: rowOut(rows[i]) };
     },
 
     async studio_ops_followthrough({ p_slug, p_from, p_to }) {
@@ -727,11 +825,12 @@ export function createLocalDriver({
       const today = chicagoDate(now());
       const runs = readRuns(slug);
       const assigned = await assignedOn(slug, today);
+      const persons = personMap(await assignmentsOf(slug, (await manual(slug)) || {}));
       return {
         ok: true,
         today,
         assigned,
-        day: assignedDone(runs, today, assigned),
+        day: assignedDone(runs, today, assigned, persons),
         runs: runs
           .filter((r) => r.shift_date === today && r.punch_id)
           .sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at))
@@ -760,9 +859,12 @@ export function createLocalDriver({
 
       const all = readAll();
       let r = all.find((x) => x.slug === slug && x.punch_id === punch.id);
+      // Another person's task is not this coordinator's to tick: leave it out.
+      const persons = personMap(await assignmentsOf(slug, (await manual(slug)) || {}));
+      const mineOnly = done.filter((k) => !foreignTick(persons, k, { employee_id: punch.employee_id }));
       // Every check before a run is made, so a refused call leaves nothing.
       const ticks = { ...(r?.ticks || {}) };
-      for (const k of done) if (!(k in ticks)) ticks[k] = atText;
+      for (const k of mineOnly) if (!(k in ticks)) ticks[k] = atText;
       if (Object.keys(ticks).length > LIMITS.tasks) return fail("bad-done");
       if (!r) {
         r = newRun(
@@ -790,7 +892,7 @@ export function createLocalDriver({
       if (!already) {
         await finish(r, all, nowMs);
       } else if (changed) {
-        const assigned = buildAssignedRecord(await assignedOn(slug, r.shift_date), r, all.filter((x) => x.slug === slug));
+        const assigned = buildAssignedRecord(await assignedOn(slug, r.shift_date), r, all.filter((x) => x.slug === slug), persons);
         Object.assign(r, {
           assigned,
           assigned_count: assigned.length,
@@ -815,6 +917,9 @@ export function createLocalDriver({
     if (!ticks) return fail("bad-ticks");
     const parts = cleanParts(p_parts);
     if (!parts) return fail("bad-parts");
+    // A person's task is ticked only by that person; anyone else's tick is dropped.
+    const persons = personMap(await assignmentsOf(r.slug, (await manual(r.slug)) || {}));
+    for (const k of Object.keys(ticks)) if (foreignTick(persons, k, r)) delete ticks[k];
     const at = new Date(nowMs).toISOString();
     Object.assign(r, {
       ticks,

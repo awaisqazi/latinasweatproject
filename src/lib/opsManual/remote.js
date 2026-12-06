@@ -94,7 +94,13 @@ let driver = null;
 export function localDriverClient() {
   if (import.meta.env.DEV) {
     if (localMode()) {
-      driver ||= createLocalDriver({ loadContent: loadLocalContent, loadAssignments: loadLocalAssignments, storage: browserStorage() });
+      driver ||= createLocalDriver({
+        loadContent: loadLocalContent,
+        loadAssignments: loadLocalAssignments,
+        storage: browserStorage(),
+        // One invented task for Test Beto M. only, so the preview shows a person's task.
+        practice: true,
+      });
       return driver;
     }
   }
@@ -122,10 +128,13 @@ export const resumeRun = (opts) => getApi().resumeRun(opts);
 export const resumeLinked = (punchId) => getApi().resumeLinked(punchId);
 export const submitRun = (opts) => getApi().submitRun(opts);
 
-/* Stored run ({ run_id, token, shift_date, started_at }), the linked runs this
-   device started ({ run_id, token, started_at } by punch id), and name. */
+/* Stored run ({ run_id, token, shift_date, started_at, punch_id }), the linked
+   runs this device started ({ run_id, token, started_at } by punch id), the
+   typed name, and who this phone remembers ({ name, at }). */
 export const storedRun = () => getApi().storedRun();
 export const clearRun = () => getApi().clearRun();
 export const punchRun = (punchId) => getApi().punchRun(punchId);
 export const savedName = () => getApi().savedName();
 export const saveName = (name) => getApi().saveName(name);
+export const rememberedMe = () => getApi().rememberedMe();
+export const rememberMe = (name) => getApi().rememberMe(name);

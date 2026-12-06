@@ -40,6 +40,8 @@ const ASSIGN_BAD =
   "a day, at least one weekday when it repeats weekly, and an end date on or after its start.";
 const ASSIGN_BAD_TASK = "This task is no longer in the operations manual, so it cannot be assigned.";
 const ASSIGN_NOT_FOUND = "This task was removed in the meantime. Reload to see the latest list.";
+const ASSIGN_BAD_EMPLOYEE =
+  "This person is no longer a coordinator on the Time Clock. Pick someone else, or Any coordinator.";
 const ASSIGN_TOO_MANY = "There are 300 assigned tasks already. Remove some you no longer need first.";
 const ASSIGN_RANGE = "Pick a range of 62 days or less.";
 const ASSIGN_REMOVE_ERROR = "Could not remove this task. Check your connection and try again.";
@@ -144,6 +146,7 @@ function assignError(reason, fallback) {
   if (reason === "bad-assignment") return ASSIGN_BAD;
   if (reason === "bad-task") return ASSIGN_BAD_TASK;
   if (reason === "not-found") return ASSIGN_NOT_FOUND;
+  if (reason === "bad-employee") return ASSIGN_BAD_EMPLOYEE;
   if (reason === "too-many") return ASSIGN_TOO_MANY;
   if (reason === "bad-range") return ASSIGN_RANGE;
   return rpcError(reason, fallback);
@@ -151,12 +154,15 @@ function assignError(reason, fallback) {
 
 /**
  * Every assignment of the slug, and each date from `from` to `to` (at most 62
- * days) resolved, with who ticked each item that date.
- * Answers { today, assignments: array, days: { date: array }, error, reason? }.
+ * days) resolved, with who ticked each item that date, and the coordinators a
+ * task can be for ([{ id, name }], sorted by name).
+ * Answers { today, assignments: array, days: { date: array }, coordinators: array, error, reason? }.
  */
 export async function loadAssignments(supabase, { slug = STUDIO_SLUG, from, to } = {}) {
   const res = await callRpc(supabase, "studio_ops_assign_list", { p_slug: slug, p_from: from || null, p_to: to || null });
-  if (!res.data) return { today: "", assignments: [], days: {}, error: assignError(res.reason, ASSIGN_LOAD_ERROR), reason: res.reason };
+  if (!res.data) {
+    return { today: "", assignments: [], days: {}, coordinators: [], error: assignError(res.reason, ASSIGN_LOAD_ERROR), reason: res.reason };
+  }
   const days = res.data.days && typeof res.data.days === "object" && !Array.isArray(res.data.days) ? res.data.days : {};
   const clean = {};
   for (const [d, list] of Object.entries(days)) clean[d] = Array.isArray(list) ? list : [];
@@ -164,6 +170,9 @@ export async function loadAssignments(supabase, { slug = STUDIO_SLUG, from, to }
     today: typeof res.data.today === "string" ? res.data.today : "",
     assignments: Array.isArray(res.data.assignments) ? res.data.assignments : [],
     days: clean,
+    coordinators: (Array.isArray(res.data.coordinators) ? res.data.coordinators : []).filter(
+      (c) => c && typeof c.id === "string" && typeof c.name === "string",
+    ),
     error: null,
   };
 }

@@ -371,8 +371,11 @@ describe("assignment calls", () => {
     const client = rpcClient({ data: answer, error: null });
     const res = await loadAssignments(client, { slug: "studio", from: "2026-12-02", to: "2026-12-03" });
     deepEq(client.calls, [["studio_ops_assign_list", { p_slug: "studio", p_from: "2026-12-02", p_to: "2026-12-03" }]]);
-    deepEq(res, { today: "2026-12-02", assignments: [{ id: A1 }], days: { "2026-12-02": [{ key: A1, done: null }], "2026-12-03": [] }, error: null });
-    deepEq(await loadAssignments(rpcClient({ data: { ok: true }, error: null })), { today: "", assignments: [], days: {}, error: null });
+    deepEq(res, { today: "2026-12-02", assignments: [{ id: A1 }], days: { "2026-12-02": [{ key: A1, done: null }], "2026-12-03": [] }, coordinators: [], error: null });
+    deepEq(await loadAssignments(rpcClient({ data: { ok: true }, error: null })), { today: "", assignments: [], days: {}, coordinators: [], error: null });
+    const people = [{ id: A1, name: "Test Ana Rivera" }, { id: 5, name: "x" }, null, { id: A1 }];
+    deepEq((await loadAssignments(rpcClient({ data: { ok: true, coordinators: people }, error: null }))).coordinators, [{ id: A1, name: "Test Ana Rivera" }], "only well-formed entries");
+    eq((await loadAssignments(rpcClient({ data: { ok: false, reason: "forbidden" }, error: null }))).coordinators.length, 0);
   });
   it("save, delete and skip send their arguments", async () => {
     const assignment = { id: A1, text: "Fern", repeat: "daily" };
@@ -398,6 +401,8 @@ describe("assignment calls", () => {
     ok(/no longer in the operations manual/.test((await said("bad-task", (c) => saveAssignment(c, {}))).error));
     ok(/removed in the meantime/.test((await said("not-found", (c) => skipAssignment(c, {}))).error));
     ok(/300 assigned tasks/.test((await said("too-many", (c) => saveAssignment(c, {}))).error));
+    const be = await said("bad-employee", (c) => saveAssignment(c, {}));
+    deepEq([/no longer a coordinator/.test(be.error), be.reason], [true, "bad-employee"]);
     ok(/62 days/.test((await said("bad-range", (c) => loadAssignments(c, {}))).error));
     ok(/120 days/.test((await said("bad-range", (c) => loadFollowthrough(c, { from: "a", to: "b" }))).error));
     ok(/Could not remove/.test((await said("weird", (c) => deleteAssignment(c, {}))).error));

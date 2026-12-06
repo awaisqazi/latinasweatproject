@@ -144,6 +144,18 @@ export function whoLabel(when) {
   return "Every shift";
 }
 
+/**
+ * "For Ana Rivera" when the task is for one coordinator, else "". The name is
+ * the row's employee_name, else the coordinators list's.
+ */
+export function forLabel(item, row, coordinators = []) {
+  const id = String((item && "employee_id" in item ? item.employee_id : row?.employee_id) ?? "").toLowerCase();
+  if (!id) return "";
+  const listed = (Array.isArray(coordinators) ? coordinators : []).find((c) => String(c?.id ?? "").toLowerCase() === id);
+  const name = (hasText(row?.employee_name) ? row.employee_name : listed?.name || "").trim();
+  return name ? `For ${name}` : "For one coordinator";
+}
+
 /** The room of a maintenance task (its group title), else "". */
 export function roomOf(item) {
   return item?.part === "cleaning" && hasText(item.group_title) ? item.group_title.trim() : "";
@@ -193,15 +205,17 @@ export function countLine(n) {
 }
 
 /**
- * A row's facts, joined with " · ": time, who it is for, the repeat in words,
- * the note, and the done state. `row` is the stored assignment (for the
- * repeat's days and bounds); without it the item's own `repeat` is used.
+ * A row's facts, joined with " · ": time, which shift, the person it is for
+ * (forLabel), the repeat in words, the note, and the done state. `row` is the
+ * stored assignment (for the repeat's days and bounds); without it the item's
+ * own `repeat` is used.
  */
-export function factsLine(item, row, { date = "", today = "" } = {}) {
+export function factsLine(item, row, { date = "", today = "", coordinators = [] } = {}) {
   const note = item?.note ?? row?.note;
   const bits = [
     formatTime(item?.time ?? row?.at_time),
     whoLabel(item?.when ?? row?.shift),
+    forLabel(item, row, coordinators),
     describeRepeat(row || { repeat: item?.repeat }),
     hasText(note) ? note.trim() : "",
     doneText(item, date, today),
@@ -293,6 +307,7 @@ export function newOnce({ task_id = null, text = null } = {}, date) {
     skip_dates: [],
     at_time: null,
     note: null,
+    employee_id: null,
   };
 }
 
@@ -311,6 +326,7 @@ export function formFrom(row) {
     skip_dates: Array.isArray(row?.skip_dates) ? [...row.skip_dates] : [],
     at_time: typeof row?.at_time === "string" ? row.at_time.slice(0, 5) : "",
     note: String(row?.note ?? ""),
+    employee_id: typeof row?.employee_id === "string" && row.employee_id ? row.employee_id.toLowerCase() : "",
   };
 }
 
@@ -370,6 +386,7 @@ export function formToAssignment(form) {
     skip_dates: repeating ? [...(form.skip_dates || [])] : [],
     at_time: form.at_time || null,
     note: String(form.note ?? "").trim() || null,
+    employee_id: form.employee_id || null,
   };
   if (form.id) out.id = form.id;
   return out;
@@ -386,7 +403,7 @@ export function formToAssignment(form) {
  * skips: the skipped dates from `today` on. gone: its manual task is no longer
  * in the manual (it shows nowhere until removed).
  */
-export function repeatingGroups(assignments, doc, today = "") {
+export function repeatingGroups(assignments, doc, today = "", coordinators = []) {
   const tasks = assignableTasks(doc);
   const groups = new Map();
   const rows = (Array.isArray(assignments) ? assignments : []).filter((a) => a && (a.repeat === "daily" || a.repeat === "weekly"));
@@ -403,7 +420,7 @@ export function repeatingGroups(assignments, doc, today = "") {
       room: t && t.part === "cleaning" ? String(t.group_title || "") : "",
       part: t ? t.part : row.task_id ? null : "assigned",
       when,
-      facts: [formatTime(row.at_time), whoLabel(when), describeRepeat(row), hasText(row.note) ? row.note.trim() : ""]
+      facts: [formatTime(row.at_time), whoLabel(when), forLabel(null, row, coordinators), describeRepeat(row), hasText(row.note) ? row.note.trim() : ""]
         .filter(Boolean)
         .join(" · "),
       skips: (Array.isArray(row.skip_dates) ? row.skip_dates : []).filter((d) => !today || d >= today).sort(),
