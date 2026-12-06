@@ -22,6 +22,8 @@ export default defineConfig({
           '/movecrew', '/committee', '/friendsgiving', '/givingtuesday/join',
           '/givingtuesday/kit', '/give/', '/instructors', '/instructor/',
           '/instructorportal',
+          '/operations', '/checklist', '/manual/', '/opsmanual',
+          '/shiftchecklist', '/shifttasks',
         ];
         return !excluded.some((path) => page.includes(path));
       },
@@ -51,6 +53,14 @@ export default defineConfig({
     // Aliases for the passcode-gated instructor portal
     '/instructor': '/instructors',
     '/instructorportal': '/instructors',
+    // Aliases for the studio operations manual and the shift checklist
+    '/manual': '/operations',
+    '/opsmanual': '/operations',
+    '/shiftchecklist': '/checklist',
+    // Short link a chair can bookmark: the dashboard's Shift Tasks view. The
+    // static redirect page is a meta refresh to this exact string, so the
+    // #hash survives (checked in astro/dist/core/build/generate.js).
+    '/shifttasks': '/admin#shift-tasks',
   },
 
   // Your existing Vite config for Tailwind v4

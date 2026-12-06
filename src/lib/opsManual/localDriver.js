@@ -1,0 +1,873 @@
+// Studio operations manual: a stand-in for every studio_ops RPC, for
+// `astro dev` with ?local=1 (see remote.js, which only ever builds it under
+// import.meta.env.DEV).
+//
+// It looks like a Supabase client (an rpc(name, args) that returns an object
+// with abortSignal(), and is also awaitable directly), reads the manual
+// through `loadContent` and the seed assignments through `loadAssignments`
+// (the gitignored working copies), and keeps runs and assignment edits in `storage`
+// (localStorage). Its answers follow
+// supabase/migrations/20261206150000_studio_ops.sql: same reasons, same
+// shapes, same clamping of tick times, same snapshot, assigned record and
+// counts on submit. Tests hold the two to the same cases.
+//
+// The time clock is faked: two invented coordinators (LOCAL_PUNCHES) are
+// always on shift, clocked in 3 and 2 hours before "now". Every caller holds
+// both dashboard modules unless `modules` says otherwise.
+//
+// Not a security boundary: tokens sit in localStorage next to the runs.
+
+import {
+  ID_RE, PART_SCOPES, PICKABLE_PARTS, LIMITS, checklistFrom,
+  validateAssignment, resolveAssignments, assignedFor, snapshotTicks, ASSIGN_LIMITS,
+} from "./schema.js";
+
+export const SLUG_RE = /^[a-z0-9-]{3,40}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const TOKEN_RE = /^[0-9a-f]{64}$/;
+// The same pattern the server accepts before it tries to read a tick time.
+const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}(:?\d{2})?)$/;
+const FUTURE_SLACK_MS = 5 * 60 * 1000;
+const STALE_MS = 20 * 60 * 60 * 1000;
+const WRITE_STALE_MS = 36 * 60 * 60 * 1000;
+const HANDOFF_MS = 4 * 24 * 60 * 60 * 1000;
+// Starts without a punch per slug and Chicago day; linked starts are exempt.
+const BUSY_RUNS_PER_DAY = 150;
+// A stored tick value as every write leaves it: UTC with milliseconds.
+const STORED_TICK_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+const ON_SHIFT_MS = 18 * 60 * 60 * 1000;
+const FOLLOW_MAX_DAYS = 120;
+
+/**
+ * The fake time clock: invented coordinators, fixed punch ids. hoursAgo is
+ * when they clocked in, counted back from the driver's now().
+ */
+export const LOCAL_PUNCHES = Object.freeze([
+  Object.freeze({
+    id: "0000a001-0000-4000-8000-000000000001",
+    employee_id: "0000b001-0000-4000-8000-000000000001",
+    first_name: "Test Ana",
+    last_name: "Rivera",
+    shift_role: "coordinator",
+    hoursAgo: 3,
+  }),
+  Object.freeze({
+    id: "0000a002-0000-4000-8000-000000000002",
+    employee_id: "0000b002-0000-4000-8000-000000000002",
+    first_name: "Test Beto",
+    last_name: "Mora",
+    shift_role: "coordinator",
+    hoursAgo: 2,
+  }),
+]);
+
+const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/* ------------------------------------------------------------------ *
+ * Chicago calendar (the server decides with America/Chicago too)
+ * ------------------------------------------------------------------ */
+
+const chicagoFmt = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Chicago",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/** "YYYY-MM-DD" in Chicago for a Date (or ms). */
+export function chicagoDate(when) {
+  const parts = {};
+  for (const p of chicagoFmt.formatToParts(new Date(when))) parts[p.type] = p.value;
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+/** The Monday on or before a "YYYY-MM-DD" date. */
+export function weekStartOf(dateStr) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const utc = Date.UTC(y, m - 1, d);
+  const dow = new Date(utc).getUTCDay(); // 0 = Sunday
+  const back = (dow + 6) % 7;
+  return new Date(utc - back * 86400000).toISOString().slice(0, 10);
+}
+
+function addDays(dateStr, n) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d) + n * 86400000).toISOString().slice(0, 10);
+}
+
+/** A tick value as the server stores it: ISO, UTC, milliseconds, "Z". */
+export function normalizeTick(value, nowMs) {
+  const now = new Date(nowMs).toISOString();
+  if (typeof value !== "string" || !ISO_RE.test(value)) return now;
+  const t = Date.parse(value);
+  if (!Number.isFinite(t) || t > nowMs + FUTURE_SLACK_MS) return now;
+  return new Date(t).toISOString();
+}
+
+/* ------------------------------------------------------------------ *
+ * shared checks (mirroring the SQL)
+ * ------------------------------------------------------------------ */
+
+/** null when the parts are bad, else a sorted, de-duplicated array. */
+export function cleanParts(parts) {
+  if (parts === null || parts === undefined) return [];
+  if (!Array.isArray(parts)) return null;
+  const out = new Set();
+  for (const p of parts) {
+    if (!PICKABLE_PARTS.includes(p)) return null;
+    out.add(p);
+  }
+  return PICKABLE_PARTS.filter((p) => out.has(p));
+}
+
+/** null when the ticks are bad, else the normalised ticks object. */
+export function cleanTicks(ticks, nowMs) {
+  if (!isObj(ticks)) return null;
+  const keys = Object.keys(ticks);
+  if (keys.length > LIMITS.tasks) return null;
+  const out = {};
+  for (const k of keys) {
+    if (!ID_RE.test(k)) return null;
+    out[k] = normalizeTick(ticks[k], nowMs);
+  }
+  return out;
+}
+
+export function cleanNote(note) {
+  if (typeof note !== "string") return null;
+  const t = note.trim().slice(0, LIMITS.note).trim();
+  return t === "" ? null : t;
+}
+
+/** "Ana R." (first name, last initial), at most 40 characters; "Coordinator" when empty. */
+export function shortName(first, last) {
+  const f = String(first ?? "").trim();
+  const l = String(last ?? "").trim();
+  const name = [f, l ? `${l[0].toUpperCase()}.` : ""].filter(Boolean).join(" ");
+  return (name || "Coordinator").slice(0, 40);
+}
+
+/** "Ana Rivera", or null. */
+export function fullName(first, last) {
+  const name = [String(first ?? "").trim(), String(last ?? "").trim()].filter(Boolean).join(" ");
+  return name ? name.slice(0, 120) : null;
+}
+
+/** ISO weekday, 1 = Monday ... 7 = Sunday, of a "YYYY-MM-DD" date. */
+export function isoWeekday(dateStr) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return dow === 0 ? 7 : dow;
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+function validDate(value) {
+  if (typeof value !== "string" || !DATE_RE.test(value)) return false;
+  const [y, m, d] = value.split("-").map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+}
+
+function randomHex(bytes) {
+  const buf = new Uint8Array(bytes);
+  globalThis.crypto.getRandomValues(buf);
+  return Array.from(buf, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function randomUuid() {
+  if (typeof globalThis.crypto?.randomUUID === "function") return globalThis.crypto.randomUUID();
+  const h = randomHex(16);
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+/* ------------------------------------------------------------------ *
+ * board and snapshot
+ * ------------------------------------------------------------------ */
+
+/**
+ * Latest tick per task in [fromDate, toDate] (Chicago dates), skipping one run.
+ * Like the server, reads only runs whose shift_date is from 3 days before the
+ * window to 1 day after it, and only tick values in the stored shape.
+ */
+function latestTicks(runs, fromDate, toDate, skipRunId) {
+  const best = new Map();
+  const lo = addDays(fromDate, -3);
+  const hi = addDays(toDate, 1);
+  for (const r of runs) {
+    if (r.id === skipRunId || !isObj(r.ticks)) continue;
+    if (typeof r.shift_date === "string" && (r.shift_date < lo || r.shift_date > hi)) continue;
+    for (const [taskId, at] of Object.entries(r.ticks)) {
+      if (typeof at !== "string" || !STORED_TICK_RE.test(at)) continue;
+      const t = Date.parse(at);
+      if (!Number.isFinite(t) || new Date(t).toISOString() !== at) continue;
+      const day = chicagoDate(t);
+      if (day < fromDate || day > toDate) continue;
+      const prev = best.get(taskId);
+      if (!prev || t > prev.t) best.set(taskId, { t, task_id: taskId, name: r.coordinator_name, at });
+    }
+  }
+  return [...best.values()]
+    .sort((a, b) => (a.task_id < b.task_id ? -1 : a.task_id > b.task_id ? 1 : 0))
+    .map(({ task_id, name, at }) => ({ task_id, name, at }));
+}
+
+/** The submit snapshot: see the README ("submit"). The day and week are the run's shift_date's. */
+export function buildSnapshot(content, run, otherRuns, nowMs) {
+  const today = typeof run.shift_date === "string" ? run.shift_date : chicagoDate(nowMs);
+  const weekStart = weekStartOf(today);
+  const windows = {
+    day: new Map(latestTicks(otherRuns, today, today, run.id).map((e) => [e.task_id, e])),
+    week: new Map(latestTicks(otherRuns, weekStart, addDays(weekStart, 6), run.id).map((e) => [e.task_id, e])),
+  };
+  const snapshot = [];
+  for (const part of checklistFrom(content, run.parts)) {
+    const scope = PART_SCOPES[part.part];
+    for (const g of part.groups) {
+      for (const t of g.tasks) {
+        if (t.remind) continue;
+        let doneAt = isObj(run.ticks) && typeof run.ticks[t.id] === "string" ? run.ticks[t.id] : null;
+        let doneBy = null;
+        if (!doneAt && (scope === "day" || scope === "week")) {
+          const e = windows[scope].get(t.id);
+          if (e) {
+            doneAt = e.at;
+            doneBy = e.name;
+          }
+        }
+        snapshot.push({
+          part: part.part,
+          group_id: g.id,
+          group_title: g.title,
+          task_id: t.id,
+          text: t.text,
+          lead: t.lead,
+          done_at: doneAt,
+          done_by: doneBy,
+        });
+      }
+    }
+  }
+  return snapshot;
+}
+
+/**
+ * The assigned record a submit writes (README "submit"): one entry per
+ * applicable assigned item for the run's shift date. Own tick first; for day
+ * (week) scope the latest tick by another run on that date (in that week).
+ */
+export function buildAssignedRecord(assigned, run, runs) {
+  const date = run.shift_date;
+  const weekStart = weekStartOf(date);
+  const windows = {
+    day: new Map(latestTicks(runs, date, date, run.id).map((e) => [e.task_id, e])),
+    week: new Map(latestTicks(runs, weekStart, addDays(weekStart, 6), run.id).map((e) => [e.task_id, e])),
+  };
+  return assignedFor(assigned, run.parts).map((a) => {
+    let doneAt = isObj(run.ticks) && typeof run.ticks[a.key] === "string" ? run.ticks[a.key] : null;
+    let doneBy = null;
+    if (!doneAt && (a.scope === "day" || a.scope === "week")) {
+      const e = windows[a.scope].get(a.key);
+      if (e) {
+        doneAt = e.at;
+        doneBy = e.name;
+      }
+    }
+    return {
+      key: a.key, assignment_id: a.assignment_id ?? null, task_id: a.task_id, text: a.text, note: a.note,
+      time: a.time ?? null, when: a.when ?? null, part: a.part, done_at: doneAt, done_by: doneBy,
+    };
+  });
+}
+
+/** Latest tick per assigned key by any run: [ { key, name, at } ] in assigned order. */
+export function assignedDone(runs, date, assigned) {
+  const weekStart = weekStartOf(date);
+  const day = new Map(latestTicks(runs, date, date, null).map((e) => [e.task_id, e]));
+  const week = new Map(latestTicks(runs, weekStart, addDays(weekStart, 6), null).map((e) => [e.task_id, e]));
+  const out = [];
+  for (const a of assigned) {
+    const e = (a.scope === "week" ? week : day).get(a.key);
+    if (e) out.push({ key: a.key, name: e.name, at: e.at });
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ *
+ * the driver
+ * ------------------------------------------------------------------ */
+
+/** The id a seed assignment gets: fixed, so ticks on it survive a reload. */
+export const seedAssignmentId = (i) => `00000000-5eed-4000-8000-${String(i).padStart(12, "0")}`;
+
+/** created_at as the server writes it: UTC, microseconds, "Z" (sorts as text). */
+const createdAt = (ms) => new Date(ms).toISOString().replace(/\.(\d{3})Z$/, ".$1000Z");
+
+/**
+ * @param {{ loadContent: (slug: string) => Promise<object|null>,
+ *           loadAssignments?: (slug: string) => Promise<object[]|null>,
+ *           storage: Storage|null,
+ *           now?: () => number,
+ *           punches?: object[],
+ *           modules?: string[],
+ *           uid?: string|null }} opts
+ *   loadAssignments answers the seed file (a list of assignments without ids);
+ *   until the first edit of a slug its seed rows stand in, with fixed ids.
+ *   punches replaces LOCAL_PUNCHES: { id, employee_id, first_name, last_name,
+ *   shift_role, hoursAgo | clock_in_at, clock_out_at?, deleted? }.
+ */
+export function createLocalDriver({
+  loadContent,
+  loadAssignments = async () => null,
+  storage,
+  now = () => Date.now(),
+  punches = LOCAL_PUNCHES,
+  modules = ["studio_ops", "time_clock"],
+}) {
+  // Every slug's runs under one key, so a run id resolves without its slug,
+  // as it does in the table.
+  const STATE_KEY = "lsp.opsManual.local.runs";
+  const ASSIGN_KEY = "lsp.opsManual.local.assignments";
+  const memory = { [STATE_KEY]: "[]", [ASSIGN_KEY]: "{}" }; // used when storage is missing or throws
+
+  function readKey(key, fallback) {
+    let raw = memory[key];
+    try {
+      if (storage) raw = storage.getItem(key) ?? fallback;
+    } catch {
+      raw = memory[key];
+    }
+    try {
+      return JSON.parse(raw || fallback);
+    } catch {
+      return JSON.parse(fallback);
+    }
+  }
+
+  function writeKey(key, value) {
+    memory[key] = JSON.stringify(value);
+    try {
+      storage?.setItem(key, memory[key]);
+    } catch {
+      /* memory copy holds it for this page */
+    }
+  }
+
+  function readAll() {
+    const v = readKey(STATE_KEY, "[]");
+    return Array.isArray(v) ? v.filter(isObj) : [];
+  }
+  const writeAll = (runs) => writeKey(STATE_KEY, runs);
+  const readRuns = (slug) => readAll().filter((r) => r.slug === slug);
+
+  function readStored() {
+    const v = readKey(ASSIGN_KEY, "{}");
+    return isObj(v) ? v : {};
+  }
+  const writeStored = (map) => writeKey(ASSIGN_KEY, map);
+
+  function findRun(runId, token) {
+    if (typeof runId !== "string" || !UUID_RE.test(runId)) return null;
+    if (typeof token !== "string" || !TOKEN_RE.test(token)) return null;
+    const all = readAll();
+    const i = all.findIndex((r) => r.id === runId.toLowerCase());
+    if (i < 0 || all[i].token !== token) return null;
+    return { all, run: all[i] };
+  }
+
+  async function manual(slug) {
+    if (typeof slug !== "string" || !SLUG_RE.test(slug.trim())) return null;
+    try {
+      const doc = await loadContent(slug.trim());
+      return isObj(doc) ? doc : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** The seed file as stored rows: fixed ids and created_at, checked like a save. */
+  async function seedRows(slug, doc) {
+    let file = null;
+    try {
+      file = await loadAssignments(slug);
+    } catch {
+      file = null;
+    }
+    const rows = [];
+    (Array.isArray(file) ? file : []).forEach((a, i) => {
+      const v = validateAssignment(a, doc);
+      if (!v.ok || rows.length >= ASSIGN_LIMITS.perSlug) return;
+      rows.push({
+        ...v.assignment,
+        id: seedAssignmentId(i + 1),
+        created_at: `2026-01-01T00:00:00.${String(i + 1).padStart(6, "0")}Z`,
+        updated_at: null,
+        updated_by_name: "seed",
+      });
+    });
+    return rows;
+  }
+
+  /** A slug's assignments, oldest first: the local edits once there are any, else the seed. */
+  async function assignmentsOf(slug, doc) {
+    const stored = readStored()[slug];
+    const rows = Array.isArray(stored) ? stored.filter(isObj) : await seedRows(slug, doc);
+    return [...rows].sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  }
+
+  async function assignedOn(slug, date) {
+    const doc = await manual(slug);
+    return resolveAssignments(doc || {}, await assignmentsOf(slug, doc || {}), date);
+  }
+
+  /** The fake time clock's punches with absolute times. */
+  function clockPunches() {
+    const nowMs = now();
+    return (Array.isArray(punches) ? punches : []).map((p) => ({
+      ...p,
+      clock_in_at: p.clock_in_at ?? new Date(nowMs - (p.hoursAgo ?? 1) * 3600000).toISOString(),
+      clock_out_at: p.clock_out_at ?? null,
+      shift_role: p.shift_role ?? "coordinator",
+      deleted: p.deleted === true,
+    }));
+  }
+
+  const fail = (reason) => ({ ok: false, reason });
+  const can = (module) => modules.includes(module);
+
+  function newRun(fields, nowMs) {
+    const at = new Date(nowMs).toISOString();
+    return {
+      id: randomUuid().toLowerCase(),
+      token: null,
+      slug: fields.slug,
+      shift_date: fields.shift_date,
+      coordinator_name: fields.coordinator_name,
+      parts: fields.parts,
+      ticks: {},
+      handoff_note: null,
+      staff_note: null,
+      skip_note: null,
+      started_at: at,
+      updated_at: at,
+      submitted_at: null,
+      snapshot: null,
+      done_count: null,
+      task_count: null,
+      employee_id: fields.employee_id ?? null,
+      punch_id: fields.punch_id ?? null,
+      employee_name: fields.employee_name ?? null,
+      source: fields.source ?? "web",
+      assigned: null,
+      assigned_count: null,
+      assigned_done: null,
+    };
+  }
+
+  /** Stamps submitted_at and writes snapshot, assigned record and counts. */
+  async function finish(r, all, nowMs) {
+    const doc = await manual(r.slug);
+    const slugRuns = all.filter((x) => x.slug === r.slug);
+    const list = await assignedOn(r.slug, r.shift_date);
+    // An assigned manual task ticked under its assignment key counts for the task too.
+    const credited = { ...r, ticks: snapshotTicks(r.ticks, assignedFor(list, r.parts)) };
+    const snapshot = buildSnapshot(doc || {}, credited, slugRuns, nowMs);
+    const assigned = buildAssignedRecord(list, r, slugRuns);
+    const at = new Date(nowMs).toISOString();
+    Object.assign(r, {
+      snapshot,
+      task_count: snapshot.length,
+      done_count: snapshot.filter((x) => x.done_at).length,
+      assigned,
+      assigned_count: assigned.length,
+      assigned_done: assigned.filter((x) => x.done_at).length,
+      submitted_at: at,
+      updated_at: at,
+    });
+  }
+
+  const handlers = {
+    async studio_ops_manual_get({ p_slug }) {
+      const doc = await manual(p_slug);
+      if (!doc) return fail("no-manual");
+      return { ok: true, content: doc, content_updated_at: null };
+    },
+
+    async studio_ops_board({ p_slug }) {
+      const doc = await manual(p_slug);
+      if (!doc) return fail("no-manual");
+      const slug = p_slug.trim();
+      const nowMs = now();
+      const today = chicagoDate(nowMs);
+      const weekStart = weekStartOf(today);
+      const runs = readRuns(slug);
+      const handoff = runs
+        .filter((r) => r.submitted_at && r.handoff_note && Date.parse(r.submitted_at) > nowMs - HANDOFF_MS)
+        .sort((a, b) => Date.parse(b.submitted_at) - Date.parse(a.submitted_at))
+        .slice(0, 3)
+        .map((r) => ({ name: r.coordinator_name, note: r.handoff_note, submitted_at: r.submitted_at }));
+      const signedOff = new Set(runs.filter((r) => r.punch_id && r.submitted_at).map((r) => r.punch_id));
+      const onShift = clockPunches()
+        .filter(
+          (p) =>
+            p.shift_role === "coordinator" &&
+            !p.clock_out_at &&
+            !p.deleted &&
+            Date.parse(p.clock_in_at) > nowMs - ON_SHIFT_MS &&
+            !signedOff.has(p.id),
+        )
+        .sort((a, b) => Date.parse(a.clock_in_at) - Date.parse(b.clock_in_at))
+        .map((p) => ({ punch_id: p.id, name: shortName(p.first_name, p.last_name) }));
+      return {
+        ok: true,
+        today,
+        week_start: weekStart,
+        day: latestTicks(runs, today, today, null),
+        week: latestTicks(runs, weekStart, addDays(weekStart, 6), null),
+        handoff,
+        assigned: await assignedOn(slug, today),
+        on_shift: onShift,
+      };
+    },
+
+    async studio_ops_run_start({ p_slug, p_name, p_parts, p_punch_id }) {
+      const doc = await manual(p_slug);
+      if (!doc) return fail("no-manual");
+      const slug = p_slug.trim();
+      const parts = cleanParts(p_parts);
+      if (!parts) return fail("bad-parts");
+      const nowMs = now();
+      const today = chicagoDate(nowMs);
+      const all = readAll();
+      let fields = { slug, shift_date: today, parts, source: "web" };
+
+      if (p_punch_id !== undefined && p_punch_id !== null) {
+        const punch = clockPunches().find(
+          (p) => p.id === String(p_punch_id).toLowerCase() && p.shift_role === "coordinator" && !p.clock_out_at && !p.deleted,
+        );
+        if (!punch) return fail("bad-punch");
+        // One run per punch; its token is never handed out again.
+        const existing = all.find((r) => r.slug === slug && r.punch_id === punch.id);
+        if (existing) return fail(existing.submitted_at ? "signed-off" : "in-use");
+        fields = {
+          ...fields,
+          shift_date: chicagoDate(Date.parse(punch.clock_in_at)),
+          coordinator_name: shortName(punch.first_name, punch.last_name),
+          employee_name: fullName(punch.first_name, punch.last_name),
+          employee_id: punch.employee_id,
+          punch_id: punch.id,
+        };
+      } else {
+        const name = typeof p_name === "string" ? p_name.trim() : "";
+        if (name.length < 1 || name.length > LIMITS.name) return fail("bad-name");
+        fields.coordinator_name = name;
+        if (all.filter((r) => r.slug === slug && r.shift_date === today && !r.punch_id).length >= BUSY_RUNS_PER_DAY) return fail("busy");
+      }
+
+      const run = newRun(fields, nowMs);
+      run.token = randomHex(32);
+      all.push(run);
+      writeAll(all);
+      return { ok: true, run_id: run.id, token: run.token, shift_date: run.shift_date, started_at: run.started_at };
+    },
+
+    async studio_ops_run_save(args) {
+      return save(args, false);
+    },
+
+    async studio_ops_run_submit(args) {
+      return save(args, true);
+    },
+
+    async studio_ops_run_resume({ p_run_id, p_token }) {
+      const found = findRun(p_run_id, p_token);
+      if (!found) return fail("not-found");
+      const r = found.run;
+      if (r.submitted_at) return fail("submitted");
+      if (Date.parse(r.started_at) < now() - STALE_MS) return fail("stale");
+      return {
+        ok: true,
+        run: {
+          run_id: r.id,
+          name: r.coordinator_name,
+          parts: r.parts,
+          ticks: r.ticks,
+          handoff_note: r.handoff_note,
+          staff_note: r.staff_note,
+          skip_note: r.skip_note ?? null,
+          linked: !!r.punch_id,
+          shift_date: r.shift_date,
+          started_at: r.started_at,
+        },
+      };
+    },
+
+    /* ---------------- dashboard (module studio_ops) ---------------- */
+
+    async studio_ops_assign_list({ p_slug, p_from, p_to }) {
+      if (!can("studio_ops")) return fail("forbidden");
+      const doc = await manual(p_slug);
+      if (!doc) return fail("no-manual");
+      if (!validDate(p_from) || !validDate(p_to) || p_from > p_to) return fail("bad-range");
+      if ((Date.parse(p_to) - Date.parse(p_from)) / 86400000 >= ASSIGN_LIMITS.rangeDays) return fail("bad-range");
+      const slug = p_slug.trim();
+      const rows = await assignmentsOf(slug, doc);
+      const runs = readRuns(slug);
+      const days = {};
+      for (let d = p_from; d <= p_to; d = addDays(d, 1)) {
+        const done = new Map(latestTicks(runs, d, d, null).map((e) => [e.task_id, e]));
+        days[d] = resolveAssignments(doc, rows, d).map((a) => {
+          const e = done.get(a.key);
+          return { ...a, done: e ? { name: e.name, at: e.at } : null };
+        });
+      }
+      return { ok: true, today: chicagoDate(now()), assignments: rows, days };
+    },
+
+    async studio_ops_assign_save({ p_slug, p_assignment }) {
+      if (!can("studio_ops")) return fail("forbidden");
+      const doc = await manual(p_slug);
+      if (!doc) return fail("no-manual");
+      const v = validateAssignment(p_assignment, doc);
+      if (!v.ok) return fail(v.reason);
+      const slug = p_slug.trim();
+      const rows = await assignmentsOf(slug, doc);
+      const at = createdAt(now());
+      let row;
+      if (v.assignment.id) {
+        const i = rows.findIndex((r) => r.id === v.assignment.id);
+        if (i < 0) return fail("not-found");
+        row = { ...v.assignment, created_at: rows[i].created_at, updated_at: at, updated_by_name: "Local preview" };
+        rows[i] = row;
+      } else {
+        if (rows.length >= ASSIGN_LIMITS.perSlug) return fail("too-many");
+        row = { ...v.assignment, id: randomUuid().toLowerCase(), created_at: at, updated_at: at, updated_by_name: "Local preview" };
+        rows.push(row);
+      }
+      writeStored({ ...readStored(), [slug]: rows });
+      return { ok: true, assignment: row };
+    },
+
+    async studio_ops_assign_delete({ p_slug, p_id }) {
+      if (!can("studio_ops")) return fail("forbidden");
+      const slug = typeof p_slug === "string" ? p_slug.trim() : "";
+      const doc = await manual(slug);
+      const id = String(p_id ?? "").toLowerCase();
+      const rows = await assignmentsOf(slug, doc || {});
+      if (rows.some((r) => r.id === id)) writeStored({ ...readStored(), [slug]: rows.filter((r) => r.id !== id) });
+      return { ok: true };
+    },
+
+    async studio_ops_assign_skip({ p_slug, p_id, p_date, p_skip }) {
+      if (!can("studio_ops")) return fail("forbidden");
+      const slug = typeof p_slug === "string" ? p_slug.trim() : "";
+      const doc = await manual(slug);
+      const id = String(p_id ?? "").toLowerCase();
+      const rows = await assignmentsOf(slug, doc || {});
+      const i = rows.findIndex((r) => r.id === id);
+      if (i < 0) return fail("not-found");
+      if (!validDate(p_date) || rows[i].repeat === "once") return fail("bad-assignment");
+      const set = new Set(rows[i].skip_dates || []);
+      if (p_skip === false) set.delete(p_date);
+      else set.add(p_date);
+      const at = createdAt(now());
+      rows[i] = { ...rows[i], skip_dates: [...set].sort().slice(-ASSIGN_LIMITS.skips), updated_at: at, updated_by_name: "Local preview" };
+      writeStored({ ...readStored(), [slug]: rows });
+      return { ok: true, assignment: rows[i] };
+    },
+
+    async studio_ops_followthrough({ p_slug, p_from, p_to }) {
+      if (!can("studio_ops")) return fail("forbidden");
+      if (!validDate(p_from) || !validDate(p_to) || p_from > p_to) return fail("bad-range");
+      if ((Date.parse(p_to) - Date.parse(p_from)) / 86400000 >= FOLLOW_MAX_DAYS) return fail("bad-range");
+      const slug = typeof p_slug === "string" ? p_slug.trim() : "";
+      const runs = readRuns(slug);
+      const eligible = clockPunches().filter((p) => p.shift_role === "coordinator" && !p.deleted);
+      const eligibleIds = new Set(eligible.map((p) => p.id));
+      const row = (punch, r) => ({
+        punch_id: punch ? punch.id : r.punch_id,
+        run_id: r ? r.id : null,
+        employee_id: punch ? punch.employee_id : r.employee_id,
+        name: punch ? fullName(punch.first_name, punch.last_name) ?? r?.employee_name ?? r?.coordinator_name ?? null : r.employee_name ?? r.coordinator_name,
+        shift_date: punch ? chicagoDate(Date.parse(punch.clock_in_at)) : r.shift_date,
+        clock_in_at: punch ? punch.clock_in_at : null,
+        clock_out_at: punch ? punch.clock_out_at : null,
+        status: r?.submitted_at ? "signed-off" : r ? "in-progress" : "none",
+        source: r ? r.source ?? "web" : null,
+        assigned_count: r?.assigned_count ?? null,
+        assigned_done: r?.assigned_done ?? null,
+        has_skip_note: !!r?.skip_note,
+      });
+      const rows = [];
+      for (const p of eligible) {
+        const day = chicagoDate(Date.parse(p.clock_in_at));
+        if (day < p_from || day > p_to) continue;
+        rows.push(row(p, runs.find((r) => r.punch_id === p.id) || null));
+      }
+      for (const r of runs) {
+        if (r.shift_date < p_from || r.shift_date > p_to) continue;
+        if (r.punch_id && eligibleIds.has(r.punch_id)) continue;
+        rows.push(row(null, r));
+      }
+      rows.sort((a, b) => {
+        if (a.shift_date !== b.shift_date) return a.shift_date < b.shift_date ? 1 : -1;
+        const ta = a.clock_in_at ? Date.parse(a.clock_in_at) : -Infinity;
+        const tb = b.clock_in_at ? Date.parse(b.clock_in_at) : -Infinity;
+        if (ta !== tb) return tb - ta;
+        return String(a.name).localeCompare(String(b.name));
+      });
+      return { ok: true, rows };
+    },
+
+    /* ---------------- kiosk (module time_clock) ---------------- */
+
+    async studio_ops_kiosk_plan({ p_slug }) {
+      if (!can("time_clock")) return fail("forbidden");
+      if (!(await manual(p_slug))) return fail("no-manual");
+      const slug = p_slug.trim();
+      const today = chicagoDate(now());
+      const runs = readRuns(slug);
+      const assigned = await assignedOn(slug, today);
+      return {
+        ok: true,
+        today,
+        assigned,
+        day: assignedDone(runs, today, assigned),
+        runs: runs
+          .filter((r) => r.shift_date === today && r.punch_id)
+          .sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at))
+          .map((r) => ({ punch_id: r.punch_id, parts: r.parts, ticked: Object.keys(r.ticks || {}).sort(), submitted_at: r.submitted_at })),
+      };
+    },
+
+    async studio_ops_kiosk_signoff({ p_slug, p_punch_id, p_opened, p_closing, p_done, p_skip_note, p_at }) {
+      if (!can("time_clock")) return fail("forbidden");
+      if (!(await manual(p_slug))) return fail("no-manual");
+      const slug = p_slug.trim();
+      const done = p_done === null || p_done === undefined ? [] : p_done;
+      if (!Array.isArray(done) || done.length > LIMITS.tasks || done.some((k) => typeof k !== "string" || !ID_RE.test(k))) {
+        return fail("bad-done");
+      }
+      const punch = clockPunches().find(
+        (p) => p.id === String(p_punch_id ?? "").toLowerCase() && p.shift_role === "coordinator" && !p.deleted,
+      );
+      if (!punch) return fail("bad-punch");
+      const nowMs = now();
+      const t = typeof p_at === "string" ? Date.parse(p_at) : NaN;
+      const atMs = !Number.isFinite(t) || t > nowMs + FUTURE_SLACK_MS ? nowMs : t;
+      const atText = new Date(atMs).toISOString();
+      const flags = [p_opened ? "opening" : null, p_closing ? "closing" : null].filter(Boolean);
+      const note = cleanNote(p_skip_note);
+
+      const all = readAll();
+      let r = all.find((x) => x.slug === slug && x.punch_id === punch.id);
+      // Every check before a run is made, so a refused call leaves nothing.
+      const ticks = { ...(r?.ticks || {}) };
+      for (const k of done) if (!(k in ticks)) ticks[k] = atText;
+      if (Object.keys(ticks).length > LIMITS.tasks) return fail("bad-done");
+      if (!r) {
+        r = newRun(
+          {
+            slug,
+            // A new run files the shift on the punch's clock-in date.
+            shift_date: chicagoDate(Date.parse(punch.clock_in_at)),
+            coordinator_name: shortName(punch.first_name, punch.last_name),
+            employee_name: fullName(punch.first_name, punch.last_name),
+            employee_id: punch.employee_id,
+            punch_id: punch.id,
+            parts: cleanParts(flags),
+            source: "kiosk",
+          },
+          nowMs,
+        );
+        all.push(r);
+      }
+      const already = !!r.submitted_at;
+      const parts = cleanParts([...(r.parts || []), ...flags]);
+      let changed = parts.join() !== (r.parts || []).join() || Object.keys(ticks).length !== Object.keys(r.ticks || {}).length;
+      if (note && note !== r.skip_note) changed = true;
+      Object.assign(r, { parts, ticks, skip_note: note || r.skip_note || null });
+
+      if (!already) {
+        await finish(r, all, nowMs);
+      } else if (changed) {
+        const assigned = buildAssignedRecord(await assignedOn(slug, r.shift_date), r, all.filter((x) => x.slug === slug));
+        Object.assign(r, {
+          assigned,
+          assigned_count: assigned.length,
+          assigned_done: assigned.filter((x) => x.done_at).length,
+          updated_at: new Date(nowMs).toISOString(),
+        });
+      }
+      writeAll(all);
+      return { ok: true, run_id: r.id, assigned_count: r.assigned_count, assigned_done: r.assigned_done, already };
+    },
+  };
+
+  async function save({ p_run_id, p_token, p_ticks, p_parts, p_handoff_note, p_staff_note, p_skip_note }, submit) {
+    const found = findRun(p_run_id, p_token);
+    if (!found) return fail("not-found");
+    const { all, run: r } = found;
+    if (r.submitted_at) return fail("submitted");
+    const nowMs = now();
+    // A checklist from an earlier shift takes no more writes.
+    if (Date.parse(r.started_at) < nowMs - WRITE_STALE_MS) return fail("stale");
+    const ticks = cleanTicks(p_ticks, nowMs);
+    if (!ticks) return fail("bad-ticks");
+    const parts = cleanParts(p_parts);
+    if (!parts) return fail("bad-parts");
+    const at = new Date(nowMs).toISOString();
+    Object.assign(r, {
+      ticks,
+      parts,
+      handoff_note: cleanNote(p_handoff_note),
+      staff_note: cleanNote(p_staff_note),
+      skip_note: cleanNote(p_skip_note),
+      updated_at: at,
+    });
+    if (!submit) {
+      writeAll(all);
+      return { ok: true, saved_at: at };
+    }
+    await finish(r, all, nowMs);
+    writeAll(all);
+    return {
+      ok: true,
+      submitted_at: r.submitted_at,
+      done_count: r.done_count,
+      task_count: r.task_count,
+      assigned_count: r.assigned_count,
+      assigned_done: r.assigned_done,
+    };
+  }
+
+  return {
+    local: true,
+    /**
+     * Supabase-client shaped: rpc(name, args) answers { data, error }, either
+     * through .abortSignal(signal) (api.js) or awaited directly (the
+     * dashboard helpers).
+     */
+    rpc(name, args) {
+      const handler = handlers[name];
+      const run = async () => {
+        if (!handler) return { data: null, error: { code: "PGRST202", message: "unknown function" } };
+        try {
+          return { data: await handler(args || {}), error: null };
+        } catch {
+          return { data: null, error: { code: "LOCAL", message: "local driver failed" } };
+        }
+      };
+      return {
+        abortSignal: () => run(),
+        then: (resolve, reject) => run().then(resolve, reject),
+      };
+    },
+    /** For tests and a "start over" button: forget every local run and assignment edit of a slug. */
+    reset(slug) {
+      writeAll(readAll().filter((r) => r.slug !== slug));
+      const stored = readStored();
+      delete stored[slug];
+      writeStored(stored);
+    },
+  };
+}

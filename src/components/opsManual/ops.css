@@ -1,0 +1,1119 @@
+/*
+  Studio operations manual (/operations) and shift checklist (/checklist).
+  Every rule is under .ops- so nothing leaks.
+
+  Identity: the studio's binder, the same as the instructor portal. White
+  page, one ink (#1e1e1e), secondary ink (#56544f), Rubik 400 and 700,
+  sentence case, structure from type size and space. One accent, the LSP
+  highlight yellow (#FFDE59), with one meaning on these pages: "done / you
+  are here". It fills a ticked box, the progress bar, and marks the section
+  being read in the contents. Nothing else is yellow. Natural Sand (#f5ede3)
+  backs the set-apart lines: notes from the last shift, the manual's notice
+  and its note blocks.
+*/
+
+.ops {
+  --ops-ink: #1e1e1e;
+  --ops-ink-2: #56544f; /* secondary text: 7.4:1 on white, 6.4:1 on sand */
+  --ops-paper: #ffffff;
+  --ops-sand: #f5ede3;
+  --ops-hi: #ffde59;
+  --ops-track: #ebe9e4;
+  --ops-field: #f4f3f0; /* the copyable text of a letter, as in a form field */
+  --ops-gutter: 20px;
+  --ops-bar-h: 0px;
+
+  font-family: Rubik, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-weight: 400;
+  color: var(--ops-ink);
+  background: var(--ops-paper);
+  font-size: 17px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.ops *,
+.ops *::before,
+.ops *::after {
+  box-sizing: border-box;
+}
+/* Resets at zero specificity, so every class below wins without a fight. */
+:where(.ops) :where(h1, h2, h3, h4, h5, h6, p, ul, ol, dl, dd, figure, fieldset, legend) {
+  margin: 0;
+}
+:where(.ops) :where(ul, ol, fieldset, legend) {
+  padding: 0;
+}
+:where(.ops) :where(fieldset) {
+  border: 0;
+  min-width: 0;
+}
+.ops [hidden] {
+  display: none !important;
+}
+.ops strong {
+  font-weight: 700;
+}
+.ops a {
+  color: inherit;
+}
+.ops :focus-visible {
+  outline: 3px solid var(--ops-ink);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.ops-sr {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.ops-muted {
+  color: var(--ops-ink-2);
+}
+.ops-empty {
+  margin-top: 32px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Links and buttons                                                   */
+/* ------------------------------------------------------------------ */
+
+.ops-inl {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+}
+.ops-inl:hover {
+  text-decoration-thickness: 2px;
+}
+/* A link set on its own line, with a full-size tap target. */
+.ops-go {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.22em;
+}
+.ops-go:hover {
+  text-decoration-thickness: 3px;
+}
+.ops-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 24px;
+  border: 2px solid var(--ops-ink);
+  border-radius: 8px;
+  background: var(--ops-ink);
+  color: var(--ops-paper) !important;
+  font: inherit;
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.ops-btn:hover {
+  background: #000;
+}
+.ops-btn[disabled] {
+  opacity: 0.6;
+  cursor: progress;
+}
+.ops-btn--wide {
+  width: 100%;
+  max-width: 420px;
+}
+.ops-textbtn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+}
+.ops-textbtn--strong {
+  font-weight: 700;
+  text-decoration-thickness: 2px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Type                                                                */
+/* ------------------------------------------------------------------ */
+
+.ops-logo {
+  display: block;
+  width: 88px;
+  height: 88px;
+  margin-left: -7px;
+}
+.ops-h1 {
+  margin-top: 22px;
+  font-size: clamp(32px, 8.6vw, 40px);
+  line-height: 1.06;
+  font-weight: 700;
+  letter-spacing: -0.018em;
+  max-width: 22ch;
+  text-wrap: balance;
+}
+.ops-h1:focus {
+  outline: none;
+}
+.ops-intro {
+  margin-top: 12px;
+  max-width: 60ch;
+  color: var(--ops-ink-2);
+}
+.ops-h2 {
+  font-size: 26px;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.ops-h3 {
+  font-size: 19px;
+  line-height: 1.3;
+  font-weight: 700;
+}
+.ops-label {
+  display: block;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.ops-label--gap {
+  margin-top: 28px;
+}
+.ops-hint {
+  margin-top: -4px;
+  margin-bottom: 8px;
+  font-size: 15px;
+  color: var(--ops-ink-2);
+}
+.ops-lead {
+  color: var(--ops-ink-2);
+}
+
+/* A set-apart line on sand: the manual's notice, its note blocks. */
+.ops-notice,
+.ops-note {
+  background: var(--ops-sand);
+  border-radius: 8px;
+  padding: 14px 16px;
+  max-width: 62ch;
+}
+.ops-notice {
+  margin-top: 24px;
+}
+/* A plain line saying why the person is back at the start. */
+.ops-said {
+  margin-top: 20px;
+  max-width: 60ch;
+  font-weight: 700;
+}
+.ops-error {
+  margin-top: 10px;
+  font-weight: 700;
+  max-width: 60ch;
+}
+.ops-error:empty {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* Boot and failure                                                    */
+/* ------------------------------------------------------------------ */
+
+.ops-boot {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  color: var(--ops-ink-2);
+}
+.ops-boot--fail {
+  flex-direction: column;
+  gap: 20px;
+  text-align: center;
+  color: var(--ops-ink);
+}
+.ops-boot--fail .ops-logo {
+  margin-left: 0;
+}
+.ops-boot--fail p {
+  max-width: 32ch;
+}
+
+/* ------------------------------------------------------------------ */
+/* Lists and blocks (the guide; detail lines under checklist tasks)    */
+/* ------------------------------------------------------------------ */
+
+.ops-list {
+  padding-left: 1.35em;
+}
+ul.ops-list {
+  list-style: disc;
+}
+ul.ops-list--d2 {
+  list-style: circle;
+}
+ul.ops-list--d3 {
+  list-style: square;
+}
+ol.ops-list {
+  list-style: decimal;
+}
+ol.ops-list--d2 {
+  list-style: lower-alpha;
+}
+ol.ops-list--d3 {
+  list-style: lower-roman;
+}
+/* Detail lines under a task start at level 2, so their third level is 4. */
+ul.ops-list--d4 {
+  list-style: disc;
+}
+ol.ops-list--d4 {
+  list-style: decimal;
+}
+.ops-list li + li {
+  margin-top: 0.4em;
+}
+.ops-list .ops-list {
+  margin-top: 0.4em;
+}
+.ops-list li::marker {
+  color: var(--ops-ink-2);
+}
+
+.ops-blocks > * + * {
+  margin-top: 0.9em;
+}
+.ops-blocks > .ops-anchor,
+.ops-blocks > .ops-letter {
+  margin-top: 1.7em;
+}
+.ops-blocks > .ops-anchor + *,
+.ops-blocks > .ops-tasks + * {
+  margin-top: 0.7em;
+}
+.ops-blocks > .ops-tasks + .ops-anchor,
+.ops-blocks > .ops-tasks + .ops-letter,
+.ops-blocks > .ops-tasks + .ops-tasks {
+  margin-top: 1.7em;
+}
+.ops-blocks > h3.ops-h3 {
+  font-size: 20px;
+}
+.ops-tasks > .ops-h3 {
+  margin-bottom: 0.5em;
+  font-size: 18px;
+}
+.ops-anchor {
+  scroll-margin-top: 24px;
+}
+
+/* A run of Maintenance room lists (Blocks.svelte): one column on phones, two
+   from 1280 px, where it may run past the 66ch text into the empty right
+   side. Notes between rooms go across both columns, so the order holds. */
+.ops-blocks > .ops-rooms,
+.ops-blocks > .ops-rooms + * {
+  margin-top: 1.7em;
+}
+.ops-rooms > * + * {
+  margin-top: 1.7em;
+}
+
+.ops-letter__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 16px;
+}
+.ops-letter__head .ops-h3 {
+  margin-right: auto;
+}
+.ops-letter__text {
+  margin-top: 6px;
+  padding: 14px 16px;
+  background: var(--ops-field);
+  border-radius: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------------ */
+/* /operations                                                         */
+/* ------------------------------------------------------------------ */
+
+.ops-guide {
+  padding: max(28px, env(safe-area-inset-top)) var(--ops-gutter) max(72px, env(safe-area-inset-bottom));
+  padding-left: max(var(--ops-gutter), env(safe-area-inset-left));
+  padding-right: max(var(--ops-gutter), env(safe-area-inset-right));
+}
+.ops-head {
+  max-width: 1120px;
+}
+.ops-actions {
+  margin-top: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 28px;
+  row-gap: 6px;
+}
+.ops-actions__more {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 24px;
+}
+.ops-actions__more .ops-textbtn {
+  font-weight: 700;
+  text-decoration-thickness: 2px;
+}
+.ops-head__assigned {
+  margin-top: 14px;
+}
+
+/* Contents: a disclosure on phones, a sticky index from 960 px. */
+.ops-toc--phone {
+  margin-top: 28px;
+  max-width: 62ch;
+}
+.ops-toc--phone summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  font-size: 19px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ops-toc--phone summary::-webkit-details-marker {
+  display: none;
+}
+.ops-toc--phone summary svg,
+.ops-group__h svg {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  transition: transform 0.18s ease;
+}
+.ops-toc--phone[open] summary svg .ops-plus__v {
+  opacity: 0;
+}
+.ops-toc--phone nav {
+  padding-bottom: 12px;
+}
+.ops-toc__list {
+  list-style: none;
+}
+.ops-toc__list a {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 52px;
+  padding: 6px 0;
+  text-decoration: none;
+  line-height: 1.3;
+}
+.ops-toc__title {
+  align-self: flex-start;
+  padding: 1px 4px;
+  margin-left: -4px;
+  border-radius: 3px;
+}
+.ops-toc__list a:hover .ops-toc__title {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.ops-toc__list a[aria-current="location"] .ops-toc__title {
+  background: var(--ops-hi);
+  font-weight: 700;
+}
+.ops-toc__aud {
+  font-size: 15px;
+  color: var(--ops-ink-2);
+}
+.ops-toc--side {
+  display: none;
+}
+.ops-toc__h {
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.ops-guide__text {
+  margin-top: 40px;
+  max-width: 66ch;
+  font-size: 18px;
+  line-height: 1.62;
+}
+.ops-sec {
+  scroll-margin-top: 24px;
+}
+.ops-sec + .ops-sec {
+  margin-top: 64px;
+}
+.ops-sec > .ops-h2 {
+  font-size: 27px;
+}
+.ops-aud {
+  margin-top: 6px;
+  color: var(--ops-ink-2);
+  font-size: 16px;
+}
+.ops-sec > .ops-blocks {
+  margin-top: 20px;
+}
+.ops-foot {
+  margin-top: 56px;
+}
+
+@media (min-width: 960px) {
+  .ops {
+    --ops-gutter: 48px;
+  }
+  .ops-guide {
+    padding-top: 56px;
+  }
+  .ops-toc--phone {
+    display: none;
+  }
+  .ops-guide__wrap {
+    display: grid;
+    grid-template-columns: 250px minmax(0, 66ch);
+    column-gap: 64px;
+    align-items: start;
+    margin-top: 48px;
+  }
+  .ops-toc--side {
+    display: block;
+    position: sticky;
+    top: 24px;
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+    padding: 4px 4px 4px 6px;
+  }
+  .ops-toc--side .ops-toc__list a {
+    min-height: 0;
+    padding: 6px 0;
+    font-size: 15px;
+  }
+  .ops-toc--side .ops-toc__aud {
+    font-size: 14px;
+  }
+  .ops-guide__text {
+    margin-top: 0;
+  }
+  .ops-h1 {
+    font-size: clamp(40px, 3.6vw, 52px);
+  }
+}
+
+@media (min-width: 1280px) {
+  .ops-rooms {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 48px;
+    row-gap: 1.7em;
+    align-items: start;
+    width: min(980px, calc(100vw - 2 * var(--ops-gutter) - 250px - 64px - 24px));
+  }
+  .ops-rooms > * + * {
+    margin-top: 0;
+  }
+  .ops-rooms > .ops-note {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* /checklist                                                          */
+/* ------------------------------------------------------------------ */
+
+.ops-page {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: max(28px, env(safe-area-inset-top)) var(--ops-gutter) max(72px, env(safe-area-inset-bottom));
+  padding-left: max(var(--ops-gutter), env(safe-area-inset-left));
+  padding-right: max(var(--ops-gutter), env(safe-area-inset-right));
+}
+.ops-bar + .ops-page {
+  padding-top: 24px;
+}
+
+.ops-startform {
+  margin-top: 32px;
+}
+.ops-input {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  height: 56px;
+  padding: 0 16px;
+  border: 2px solid var(--ops-ink);
+  border-radius: 8px;
+  background: var(--ops-paper);
+  color: var(--ops-ink);
+  font: inherit;
+  font-size: 18px; /* 16 px or more: iOS never zooms on focus */
+  -webkit-appearance: none;
+  appearance: none;
+}
+.ops-textarea {
+  max-width: none;
+  height: auto;
+  min-height: 120px;
+  padding: 12px 16px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.ops-input:focus-visible {
+  outline: 3px solid var(--ops-ink);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+.ops-parts {
+  margin-top: 28px;
+}
+.ops-parts .ops-hint {
+  margin-top: 6px;
+  margin-bottom: 0;
+}
+.ops-startform .ops-btn {
+  margin-top: 28px;
+}
+.ops-runhead .ops-parts {
+  margin-top: 16px;
+}
+.ops-hint--top {
+  margin-top: 6px;
+}
+.ops-hint--after {
+  margin-top: 6px;
+  margin-bottom: 0;
+}
+
+/* Start: "Who are you?" and, from a Time Clock link, the shift choice. Each
+   name is a big plain button, outlined like the fields; the one solid
+   button stays the typed name's "Start checklist". */
+.ops-who {
+  margin-top: 36px;
+}
+.ops-who .ops-who__hint {
+  margin-top: 6px;
+  margin-bottom: 0;
+}
+.ops-picks {
+  margin-top: 14px;
+  margin-bottom: 6px;
+  display: grid;
+  gap: 10px;
+  max-width: 420px;
+}
+.ops-pick {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 58px;
+  padding: 10px 18px;
+  border: 2px solid var(--ops-ink);
+  border-radius: 8px;
+  background: var(--ops-paper);
+  color: var(--ops-ink);
+  font: inherit;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.ops-pick:hover {
+  background: var(--ops-field);
+}
+.ops-pick:active {
+  background: var(--ops-track);
+}
+.ops-pick[disabled] {
+  opacity: 0.6;
+  cursor: progress;
+}
+.ops-who__none {
+  margin-top: 28px;
+  margin-bottom: 0;
+  max-width: 60ch;
+}
+.ops-typed {
+  margin-top: 24px;
+}
+.ops-startform .ops-typed .ops-btn {
+  margin-top: 20px;
+}
+.ops-signedoff {
+  margin-top: 20px;
+}
+.ops-signedoff .ops-said {
+  margin-top: 0;
+}
+
+/* The tick box. The real checkbox sits over the drawn one, so taps, focus
+   and screen readers all use the native control. */
+.ops-tick,
+.ops-task {
+  position: relative;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  column-gap: 14px;
+  align-items: start;
+  min-height: 52px;
+  padding: 11px 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.ops-tick input,
+.ops-task input {
+  position: absolute;
+  left: 0;
+  top: 8px;
+  width: 36px;
+  height: 36px;
+  margin: -3px 0 0 -3px;
+  opacity: 0;
+  cursor: pointer;
+}
+.ops-box {
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--ops-ink);
+  border-radius: 6px;
+  background: var(--ops-paper);
+  color: var(--ops-ink);
+}
+.ops-box__tick {
+  width: 22px;
+  height: 22px;
+  visibility: hidden;
+}
+.ops-tick input:checked + .ops-box,
+.ops-task input:checked + .ops-box {
+  background: var(--ops-hi);
+}
+.ops-tick input:checked + .ops-box .ops-box__tick,
+.ops-task input:checked + .ops-box .ops-box__tick {
+  visibility: visible;
+}
+.ops-tick input:focus-visible + .ops-box,
+.ops-task input:focus-visible + .ops-box {
+  outline: 3px solid var(--ops-ink);
+  outline-offset: 3px;
+}
+.ops-tick__text,
+.ops-task__body {
+  grid-column: 2;
+  padding-top: 2px;
+}
+.ops-task__text {
+  display: block;
+}
+.ops-task__items {
+  margin-top: 4px;
+  color: var(--ops-ink-2);
+  font-size: 16px;
+}
+.ops-task__note {
+  display: block;
+  margin-top: 2px;
+  font-size: 15px;
+  color: var(--ops-ink-2);
+  overflow-wrap: anywhere;
+}
+.ops-task__by {
+  display: block;
+  margin-top: 2px;
+  font-size: 15px;
+  color: var(--ops-ink-2);
+}
+/* Links inside a task row still open; the row's own tap ticks the box. */
+.ops-task a {
+  position: relative;
+  z-index: 1;
+}
+
+/* Sticky progress bar. */
+.ops-bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--ops-paper);
+  border-bottom: 1px solid rgba(30, 30, 30, 0.14);
+  padding: max(10px, env(safe-area-inset-top)) var(--ops-gutter) 12px;
+  padding-left: max(var(--ops-gutter), env(safe-area-inset-left));
+  padding-right: max(var(--ops-gutter), env(safe-area-inset-right));
+}
+.ops-bar__inner {
+  max-width: 640px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 16px;
+  align-items: baseline;
+}
+.ops-bar__count {
+  font-size: 17px;
+  white-space: nowrap;
+}
+.ops-bar__save {
+  font-size: 15px;
+  color: var(--ops-ink-2);
+  text-align: right;
+  min-height: 1.5em;
+}
+.ops-meter {
+  grid-column: 1 / -1;
+  margin-top: 8px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--ops-track);
+  overflow: hidden;
+}
+.ops-meter span {
+  display: block;
+  height: 100%;
+  background: var(--ops-hi);
+  border-right: 0;
+  transition: width 0.25s ease;
+}
+
+.ops-h1--run {
+  margin-top: 0;
+  font-size: clamp(28px, 7.4vw, 34px);
+}
+.ops-runhead .ops-intro {
+  margin-top: 8px;
+  color: var(--ops-ink);
+}
+
+.ops-part {
+  margin-top: 48px;
+}
+.ops-assigned {
+  margin-top: 40px;
+}
+.ops-assigned__list {
+  margin-top: 8px;
+}
+.ops-assigned__none {
+  margin-top: 12px;
+  max-width: 60ch;
+}
+.ops-rest {
+  margin-top: 56px;
+}
+.ops-part--sub {
+  margin-top: 28px;
+}
+.ops-part--sub > .ops-h2 {
+  font-size: 21px;
+}
+.ops-part > .ops-h2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+.ops-part__count {
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--ops-ink-2);
+  white-space: nowrap;
+  letter-spacing: 0;
+}
+.ops-group {
+  margin-top: 10px;
+  scroll-margin-top: 96px;
+}
+.ops-group__h button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.ops-group__title {
+  flex: 1 1 auto;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.ops-group__count {
+  flex: 0 0 auto;
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--ops-ink-2);
+  white-space: nowrap;
+}
+.ops-group__h button[aria-expanded="true"] svg .ops-plus__v {
+  opacity: 0;
+}
+.ops-group__body {
+  padding-bottom: 12px;
+}
+.ops-remind {
+  padding: 8px 0 8px 44px;
+  color: var(--ops-ink-2);
+}
+
+.ops-finish {
+  margin-top: 64px;
+}
+.ops-finish > .ops-h2 {
+  margin-bottom: 10px;
+}
+.ops-finish__line {
+  max-width: 60ch;
+  margin-bottom: 20px;
+}
+
+/* Sign off review. */
+.ops-review__count {
+  margin-top: 20px;
+  font-size: 21px;
+  font-weight: 700;
+}
+.ops-review__open {
+  margin-top: 28px;
+}
+.ops-standing {
+  margin-top: 14px;
+  max-width: 60ch;
+  font-size: 16px;
+  color: var(--ops-ink-2);
+}
+.ops-review__notes {
+  margin-top: 44px;
+}
+.ops-review__notes + .ops-label--gap {
+  margin-top: 16px;
+}
+.ops-attest {
+  max-width: 60ch;
+}
+.ops-warn {
+  margin-top: 10px;
+  max-width: 60ch;
+  font-weight: 700;
+}
+.ops-submit .ops-btn {
+  margin-top: 16px;
+}
+.ops-submit > .ops-textbtn {
+  display: flex;
+  margin-top: 12px;
+}
+.ops-nextstep {
+  margin-top: 16px;
+  max-width: 40ch;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.ops-submit {
+  margin-top: 32px;
+}
+.ops-confirm {
+  font-weight: 700;
+  max-width: 44ch;
+}
+.ops-confirm__row {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 24px;
+  row-gap: 8px;
+}
+.ops-reset {
+  margin-top: 28px;
+}
+.ops-reset .ops-confirm {
+  font-weight: 400;
+}
+
+.ops-handoff {
+  margin-top: 48px;
+  background: var(--ops-sand);
+  border-radius: 10px;
+  padding: 20px 18px 22px;
+}
+.ops-handoff .ops-h2 {
+  font-size: 21px;
+}
+.ops-handoff ul {
+  list-style: none;
+  margin-top: 14px;
+}
+.ops-handoff li + li {
+  margin-top: 20px;
+}
+.ops-handoff__who {
+  font-weight: 700;
+}
+.ops-handoff__note {
+  margin-top: 2px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ops-next {
+  list-style: none;
+  margin-top: 24px;
+  margin-bottom: 28px;
+}
+
+@media (min-width: 960px) {
+  .ops-page {
+    padding-top: 56px;
+  }
+  .ops-bar + .ops-page {
+    padding-top: 36px;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Motion and print                                                    */
+/* ------------------------------------------------------------------ */
+
+@media (prefers-reduced-motion: reduce) {
+  .ops *,
+  .ops *::before,
+  .ops *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* "Print" on /operations: the manual alone, black on white. */
+@media print {
+  .ops {
+    min-height: 0;
+    font-size: 11pt;
+    line-height: 1.45;
+    color: #000;
+    background: #fff;
+  }
+  .ops-noprint,
+  .ops-toc,
+  .ops-bar,
+  .ops button {
+    display: none !important;
+  }
+  .ops-guide {
+    padding: 0;
+  }
+  .ops-logo {
+    width: 56px;
+    height: 56px;
+    margin-left: 0;
+  }
+  .ops-h1 {
+    margin-top: 10px;
+    font-size: 22pt;
+    max-width: none;
+  }
+  .ops-intro,
+  .ops-aud,
+  .ops-lead,
+  .ops-toc__aud,
+  .ops-list li::marker {
+    color: #000;
+  }
+  .ops-guide__wrap {
+    display: block;
+    margin-top: 0;
+  }
+  .ops-rooms {
+    display: block;
+    width: auto;
+  }
+  .ops-guide__text {
+    margin-top: 18pt;
+    max-width: none;
+    font-size: 11pt;
+    line-height: 1.45;
+  }
+  .ops-sec + .ops-sec {
+    margin-top: 22pt;
+  }
+  .ops-sec > .ops-h2 {
+    font-size: 16pt;
+  }
+  .ops-blocks > h3.ops-h3,
+  .ops-h3 {
+    font-size: 12.5pt;
+  }
+  .ops-h2,
+  .ops-h3 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  .ops li,
+  .ops-p,
+  .ops-note,
+  .ops-notice {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .ops-notice,
+  .ops-note {
+    background: none;
+    border: 1px solid #000;
+    border-radius: 0;
+    padding: 6pt 8pt;
+  }
+  .ops-letter__text {
+    background: none;
+    border: 1px solid #000;
+    border-radius: 0;
+    padding: 6pt 8pt;
+  }
+  .ops a {
+    text-decoration: underline;
+  }
+}

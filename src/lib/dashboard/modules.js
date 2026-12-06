@@ -62,6 +62,11 @@ export const MODULES = [
     label: "Instructor Portal",
     description: "Edit the weekly note, dates, and FAQ answers on the instructor portal. Lets the person read the whole portal.",
   },
+  {
+    key: "studio_ops",
+    label: "Shift Checklists",
+    description: "Assign shift tasks to coordinators, and read their checklists and the notes they leave for staff.",
+  },
 ];
 
 export const MODULE_KEYS = MODULES.map((module) => module.key);

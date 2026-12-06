@@ -1,0 +1,83 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import OpsGuideApp from "@/components/opsManual/OpsGuideApp.svelte";
+
+// Studio operations manual: the whole manual as one readable page, for
+// coordinators, leads and volunteers. No passcode (codeless on purpose, like
+// /inventory). Not in the nav, noindex, out of the sitemap and disallowed in
+// public/robots.txt.
+//
+// PRIVACY: this repo is public and this page ships EMPTY. Every word of the
+// manual is one JSON document in Supabase, read at runtime through an RPC.
+// Nothing below may hold manual content: only the shell and a loading line.
+// Contract: src/lib/opsManual/README.md.
+//
+// No site Header or Footer: a phone tool with its own top.
+---
+
+<Layout
+  title="Studio operations manual | The Latina Sweat Project"
+  socialTitle="Studio operations manual"
+  description="For the coordinators, leads and volunteers who run shifts at the studio."
+  robots="noindex, nofollow"
+  hideFooter
+  viewport="width=device-width, initial-scale=1, viewport-fit=cover"
+  socialImage="images/operations/operations-og.jpg"
+  socialImageAlt="Studio operations manual, Latina Sweat Project"
+  socialImageWidth={1200}
+  socialImageHeight={630}
+  socialImageType="image/jpeg"
+  twitterCard="summary_large_image"
+>
+  <Fragment slot="head">
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="referrer" content="same-origin" />
+    <!-- iPhone and iPad only: stop Safari magnifying the page when a field is
+         focused (same trick as /galaseating). iOS still honours a person's own
+         pinch zoom; Android and desktop are left alone. Runs before paint. -->
+    <script is:inline>
+      (function () {
+        var ua = navigator.userAgent || "";
+        var ios = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+        if (!ios) return;
+        var m = document.querySelector('meta[name="viewport"]');
+        if (m) m.setAttribute("content", "width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover");
+      })();
+    </script>
+    <style is:inline>
+      /* Global CSS puts overflow-x: hidden on html and body, which turns body
+         into a scroll container and kills position: sticky. clip keeps the
+         sideways guard without that side effect, on this page only. */
+      html,
+      body {
+        overflow-x: clip;
+      }
+      body {
+        background: #ffffff;
+        -webkit-text-size-adjust: 100%;
+      }
+      .ops-boot-line {
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: Rubik, system-ui, sans-serif;
+        font-size: 17px;
+        color: #56544f;
+        margin: 0;
+        padding: 24px;
+        text-align: center;
+      }
+    </style>
+  </Fragment>
+
+  <div id="ops-root">
+    <OpsGuideApp client:only="svelte">
+      <p class="ops-boot-line" slot="fallback">Opening the operations manual…</p>
+    </OpsGuideApp>
+    <noscript>
+      <p class="ops-boot-line">The operations manual needs JavaScript. Turn it on and reload this page.</p>
+    </noscript>
+  </div>
+</Layout>

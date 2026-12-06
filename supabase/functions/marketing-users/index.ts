@@ -22,6 +22,7 @@ const MODULE_KEYS = [
   "inventory",
   "time_clock",
   "instructor_portal",
+  "studio_ops",
 ] as const;
 
 type Profile = {

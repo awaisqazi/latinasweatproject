@@ -16,6 +16,9 @@ Disallow: /admin/
 Disallow: /forms
 Disallow: /galaseating
 Disallow: /instructors
+Disallow: /operations
+Disallow: /checklist
+Disallow: /shifttasks
 
 # Allow everything else
 Allow: /

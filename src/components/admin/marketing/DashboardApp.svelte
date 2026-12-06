@@ -7,6 +7,7 @@
     CalendarDays,
     ChevronLeft,
     ChevronRight,
+    ClipboardCheck,
     ClipboardList,
     Clock,
     DoorOpen,
@@ -14,6 +15,7 @@
     HeartHandshake,
     Home,
     Kanban,
+    ListChecks,
     Lock,
     LogOut,
     Menu,
@@ -70,6 +72,8 @@
   import InventoryView from "../inventory/InventoryView.svelte";
   import TimeClockView from "../timeclock/TimeClockView.svelte";
   import InstructorPortalAdminView from "../instructorPortal/InstructorPortalAdminView.svelte";
+  import StudioOpsView from "../studioOps/StudioOpsView.svelte";
+  import ShiftTasksView from "../studioOps/ShiftTasksView.svelte";
 
   const LOGIN_PATH = "/admin/marketing/login";
   const DASHBOARD_PATH = "/admin/marketing";
@@ -110,6 +114,8 @@
     { id: "spaces", label: "Studio Spaces", icon: DoorOpen, section: "Operations", modules: ["spaces"] },
     { id: "inventory", label: "Inventory", icon: Package, section: "Operations", modules: ["inventory"] },
     { id: "time-clock", label: "Time Clock", icon: Clock, section: "Operations", modules: ["time_clock"] },
+    { id: "shift-tasks", label: "Shift Tasks", icon: ListChecks, section: "Operations", modules: ["studio_ops"] },
+    { id: "shift-checklists", label: "Shift Checklists", icon: ClipboardCheck, section: "Operations", modules: ["studio_ops"] },
     { id: "instructor-portal", label: "Instructor Portal", icon: BookOpen, section: "Operations", modules: ["instructor_portal"] },
     { id: "user-access", label: "User Access", icon: Users, section: "Admin", superuserOnly: true },
   ];
@@ -153,6 +159,8 @@
   let inventoryRefreshKey = 0;
   let timeClockRefreshKey = 0;
   let instructorPortalRefreshKey = 0;
+  let shiftChecklistsRefreshKey = 0;
+  let shiftTasksRefreshKey = 0;
   let selectedKanbanProject = null;
   let createDrawerOpen = false;
   let publishScheduleProject = null;
@@ -678,6 +686,8 @@
       inventory: () => (inventoryRefreshKey += 1),
       "time-clock": () => (timeClockRefreshKey += 1),
       "instructor-portal": () => (instructorPortalRefreshKey += 1),
+      "shift-checklists": () => (shiftChecklistsRefreshKey += 1),
+      "shift-tasks": () => (shiftTasksRefreshKey += 1),
       "user-access": () => (userAccessRefreshKey += 1),
       admin: () => {
         adminRefreshKey += 1;
@@ -1844,6 +1854,18 @@
               {supabase}
               {profile}
               refreshKey={instructorPortalRefreshKey}
+            />
+          {:else if activeView === "shift-tasks"}
+            <ShiftTasksView
+              {supabase}
+              {profile}
+              refreshKey={shiftTasksRefreshKey}
+            />
+          {:else if activeView === "shift-checklists"}
+            <StudioOpsView
+              {supabase}
+              {profile}
+              refreshKey={shiftChecklistsRefreshKey}
             />
           {:else if activeView === "publishing"}
             <PublishingCalendarView

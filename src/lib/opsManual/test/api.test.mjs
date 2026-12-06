@@ -1,0 +1,830 @@
+// Studio operations manual · RPC client and local driver tests.
+//   node src/lib/opsManual/test/api.test.mjs
+//
+// No network and no database. Part one: a fake client stands in for Supabase
+// and checks how each answer (or the lack of one) becomes a result, and what is
+// stored. Part two: the ?local=1 driver answers the same cases the migration
+// answers (the migration itself is proved in PGlite, see the README).
+//
+// PRIVACY: every name and sentence below is invented for this file.
+
+import { createOpsApi, runKey, NAME_KEY, punchRunsKey } from "../api.js";
+import { createLocalDriver, chicagoDate, weekStartOf, normalizeTick, shortName, fullName, isoWeekday, LOCAL_PUNCHES, seedAssignmentId } from "../localDriver.js";
+import { VALID } from "./fixture.mjs";
+
+/* ------------------------------------------------------------------ *
+ * tiny harness (async, same shape as instructorPortal/test/adminRemote.test.mjs)
+ * ------------------------------------------------------------------ */
+
+let passed = 0;
+const failures = [];
+const queue = [];
+let group = "";
+
+function describe(name, fn) { group = name; fn(); }
+function it(name, fn) { queue.push([`${group} > ${name}`, fn]); }
+function ok(value, message) { if (!value) throw new Error(message || `expected truthy, got ${JSON.stringify(value)}`); }
+function eq(actual, expected, message) {
+  if (actual !== expected) throw new Error(`${message || "not equal"}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+}
+function deepEq(actual, expected, message) {
+  const a = JSON.stringify(actual);
+  const b = JSON.stringify(expected);
+  if (a !== b) throw new Error(`${message || "not deep equal"}:\n    expected ${b}\n    got      ${a}`);
+}
+
+function memoryStorage() {
+  const m = new Map();
+  return {
+    map: m,
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => m.set(k, String(v)),
+    removeItem: (k) => m.delete(k),
+  };
+}
+const throwingStorage = {
+  getItem() { throw new Error("blocked"); },
+  setItem() { throw new Error("blocked"); },
+  removeItem() { throw new Error("blocked"); },
+};
+
+function fakeClient(answer) {
+  const calls = [];
+  return {
+    calls,
+    rpc(name, args) {
+      calls.push({ name, args });
+      return {
+        abortSignal() {
+          const a = typeof answer === "function" ? answer(name, args) : answer;
+          if (a instanceof Error) return Promise.reject(a);
+          return Promise.resolve(a);
+        },
+      };
+    },
+  };
+}
+
+const RUN_ID = "0b7e2c9a-1d2f-4a6b-9c8d-123456789abc";
+const TOKEN = "ab".repeat(32);
+
+/* ------------------------------------------------------------------ *
+ * part one: api.js with a fake client
+ * ------------------------------------------------------------------ */
+
+describe("api: failures never throw", () => {
+  it("no client is config", async () => {
+    const api = createOpsApi({ db: null, slug: "studio" });
+    deepEq(await api.fetchManual(), { ok: false, reason: "config" });
+    deepEq(await api.startRun({ name: "Ana" }), { ok: false, reason: "config" });
+  });
+  it("a thrown fetch, an error, or junk is network", async () => {
+    for (const answer of [new Error("offline"), { data: null, error: { message: "x" } }, { data: "nope", error: null }, { data: null, error: null }]) {
+      const api = createOpsApi({ db: fakeClient(answer), slug: "studio" });
+      eq((await api.fetchBoard()).reason, "network");
+    }
+    const api = createOpsApi({ db: fakeClient({ data: null, error: { code: "PGRST202" } }), slug: "studio" });
+    deepEq(await api.fetchManual(), { ok: false, reason: "network", error: "PGRST202" });
+  });
+  it("a reason the contract does not list for that RPC becomes network", async () => {
+    const api = createOpsApi({ db: fakeClient({ data: { ok: false, reason: "busy" }, error: null }), slug: "studio" });
+    eq((await api.fetchManual()).reason, "network");
+    eq((await api.startRun({ name: "Ana" })).reason, "busy");
+  });
+  it("a hung call times out as network", async () => {
+    const hung = { rpc: () => ({ abortSignal: (signal) => new Promise((_, reject) => signal.addEventListener("abort", () => reject(new Error("aborted")))) }) };
+    const api = createOpsApi({ db: hung, slug: "studio", timeoutMs: 20 });
+    deepEq(await api.fetchManual(), { ok: false, reason: "network" });
+  });
+});
+
+describe("api: calls and storage", () => {
+  it("fetchManual passes the answer through and sends the slug", async () => {
+    const db = fakeClient({ data: { ok: true, content: VALID, content_updated_at: "2026-12-01T10:00:00.123456+00:00" }, error: null });
+    const r = await createOpsApi({ db, slug: "studio-dev" }).fetchManual();
+    eq(r.content_updated_at, "2026-12-01T10:00:00.123456+00:00");
+    deepEq(db.calls, [{ name: "studio_ops_manual_get", args: { p_slug: "studio-dev" } }]);
+  });
+  it("startRun stores run and name under the contract keys", async () => {
+    const storage = memoryStorage();
+    const db = fakeClient({ data: { ok: true, run_id: RUN_ID, token: TOKEN, shift_date: "2026-12-01", started_at: "2026-12-01T15:00:00Z" }, error: null });
+    const api = createOpsApi({ db, slug: "studio", storage });
+    const r = await api.startRun({ name: " Ana Example ", parts: ["opening"] });
+    eq(r.ok, true);
+    deepEq(db.calls[0].args, { p_slug: "studio", p_name: " Ana Example ", p_parts: ["opening"] });
+    eq(runKey("studio"), "lsp.opsManual.studio.run");
+    eq(NAME_KEY, "lsp.opsManual.name");
+    deepEq(JSON.parse(storage.getItem("lsp.opsManual.studio.run")), { run_id: RUN_ID, token: TOKEN, shift_date: "2026-12-01", started_at: "2026-12-01T15:00:00Z" });
+    eq(storage.getItem("lsp.opsManual.name"), "Ana Example");
+    eq(api.savedName(), "Ana Example");
+  });
+  it("startRun refuses an ok answer without a usable token", async () => {
+    const storage = memoryStorage();
+    const api = createOpsApi({ db: fakeClient({ data: { ok: true, run_id: RUN_ID, token: "short" }, error: null }), slug: "studio", storage });
+    eq((await api.startRun({ name: "Ana" })).reason, "network");
+    eq(api.storedRun(), null);
+  });
+  it("save, resume and submit use the stored run and send the body", async () => {
+    const storage = memoryStorage();
+    storage.setItem("lsp.opsManual.studio.run", JSON.stringify({ run_id: RUN_ID, token: TOKEN }));
+    const db = fakeClient((name) => ({ data: name === "studio_ops_run_resume" ? { ok: true, run: { run_id: RUN_ID } } : { ok: true, saved_at: "t" }, error: null }));
+    const api = createOpsApi({ db, slug: "studio", storage });
+    await api.saveRun({ ticks: { "count-mats": "2026-12-01T15:00:00Z" }, parts: ["closing"], handoffNote: "Hi", staffNote: "Psst" });
+    deepEq(db.calls[0], { name: "studio_ops_run_save", args: { p_run_id: RUN_ID, p_token: TOKEN, p_ticks: { "count-mats": "2026-12-01T15:00:00Z" }, p_parts: ["closing"], p_handoff_note: "Hi", p_staff_note: "Psst", p_skip_note: null } });
+    eq((await api.resumeRun()).ok, true);
+    deepEq(db.calls[1], { name: "studio_ops_run_resume", args: { p_run_id: RUN_ID, p_token: TOKEN } });
+    await api.submitRun({});
+    deepEq(db.calls[2].args, { p_run_id: RUN_ID, p_token: TOKEN, p_ticks: {}, p_parts: [], p_handoff_note: null, p_staff_note: null, p_skip_note: null });
+    eq(api.storedRun(), null, "submit ok forgets the run");
+  });
+  it("startRun with a punch sends it and keeps the token in the punch map; a bad punch id never calls", async () => {
+    const storage = memoryStorage();
+    const startedAt = new Date().toISOString();
+    const db = fakeClient({ data: { ok: true, run_id: RUN_ID, token: TOKEN, shift_date: "2026-12-01", started_at: startedAt }, error: null });
+    const api = createOpsApi({ db, slug: "studio", storage });
+    const r = await api.startRun({ name: "", parts: ["closing"], punchId: LOCAL_PUNCHES[0].id });
+    eq(r.ok, true);
+    deepEq(db.calls[0].args, { p_slug: "studio", p_name: "", p_parts: ["closing"], p_punch_id: LOCAL_PUNCHES[0].id });
+    eq(api.storedRun().run_id, RUN_ID);
+    eq(api.savedName(), "", "an empty name is not stored");
+    eq(punchRunsKey("studio"), "lsp.opsManual.studio.punchRuns");
+    deepEq(JSON.parse(storage.getItem("lsp.opsManual.studio.punchRuns")), { [LOCAL_PUNCHES[0].id]: { run_id: RUN_ID, token: TOKEN, started_at: startedAt } });
+    deepEq(api.punchRun(LOCAL_PUNCHES[0].id.toUpperCase()), { run_id: RUN_ID, token: TOKEN, started_at: startedAt });
+    deepEq(await api.startRun({ name: "Ana", punchId: "nope" }), { ok: false, reason: "bad-punch" });
+    eq(db.calls.length, 1);
+  });
+  it("a typed start never writes the punch map", async () => {
+    const storage = memoryStorage();
+    const api = createOpsApi({ db: fakeClient({ data: { ok: true, run_id: RUN_ID, token: TOKEN, started_at: new Date().toISOString() }, error: null }), slug: "studio", storage });
+    await api.startRun({ name: "Ana" });
+    eq(storage.getItem("lsp.opsManual.studio.punchRuns"), null);
+  });
+  it("start reasons in-use, bad-punch and signed-off pass through and store nothing", async () => {
+    for (const reason of ["in-use", "bad-punch", "signed-off"]) {
+      const storage = memoryStorage();
+      const api = createOpsApi({ db: fakeClient({ data: { ok: false, reason }, error: null }), slug: "studio", storage });
+      deepEq(await api.startRun({ punchId: LOCAL_PUNCHES[1].id }), { ok: false, reason });
+      deepEq([api.storedRun(), api.punchRun(LOCAL_PUNCHES[1].id)], [null, null]);
+    }
+  });
+  it("punch map: pruned after 36 hours, at most 10, clearRun keeps it", async () => {
+    let now = Date.parse("2026-12-02T16:00:00.000Z");
+    const storage = memoryStorage();
+    const punch = (n) => `0000a0${String(n).padStart(2, "0")}-0000-4000-8000-000000000001`;
+    const runId = (n) => `0b7e2c9a-1d2f-4a6b-9c8d-1234567890${String(n).padStart(2, "0")}`;
+    let n = 0;
+    const db = fakeClient(() => {
+      n++;
+      return { data: { ok: true, run_id: runId(n), token: TOKEN, started_at: new Date(now).toISOString() }, error: null };
+    });
+    const api = createOpsApi({ db, slug: "studio", storage, now: () => now });
+    for (let i = 1; i <= 12; i++) {
+      await api.startRun({ punchId: punch(i) });
+      now += 60000;
+    }
+    const map = JSON.parse(storage.getItem("lsp.opsManual.studio.punchRuns"));
+    eq(Object.keys(map).length, 10, "at most 10");
+    ok(!map[punch(1)] && !map[punch(2)] && map[punch(12)], "the oldest go first");
+    api.clearRun();
+    ok(api.punchRun(punch(12)), "clearRun (Start over) keeps the map");
+    now += 36 * 3600000 - 5 * 60000;
+    ok(api.punchRun(punch(12)) && !api.punchRun(punch(3)), "older than 36 hours is pruned");
+  });
+  it("resumeLinked uses the stored token and makes the run current", async () => {
+    const storage = memoryStorage();
+    storage.setItem("lsp.opsManual.studio.punchRuns", JSON.stringify({ [LOCAL_PUNCHES[0].id]: { run_id: RUN_ID, token: TOKEN, started_at: new Date().toISOString() } }));
+    const db = fakeClient({ data: { ok: true, run: { run_id: RUN_ID, shift_date: "2026-12-01", started_at: "s" } }, error: null });
+    const api = createOpsApi({ db, slug: "studio", storage });
+    eq(api.storedRun(), null);
+    eq((await api.resumeLinked(LOCAL_PUNCHES[0].id)).ok, true);
+    deepEq(db.calls[0], { name: "studio_ops_run_resume", args: { p_run_id: RUN_ID, p_token: TOKEN } });
+    deepEq(api.storedRun(), { run_id: RUN_ID, token: TOKEN, shift_date: "2026-12-01", started_at: "s" });
+    deepEq(await api.resumeLinked(LOCAL_PUNCHES[1].id), { ok: false, reason: "no-run" });
+    eq(db.calls.length, 1);
+  });
+  it("a dead linked run leaves the punch map; a network failure keeps it; another stored run is left alone", async () => {
+    for (const [reason, forgets] of [["not-found", true], ["submitted", true], ["stale", true], ["network", false]]) {
+      const storage = memoryStorage();
+      const other = { run_id: "0b7e2c9a-1d2f-4a6b-9c8d-000000000000", token: "cd".repeat(32) };
+      storage.setItem("lsp.opsManual.studio.run", JSON.stringify(other));
+      storage.setItem("lsp.opsManual.studio.punchRuns", JSON.stringify({ [LOCAL_PUNCHES[0].id]: { run_id: RUN_ID, token: TOKEN, started_at: new Date().toISOString() } }));
+      const db = fakeClient(reason === "network" ? new Error("offline") : { data: { ok: false, reason }, error: null });
+      const api = createOpsApi({ db, slug: "studio", storage });
+      eq((await api.resumeLinked(LOCAL_PUNCHES[0].id)).reason, reason);
+      eq(api.punchRun(LOCAL_PUNCHES[0].id) === null, forgets, `${reason} forgets the punch`);
+      eq(api.storedRun().run_id, other.run_id, `${reason} keeps the other run`);
+    }
+  });
+  it("submit and dead saves of a linked run clear its punch entry", async () => {
+    for (const [fn, answer] of [["submitRun", { ok: true, submitted_at: "t" }], ["saveRun", { ok: false, reason: "stale" }], ["submitRun", { ok: false, reason: "stale" }], ["saveRun", { ok: false, reason: "submitted" }]]) {
+      const storage = memoryStorage();
+      storage.setItem("lsp.opsManual.studio.run", JSON.stringify({ run_id: RUN_ID, token: TOKEN }));
+      storage.setItem("lsp.opsManual.studio.punchRuns", JSON.stringify({ [LOCAL_PUNCHES[0].id]: { run_id: RUN_ID, token: TOKEN, started_at: new Date().toISOString() } }));
+      const api = createOpsApi({ db: fakeClient({ data: answer, error: null }), slug: "studio", storage });
+      await api[fn]({});
+      deepEq([api.storedRun(), api.punchRun(LOCAL_PUNCHES[0].id)], [null, null], `${fn} ${answer.reason || "ok"}`);
+    }
+  });
+  it("startRun with parts: null sends null", async () => {
+    const db = fakeClient({ data: { ok: true, run_id: RUN_ID, token: TOKEN, shift_date: "2026-12-01", started_at: "t" }, error: null });
+    const api = createOpsApi({ db, slug: "studio", storage: memoryStorage() });
+    await api.startRun({ name: "", parts: null, punchId: LOCAL_PUNCHES[0].id });
+    eq(db.calls[0].args.p_parts, null);
+    await api.startRun({ name: "Ana" });
+    deepEq(db.calls[1].args.p_parts, [], "parts left out is still an empty list");
+  });
+  it("skipNote is sent on save and submit", async () => {
+    const storage = memoryStorage();
+    storage.setItem("lsp.opsManual.studio.run", JSON.stringify({ run_id: RUN_ID, token: TOKEN }));
+    const db = fakeClient({ data: { ok: true, saved_at: "t" }, error: null });
+    const api = createOpsApi({ db, slug: "studio", storage });
+    await api.saveRun({ skipNote: "No towels left" });
+    eq(db.calls[0].args.p_skip_note, "No towels left");
+    await api.submitRun({ skipNote: "Still none" });
+    eq(db.calls[1].args.p_skip_note, "Still none");
+  });
+  it("no run is no-run, without a call", async () => {
+    const db = fakeClient({ data: { ok: true }, error: null });
+    const api = createOpsApi({ db, slug: "studio", storage: memoryStorage() });
+    for (const f of ["saveRun", "resumeRun", "submitRun"]) eq((await api[f]()).reason, "no-run", f);
+    eq(db.calls.length, 0);
+  });
+  it("dead runs are forgotten; network failures keep the run", async () => {
+    for (const [fn, reason, forgets] of [
+      ["resumeRun", "stale", true], ["resumeRun", "not-found", true], ["resumeRun", "submitted", true],
+      ["saveRun", "not-found", true], ["saveRun", "stale", true], ["saveRun", "bad-ticks", false], ["submitRun", "submitted", true],
+      ["submitRun", "stale", true], ["submitRun", "bad-parts", false],
+    ]) {
+      const storage = memoryStorage();
+      storage.setItem("lsp.opsManual.studio.run", JSON.stringify({ run_id: RUN_ID, token: TOKEN }));
+      const api = createOpsApi({ db: fakeClient({ data: { ok: false, reason }, error: null }), slug: "studio", storage });
+      eq((await api[fn]()).reason, reason, `${fn} ${reason}`);
+      eq(api.storedRun() === null, forgets, `${fn} ${reason} forgets`);
+    }
+    const storage = memoryStorage();
+    storage.setItem("lsp.opsManual.studio.run", JSON.stringify({ run_id: RUN_ID, token: TOKEN }));
+    const api = createOpsApi({ db: fakeClient(new Error("offline")), slug: "studio", storage });
+    eq((await api.submitRun()).reason, "network");
+    ok(api.storedRun(), "kept after network failure");
+  });
+  it("blocked storage never throws", async () => {
+    const db = fakeClient({ data: { ok: true, run_id: RUN_ID, token: TOKEN }, error: null });
+    const api = createOpsApi({ db, slug: "studio", storage: throwingStorage });
+    eq((await api.startRun({ name: "Ana" })).ok, true);
+    eq(api.storedRun(), null);
+    eq(api.savedName(), "");
+    api.clearRun();
+  });
+  it("a corrupt stored run reads as none", () => {
+    const storage = memoryStorage();
+    storage.setItem("lsp.opsManual.studio.run", "{oops");
+    eq(createOpsApi({ db: null, slug: "studio", storage }).storedRun(), null);
+    storage.setItem("lsp.opsManual.studio.run", JSON.stringify({ run_id: "x", token: TOKEN }));
+    eq(createOpsApi({ db: null, slug: "studio", storage }).storedRun(), null);
+  });
+});
+
+/* ------------------------------------------------------------------ *
+ * part two: the local driver
+ * ------------------------------------------------------------------ */
+
+// Wednesday 2026-12-02, 10:00 in Chicago (16:00 UTC).
+const NOW = Date.parse("2026-12-02T16:00:00.000Z");
+
+function localApi({ now = () => NOW, content = VALID, storage = memoryStorage(), slug = "studio-dev" } = {}) {
+  const driverStorage = memoryStorage();
+  const driver = createLocalDriver({ loadContent: async (s) => (s === "studio-dev" || s === "other-dev" ? content : null), storage: driverStorage, now });
+  return { api: createOpsApi({ db: driver, slug, storage, now }), driver, driverStorage };
+}
+
+describe("local driver: calendar helpers", () => {
+  it("Chicago date and Monday week start", () => {
+    eq(chicagoDate(Date.parse("2026-12-02T05:30:00Z")), "2026-12-01");
+    eq(chicagoDate(Date.parse("2026-12-02T06:30:00Z")), "2026-12-02");
+    eq(weekStartOf("2026-12-02"), "2026-11-30");
+    eq(weekStartOf("2026-11-30"), "2026-11-30");
+    eq(weekStartOf("2026-12-06"), "2026-11-30");
+    eq(weekStartOf("2027-01-01"), "2026-12-28");
+  });
+  it("tick values: ISO kept, future and junk become now", () => {
+    const now = new Date(NOW).toISOString();
+    eq(normalizeTick("2026-12-01T09:01:30.5-06:00", NOW), "2026-12-01T15:01:30.500Z");
+    eq(normalizeTick("2099-01-01T00:00:00Z", NOW), now);
+    eq(normalizeTick(new Date(NOW + 4 * 60000).toISOString(), NOW), new Date(NOW + 4 * 60000).toISOString());
+    for (const bad of ["now", "infinity", "2026-13-45T99:00:00Z", 12, null, "2026-12-01"]) eq(normalizeTick(bad, NOW), now, String(bad));
+  });
+});
+
+describe("local driver: same answers as the RPCs", () => {
+  it("manual get and no-manual", async () => {
+    const { api } = localApi();
+    const r = await api.fetchManual();
+    eq(r.ok, true);
+    eq(r.content.title, "Sample Studio Manual");
+    deepEq(await localApi({ slug: "studio" }).api.fetchManual(), { ok: false, reason: "no-manual" });
+    deepEq(await localApi({ slug: "studio" }).api.fetchBoard(), { ok: false, reason: "no-manual" });
+  });
+  it("start: name and parts checks", async () => {
+    const { api } = localApi();
+    eq((await api.startRun({ name: "   " })).reason, "bad-name");
+    eq((await api.startRun({ name: "x".repeat(41) })).reason, "bad-name");
+    eq((await api.startRun({ name: "Ana", parts: ["shift"] })).reason, "bad-parts");
+    const r = await api.startRun({ name: `  ${"y".repeat(40)}  `, parts: ["closing", "opening", "opening"] });
+    eq(r.ok, true);
+    eq(r.shift_date, "2026-12-02");
+    ok(/^[0-9a-f]{64}$/.test(r.token));
+    const resumed = await api.resumeRun();
+    deepEq(resumed.run.parts, ["opening", "closing"]);
+    eq(resumed.run.name, "y".repeat(40));
+  });
+  it("happy path: save, resume, submit with snapshot counts", async () => {
+    const { api, driverStorage } = localApi();
+    const s = await api.startRun({ name: " Rosa ", parts: ["opening", "closing"] });
+    const ticks = { "unlock-door": "2026-12-02T15:00:00Z", "play-music": "2026-12-02T09:01:30.5-06:00" };
+    const sv = await api.saveRun({ ticks, parts: ["opening", "closing"], handoffNote: "  hand  ", staffNote: " staff " });
+    eq(sv.ok, true);
+    const rs = await api.resumeRun();
+    deepEq(rs.run.ticks, { "unlock-door": "2026-12-02T15:00:00.000Z", "play-music": "2026-12-02T15:01:30.500Z" });
+    eq(rs.run.handoff_note, "hand");
+    eq(rs.run.staff_note, "staff");
+    deepEq(Object.keys(rs.run).sort(), ["handoff_note", "linked", "name", "parts", "run_id", "shift_date", "skip_note", "staff_note", "started_at", "ticks"]);
+    eq(rs.run.linked, false);
+
+    const all = { ...ticks, "lamps-off": "2026-12-02T15:30:00Z", "greet-guests": "2026-12-02T15:00:00Z", "retired-task": "2026-12-02T15:00:00Z", "be-kind": "2026-12-02T15:00:00Z", "guide-note": "2026-12-02T15:00:00Z" };
+    const sb = await api.submitRun({ ticks: all, parts: ["opening", "closing"], handoffNote: "x".repeat(2000), staffNote: "" });
+    deepEq([sb.ok, sb.task_count, sb.done_count], [true, 9, 4]);
+    eq(api.storedRun(), null);
+    const run = JSON.parse(driverStorage.getItem("lsp.opsManual.local.runs")).find((r) => r.id === s.run_id);
+    eq(run.handoff_note.length, 1500);
+    eq(run.staff_note, null);
+    ok(run.ticks["retired-task"], "unknown id kept");
+    deepEq(run.snapshot.map((x) => x.task_id), ["unlock-door", "play-music", "count-mats", "greet-guests", "wipe-mirror", "sweep-red", "wash-towels", "lock-door", "lamps-off"]);
+    deepEq(run.snapshot[8], { part: "closing", group_id: "close-front", group_title: "Close the front", task_id: "lamps-off", text: "Lamps off", lead: true, done_at: "2026-12-02T15:30:00.000Z", done_by: null });
+  });
+  it("double submit, and writes after submit", async () => {
+    const { api } = localApi();
+    const s = await api.startRun({ name: "Ana" });
+    const id = { runId: s.run_id, token: s.token };
+    eq((await api.submitRun(id)).ok, true);
+    eq((await api.submitRun(id)).reason, "submitted");
+    eq((await api.saveRun(id)).reason, "submitted");
+    eq((await api.resumeRun(id)).reason, "submitted");
+  });
+  it("wrong token and missing run are not-found", async () => {
+    const { api } = localApi();
+    const s = await api.startRun({ name: "Ben" });
+    eq((await api.resumeRun({ runId: s.run_id, token: "0".repeat(64) })).reason, "not-found");
+    eq((await api.saveRun({ runId: s.run_id, token: "nothex" })).reason, "not-found");
+    eq((await api.resumeRun({ runId: RUN_ID, token: s.token })).reason, "not-found");
+  });
+  it("bad ticks and bad parts", async () => {
+    const { api } = localApi();
+    const s = await api.startRun({ name: "Cy" });
+    const id = { runId: s.run_id, token: s.token };
+    const many = {};
+    for (let i = 0; i < 401; i++) many[`t-${i}`] = "2026-12-01T00:00:00Z";
+    eq((await api.saveRun({ ...id, ticks: many })).reason, "bad-ticks");
+    delete many["t-400"];
+    eq((await api.saveRun({ ...id, ticks: many })).ok, true);
+    eq((await api.saveRun({ ...id, ticks: { "Bad Key": "2026-12-01T00:00:00Z" } })).reason, "bad-ticks");
+    eq((await api.saveRun({ ...id, parts: ["shift"] })).reason, "bad-parts");
+  });
+  it("stale after 20 hours", async () => {
+    let now = NOW;
+    const { api } = localApi({ now: () => now });
+    await api.startRun({ name: "Eve" });
+    now = NOW + 19 * 3600000;
+    eq((await api.resumeRun()).ok, true);
+    now = NOW + 21 * 3600000;
+    eq((await api.resumeRun()).reason, "stale");
+    eq(api.storedRun(), null);
+  });
+  it("save and submit are stale 36 hours after the start, and change nothing", async () => {
+    let now = NOW;
+    const { api, driverStorage } = localApi({ now: () => now });
+    const s = await api.startRun({ name: "Eve" });
+    await api.saveRun({ ticks: { "greet-guests": "2026-12-02T15:00:00Z" }, handoffNote: "hand" });
+    const id = { runId: s.run_id, token: s.token };
+    now = NOW + 35 * 3600000;
+    eq((await api.saveRun({ ...id, ticks: { "greet-guests": "2026-12-02T15:00:00Z" }, handoffNote: "hand" })).ok, true);
+    const before = driverStorage.getItem("lsp.opsManual.local.runs");
+    now = NOW + 37 * 3600000;
+    eq((await api.saveRun({ ...id })).reason, "stale");
+    eq((await api.submitRun({ ...id })).reason, "stale");
+    eq(driverStorage.getItem("lsp.opsManual.local.runs"), before, "nothing written");
+  });
+  it("busy after 150 unlinked starts on one Chicago day, per slug; linked starts exempt", async () => {
+    let now = NOW;
+    const { driver } = planDriver({ now: () => now });
+    const a = createOpsApi({ db: driver, slug: "studio-dev" });
+    now = NOW - 86400000;
+    for (let i = 0; i < 160; i++) await a.startRun({ name: "Old" });
+    now = NOW;
+    eq((await a.startRun({ punchId: PA.id })).ok, true, "a linked start");
+    for (let i = 0; i < 150; i++) eq((await a.startRun({ name: "Fil" })).ok, true);
+    eq((await a.startRun({ name: "Gus" })).reason, "busy");
+    eq((await a.startRun({ punchId: PB.id })).ok, true, "linked starts are never busy");
+    eq((await driver.rpc("studio_ops_kiosk_signoff", { p_slug: "studio-dev", p_punch_id: PA.id, p_done: [] })).data.ok, true, "nor is the kiosk");
+  });
+  it("board: day vs week, latest per task, handoff, credits on submit", async () => {
+    let now = NOW;
+    const { driver } = localApi({ now: () => now });
+    const mk = async (name, ticks) => {
+      const api = createOpsApi({ db: driver, slug: "studio-dev", storage: memoryStorage() });
+      const s = await api.startRun({ name });
+      await api.saveRun({ ticks });
+      return { api, s };
+    };
+    // Chicago: today Wed Dec 2 starts 06:00 UTC; the week starts Mon Nov 30 06:00 UTC.
+    await mk("Hana", { "wipe-mirror": "2026-12-02T06:01:00Z", "wash-towels": "2026-11-30T06:01:00Z" });
+    await mk("Ivo", { "wipe-mirror": "2026-12-02T06:02:00Z", "sweep-red": "2026-11-30T05:59:00Z", "wash-towels": "2026-11-30T05:59:00Z" });
+    const board = await createOpsApi({ db: driver, slug: "studio-dev" }).fetchBoard();
+    eq(board.today, "2026-12-02");
+    eq(board.week_start, "2026-11-30");
+    deepEq(board.day.find((e) => e.task_id === "wipe-mirror"), { task_id: "wipe-mirror", name: "Ivo", at: "2026-12-02T06:02:00.000Z" });
+    ok(!board.day.some((e) => e.task_id === "sweep-red"));
+    ok(!board.week.some((e) => e.task_id === "sweep-red"));
+    deepEq(board.week.find((e) => e.task_id === "wash-towels"), { task_id: "wash-towels", name: "Hana", at: "2026-11-30T06:01:00.000Z" });
+    ok(!board.day.some((e) => e.task_id === "wash-towels"));
+    deepEq(board.handoff, []);
+
+    const jo = await mk("Jo", {});
+    const sb = await jo.api.submitRun({ handoffNote: "Mats are low", staffNote: "private thing" });
+    deepEq([sb.task_count, sb.done_count], [5, 2]);
+
+    for (const [name, minutesAgo] of [["K1", 180], ["K2", 120], ["K3", 60]]) {
+      now = NOW - minutesAgo * 60000;
+      const k = await mk(name, {});
+      await k.api.submitRun({ handoffNote: `note ${name}` });
+    }
+    now = NOW - 5 * 86400000;
+    const old = await mk("Old", {});
+    await old.api.submitRun({ handoffNote: "too old" });
+    now = NOW;
+    const b2 = await createOpsApi({ db: driver, slug: "studio-dev" }).fetchBoard();
+    deepEq(b2.handoff.map((h) => h.name), ["Jo", "K3", "K2"]);
+    ok(!JSON.stringify(b2).includes("private thing"));
+    deepEq(Object.keys(b2.handoff[0]).sort(), ["name", "note", "submitted_at"]);
+  });
+});
+
+/* ------------------------------------------------------------------ *
+ * part three: assigned tasks and the time clock, in the local driver
+ * ------------------------------------------------------------------ */
+
+// NOW is Wednesday 2026-12-02 in Chicago: ISO weekday 3.
+const SEED = [
+  { task_id: "unlock-door", repeat: "daily", note: "by 8 am" },
+  { task_id: "sweep-red", repeat: "weekly", weekdays: [3] },
+  { task_id: "wash-towels", repeat: "weekly", weekdays: [3] },
+  { task_id: "lock-door", repeat: "weekly", weekdays: [3] },
+  { task_id: "be-kind", repeat: "daily" },
+  { text: "Water the fern", repeat: "weekly", weekdays: [3] },
+  { task_id: "greet-guests", repeat: "weekly", weekdays: [4] },
+];
+const S = seedAssignmentId;
+const [PA, PB] = LOCAL_PUNCHES;
+const WED = [S(1), S(2), S(3), S(6), S(4)];
+
+function planDriver({ now = () => NOW, modules, punches, seed = SEED } = {}) {
+  const driverStorage = memoryStorage();
+  const driver = createLocalDriver({
+    loadContent: async (s) => (s === "studio-dev" ? VALID : null),
+    loadAssignments: async () => seed,
+    storage: driverStorage,
+    now,
+    ...(modules ? { modules } : {}),
+    ...(punches ? { punches } : {}),
+  });
+  const rpc = async (name, args) => (await driver.rpc(name, args)).data;
+  const api = (storage = memoryStorage()) => createOpsApi({ db: driver, slug: "studio-dev", storage, now });
+  return { driver, driverStorage, rpc, api };
+}
+const saveA = (rpc, a, slug = "studio-dev") => rpc("studio_ops_assign_save", { p_slug: slug, p_assignment: a });
+const listA = (rpc, from, to = from) => rpc("studio_ops_assign_list", { p_slug: "studio-dev", p_from: from, p_to: to });
+
+describe("local driver: names and calendar", () => {
+  it("short and full names", () => {
+    eq(shortName("Ana", "rivera"), "Ana R.");
+    eq(shortName("  Bo ", ""), "Bo");
+    eq(shortName("", ""), "Coordinator");
+    eq(fullName(" Ana ", " Rivera "), "Ana Rivera");
+    eq(fullName("", " "), null);
+    eq(isoWeekday("2026-12-02"), 3);
+    eq(isoWeekday("2026-12-06"), 7);
+  });
+  it("the fake coordinators are clearly invented", () => {
+    deepEq(LOCAL_PUNCHES.map((p) => shortName(p.first_name, p.last_name)), ["Test Ana R.", "Test Beto M."]);
+  });
+});
+
+describe("local driver: board, assigned and on_shift", () => {
+  it("board carries today's resolved assignments and who is on shift", async () => {
+    const { api } = planDriver();
+    const b = await api().fetchBoard();
+    deepEq(b.assigned.map((a) => a.key), WED, "the reminder is left out, the Thursday task too");
+    deepEq([b.assigned[0].when, b.assigned[0].note, b.assigned[0].scope, b.assigned.at(-1).when], ["opening", "by 8 am", "day", "closing"]);
+    deepEq(b.on_shift, [{ punch_id: PA.id, name: "Test Ana R." }, { punch_id: PB.id, name: "Test Beto M." }]);
+  });
+  it("closed, deleted, instructor and stale punches are not on shift", async () => {
+    const punches = [
+      { ...PA, clock_out_at: "2026-12-02T15:00:00.000Z" },
+      { ...PB, deleted: true },
+      { id: "0000a003-0000-4000-8000-000000000003", employee_id: "e3", first_name: "Ines", last_name: "Teach", shift_role: "instructor", hoursAgo: 1 },
+      { id: "0000a004-0000-4000-8000-000000000004", employee_id: "e4", first_name: "Old", last_name: "Shift", hoursAgo: 19 },
+      { id: "0000a005-0000-4000-8000-000000000005", employee_id: "e5", first_name: "Cara", last_name: "Diaz", hoursAgo: 1 },
+    ];
+    const { api } = planDriver({ punches });
+    deepEq((await api().fetchBoard()).on_shift.map((s) => s.name), ["Cara D."]);
+  });
+});
+
+describe("local driver: punch-linked runs", () => {
+  it("start, a second start is in-use with no token, the first device gets back in, signed-off after submit", async () => {
+    const { api, driverStorage } = planDriver();
+    const phone = memoryStorage();
+    const a1 = api(phone);
+    const s1 = await a1.startRun({ name: "ignored", parts: ["opening"], punchId: PA.id });
+    deepEq([s1.ok, "resumed" in s1, s1.shift_date], [true, false, "2026-12-02"]);
+    await a1.saveRun({ ticks: { [S(1)]: "2026-12-02T15:00:00Z" }, parts: ["opening"], staffNote: "only staff" });
+    const a2 = api();
+    const s2 = await a2.startRun({ parts: ["closing"], punchId: PA.id });
+    deepEq(s2, { ok: false, reason: "in-use" });
+    ok(!JSON.stringify(s2).includes("only staff"));
+    deepEq([a2.storedRun(), a2.punchRun(PA.id)], [null, null], "the other phone holds nothing");
+    eq((await a1.resumeRun()).ok, true, "the first token still works");
+    a1.clearRun(); // Start over keeps the punch map
+    const back = await a1.resumeLinked(PA.id);
+    deepEq([back.ok, back.run.run_id, back.run.name, back.run.linked, back.run.parts], [true, s1.run_id, "Test Ana R.", true, ["opening"]]);
+    eq(a1.storedRun().run_id, s1.run_id);
+    const run = JSON.parse(driverStorage.getItem("lsp.opsManual.local.runs")).find((r) => r.id === s1.run_id);
+    deepEq([run.employee_name, run.employee_id, run.punch_id, run.source, run.parts], ["Test Ana Rivera", PA.employee_id, PA.id, "web", ["opening"]]);
+    eq((await api().startRun({ punchId: "0000a009-0000-4000-8000-000000000009" })).reason, "bad-punch");
+    await a1.submitRun({ ticks: {}, parts: ["opening"] });
+    eq(a1.punchRun(PA.id), null, "submitted: the punch entry goes");
+    eq((await api().startRun({ punchId: PA.id })).reason, "signed-off");
+    deepEq((await api().fetchBoard()).on_shift.map((s) => s.name), ["Test Beto M."]);
+  });
+  it("a shift that started before midnight is filed on the clock-in date, with that day's lists", async () => {
+    // Thursday 2026-12-03 00:30 in Chicago; the punch clocked in Wednesday 23:00.
+    const now = Date.parse("2026-12-03T06:30:00.000Z");
+    const punches = [{ ...PA, hoursAgo: undefined, clock_in_at: "2026-12-03T05:00:00.000Z" }, { ...PB, hoursAgo: undefined, clock_in_at: "2026-12-03T05:10:00.000Z" }];
+    const { api, driverStorage, rpc } = planDriver({ now: () => now, punches });
+    const x = api();
+    await x.startRun({ name: "Xena" });
+    // Wednesday evening someone wiped the mirror and did the fern; Thursday they swept.
+    await x.saveRun({ ticks: { "wipe-mirror": "2026-12-03T04:00:00.000Z", [S(6)]: "2026-12-03T04:10:00.000Z", "sweep-red": "2026-12-03T06:20:00.000Z" } });
+    const a = api();
+    const s = await a.startRun({ parts: [], punchId: PA.id });
+    eq(s.shift_date, "2026-12-02");
+    await a.submitRun({ ticks: {}, parts: [] });
+    const runs = JSON.parse(driverStorage.getItem("lsp.opsManual.local.runs"));
+    const run = runs.find((r) => r.id === s.run_id);
+    deepEq(run.assigned.map((e) => e.key), [S(2), S(3), S(6)], "Wednesday's list, not Thursday's");
+    deepEq(run.assigned.find((e) => e.key === S(6)).done_by, "Xena");
+    deepEq([run.snapshot.find((t) => t.task_id === "wipe-mirror").done_by, run.snapshot.find((t) => t.task_id === "sweep-red").done_at], ["Xena", null]);
+    const k = await rpc("studio_ops_kiosk_signoff", { p_slug: "studio-dev", p_punch_id: PB.id, p_done: [] });
+    const krun = JSON.parse(driverStorage.getItem("lsp.opsManual.local.runs")).find((r) => r.id === k.run_id);
+    deepEq([krun.shift_date, krun.assigned.map((e) => e.key)], ["2026-12-02", [S(2), S(3), S(6)]]);
+  });
+  it("submit writes the assigned record by assignment key, and credits the snapshot", async () => {
+    const { api, driverStorage } = planDriver();
+    const cleo = api();
+    await cleo.startRun({ name: "Cleo" });
+    await cleo.saveRun({ ticks: { [S(2)]: "2026-12-02T15:00:00Z", [S(6)]: "2026-12-02T15:01:00Z" } });
+    const board = await api().fetchBoard();
+    ok(board.day.some((d) => d.task_id === S(6) && d.name === "Cleo"), "assignment key in the day list");
+    const ana = api();
+    const s = await ana.startRun({ parts: ["opening"], punchId: PA.id });
+    const sb = await ana.submitRun({ ticks: { [S(1)]: "2026-12-02T14:00:00Z" }, parts: ["opening"], skipNote: "  Towels were out  " });
+    deepEq([sb.assigned_count, sb.assigned_done], [4, 3]);
+    const run = JSON.parse(driverStorage.getItem("lsp.opsManual.local.runs")).find((r) => r.id === s.run_id);
+    eq(run.skip_note, "Towels were out");
+    deepEq(run.assigned.map((a) => [a.key, a.done_by]), [[S(1), null], [S(2), "Cleo"], [S(3), null], [S(6), "Cleo"]]);
+    deepEq(Object.keys(run.assigned[0]).sort(), ["assignment_id", "done_at", "done_by", "key", "note", "part", "task_id", "text", "time", "when"]);
+    deepEq(run.assigned.map((a) => a.when), ["opening", null, null, null]);
+    eq(run.assigned[2].done_at, null);
+    eq(run.snapshot.find((t) => t.task_id === "unlock-door").done_at, "2026-12-02T14:00:00.000Z", "the assigned tick counts for the task");
+    eq(run.ticks["unlock-door"], undefined, "the stored ticks are left as sent");
+  });
+});
+
+describe("local driver: assignments (dashboard)", () => {
+  it("list: seed rows with fixed ids, days resolved, done by key", async () => {
+    const { rpc, api } = planDriver();
+    const cleo = api();
+    await cleo.startRun({ name: "Cleo" });
+    await cleo.saveRun({ ticks: { [S(2)]: "2026-12-02T15:00:00Z" } });
+    const l = await listA(rpc, "2026-12-02", "2026-12-03");
+    deepEq([l.ok, l.today, l.assignments.length, Object.keys(l.days)], [true, "2026-12-02", 6, ["2026-12-02", "2026-12-03"]]);
+    deepEq(l.assignments.map((a) => a.id), [S(1), S(2), S(3), S(4), S(6), S(7)], "the bad seed row is left out, ids stay put");
+    deepEq(l.days["2026-12-02"].map((a) => a.key), WED);
+    deepEq(l.days["2026-12-03"].map((a) => a.key), [S(1), S(7)]);
+    deepEq(l.days["2026-12-02"][1].done, { name: "Cleo", at: "2026-12-02T15:00:00.000Z" });
+    eq(l.days["2026-12-02"][0].done, null);
+  });
+  it("bad-range, forbidden, no-manual", async () => {
+    const { rpc } = planDriver();
+    eq((await listA(rpc, "2026-12-03", "2026-12-02")).reason, "bad-range");
+    eq((await listA(rpc, "2026-12-01", "2027-02-01")).reason, "bad-range");
+    eq((await listA(rpc, "2026-12-01", "2027-01-31")).ok, true, "62 days");
+    eq((await listA(rpc, null, "2026-12-01")).reason, "bad-range");
+    eq((await rpc("studio_ops_assign_list", { p_slug: "nope-slug", p_from: "2026-12-01", p_to: "2026-12-01" })).reason, "no-manual");
+    const kioskOnly = planDriver({ modules: ["time_clock"] });
+    for (const [name, args] of [
+      ["studio_ops_assign_list", { p_slug: "studio-dev", p_from: "2026-12-01", p_to: "2026-12-01" }],
+      ["studio_ops_assign_save", { p_slug: "studio-dev", p_assignment: { text: "x", repeat: "daily" } }],
+      ["studio_ops_assign_delete", { p_slug: "studio-dev", p_id: S(1) }],
+      ["studio_ops_assign_skip", { p_slug: "studio-dev", p_id: S(1), p_date: "2026-12-02", p_skip: true }],
+      ["studio_ops_followthrough", { p_slug: "studio-dev", p_from: "2026-12-01", p_to: "2026-12-02" }],
+    ]) {
+      eq((await kioskOnly.rpc(name, args)).reason, "forbidden", name);
+    }
+    const dashOnly = planDriver({ modules: ["studio_ops"] });
+    eq((await dashOnly.rpc("studio_ops_kiosk_plan", { p_slug: "studio-dev" })).reason, "forbidden");
+  });
+  it("save inserts and normalises; the seed is kept around it", async () => {
+    const { rpc } = planDriver();
+    const sv = await saveA(rpc, { task_id: "lock-door", shift: "opening", repeat: "once", on_date: "2026-12-02", weekdays: [1], at_time: "21:00:00", note: "  last ", slug: "x" });
+    ok(sv.ok, JSON.stringify(sv));
+    deepEq(
+      [sv.assignment.shift, sv.assignment.weekdays, sv.assignment.at_time, sv.assignment.note, sv.assignment.updated_by_name],
+      [null, null, "21:00", "last", "Local preview"],
+    );
+    ok(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(sv.assignment.created_at), sv.assignment.created_at);
+    const l = await listA(rpc, "2026-12-02");
+    eq(l.assignments.length, 7);
+    deepEq(l.days["2026-12-02"].map((a) => a.key), [S(1), S(2), S(3), S(6), sv.assignment.id, S(4)], "timed closing task first in the closing group");
+  });
+  it("update by id keeps created_at; unknown id is not-found; bad and bad-task", async () => {
+    const { rpc } = planDriver();
+    const l = await listA(rpc, "2026-12-02");
+    const fern = l.assignments.find((a) => a.id === S(6));
+    const up = await saveA(rpc, { ...fern, text: "Water the ferns", repeat: "daily" });
+    deepEq([up.ok, up.assignment.id, up.assignment.created_at, up.assignment.text, up.assignment.weekdays], [true, S(6), fern.created_at, "Water the ferns", null]);
+    eq((await saveA(rpc, { ...fern, id: "00000000-0000-4000-8000-0000000000ff" })).reason, "not-found");
+    eq((await saveA(rpc, { text: "x" })).reason, "bad-assignment");
+    eq((await saveA(rpc, { task_id: "be-kind", repeat: "daily" })).reason, "bad-task");
+    eq((await saveA(rpc, { text: "x", repeat: "daily" }, "nope-slug")).reason, "no-manual");
+  });
+  it("too-many at 300", async () => {
+    const seed = Array.from({ length: 300 }, (_, i) => ({ text: `Filler ${i}`, repeat: "once", on_date: "2026-12-01" }));
+    const { rpc } = planDriver({ seed });
+    eq((await saveA(rpc, { text: "One more", repeat: "daily" })).reason, "too-many");
+    eq((await saveA(rpc, { id: S(1), text: "Edited", repeat: "daily" })).ok, true, "an update is fine at the cap");
+  });
+  it("skip and un-skip a repeating one; once refuses; delete is idempotent", async () => {
+    const { rpc } = planDriver();
+    const sk = await rpc("studio_ops_assign_skip", { p_slug: "studio-dev", p_id: S(1), p_date: "2026-12-02", p_skip: true });
+    deepEq([sk.ok, sk.assignment.skip_dates], [true, ["2026-12-02"]]);
+    ok(!(await listA(rpc, "2026-12-02")).days["2026-12-02"].some((a) => a.key === S(1)));
+    const un = await rpc("studio_ops_assign_skip", { p_slug: "studio-dev", p_id: S(1), p_date: "2026-12-02", p_skip: false });
+    deepEq(un.assignment.skip_dates, []);
+    const once = await saveA(rpc, { text: "Once", repeat: "once", on_date: "2026-12-02" });
+    eq((await rpc("studio_ops_assign_skip", { p_slug: "studio-dev", p_id: once.assignment.id, p_date: "2026-12-02", p_skip: true })).reason, "bad-assignment");
+    eq((await rpc("studio_ops_assign_skip", { p_slug: "studio-dev", p_id: "00000000-0000-4000-8000-0000000000ff", p_date: "2026-12-02", p_skip: true })).reason, "not-found");
+    deepEq(await rpc("studio_ops_assign_delete", { p_slug: "studio-dev", p_id: S(6) }), { ok: true });
+    deepEq(await rpc("studio_ops_assign_delete", { p_slug: "studio-dev", p_id: S(6) }), { ok: true });
+    ok(!(await listA(rpc, "2026-12-02")).assignments.some((a) => a.id === S(6)));
+  });
+  it("the same task twice in a day is ticked separately", async () => {
+    const { rpc, api } = planDriver();
+    const extra = await saveA(rpc, { task_id: "sweep-red", repeat: "once", on_date: "2026-12-02", at_time: "13:00" });
+    const a = api();
+    await a.startRun({ name: "Dee" });
+    await a.saveRun({ ticks: { [extra.assignment.id]: "2026-12-02T15:00:00Z" } });
+    const day = (await listA(rpc, "2026-12-02")).days["2026-12-02"].filter((x) => x.task_id === "sweep-red");
+    deepEq(day.map((x) => [x.key, x.done?.name ?? null]), [[extra.assignment.id, "Dee"], [S(2), null]]);
+  });
+  it("reset forgets the local edits and brings the seed back", async () => {
+    const { rpc, driver } = planDriver();
+    await rpc("studio_ops_assign_delete", { p_slug: "studio-dev", p_id: S(1) });
+    eq((await listA(rpc, "2026-12-02")).assignments.length, 5);
+    driver.reset("studio-dev");
+    eq((await listA(rpc, "2026-12-02")).assignments.length, 6);
+  });
+  it("the driver can be awaited directly, like a Supabase call", async () => {
+    const { driver } = planDriver();
+    const { data, error } = await driver.rpc("studio_ops_assign_list", { p_slug: "studio-dev", p_from: "2026-12-02", p_to: "2026-12-02" });
+    deepEq([data.ok, error], [true, null]);
+  });
+});
+
+describe("local driver: kiosk", () => {
+  it("kiosk plan, sign-off creates a run, second call is idempotent", async () => {
+    const { rpc, driverStorage } = planDriver();
+    const kp = await rpc("studio_ops_kiosk_plan", { p_slug: "studio-dev" });
+    deepEq([kp.ok, kp.today, kp.assigned.length, kp.day.length, kp.runs.length], [true, "2026-12-02", 5, 0, 0]);
+    const args = { p_slug: "studio-dev", p_punch_id: PB.id, p_opened: false, p_closing: true, p_done: [S(4)], p_skip_note: " ", p_at: "2026-12-02T15:30:00Z" };
+    const k1 = await rpc("studio_ops_kiosk_signoff", args);
+    deepEq([k1.ok, k1.already, k1.assigned_count, k1.assigned_done], [true, false, 4, 1]);
+    const runs = () => JSON.parse(driverStorage.getItem("lsp.opsManual.local.runs"));
+    const r1 = runs().find((r) => r.punch_id === PB.id);
+    deepEq([r1.source, r1.coordinator_name, r1.parts, r1.ticks[S(4)], r1.skip_note], ["kiosk", "Test Beto M.", ["closing"], "2026-12-02T15:30:00.000Z", null]);
+    eq(r1.snapshot.find((t) => t.task_id === "lock-door").done_at, "2026-12-02T15:30:00.000Z");
+    const k2 = await rpc("studio_ops_kiosk_signoff", args);
+    deepEq([k2.already, k2.run_id, k2.assigned_done], [true, k1.run_id, 1]);
+    eq(runs().find((r) => r.punch_id === PB.id).updated_at, r1.updated_at, "nothing rewritten");
+    const k3 = await rpc("studio_ops_kiosk_signoff", { ...args, p_done: [S(2)], p_skip_note: "No mop" });
+    deepEq([k3.already, k3.assigned_done], [true, 2]);
+    eq(runs().find((r) => r.punch_id === PB.id).skip_note, "No mop");
+    eq(runs().filter((r) => r.punch_id === PB.id).length, 1);
+    const kp2 = await rpc("studio_ops_kiosk_plan", { p_slug: "studio-dev" });
+    deepEq(kp2.runs.map((r) => [r.punch_id, r.ticked]), [[PB.id, [S(2), S(4)].sort()]]);
+    ok(kp2.day.some((d) => d.key === S(4) && d.name === "Test Beto M."));
+  });
+  it("sign-off merges into the web run for the punch", async () => {
+    const { rpc, api, driverStorage } = planDriver();
+    const a = api();
+    const s = await a.startRun({ parts: [], punchId: PA.id });
+    await a.saveRun({ ticks: { [S(2)]: "2026-12-02T15:00:00Z" } });
+    const k = await rpc("studio_ops_kiosk_signoff", { p_slug: "studio-dev", p_punch_id: PA.id, p_opened: true, p_closing: false, p_done: [S(1)], p_skip_note: null, p_at: null });
+    deepEq([k.run_id, k.already], [s.run_id, false]);
+    const run = JSON.parse(driverStorage.getItem("lsp.opsManual.local.runs")).find((r) => r.id === s.run_id);
+    deepEq([run.source, run.parts, Object.keys(run.ticks).sort()], ["web", ["opening"], [S(1), S(2)].sort()]);
+    eq((await a.saveRun({})).reason, "submitted");
+  });
+  it("bad punch, bad done, future time clamped", async () => {
+    const { rpc, driverStorage } = planDriver();
+    eq((await rpc("studio_ops_kiosk_signoff", { p_slug: "studio-dev", p_punch_id: "0000a009-0000-4000-8000-000000000009" })).reason, "bad-punch");
+    eq((await rpc("studio_ops_kiosk_signoff", { p_slug: "studio-dev", p_punch_id: PA.id, p_done: ["Bad Key"] })).reason, "bad-done");
+    eq(driverStorage.getItem("lsp.opsManual.local.runs"), null, "a refused call makes no run");
+    await rpc("studio_ops_kiosk_signoff", { p_slug: "studio-dev", p_punch_id: PA.id, p_done: ["greet-guests"], p_at: "2099-01-01T00:00:00Z" });
+    const run = JSON.parse(driverStorage.getItem("lsp.opsManual.local.runs"))[0];
+    deepEq([run.shift_date, run.ticks["greet-guests"]], ["2026-12-02", new Date(NOW).toISOString()]);
+  });
+});
+
+describe("local driver: opening-only and closing-only tasks", () => {
+  async function setup() {
+    const d = planDriver({ seed: [] });
+    const ids = {};
+    for (const [k, a] of Object.entries({
+      CO: { text: "Open the blinds", shift: "opening", repeat: "daily" },
+      CC: { text: "Close the blinds", shift: "closing", repeat: "daily" },
+      MATS: { task_id: "count-mats", shift: "closing", repeat: "weekly", weekdays: [3] },
+      WIPE: { task_id: "wipe-mirror", repeat: "once", on_date: "2026-12-02" },
+    })) ids[k] = (await saveA(d.rpc, a)).assignment.id;
+    return { ...d, ids };
+  }
+  it("submit records only what applies, with when", async () => {
+    const { api, driverStorage, ids } = await setup();
+    const mid = api();
+    const s1 = await mid.startRun({ name: "Mid" });
+    const sb1 = await mid.submitRun({ ticks: { [ids.WIPE]: "2026-12-02T15:00:00Z" } });
+    deepEq([sb1.assigned_count, sb1.assigned_done], [1, 1]);
+    const close = api();
+    const s2 = await close.startRun({ name: "Close", parts: ["closing"] });
+    const sb2 = await close.submitRun({ ticks: { [ids.CC]: "2026-12-02T15:00:00Z" }, parts: ["closing"] });
+    deepEq([sb2.assigned_count, sb2.assigned_done], [3, 2], "the closing custom task, the closing shift task, and the shared maintenance task");
+    const runs = JSON.parse(driverStorage.getItem("lsp.opsManual.local.runs"));
+    deepEq(runs.find((r) => r.id === s1.run_id).assigned.map((a) => a.key), [ids.WIPE]);
+    deepEq(runs.find((r) => r.id === s2.run_id).assigned.map((a) => [a.key, a.when, a.done_by]), [[ids.WIPE, null, "Mid"], [ids.MATS, "closing", null], [ids.CC, "closing", null]]);
+  });
+  it("kiosk sign-off and followthrough count by the shift", async () => {
+    const { rpc, ids } = await setup();
+    const k1 = await rpc("studio_ops_kiosk_signoff", { p_slug: "studio-dev", p_punch_id: PA.id, p_opened: true, p_closing: false, p_done: [ids.CO], p_skip_note: null, p_at: null });
+    deepEq([k1.assigned_count, k1.assigned_done], [2, 1]);
+    const k2 = await rpc("studio_ops_kiosk_signoff", { p_slug: "studio-dev", p_punch_id: PB.id, p_opened: false, p_closing: false, p_done: [], p_skip_note: null, p_at: null });
+    deepEq([k2.assigned_count, k2.assigned_done], [1, 0]);
+    const ft = await rpc("studio_ops_followthrough", { p_slug: "studio-dev", p_from: "2026-12-02", p_to: "2026-12-02" });
+    deepEq(ft.rows.filter((r) => r.punch_id).map((r) => [r.punch_id, r.assigned_count, r.assigned_done]).sort(), [[PA.id, 2, 1], [PB.id, 1, 0]].sort());
+  });
+});
+
+describe("local driver: followthrough", () => {
+  it("signed-off, in-progress, none and typed-name rows", async () => {
+    const punches = [...LOCAL_PUNCHES, { id: "0000a005-0000-4000-8000-000000000005", employee_id: "0000b005-0000-4000-8000-000000000005", first_name: "Cara", last_name: "Diaz", hoursAgo: 1 }];
+    const { rpc, api } = planDriver({ punches });
+    await rpc("studio_ops_kiosk_signoff", { p_slug: "studio-dev", p_punch_id: PA.id, p_closing: true, p_done: [], p_skip_note: "Short staffed" });
+    await api().startRun({ parts: [], punchId: PB.id });
+    await api().startRun({ name: "Typed Tess" });
+    const ft = await rpc("studio_ops_followthrough", { p_slug: "studio-dev", p_from: "2026-12-01", p_to: "2026-12-02" });
+    const by = Object.fromEntries(ft.rows.map((r) => [r.name, r]));
+    deepEq([by["Test Ana Rivera"].status, by["Test Ana Rivera"].has_skip_note, by["Test Ana Rivera"].source], ["signed-off", true, "kiosk"]);
+    eq(by["Test Beto Mora"].status, "in-progress");
+    deepEq([by["Cara Diaz"].status, by["Cara Diaz"].run_id, by["Cara Diaz"].source], ["none", null, null]);
+    deepEq([by["Typed Tess"].status, by["Typed Tess"].punch_id], ["in-progress", null]);
+    deepEq(Object.keys(ft.rows[0]).sort(), ["assigned_count", "assigned_done", "clock_in_at", "clock_out_at", "employee_id", "has_skip_note", "name", "punch_id", "run_id", "shift_date", "source", "status"]);
+    eq((await rpc("studio_ops_followthrough", { p_slug: "studio-dev", p_from: "2026-12-02", p_to: "2026-12-01" })).reason, "bad-range");
+    eq((await rpc("studio_ops_followthrough", { p_slug: "studio-dev", p_from: "2026-01-01", p_to: "2026-05-01" })).reason, "bad-range");
+  });
+});
+
+/* ------------------------------------------------------------------ *
+ * run and summary
+ * ------------------------------------------------------------------ */
+
+for (const [label, fn] of queue) {
+  try { await fn(); passed++; }
+  catch (err) { failures.push(`${label}\n    ${err && err.message ? err.message : err}`); }
+}
+
+const total = passed + failures.length;
+if (failures.length) {
+  console.log(`\nFAIL  ${failures.length} of ${total} checks failed\n`);
+  for (const f of failures) console.log(`  x ${f}\n`);
+  process.exit(1);
+} else {
+  console.log(`\nPASS  ${passed} of ${total} checks passed\n`);
+}

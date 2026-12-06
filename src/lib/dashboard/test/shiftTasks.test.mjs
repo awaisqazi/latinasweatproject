@@ -1,0 +1,233 @@
+// Shift Tasks · logic tests.  node src/lib/dashboard/test/shiftTasks.test.mjs
+//
+// Covers the pure helpers behind the Shift Tasks view: day wording, the facts
+// line, days worked out from the assignments, the editor's form, and the
+// "Repeating tasks" groups.
+//
+// PRIVACY: every name, note and task below is invented for this file.
+
+import {
+  WEEKDAY_CHOICES,
+  WEEKDAY_NAMES,
+  countLine,
+  dayCell,
+  daysFrom,
+  doneByLine,
+  doneIndexFrom,
+  doneText,
+  factsLine,
+  fixedWhen,
+  fixedWhenLine,
+  formFrom,
+  formProblems,
+  formToAssignment,
+  isoWeekdayOf,
+  libraryIds,
+  longDay,
+  newOnce,
+  progressLine,
+  repeatingGroups,
+  roomOf,
+  rowOf,
+  skippedOn,
+  switchRepeat,
+  tickedOn,
+  toggleWeekday,
+  weekLabel,
+  weekStripPlans,
+  weekdayName,
+  whoLabel,
+} from "../shiftTasks.js";
+import { groupLibrary, weekOf } from "../studioOps.js";
+import { resolveAssignments, validateAssignment } from "../../opsManual/schema.js";
+import { VALID } from "../../opsManual/test/fixture.mjs";
+
+let passed = 0;
+const failures = [];
+let group = "";
+function describe(name, fn) { group = name; fn(); }
+function it(name, fn) {
+  const label = `${group} > ${name}`;
+  try { fn(); passed++; } catch (err) { failures.push(`${label}\n    ${err && err.message ? err.message : err}`); }
+}
+function ok(value, message) { if (!value) throw new Error(message || `expected truthy, got ${JSON.stringify(value)}`); }
+function eq(actual, expected, message) {
+  if (actual !== expected) throw new Error(`${message || "not equal"}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+}
+function deepEq(actual, expected, message) {
+  const a = JSON.stringify(actual);
+  const b = JSON.stringify(expected);
+  if (a !== b) throw new Error(`${message || "not deep equal"}:\n    expected ${b}\n    got      ${a}`);
+}
+
+const LIB = groupLibrary(VALID);
+const A = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const row = (n, fields) => ({
+  id: A(n), task_id: null, text: null, shift: null, repeat: "daily", on_date: null, weekdays: null,
+  starts_on: null, ends_on: null, skip_dates: [], at_time: null, note: null,
+  created_at: `2026-12-01T10:00:00.${String(n).padStart(6, "0")}Z`, ...fields,
+});
+// 2026-12-06 is a Sunday, 2026-12-07 a Monday.
+const ROWS = [
+  row(1, { task_id: "unlock-door", at_time: "08:00", note: "by 8" }),
+  row(2, { task_id: "wipe-mirror", repeat: "weekly", weekdays: [1, 3, 5], ends_on: "2026-12-20", skip_dates: ["2026-12-07", "2026-11-30"] }),
+  row(3, { text: "Water the fern", shift: "closing", repeat: "once", on_date: "2026-12-07" }),
+  row(4, { task_id: "gone-task", repeat: "weekly", weekdays: [7] }),
+  row(5, { task_id: "wipe-mirror", repeat: "once", on_date: "2026-12-07", at_time: "13:00" }),
+  row(6, { text: "Bins out", repeat: "weekly", weekdays: [1, 2, 3, 4, 5, 6, 7] }),
+];
+
+describe("days", () => {
+  it("ISO weekdays and names", () => {
+    eq(isoWeekdayOf("2026-12-07"), 1);
+    eq(isoWeekdayOf("2026-12-06"), 7);
+    eq(isoWeekdayOf("nope"), 0);
+    eq(weekdayName("2026-12-06"), "Sunday");
+    eq(weekdayName(""), "");
+    eq(WEEKDAY_NAMES.length, 7);
+    deepEq(WEEKDAY_CHOICES.map((d) => [d.value, d.short]), [[1, "Mon"], [2, "Tue"], [3, "Wed"], [4, "Thu"], [5, "Fri"], [6, "Sat"], [7, "Sun"]]);
+  });
+  it("week strip cells", () => {
+    deepEq(dayCell("2026-12-06", "2026-12-06"), { date: "2026-12-06", short: "Sun", day: "6", isToday: true });
+    eq(dayCell("2026-12-07", "2026-12-06").isToday, false);
+  });
+  it("week labels", () => {
+    eq(weekLabel(weekOf("2026-12-09")), "Dec 7 to 13");
+    eq(weekLabel(weekOf("2026-12-02")), "Nov 30 to Dec 6");
+    eq(weekLabel(weekOf("2027-01-01")), "Dec 28, 2026 to Jan 3, 2027");
+    eq(weekLabel([]), "");
+  });
+  it("day headings", () => {
+    eq(longDay("2026-12-06", "2026-12-06"), "Sunday, Dec 6");
+    eq(longDay("2027-01-03", "2026-12-06"), "Sunday, Jan 3, 2027");
+    eq(longDay("x"), "");
+  });
+});
+
+describe("wording", () => {
+  it("who, room, fixed parts", () => {
+    deepEq([whoLabel("opening"), whoLabel("closing"), whoLabel(null)], ["Opening shift", "Closing shift", "Every shift"]);
+    eq(roomOf({ part: "cleaning", group_title: " Red room " }), "Red room");
+    eq(roomOf({ part: "shift", group_title: "Desk" }), "");
+    deepEq([fixedWhen("opening"), fixedWhen("closing"), fixedWhen("cleaning")], ["opening", "closing", null]);
+    ok(/opens/.test(fixedWhenLine("opening")) && /closes/.test(fixedWhenLine("closing")));
+    eq(fixedWhenLine("shift"), "");
+    deepEq([countLine(0), countLine(1), countLine(4)], ["Nothing assigned yet", "1 task assigned", "4 tasks assigned"]);
+    deepEq(libraryIds(LIB).slice(0, 3), ["unlock-door", "play-music", "count-mats"]);
+  });
+  it("facts line: time, who, repeat, note, done", () => {
+    const day = daysFrom(VALID, ROWS, ["2026-12-07"])["2026-12-07"];
+    const open = day.find((a) => a.key === A(1));
+    eq(factsLine(open, ROWS[0], { date: "2026-12-07", today: "2026-12-07" }), "8:00 AM · Opening shift · Every day · by 8 · Not done yet");
+    const fern = day.find((a) => a.key === A(3));
+    eq(factsLine(fern, ROWS[2], { date: "2026-12-07", today: "2026-12-06" }), "Closing shift · This day only");
+    eq(factsLine({ ...fern, done: { name: "Ana R.", at: "2026-12-07T15:12:00.000Z" } }, ROWS[2], { date: "2026-12-07", today: "2026-12-08" }), "Closing shift · This day only · Done, Ana R. 9:12 AM");
+    eq(factsLine(null, ROWS[1]), "Every shift · Every Monday, Wednesday and Friday until Dec 20");
+  });
+  it("done text and lines", () => {
+    eq(doneText({ done: null }, "2026-12-05", "2026-12-06"), "Not done");
+    eq(doneText({ done: null }, "2026-12-07", "2026-12-06"), "");
+    eq(doneByLine({ name: "Bo", at: "2026-12-07T15:12:00.000Z" }, "2026-12-06"), "Done, Bo Mon 9:12 AM");
+    eq(doneByLine(null, "2026-12-06"), "");
+    const items = [{ done: { at: "x" } }, { done: null }];
+    deepEq([progressLine(items, "2026-12-06", "2026-12-06"), progressLine(items, "2026-12-05", "2026-12-06"), progressLine(items, "2026-12-07", "2026-12-06"), progressLine([], "2026-12-06", "2026-12-06")],
+      ["1 of 2 done so far today", "1 of 2 were done", "", ""]);
+  });
+});
+
+describe("days from the assignments", () => {
+  const dates = ["2026-12-06", "2026-12-07", "2026-12-09"];
+  const index = doneIndexFrom({ "2026-12-07": [{ key: A(5), done: { name: "Ana R.", at: "2026-12-07T19:00:00.000Z" } }, { key: A(1), done: null }], junk: "x" });
+  const days = daysFrom(VALID, ROWS, dates, index);
+  it("same lists as the resolver, with done", () => {
+    for (const d of dates) deepEq(days[d].map((a) => a.key), resolveAssignments(VALID, ROWS, d).map((a) => a.key), d);
+    deepEq(days["2026-12-07"].map((a) => a.key), [A(1), A(5), A(6), A(3)], "skipped Monday leaves the weekly task out");
+    deepEq(days["2026-12-09"].map((a) => a.key), [A(1), A(2), A(6)]);
+    eq(days["2026-12-07"][1].done.name, "Ana R.");
+    eq(days["2026-12-07"][0].done, null);
+  });
+  it("week strip and ticked tasks", () => {
+    deepEq(Object.keys(weekStripPlans(days)), dates);
+    eq(weekStripPlans(days)["2026-12-07"].assigned.length, 4);
+    const t = tickedOn(days["2026-12-09"]);
+    deepEq([...t.keys()], ["unlock-door", "wipe-mirror"]);
+    eq(t.get("wipe-mirror")[0].key, A(2));
+  });
+  it("skipped repeating tasks of a task on a day", () => {
+    deepEq(skippedOn(ROWS, "wipe-mirror", "2026-12-07").map((a) => a.id), [A(2)]);
+    deepEq(skippedOn(ROWS, "wipe-mirror", "2026-12-09"), []);
+    deepEq(skippedOn(ROWS, "wipe-mirror", "2026-11-30").map((a) => a.id), [A(2)], "a past skip still counts");
+    eq(rowOf(ROWS, A(3)).text, "Water the fern");
+    eq(rowOf(ROWS, "nope"), null);
+  });
+});
+
+describe("the editor", () => {
+  it("newOnce is valid for the server", () => {
+    const m = newOnce({ task_id: "wipe-mirror" }, "2026-12-07");
+    ok(validateAssignment(m, VALID).ok);
+    const c = newOnce({ text: "  Fern  " }, "2026-12-07");
+    deepEq([c.text, c.repeat, c.on_date, c.shift], ["Fern", "once", "2026-12-07", null]);
+    ok(validateAssignment(c).ok);
+  });
+  it("form round trip keeps the assignment", () => {
+    for (const r of ROWS) {
+      const back = formToAssignment(formFrom(r));
+      const v = validateAssignment(back);
+      ok(v.ok, JSON.stringify(v.errors));
+      const { created_at, ...stored } = r;
+      deepEq(v.assignment, validateAssignment(stored).assignment, r.id);
+    }
+  });
+  it("switching repeat keeps the day in view", () => {
+    let f = formFrom(ROWS[2]);
+    f = switchRepeat(f, "weekly", "2026-12-09");
+    deepEq(f.weekdays, [3]);
+    f = toggleWeekday(toggleWeekday(f, 1, true), 3, false);
+    deepEq(f.weekdays, [1]);
+    const weekly = formToAssignment(f);
+    deepEq([weekly.repeat, weekly.on_date, weekly.weekdays], ["weekly", null, [1]]);
+    f = switchRepeat(f, "once", "2026-12-10");
+    deepEq([f.on_date, formToAssignment(f).weekdays, formToAssignment(f).skip_dates], ["2026-12-10", null, []]);
+    f = switchRepeat(formFrom(ROWS[1]), "weekly", "2026-12-10");
+    deepEq(f.weekdays, [1, 3, 5], "ticked days are kept");
+    const daily = formToAssignment(switchRepeat(formFrom(ROWS[1]), "daily", "2026-12-10"));
+    deepEq([daily.weekdays, daily.ends_on, daily.skip_dates], [null, "2026-12-20", ["2026-12-07", "2026-11-30"]]);
+  });
+  it("problems in plain words", () => {
+    deepEq(formProblems(formFrom(ROWS[0])), {});
+    const f = { ...formFrom(row(9, { text: "x" })), text: " ", note: "n".repeat(81), repeat: "weekly", weekdays: [], starts_on: "2026-12-09", ends_on: "2026-12-08" };
+    deepEq(Object.keys(formProblems(f)).sort(), ["ends_on", "note", "text", "weekdays"]);
+    ok(/Write the task/.test(formProblems(f).text));
+    ok(/80 characters/.test(formProblems(f).note));
+    eq(formProblems({ ...formFrom(ROWS[2]), on_date: "" }).on_date, "This task needs a day.");
+    eq(formProblems({ ...formFrom(ROWS[2]), text: "y".repeat(201) }).text, "Keep the task under 200 characters. It has 201.");
+  });
+});
+
+describe("repeating tasks", () => {
+  const groups = repeatingGroups(ROWS, VALID, "2026-12-01");
+  it("every day first, then weekly patterns in weekday order", () => {
+    deepEq(groups.map((g) => g.label), ["Every day", "Every Monday, Wednesday and Friday", "Every Sunday"]);
+    deepEq(groups[0].items.map((i) => i.row.id), [A(1), A(6)], "seven weekdays count as every day");
+  });
+  it("items carry title, room, facts, future skips and gone", () => {
+    const wipe = groups[1].items[0];
+    deepEq([wipe.title, wipe.room, wipe.when, wipe.skips, wipe.gone], ["Wipe the mirror", "Red room", null, ["2026-12-07"], false]);
+    eq(wipe.facts, "Every shift · Every Monday, Wednesday and Friday until Dec 20");
+    const open = groups[0].items[0];
+    deepEq([open.when, open.facts], ["opening", "8:00 AM · Opening shift · Every day · by 8"]);
+    deepEq([groups[2].items[0].gone, groups[2].items[0].title], [true, ""]);
+    deepEq([groups[0].items[1].title, groups[0].items[1].part], ["Bins out", "assigned"]);
+  });
+  it("nothing repeating is no groups", () => deepEq(repeatingGroups([ROWS[2]], VALID), []));
+});
+
+const total = passed + failures.length;
+if (failures.length) {
+  console.log(`\nFAIL  ${failures.length} of ${total} checks failed\n`);
+  for (const f of failures) console.log(`  x ${f}\n`);
+  process.exit(1);
+} else {
+  console.log(`\nPASS  ${passed} of ${total} checks passed\n`);
+}

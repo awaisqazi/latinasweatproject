@@ -1,0 +1,85 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import ShiftChecklistApp from "@/components/opsManual/ShiftChecklistApp.svelte";
+
+// Shift checklist: the studio operations manual as a checklist a coordinator
+// ticks through during a shift and submits at the end; staff read the
+// submissions in the dashboard. No passcode (codeless on purpose, like
+// /inventory). Not in the nav, noindex, out of the sitemap and disallowed in
+// public/robots.txt.
+//
+// PRIVACY: this repo is public and this page ships EMPTY. The manual, the
+// board and the run arrive at runtime through RPCs. Nothing below may hold
+// manual content: only the shell and a loading line.
+// Contract: src/lib/opsManual/README.md.
+//
+// No site Header or Footer: a phone tool with its own pinned progress bar.
+---
+
+<Layout
+  title="Shift checklist | The Latina Sweat Project"
+  socialTitle="Shift checklist"
+  description="The checklist studio coordinators tick through during a shift."
+  robots="noindex, nofollow"
+  hideFooter
+  viewport="width=device-width, initial-scale=1, viewport-fit=cover"
+  socialImage="images/operations/checklist-og.jpg"
+  socialImageAlt="Shift checklist, Latina Sweat Project"
+  socialImageWidth={1200}
+  socialImageHeight={630}
+  socialImageType="image/jpeg"
+  twitterCard="summary_large_image"
+>
+  <Fragment slot="head">
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="referrer" content="same-origin" />
+    <!-- iPhone and iPad only: stop Safari magnifying the page when a field is
+         focused (same trick as /galaseating). iOS still honours a person's own
+         pinch zoom; Android and desktop are left alone. Runs before paint. -->
+    <script is:inline>
+      (function () {
+        var ua = navigator.userAgent || "";
+        var ios = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+        if (!ios) return;
+        var m = document.querySelector('meta[name="viewport"]');
+        if (m) m.setAttribute("content", "width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover");
+      })();
+    </script>
+    <style is:inline>
+      /* Global CSS puts overflow-x: hidden on html and body, which turns body
+         into a scroll container and kills position: sticky (the progress bar).
+         clip keeps the sideways guard without that side effect, on this page
+         only. */
+      html,
+      body {
+        overflow-x: clip;
+      }
+      body {
+        background: #ffffff;
+        -webkit-text-size-adjust: 100%;
+      }
+      .ops-boot-line {
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: Rubik, system-ui, sans-serif;
+        font-size: 17px;
+        color: #56544f;
+        margin: 0;
+        padding: 24px;
+        text-align: center;
+      }
+    </style>
+  </Fragment>
+
+  <div id="ops-root">
+    <ShiftChecklistApp client:only="svelte">
+      <p class="ops-boot-line" slot="fallback">Opening the shift checklist…</p>
+    </ShiftChecklistApp>
+    <noscript>
+      <p class="ops-boot-line">The shift checklist needs JavaScript. Turn it on and reload this page.</p>
+    </noscript>
+  </div>
+</Layout>
