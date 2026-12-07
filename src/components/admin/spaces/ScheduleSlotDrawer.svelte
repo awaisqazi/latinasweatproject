@@ -453,7 +453,7 @@
                       <div class="min-w-0">
                         <p class="text-sm font-semibold text-ink">
                           {a.name}
-                          <span class="ml-1 font-normal text-ink/65">{ordinal(a.rank)} choice{a.rec ? ` · ${a.rec.load === 0 ? "none yet" : `${a.rec.load} a week`}` : ""}{a.rec?.wanted ? `, wants ${a.rec.wanted}` : ""}</span>
+                          <span class="ml-1 font-normal text-ink/65">{ordinal(a.rank)} choice{a.rec ? ` · ${a.rec.load} assigned · teaches ${a.rec.teachesNow} now` : ""}</span>
                         </p>
                         <p class="mt-0.5 line-clamp-2 text-[12.5px] leading-[1.4] {fits ? 'text-ink/65' : 'text-amber-900'}">{askedReason(a)}</p>
                       </div>

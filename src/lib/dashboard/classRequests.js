@@ -1,7 +1,8 @@
 // Class requests (Studio Spaces): a request form per schedule plan, ranked
 // answers from instructors, and the helpers that assign from them.
-// Server contract: supabase/migrations/20261204120000_class_requests.sql
-// and 20261206120000_class_requests_no_email.sql
+// Server contract: supabase/migrations/20261204120000_class_requests.sql,
+// 20261206120000_class_requests_no_email.sql and
+// 20261207120000_class_request_term.sql
 //
 // Model
 //   One request form per plan (class_request_forms.plan_id). It offers some
@@ -9,7 +10,10 @@
 //   per form (class_requests: one per roster person, or per typed name when
 //   they are not on the list; older answers may carry an email) with ranked picks
 //   (class_request_picks.rank, 1 = most wanted, gaps allowed). An answer may
-//   be linked to a roster person (instructor_id).
+//   be linked to a roster person (instructor_id). A form may cover more than
+//   its plan's month: runs_through is the last month the schedule runs
+//   (null = the plan's month only). wanted_per_week is still stored on older
+//   answers but no longer read: the manager decides how many classes.
 //
 // Pure helpers come first (no Supabase). They take the roster from
 // scheduleBuilder.buildRoster() and plan slots as loaded by
@@ -22,6 +26,7 @@
 
 import {
   WEEK_ORDER,
+  addMonths,
   hhmm,
   instructorLoad,
   minutesOf,
@@ -44,7 +49,9 @@ export const TIMED_OUT = "timeout";
 export const NOT_CONFIGURED = "not_configured";
 export const PUBLIC_TIMEOUT_MS = 10000;
 
-export const FORM_COLUMNS = "id, plan_id, status, closes_on, message, created_by, created_at, updated_at";
+export const FORM_COLUMNS = "id, plan_id, status, closes_on, message, runs_through, created_by, created_at, updated_at";
+/** The columns before 20261207120000_class_request_term.sql (no runs_through). */
+const FORM_COLUMNS_OLD = "id, plan_id, status, closes_on, message, created_by, created_at, updated_at";
 export const REQUEST_COLUMNS =
   "id, form_id, instructor_id, name, email, wanted_per_week, notes, created_at, updated_at";
 /** Most answers one form holds (submit_class_request answers form_full). */
@@ -125,19 +132,63 @@ function plural(n, one, many = `${one}es`) {
 }
 
 /**
- * How many classes a week someone can be given: the lower of what they asked
- * for (wanted_per_week) and their roster weekly_max. Infinity when neither
- * is set.
- * @param {object|null} request
+ * How many classes a week someone can be given: their roster weekly_max,
+ * Infinity when it is not set. The answer's wanted_per_week (older answers)
+ * is not read: the manager makes that call.
+ * @param {object|null} _request the answer (kept for callers; not read)
  * @param {object|null} person
  * @returns {number}
  */
-export function weeklyCap(request, person) {
-  const wanted = Number(request?.wanted_per_week);
+export function weeklyCap(_request, person) {
   const max = Number(person?.weekly_max);
-  const a = Number.isFinite(wanted) && wanted > 0 ? wanted : Infinity;
-  const b = Number.isFinite(max) && max > 0 ? max : Infinity;
-  return Math.min(a, b);
+  return Number.isFinite(max) && max > 0 ? max : Infinity;
+}
+
+/**
+ * Classes a week each person held when the plan was carried over (copied or
+ * uploaded): nameKey -> count of active slots whose carried_instructor
+ * names them. Slots added by hand later carry nobody.
+ * @param {object[]} planSlots
+ * @returns {Map<string, number>}
+ */
+export function carriedLoad(planSlots) {
+  const out = new Map();
+  for (const s of planSlots || []) {
+    if (!isActiveSlot(s)) continue;
+    for (const k of new Set(cellKeys(s.carried_instructor))) out.set(k, (out.get(k) || 0) + 1);
+  }
+  return out;
+}
+
+/**
+ * What the manager sees about one answer, to help decide how many classes
+ * to give and which:
+ *   teachesNow   classes a week they held when the plan was carried over
+ *   picked       their picks still on the plan
+ *   weeklyMax    roster weekly_max, or null when not set
+ *   picksTaughtNow  of those picks, how many they held when the plan was
+ *                carried over
+ *   overlapLine  "3 of 5 picks are times they teach now" ("" when none)
+ * @param {{ answer: object, planSlots?: object[] }} args answer from buildRequestIndex
+ */
+export function answerFacts({ answer, planSlots = [] } = {}) {
+  const active = (planSlots || []).filter(isActiveSlot);
+  const byId = new Map(active.map((s) => [s.id, s]));
+  const key = answer?.key || nameKey(answer?.name);
+  const teachesNow = key ? carriedLoad(active).get(key) || 0 : 0;
+  const onPlan = (answer?.picks || []).filter((p) => byId.has(p.slot_id));
+  const picksTaughtNow = key ? onPlan.filter((p) => cellKeys(byId.get(p.slot_id).carried_instructor).includes(key)).length : 0;
+  const max = Number(answer?.person?.weekly_max);
+  const picked = onPlan.length;
+  return {
+    teachesNow,
+    picked,
+    weeklyMax: Number.isFinite(max) && max > 0 ? max : null,
+    picksTaughtNow,
+    overlapLine: picksTaughtNow
+      ? `${picksTaughtNow} of ${plural(picked, "pick", "picks")} ${picksTaughtNow === 1 ? "is a time" : "are times"} they teach now`
+      : "",
+  };
 }
 
 /* ------------------------------------------------------------------ *
@@ -151,7 +202,6 @@ export function weeklyCap(request, person) {
  * @property {string} key       nameKey of the person's roster name, else of the answer's name
  * @property {string} name      roster name when linked, else the name they typed
  * @property {Array<{slot_id: string, rank: number}>} picks by rank
- * @property {number|null} wanted wanted_per_week
  */
 
 /**
@@ -187,14 +237,12 @@ export function buildRequestIndex({ requests = [], picks = [], roster } = {}) {
     );
     const seen = new Set();
     const uniq = list.filter((p) => (seen.has(p.slot_id) ? false : seen.add(p.slot_id)));
-    const wanted = Number(request.wanted_per_week);
     answers.push({
       request,
       person,
       key: nameKey(person ? person.name : request.name),
       name: person ? person.name : String(request.name || "").trim(),
       picks: uniq,
-      wanted: Number.isFinite(wanted) && wanted > 0 ? wanted : null,
     });
   }
   answers.sort((a, b) => byText(a.name, b.name) || byText(a.request.id, b.request.id));
@@ -276,9 +324,9 @@ function clashText(o) {
 
 /**
  * recommendInstructors() with the requests layered on top. Each Rec gains
- * `askedRank` (their rank for this slot or null), `answered` and `wanted`.
+ * `askedRank` (their rank for this slot or null), `answered` and
+ * `teachesNow` (classes a week they held when the plan was carried over).
  *   asked this slot:            +50 + rankBonus(rank), "Asked for this, 1st choice"
- *   holds what they asked for:  -60, "Already has the 3 classes they asked for"
  *   answered, did not ask:      -15, "Did not ask for this slot"
  *   has not answered:           no change, "Has not answered the form"
  * The groups are re-sorted (recommended and busy by score then name).
@@ -296,6 +344,7 @@ export function recommendWithRequests({ slot, planSlots = [], roster, typeStats,
 
   const askers = idx.bySlot.get(slot.id) || [];
   const askedBy = new Map(askers.map((a) => [a.answer.key, a]));
+  const carried = carriedLoad(planSlots);
 
   const layer = (rec) => {
     const key = nameKey(rec.instructor.name);
@@ -312,18 +361,13 @@ export function recommendWithRequests({ slot, planSlots = [], roster, typeStats,
     } else {
       reasons.push("Has not answered the form");
     }
-    const wanted = answer?.wanted ?? null;
-    if (wanted && !rec.current && rec.load >= wanted) {
-      score -= 60;
-      reasons.push(`Already has the ${plural(wanted, "class")} they asked for`);
-    }
     return {
       ...rec,
       score: Math.round(score * 10) / 10,
       reasons,
       askedRank: ask ? ask.rank : null,
       answered: !!answer,
-      wanted,
+      teachesNow: carried.get(key) || 0,
     };
   };
 
@@ -425,13 +469,15 @@ export function dropStates({ person, planSlots = [], roster, index } = {}) {
 /**
  * The People rail: one entry per answer, plus active roster people who
  * have not answered.
- * Each entry: { id, name, request, person, linked, wanted, cap, assigned,
- *   assignedSlots, picks: [{ slot_id, slot, rank, label, class_type,
- *   state: "theirs"|"open"|"taken", by }], status: "nothing"|"some"|"done" }
- *   wanted  what they asked for (null when they left it blank)
- *   cap     weeklyCap() (wanted, or the roster weekly_max when lower)
- *   status  nothing: holds no class; done: holds at least cap classes;
- *           some: anything between (with no cap, holding any class is some)
+ * Each entry: { id, name, request, person, linked, cap, assigned,
+ *   assignedSlots, teachesNow, picksTaughtNow, picks: [{ slot_id, slot,
+ *   rank, label, class_type, state: "theirs"|"open"|"taken", by }],
+ *   status: "nothing"|"some"|"done" }
+ *   cap         weeklyCap(): the roster weekly_max, null when not set
+ *   assigned    classes they hold on the plan now
+ *   teachesNow  classes they held when the plan was carried over
+ *   status  nothing: holds no class; done: holds their weekly max;
+ *           some: anything between (with no max, holding any class is some)
  * Picks whose slot is no longer on the plan are left out. Sorted nothing,
  * some, done, then by name.
  * @param {{ planSlots?: object[], roster?: object, index?: ReturnType<typeof buildRequestIndex> }} args
@@ -447,6 +493,7 @@ export function peopleBoard({ planSlots = [], roster, index } = {}) {
   const people = idx.answers.map((a) => {
     const held = load.get(a.key) || [];
     const cap = weeklyCap(a.request, a.person);
+    const facts = answerFacts({ answer: a, planSlots: active });
     const picks = a.picks
       .filter((p) => slotById.has(p.slot_id))
       .map((p) => {
@@ -471,10 +518,11 @@ export function peopleBoard({ planSlots = [], roster, index } = {}) {
       request: a.request,
       person: a.person,
       linked: !!a.person,
-      wanted: a.wanted,
       cap: Number.isFinite(cap) ? cap : null,
       assigned,
       assignedSlots: held,
+      teachesNow: facts.teachesNow,
+      picksTaughtNow: facts.picksTaughtNow,
       picks,
       status,
     };
@@ -813,24 +861,117 @@ export function dayAndDate(dateStr, { today = null } = {}) {
   return `${DOW_FULL[dow]}, ${shortDate(dateStr)}${other ? `, ${year}` : ""}`;
 }
 
+/* ------------------------------------------------------------------ *
+ * Term: how long the schedule runs
+ * ------------------------------------------------------------------ */
+
+/** Most months one form can cover (the plan month and 11 after it). */
+export const MAX_TERM_MONTHS = 12;
+const MONTH_WORDS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+
 /**
- * A ready-to-paste note for the team group chat. With `today`, a last day
- * in another year shows its year. With `offered` (the slots the form
- * offers), the sentence about classes people teach now is left out when
- * none of them has an instructor (an "open slots only" form). Without it
- * the sentence stays.
- * @param {{ month: string, closesOn?: string|null, link: string, today?: string|null, offered?: object[]|null }} args
+ * The last month a form's schedule covers, "YYYY-MM-01". runsThrough null,
+ * unreadable, before the plan month or past the 12-month limit reads as the
+ * plan month (the same rules save_class_request_form keeps).
+ * @param {string} month the plan month (any day in it)
+ * @param {string|null} [runsThrough] any day in the last month
+ * @returns {string} "" when month does not parse
+ */
+export function termEnd(month, runsThrough = null) {
+  const start = monthStart(month);
+  if (!start) return "";
+  const end = monthStart(runsThrough);
+  if (!end || end <= start || end > addMonths(start, MAX_TERM_MONTHS - 1)) return start;
+  return end;
+}
+
+/**
+ * How many months the schedule runs: 1 for a one-month form, up to 12.
+ * @param {string} month
+ * @param {string|null} [runsThrough]
+ * @returns {number} 0 when month does not parse
+ */
+export function termMonths(month, runsThrough = null) {
+  const start = monthStart(month);
+  if (!start) return 0;
+  const end = termEnd(start, runsThrough);
+  return (Number(end.slice(0, 4)) - Number(start.slice(0, 4))) * 12 + Number(end.slice(5, 7)) - Number(start.slice(5, 7)) + 1;
+}
+
+function monthName(m) {
+  return monthLabel(m).split(" ")[0] || "";
+}
+
+/**
+ * The term in words:
+ *   one month    "January 2027"
+ *   same year    "January to March 2027"
+ *   across years "November 2026 to February 2027"
+ * short: no year, for places that already use a bare month name
+ * ("January", "January to March", "November to February").
+ * @param {string} month
+ * @param {string|null} [runsThrough]
+ * @param {{ short?: boolean, joiner?: string }} [options] joiner: " to " by default
  * @returns {string}
  */
-export function formShareMessage({ month, closesOn = null, link, today = null, offered = null } = {}) {
-  const label = monthLabel(month) || "Next month";
-  const taught = !Array.isArray(offered) || offered.some((s) => hasText(s?.instructor));
-  const lines = [
-    `${label} teaching shifts: the class request form is open.`,
-    taught
-      ? "Classes you teach now are already picked. Add any others you want, then put them all in order, most wanted first."
-      : "Pick the classes you want to teach and put them in order, most wanted first.",
-  ];
+export function termLabel(month, runsThrough = null, { short = false, joiner = " to " } = {}) {
+  const start = monthStart(month);
+  if (!start) return "";
+  const end = termEnd(start, runsThrough);
+  if (end === start) return short ? monthName(start) : monthLabel(start);
+  if (short) return `${monthName(start)}${joiner}${monthName(end)}`;
+  if (start.slice(0, 4) === end.slice(0, 4)) return `${monthName(start)}${joiner}${monthLabel(end)}`;
+  return `${monthLabel(start)}${joiner}${monthLabel(end)}`;
+}
+
+/**
+ * The commitment sentence for the public form, "" for a one-month form:
+ * "This schedule runs January through March 2027. Pick times you can commit
+ * to for all three months."
+ * @param {string} month
+ * @param {string|null} [runsThrough]
+ * @returns {string}
+ */
+export function termSentence(month, runsThrough = null) {
+  const n = termMonths(month, runsThrough);
+  if (n < 2) return "";
+  return `This schedule runs ${termLabel(month, runsThrough, { joiner: " through " })}. Pick times you can commit to for all ${MONTH_WORDS[n] || n} months.`;
+}
+
+/**
+ * The end months the admin can pick for a plan month: the plan month itself
+ * ("January only"), then "Through February 2027" ... 11 months out.
+ * @param {string} month
+ * @returns {Array<{ value: string, label: string, months: number }>} value "YYYY-MM-01"
+ */
+export function termOptions(month) {
+  const start = monthStart(month);
+  if (!start) return [];
+  const out = [{ value: start, label: `${monthName(start)} only`, months: 1 }];
+  for (let i = 1; i < MAX_TERM_MONTHS; i += 1) {
+    const m = addMonths(start, i);
+    out.push({ value: m, label: `Through ${monthLabel(m)}`, months: i + 1 });
+  }
+  return out;
+}
+
+/**
+ * A ready-to-paste note for the team group chat. With `today`, a last day
+ * in another year shows its year. A form longer than one month says how
+ * long people commit for.
+ * @param {{ month: string, runsThrough?: string|null, closesOn?: string|null, link: string, today?: string|null }} args
+ * @returns {string}
+ */
+export function formShareMessage({ month, runsThrough = null, closesOn = null, link, today = null } = {}) {
+  const label = termLabel(month, runsThrough) || "Next month";
+  const n = termMonths(month, runsThrough);
+  const lines = [`${label} teaching schedule: the request form is open.`];
+  if (n > 1) {
+    lines.push(
+      `This schedule runs for ${MONTH_WORDS[n] || n} months, so pick times you can commit to through ${monthName(termEnd(month, runsThrough))}.`,
+    );
+  }
+  lines.push("Pick the times you can teach and put them in order, most wanted first.");
   const by = closesOn ? dayAndDate(closesOn, { today }) : "";
   if (by) lines.push(`Please answer by ${by}.`);
   lines.push(link || "");
@@ -875,7 +1016,7 @@ export function slotTimeRange(slot) {
 
 /**
  * The slot ids a person teaches now (their name in the instructor cell),
- * for "Yours now" on the public form.
+ * for the "For reference: when you teach now" note on the public form.
  * @param {object[]} slots
  * @param {string} name
  * @returns {string[]} in week order
@@ -887,6 +1028,29 @@ export function slotsTaughtBy(slots, name) {
     .filter((s) => cellKeys(s.instructor).includes(key))
     .sort(compareSlots)
     .map((s) => s.id);
+}
+
+/**
+ * Offered classes that would read the same on the public form (same day,
+ * start, length and room; it should not happen, one room holds one class
+ * at a time): slotId -> { n, of } for each of them, in week order, so the
+ * form can tell them apart without naming the format. Others are left out.
+ * @param {object[]} slots
+ * @returns {Map<string, { n: number, of: number }>}
+ */
+export function sameTimeListings(slots) {
+  const groups = new Map();
+  for (const s of [...(slots || [])].sort(compareSlots)) {
+    const k = `${Number(s.day_of_week)}|${slotStart(s)}|${slotEnd(s)}|${s.room}`;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(s.id);
+  }
+  const out = new Map();
+  for (const ids of groups.values()) {
+    if (ids.length < 2) continue;
+    ids.forEach((id, i) => out.set(id, { n: i + 1, of: ids.length }));
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ *
@@ -935,11 +1099,10 @@ export function isNotSetUp(code) {
 export async function loadRequestForm(supabase, planId) {
   const msg = "Could not load the request form. Check your connection and try again.";
   return guard(msg, async () => {
-    const { data: form, error } = await supabase
-      .from("class_request_forms")
-      .select(FORM_COLUMNS)
-      .eq("plan_id", planId)
-      .maybeSingle();
+    const read = (cols) => supabase.from("class_request_forms").select(cols).eq("plan_id", planId).maybeSingle();
+    let { data: form, error } = await read(FORM_COLUMNS);
+    // Before the term update the column is not there yet: read without it.
+    if (error?.code === "42703") ({ data: form, error } = await read(FORM_COLUMNS_OLD));
     if (error) return fail(error, msg);
     if (!form) return { data: null, error: null, code: null };
     const { data: rows, error: e2 } = await supabase
@@ -959,10 +1122,12 @@ export async function loadRequestForm(supabase, planId) {
 export async function loadRequestForms(supabase) {
   const msg = "Could not load the request forms. Check your connection and try again.";
   return guard(msg, async () => {
-    const [f, p] = await Promise.all([
+    let [f, p] = await Promise.all([
       supabase.from("class_request_forms").select(FORM_COLUMNS),
       supabase.from("schedule_plans").select("id, month, status"),
     ]);
+    // Before the term update the column is not there yet: read without it.
+    if (f.error?.code === "42703") f = await supabase.from("class_request_forms").select(FORM_COLUMNS_OLD);
     const error = f.error || p.error;
     if (error) return { ...fail(error, msg), data: [] };
     const plans = new Map((p.data || []).map((x) => [x.id, x]));
@@ -1008,26 +1173,32 @@ export async function loadRequests(supabase, formId) {
 }
 
 /**
- * Creates or updates a plan's form (save_class_request_form). closes_on and
- * message are replaced on every call, so pass the current values when only
- * the status changes. slotIds null keeps the offer as it is.
+ * Creates or updates a plan's form (save_class_request_form). closes_on,
+ * message and runs_through are replaced on every call, so pass the current
+ * values when only the status changes. slotIds null keeps the offer as it
+ * is. runsThrough: the last month the schedule covers ("YYYY-MM-01"); null
+ * or the plan month means the plan month only. It is only sent when set,
+ * so a database without the term update still saves one-month forms.
  * @param {object} supabase
- * @param {{ planId: string, slotIds?: string[]|null, closesOn?: string|null, message?: string|null, status?: "open"|"closed"|null }} args
+ * @param {{ planId: string, slotIds?: string[]|null, closesOn?: string|null, message?: string|null, status?: "open"|"closed"|null, runsThrough?: string|null }} args
  * @returns {Promise<{data: object|null, error: string|null, code: string|null}>} data: the form row + slot_count + answer_count
  */
-export async function saveRequestForm(supabase, { planId, slotIds = null, closesOn = null, message = null, status = null } = {}) {
+export async function saveRequestForm(supabase, { planId, slotIds = null, closesOn = null, message = null, status = null, runsThrough = null } = {}) {
   const msg = "Could not save the request form. Check your connection and try again.";
   if (message != null && String(message).trim().length > 600) {
     return { data: null, error: "Keep the note to 600 characters or fewer.", code: null };
   }
   return guard(msg, async () => {
-    const { data, error } = await supabase.rpc("save_class_request_form", {
+    const args = {
       p_plan_id: planId,
       p_slot_ids: Array.isArray(slotIds) ? slotIds : null,
       p_closes_on: closesOn || null,
       p_message: hasText(message) ? message.trim() : null,
       p_status: status || null,
-    });
+    };
+    const through = monthStart(runsThrough);
+    if (through) args.p_runs_through = through;
+    const { data, error } = await supabase.rpc("save_class_request_form", args);
     if (error) return fail(error, msg);
     return { data, error: null, code: null };
   });
@@ -1141,14 +1312,15 @@ export async function fetchOpenForm(supabase, month = null, { timeoutMs = PUBLIC
  * The form does not collect an email: p_email is always null. The person is
  * known by instructorId (their roster pick) or, when they are not on the
  * list, by name. Sending again as the same person replaces their answer.
+ * The form no longer asks how many classes a week: p_wanted_per_week is
+ * always null.
  * @param {object|null} supabase
- * @param {{ formId: string, name: string, slotIds: string[], wantedPerWeek?: number|null, notes?: string|null, instructorId?: string|null }} payload
+ * @param {{ formId: string, name: string, slotIds: string[], notes?: string|null, instructorId?: string|null }} payload
  * @param {{ timeoutMs?: number }} [options]
  */
 export async function submitRequest(supabase, payload = {}, { timeoutMs = PUBLIC_TIMEOUT_MS } = {}) {
   const msg = "Your answers did not send. Check your connection and try again.";
   if (!supabase) return { data: null, error: "This page is not connected to the studio database.", code: NOT_CONFIGURED };
-  const wanted = Number(payload.wantedPerWeek);
   return guard(msg, async () => {
     const res = await withTimeout(
       supabase.rpc("submit_class_request", {
@@ -1158,7 +1330,7 @@ export async function submitRequest(supabase, payload = {}, { timeoutMs = PUBLIC
         // The database refuses an answer with more than MAX_PICKS classes
         // outright; send the first MAX_PICKS distinct ones instead.
         p_slot_ids: Array.isArray(payload.slotIds) ? [...new Set(payload.slotIds.filter(Boolean))].slice(0, MAX_PICKS) : [],
-        p_wanted_per_week: Number.isInteger(wanted) && wanted > 0 ? wanted : null,
+        p_wanted_per_week: null,
         p_notes: hasText(payload.notes) ? payload.notes.trim() : null,
         p_instructor_id: payload.instructorId || null,
       }),

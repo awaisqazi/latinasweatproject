@@ -22,6 +22,7 @@ import {
   previewMap,
   pushUndo,
   teaches,
+  termHint,
 } from "../../../components/admin/spaces/assignUi.js";
 import { buildRoster } from "../scheduleBuilder.js";
 import { buildRequestIndex } from "../classRequests.js";
@@ -92,6 +93,21 @@ describe("formStatusLine", () => {
   it("says when the form offers nothing", () =>
     eq(formStatusLine({ form: { status: "open" }, answers: 2, offered: 0, today: "2026-12-02" }), "Open, no end date · offers no classes · 2 answers"));
   it("empty without a form", () => eq(formStatusLine({ form: null, today: "2026-12-02" }), ""));
+  it("a form longer than its month leads with the term", () => {
+    const form = { status: "open", closes_on: "2026-12-12", runs_through: "2027-03-01" };
+    eq(formStatusLine({ form, month: "2027-01-01", answers: 1, today: "2026-12-07" }), "Runs January to March · Open until Dec 12 · 1 answer");
+    eq(formStatusLine({ form: { ...form, month: "2027-01-01" }, answers: 1, today: "2026-12-07" }), "Runs January to March · Open until Dec 12 · 1 answer", "month read from the form row");
+    eq(formStatusLine({ form: { ...form, runs_through: null }, month: "2027-01-01", answers: 1, today: "2026-12-07" }), "Open until Dec 12 · 1 answer", "one month: no term");
+    eq(formStatusLine({ form, answers: 1, today: "2026-12-07" }), "Open until Dec 12 · 1 answer", "no month known: no term");
+  });
+});
+
+describe("termHint", () => {
+  it("names the months to commit for, or says it is one month", () => {
+    eq(termHint(3), "Instructors are asked to commit for all 3 months.");
+    eq(termHint(1), "One month. Pick a later month to ask instructors to commit for longer.");
+    eq(termHint(undefined), "One month. Pick a later month to ask instructors to commit for longer.");
+  });
 });
 
 describe("dropDecision", () => {

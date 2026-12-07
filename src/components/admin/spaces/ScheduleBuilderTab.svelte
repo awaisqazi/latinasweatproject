@@ -234,8 +234,7 @@
     return [...asked, ...r.recommended.filter((x) => !keys.has(nameKey(x.instructor.name)))];
   };
   function askedNote(a) {
-    const load = a.rec.load === 0 ? "none yet" : `${a.rec.load} a week`;
-    return `Asked for this, ${ordinal(a.rank)} choice · ${load}${a.rec.wanted ? `, wants ${a.rec.wanted}` : ""}`;
+    return `Asked for this, ${ordinal(a.rank)} choice · ${a.rec.load} assigned · teaches ${a.rec.teachesNow} now`;
   }
 
   const knownNames = $derived.by(() => {
@@ -719,6 +718,7 @@
       closesOn: closeForm.closes_on,
       message: closeForm.message,
       status: "closed",
+      runsThrough: closeForm.runs_through || null,
     });
     if (f.error) {
       actionError = `${label} is final, but its request form is still open. ${f.error}`;

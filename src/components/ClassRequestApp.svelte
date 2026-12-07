@@ -1,12 +1,20 @@
 <!--
-  Class request form (/scheduleinterest). Instructors pick the classes they
-  want to teach next month and put them in order. One request form per
-  schedule plan; the studio manager creates it from the Schedule tab in
-  Studio Spaces. Server contract: get_class_request_form and
-  submit_class_request in supabase/migrations/20261204120000_class_requests.sql
-  and 20261206120000_class_requests_no_email.sql. The form asks for no email:
-  a person is their roster pick, or the name they type when they are not on
+  Class request form (/scheduleinterest). Instructors pick the times they
+  can teach and put them in order. One request form per schedule plan; the
+  studio manager creates it from the Schedule tab in Studio Spaces, for the
+  plan's month or a longer term (runs_through). Server contract:
+  get_class_request_form and submit_class_request in
+  supabase/migrations/20261204120000_class_requests.sql,
+  20261206120000_class_requests_no_email.sql and
+  20261207120000_class_request_term.sql. The form asks for no email: a
+  person is their roster pick, or the name they type when they are not on
   the list. Sending again as the same person replaces their earlier answers.
+
+  Each offered class shows only its day, time and studio. The format and who
+  teaches it are for the studio team, so they never show here, and nothing
+  is picked ahead of time. Someone who picks their name from the list sees a
+  quiet "For reference: when you teach now" note (day, time, studio) beside
+  the pick and order steps.
 
   Props
     client  a supabase-js client. Leave it out to use the site's client; the
@@ -15,7 +23,8 @@
             from the address, else the latest open form.
 
   Answers are remembered on the device per form (name, picks, order,
-  how many a week, note), so a reload or "Change my answers" starts filled in.
+  note), so a reload or "Change my answers" starts filled in. A number of
+  classes a week saved by the older form is ignored.
 -->
 <script>
   import { onMount, tick } from "svelte";
@@ -27,9 +36,12 @@
     dayAndDate,
     fetchOpenForm,
     groupFormSlots,
+    sameTimeListings,
     slotTimeRange,
     slotsTaughtBy,
     submitRequest,
+    termLabel,
+    termSentence,
   } from "../lib/dashboard/classRequests.js";
   import { monthLabel } from "../lib/dashboard/scheduleBuilder.js";
   import { DOW_FULL, DOW_LABELS, ROOM_SHORT } from "../lib/dashboard/spacesAdmin.js";
@@ -38,14 +50,12 @@
 
   const sb = client === undefined ? siteClient : client;
   const STORE = "lsp-class-request";
-  const STEPS = ["Who you are", "Pick classes", "Put them in order", "Classes a week"];
+  const STEPS = ["Who you are", "Pick times", "Put them in order", "Review and send"];
   const ROOMS = [
     { value: "all", label: "All rooms" },
     { value: "La Villita Room", label: "La Villita" },
     { value: "Gage Park Room", label: "Gage Park" },
   ];
-  const WANTED_MIN = 1;
-  const WANTED_MAX = 20;
 
   // Loading and form state
   let phase = $state("loading"); // loading | ready | closed | none | error | notsetup | notconfigured
@@ -62,7 +72,6 @@
   let typedName = $state("");
   let picks = $state([]);
   let touched = $state(false);
-  let wanted = $state(null);
   let notes = $state("");
   let room = $state("all");
   let query = $state("");
@@ -116,12 +125,14 @@
   const person = $derived(people.find((p) => p.id === personId) || null);
   const displayName = $derived(person ? person.name : typedName.trim().replace(/\s+/g, " "));
   const firstName = $derived(displayName.split(" ")[0] || "");
-  const yoursNow = $derived(displayName ? slotsTaughtBy(slots, displayName) : []);
-  const yoursSet = $derived(new Set(yoursNow));
+  // For reference only: the offered times this person teaches today, once
+  // they have picked their name from the list. Never picked for them.
+  const teachNow = $derived(person ? slotsTaughtBy(slots, person.name).map((id) => slots.find((s) => s.id === id)).filter(Boolean) : []);
   const groups = $derived(groupFormSlots(slots, { room }));
   const pickSet = $derived(new Set(picks));
-  const label = $derived(form ? monthLabel(form.month) : "");
-  const monthName = $derived(label ? label.split(" ")[0] : "");
+  const twins = $derived(sameTimeListings(slots));
+  const label = $derived(form ? termLabel(form.month, form.runs_through || null) : "");
+  const termText = $derived(form ? termSentence(form.month, form.runs_through || null) : "");
   const nameOk = $derived(!!person || (notOnList && displayName.length >= 2 && displayName.length <= 80));
   const step1Ok = $derived(nameOk);
   const matches = $derived(findPeople(query, people));
@@ -174,13 +185,18 @@
   function slotShort(s) {
     return `${DOW_LABELS[Number(s.day_of_week)]} ${slotTimeRange(s)}`;
   }
-  // Each offered class says who has it today: "Yours now", "Now: <name>",
-  // or "Needs an instructor" when nobody does.
-  function hasInstructor(s) {
-    return typeof s.instructor === "string" && s.instructor.trim() !== "";
+  function studio(s) {
+    return ROOM_SHORT[s.room] || s.room;
+  }
+  // Two offered classes at the same day, time and studio would read the
+  // same; they stay apart by number, never by format.
+  function twinText(s) {
+    const t = twins.get(s.id);
+    return t ? `Listing ${t.n} of ${t.of}` : "";
   }
   function slotSpoken(s) {
-    return `${DOW_FULL[Number(s.day_of_week)]} ${slotTimeRange(s)}, ${s.class_type}, ${ROOM_SHORT[s.room] || s.room}`;
+    const t = twinText(s);
+    return `${DOW_FULL[Number(s.day_of_week)]} ${slotTimeRange(s)}, ${studio(s)}${t ? `, ${t.toLowerCase()}` : ""}`;
   }
 
   /* ---------------------------------------------------------------- *
@@ -242,7 +258,6 @@
     // Records saved by the older form also hold an email; it is ignored.
     picks = (Array.isArray(saved.picks) ? saved.picks : []).filter((id) => offered.has(id));
     touched = !!saved.touched && picks.length > 0;
-    wanted = Number.isInteger(saved.wanted) ? saved.wanted : null;
     notes = typeof saved.notes === "string" ? saved.notes : "";
     if (saved.done && Array.isArray(saved.done.sent)) {
       done = { ...saved.done, sent: saved.done.sent.filter((id) => offered.has(id)), restored: true };
@@ -314,7 +329,6 @@
       typedName,
       picks: [...picks],
       touched,
-      wanted,
       notes,
       done: done ? { result: done.result, dropped: done.dropped, droppedNames: [...(done.droppedNames || [])], sent: [...done.sent], at: done.at } : null,
     };
@@ -324,7 +338,7 @@
 
   // The tab title carries the month once it is known.
   $effect(() => {
-    if (label) document.title = `${label} Teaching Shifts | The Latina Sweat Project`;
+    if (label) document.title = `${label} Teaching Schedule | The Latina Sweat Project`;
   });
 
   onMount(() => {
@@ -458,11 +472,6 @@
     showErrors = true;
     if (!step1Ok) return;
     showErrors = false;
-    // Classes they teach now start picked, ahead of anything else.
-    if (!touched) {
-      const rest = picks.filter((id) => !yoursSet.has(id));
-      picks = [...yoursNow, ...rest];
-    }
     goTo(2);
   }
 
@@ -503,16 +512,7 @@
 
   function toStep4() {
     if (!picks.length) return;
-    if (wanted == null) {
-      const guess = yoursNow.length ? yoursNow.length : Math.min(2, picks.length);
-      wanted = Math.max(WANTED_MIN, Math.min(WANTED_MAX, guess));
-    }
     goTo(4);
-  }
-
-  function bump(delta) {
-    const base = wanted ?? 1;
-    wanted = Math.max(WANTED_MIN, Math.min(WANTED_MAX, base + delta));
   }
 
   async function send() {
@@ -523,7 +523,6 @@
       formId: form.id,
       name: displayName,
       slotIds: picks,
-      wantedPerWeek: wanted,
       notes,
       instructorId: person ? person.id : null,
     });
@@ -543,8 +542,8 @@
       await load({ keepStep: true });
       const gone = goneFrom(before);
       pickNotice = gone.length
-        ? `${gone.length === 1 ? "This class was" : "These classes were"} taken off the form while you were choosing: ${gone.join("; ")}. Pick again from what is listed now.`
-        : "The classes you picked were taken off the form while you were choosing. Pick again from what is listed now.";
+        ? `${gone.length === 1 ? "This time was" : "These times were"} taken off the form while you were choosing: ${gone.join("; ")}. Pick again from what is listed now.`
+        : "The times you picked were taken off the form while you were choosing. Pick again from what is listed now.";
       goBack(2);
       return;
     }
@@ -585,8 +584,8 @@
     goTo(2);
   }
 
-  // Spoken labels ("Monday 6:00 to 7:00 AM, Yoga Flow, La Villita") of the
-  // classes in `before` that the form no longer offers.
+  // Spoken labels ("Monday 6:00 to 7:00 AM, La Villita") of the classes in
+  // `before` that the form no longer offers.
   function goneFrom(before) {
     const offered = new Set(slots.map((s) => s.id));
     return before.filter((s) => !offered.has(s.id)).map(slotSpoken);
@@ -599,6 +598,33 @@
   const stepIndex = $derived(step === "done" ? 5 : Number(step));
 </script>
 
+{#snippet teachNowList(short = false)}
+  <ul class="mt-2 leading-snug text-off-black {short ? 'space-y-1.5 text-[15px]' : 'space-y-1 text-[16px]'}">
+    {#each teachNow as s (s.id)}
+      {#if short}
+        <li><span class="block whitespace-nowrap tabular-nums">{DOW_LABELS[Number(s.day_of_week)]} {slotTimeRange(s)}</span><span class="block text-[14px] text-[#555]">{studio(s)}</span></li>
+      {:else}
+        <li><span class="whitespace-nowrap tabular-nums">{DOW_FULL[Number(s.day_of_week)]} {slotTimeRange(s)}</span> <span class="whitespace-nowrap text-[#555]">· {studio(s)}</span></li>
+      {/if}
+    {/each}
+  </ul>
+{/snippet}
+
+{#snippet teachNowFold()}
+  {#if teachNow.length}
+    <details class="cr-now mt-4 lg:hidden" data-teach-now="fold">
+      <summary class="cr-focus flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg text-[16px] font-semibold text-off-black">
+        <svg viewBox="0 0 16 16" class="cr-now-caret h-4 w-4 shrink-0 text-[#7a6553] transition-transform" aria-hidden="true"><path d="M6 3.5l4.5 4.5L6 12.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        When you teach now ({teachNow.length})
+      </summary>
+      <div class="pb-1 pl-6">
+        <p class="text-[15px] text-[#555]">For reference only.</p>
+        {@render teachNowList()}
+      </div>
+    </details>
+  {/if}
+{/snippet}
+
 <div class="cr" data-class-request-form bind:this={rootEl} style="--cr-top:{headTop}px">
   <div class="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-x-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:px-8">
     <!-- Intro: on large screens it stays in view beside the form (when all
@@ -607,21 +633,24 @@
       <p class="text-[13px] font-semibold uppercase tracking-[0.14em] text-[#7a6553]">Instructor scheduling</p>
       <h1 class="cr-title mt-2 text-balance font-extrabold leading-[1.05] tracking-tight text-off-black">
         {#if phase === "ready" && label}
-          {label} Teaching Shifts
+          {label} Teaching Schedule
         {:else if phase === "closed" && closedMonth}
-          {closedMonth} Teaching Shifts
+          {closedMonth} Teaching Schedule
         {:else}
-          Teaching Shifts
+          Teaching Schedule
         {/if}
       </h1>
       {#if phase === "ready"}
         <!-- On a phone the intro folds away after step 1; the steps need the room. -->
         <div class={step !== 1 ? "hidden lg:block" : ""}>
         <p class="mt-4 max-w-xl text-[17px] leading-relaxed text-off-black sm:mt-5 lg:text-[18px]">
-          Pick the {monthName} classes you want to teach and put them in order, most wanted first. It takes about two minutes.
+          Pick the times you can teach{termText ? "" : ` in ${label}`} and put them in order, most wanted first. It takes about two minutes.
         </p>
+        {#if termText}
+          <p class="mt-3 max-w-xl text-[17px] font-semibold leading-relaxed text-off-black lg:text-[18px]" data-term-note>{termText}</p>
+        {/if}
         <p class="mt-3 max-w-xl text-[15px] leading-relaxed text-[#555]">
-          Picking a class is a request, not a booking. The studio manager builds the schedule from everyone's answers and confirms with you.
+          Picking a time is a request, not a booking. The studio manager builds the schedule from everyone's answers and confirms with you.
         </p>
         {#if form?.closes_on}
           <p class="mt-4 text-[15px] font-semibold text-off-black">Please answer by {dayAndDate(form.closes_on)}.</p>
@@ -657,8 +686,9 @@
             </li>
           {/each}
         </ol>
+
       {:else if phase === "loading"}
-        <p class="mt-5 max-w-xl text-[17px] leading-relaxed text-[#4a4a4a]">Pick the classes you want to teach next month and put them in order.</p>
+        <p class="mt-5 max-w-xl text-[17px] leading-relaxed text-[#4a4a4a]">Pick the times you can teach and put them in order.</p>
       {/if}
     </header>
 
@@ -720,7 +750,7 @@
             {:else}
               Your answers are in.
             {/if}
-            The studio manager builds the {monthName} schedule from everyone's answers and confirms your classes with you.
+            The studio manager builds the {label} schedule from everyone's answers and confirms with you.
           </p>
 
           {#if done.dropped > 0 && !done.restored}
@@ -729,14 +759,14 @@
               {#if names.length === 1}
                 <p><span class="font-semibold">{names[0]}</span> was taken off the form while you were choosing, so it is not included.</p>
               {:else if names.length > 1}
-                <p>These classes were taken off the form while you were choosing, so they are not included:</p>
+                <p>These times were taken off the form while you were choosing, so they are not included:</p>
                 <ul class="mt-1">
                   {#each names as n (n)}
                     <li class="font-semibold">{n}</li>
                   {/each}
                 </ul>
               {:else}
-                <p>{done.dropped === 1 ? "One class you picked was" : `${done.dropped} classes you picked were`} taken off the form while you were choosing, so {done.dropped === 1 ? "it is" : "they are"} not included.</p>
+                <p>{done.dropped === 1 ? "One time you picked was" : `${done.dropped} times you picked were`} taken off the form while you were choosing, so {done.dropped === 1 ? "it is" : "they are"} not included.</p>
               {/if}
             </div>
           {/if}
@@ -750,7 +780,7 @@
                   <span class="w-6 shrink-0 text-right text-[15px] font-bold tabular-nums text-off-black">{i + 1}</span>
                   <span class="min-w-0">
                     <span class="block text-[16px] font-semibold text-off-black">{DOW_FULL[s.day_of_week]} {slotTimeRange(s)}</span>
-                    <span class="block text-[15px] text-[#555]">{s.class_type}<span class="whitespace-nowrap">{" · "}{ROOM_SHORT[s.room] || s.room}</span></span>
+                    <span class="block text-[15px] text-[#555]">{studio(s)}{#if twinText(s)}<span class="whitespace-nowrap">{" · "}{twinText(s)}</span>{/if}</span>
                   </span>
                 </li>
               {/if}
@@ -759,9 +789,9 @@
           <dl class="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-[15px]">
             <dt class="text-[#555]">Name</dt>
             <dd class="font-medium text-off-black">{displayName}</dd>
-            {#if wanted}
-              <dt class="text-[#555]">Classes a week</dt>
-              <dd class="font-medium text-off-black">{wanted}</dd>
+            {#if termText}
+              <dt class="text-[#555]">Schedule</dt>
+              <dd class="font-medium text-off-black">{label}</dd>
             {/if}
           </dl>
 
@@ -769,12 +799,22 @@
           <p class="mt-3 text-[14px] text-[#666]">Sending again replaces these answers.</p>
         </div>
       {:else}
-        <!-- Steps 1 to 4 -->
-        <div class="px-5 pt-7 sm:px-8 sm:pt-9">
-          <p class="text-[13px] font-semibold uppercase tracking-[0.12em] text-[#7a6553]">Step {step} of 4</p>
-          <h2 bind:this={headingEl} tabindex="-1" class="cr-heading mt-1.5 text-[1.6rem] font-bold leading-tight text-off-black sm:text-[1.75rem]">
-            {#if step === 1}Who are you?{:else if step === 2}Tap the classes you want{:else if step === 3}Put them in order{:else}How many classes a week?{/if}
-          </h2>
+        <!-- Steps 1 to 4: who you are, pick times, put them in order, review and send -->
+        {@const side = (step === 2 || step === 3) && teachNow.length > 0}
+        <div class="px-5 pt-7 sm:px-8 sm:pt-9 {side ? 'lg:flex lg:items-start lg:justify-between lg:gap-6' : ''}">
+          <div class="min-w-0">
+            <p class="text-[13px] font-semibold uppercase tracking-[0.12em] text-[#7a6553]">Step {step} of 4</p>
+            <h2 bind:this={headingEl} tabindex="-1" class="cr-heading mt-1.5 text-[1.6rem] font-bold leading-tight text-off-black sm:text-[1.75rem]">
+              {#if step === 1}Who are you?{:else if step === 2}Tap the times you want{:else if step === 3}Put them in order{:else}Review and send{/if}
+            </h2>
+          </div>
+          {#if side}
+            <!-- Laptops: a quiet note in the corner of the pick and order steps. Phones get the fold below. -->
+            <aside class="hidden w-[15rem] shrink-0 rounded-xl bg-[#f6f1ea] px-4 py-3 lg:block" aria-labelledby="cr-now-side-title" data-teach-now="side">
+              <h3 id="cr-now-side-title" class="text-[12px] font-semibold uppercase leading-snug tracking-[0.1em] text-[#7a6553]">For reference: when you teach now</h3>
+              {@render teachNowList(true)}
+            </aside>
+          {/if}
         </div>
 
         {#if step === 1}
@@ -841,17 +881,15 @@
             <p id="cr-name-hint" class="mt-5 text-[14px] leading-snug text-[#666]">Sending the form again replaces your earlier answers.</p>
           </div>
           <div class="cr-bar-slot"><div class="cr-bar" class:cr-floating={floating} style="--bar-left:{barLeft}px;--bar-width:{barWidth}px">
-            <span class="cr-bar-text text-[15px] text-[#555]">{slots.length} classes to choose from</span>
+            <span class="cr-bar-text text-[15px] text-[#555]">{slots.length} {slots.length === 1 ? "time" : "times"} to choose from</span>
             <button type="button" class="cr-focus cr-primary ml-auto" onclick={fromStep1}>Next</button>
           </div></div>
         {:else if step === 2}
           <div class="px-5 pt-3 sm:px-8">
-            <p class="text-[15px] leading-relaxed text-[#4a4a4a]">
-              {#if yoursNow.length}
-                Classes you teach now are marked "Yours now" and already picked.
-              {/if}
-              Tap a class to add or remove it. The order you tap in is your first draft of the ranking.
+            <p class="text-[16px] leading-relaxed text-[#4a4a4a]">
+              Tap a time to add or remove it. The order you tap in is your first draft of the ranking.
             </p>
+            {@render teachNowFold()}
             {#if pickNotice}
               <p class="mt-4 rounded-xl bg-[#fff6e5] px-4 py-3 text-[15px] leading-relaxed text-[#5c4300]" role="alert">{pickNotice}</p>
             {/if}
@@ -887,20 +925,12 @@
                         type="button"
                         class="cr-focus-inset flex min-h-[64px] w-full items-center gap-4 px-5 py-3 text-left transition sm:px-8 {on ? 'bg-[#f6f1ea]' : 'bg-white hover:bg-[#faf7f3]'}"
                         aria-pressed={on}
+                        aria-label={slotSpoken(s)}
                         onclick={() => toggle(s.id)}
                       >
                         <span class="min-w-0 flex-1">
-                          <span class="flex flex-wrap items-baseline gap-x-3">
-                            <span class="text-[16px] font-semibold tabular-nums text-off-black">{slotTimeRange(s)}</span>
-                            {#if yoursSet.has(s.id)}
-                              <span class="text-[13px] font-semibold text-[#7a6553]">Yours now</span>
-                            {:else if !hasInstructor(s)}
-                              <span class="text-[13px] font-semibold text-[#7a6553]">Needs an instructor</span>
-                            {:else}
-                              <span class="text-[13px] text-[#555]">Now: {s.instructor.trim()}</span>
-                            {/if}
-                          </span>
-                          <span class="mt-0.5 block text-[15px] leading-snug text-[#555]">{s.class_type}<span class="whitespace-nowrap">{" · "}{ROOM_SHORT[s.room] || s.room}</span></span>
+                          <span class="block text-[16px] font-semibold tabular-nums text-off-black">{slotTimeRange(s)}</span>
+                          <span class="mt-0.5 block text-[15px] leading-snug text-[#555]">{studio(s)}{#if twinText(s)}<span class="whitespace-nowrap">{" · "}{twinText(s)}</span>{/if}</span>
                         </span>
                         <span
                           class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition {on ? 'bg-off-black text-white' : 'border-[1.5px] border-black/25 text-transparent'}"
@@ -914,20 +944,21 @@
                 </ul>
               </section>
             {:else}
-              <p class="px-5 py-8 text-[16px] text-[#555] sm:px-8">No classes in this room on the form.</p>
+              <p class="px-5 py-8 text-[16px] text-[#555] sm:px-8">No times in this room on the form.</p>
             {/each}
           </div>
           <div class="cr-bar-slot"><div class="cr-bar" class:cr-floating={floating} style="--bar-left:{barLeft}px;--bar-width:{barWidth}px">
             <button type="button" class="cr-focus cr-link" onclick={() => goBack(1)}>Back</button>
-            <span class="cr-bar-text text-right text-[15px] font-semibold tabular-nums text-off-black" aria-live="polite">{picks.length ? `${picks.length} picked` : "Pick at least one class"}</span>
+            <span class="cr-bar-text text-right text-[15px] font-semibold tabular-nums text-off-black" aria-live="polite">{picks.length ? `${picks.length} picked` : "Pick at least one time"}</span>
             <button type="button" class="cr-focus cr-primary ml-auto" disabled={!picks.length} onclick={() => goTo(3)}>Next</button>
           </div></div>
         {:else if step === 3}
           <div class="px-5 pt-3 sm:px-8">
-            <p class="text-[15px] leading-relaxed text-[#4a4a4a]">Most wanted on top. Use the arrows to move a class up or down, or take it off your list.</p>
+            <p class="text-[16px] leading-relaxed text-[#4a4a4a]">Most wanted on top. Use the arrows to move a time up or down, or take it off your list.</p>
+            {@render teachNowFold()}
           </div>
           {#if picks.length}
-            <ol class="mt-5 border-y border-black/[0.07]" aria-label="Your classes, most wanted first">
+            <ol class="mt-5 border-y border-black/[0.07]" aria-label="Your picks, most wanted first">
               {#each picks as id, i (id)}
                 {@const s = slotById.get(id)}
                 {#if s}
@@ -936,9 +967,8 @@
                     <span class="flex min-w-0 flex-[1_1_6rem] items-center gap-3 sm:gap-4">
                       <span class="w-7 shrink-0 text-right text-[22px] font-bold tabular-nums leading-none text-off-black" aria-hidden="true">{i + 1}</span>
                       <span class="min-w-0 flex-1">
-                        <span class="block text-[15px] font-semibold leading-snug text-off-black sm:text-[16px]">{slotShort(s)}</span>
-                        <span class="block text-[14px] leading-snug text-[#555] sm:text-[15px]">{s.class_type}<span class="hidden whitespace-nowrap sm:inline">{" · "}{ROOM_SHORT[s.room] || s.room}</span></span>
-                        <span class="block whitespace-nowrap text-[14px] leading-snug text-[#777] sm:hidden">{ROOM_SHORT[s.room] || s.room}</span>
+                        <span class="block text-[16px] font-semibold leading-snug text-off-black">{slotShort(s)}</span>
+                        <span class="block text-[15px] leading-snug text-[#555]">{studio(s)}{#if twinText(s)}<span class="whitespace-nowrap">{" · "}{twinText(s)}</span>{/if}</span>
                       </span>
                     </span>
                     <span class="flex shrink-0 items-center">
@@ -959,33 +989,39 @@
           {:else}
             <div class="px-5 py-8 sm:px-8">
               <p class="text-[16px] text-[#555]">Your list is empty.</p>
-              <button type="button" class="cr-focus cr-secondary mt-4" onclick={() => goBack(2)}>Pick classes</button>
+              <button type="button" class="cr-focus cr-secondary mt-4" onclick={() => goBack(2)}>Pick times</button>
             </div>
           {/if}
           <p class="sr-only" aria-live="polite">{live}</p>
           <div class="cr-bar-slot mt-6"><div class="cr-bar" class:cr-floating={floating} style="--bar-left:{barLeft}px;--bar-width:{barWidth}px">
             <button type="button" class="cr-focus cr-link" onclick={() => goBack(2)}>Back</button>
             {#if !picks.length}
-              <span class="cr-bar-text text-right text-[15px] font-semibold text-off-black">Pick at least one class</span>
+              <span class="cr-bar-text text-right text-[15px] font-semibold text-off-black">Pick at least one time</span>
             {/if}
             <button type="button" class="cr-focus cr-primary ml-auto" disabled={!picks.length} onclick={toStep4}>Next</button>
           </div></div>
         {:else if step === 4}
           <div class="px-5 pb-6 pt-3 sm:px-8">
-            <p class="text-[15px] leading-relaxed text-[#4a4a4a]">You picked {picks.length} {picks.length === 1 ? "class" : "classes"}. The studio manager will not give you more than the number you choose here.</p>
-            <div class="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2" role="group" aria-labelledby="cr-wanted-label">
-              <span id="cr-wanted-label" class="sr-only">Classes a week</span>
-              <button type="button" class="cr-focus cr-step" aria-label="One fewer" disabled={(wanted ?? 1) <= WANTED_MIN} onclick={() => bump(-1)}>
-                <svg viewBox="0 0 20 20" class="h-5 w-5" aria-hidden="true"><path d="M5 10h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
-              </button>
-              <output class="cr-count text-center text-[2.5rem] font-bold tabular-nums leading-none text-off-black" aria-live="polite">{wanted ?? 1}</output>
-              <button type="button" class="cr-focus cr-step" aria-label="One more" disabled={(wanted ?? 1) >= WANTED_MAX} onclick={() => bump(1)}>
-                <svg viewBox="0 0 20 20" class="h-5 w-5" aria-hidden="true"><path d="M5 10h10M10 5v10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
-              </button>
-              <span class="ml-1 text-[16px] text-[#555]">{(wanted ?? 1) === 1 ? "class a week" : "classes a week"}</span>
-            </div>
+            {#if termText}
+              <p class="text-[17px] font-semibold leading-relaxed text-off-black" data-term-note>{termText}</p>
+            {/if}
+            <p class="text-[16px] leading-relaxed text-[#4a4a4a] {termText ? 'mt-2' : ''}">You picked {picks.length} {picks.length === 1 ? "time" : "times"}. Check the order, add a note if you like, then send.</p>
 
-            <label for="cr-notes" class="mt-8 block text-[15px] font-semibold text-off-black">
+            <h3 class="mt-6 text-[13px] font-semibold uppercase tracking-[0.12em] text-[#7a6553]">Your order</h3>
+            <ol class="mt-2 space-y-1.5 text-[16px]">
+              {#each picks as id, i (id)}
+                {@const s = slotById.get(id)}
+                {#if s}
+                  <li class="flex gap-3">
+                    <span class="w-6 shrink-0 text-right font-bold tabular-nums text-off-black">{i + 1}</span>
+                    <span class="min-w-0 text-off-black">{slotShort(s)} <span class="whitespace-nowrap text-[#555]">· {studio(s)}</span>{#if twinText(s)} <span class="whitespace-nowrap text-[#555]">· {twinText(s)}</span>{/if}</span>
+                  </li>
+                {/if}
+              {/each}
+            </ol>
+            <button type="button" class="cr-focus cr-link mt-2" onclick={() => goBack(3)}>Change the order</button>
+
+            <label for="cr-notes" class="mt-6 block text-[16px] font-semibold text-off-black">
               Anything the studio manager should know? <span class="font-normal text-[#666]">Optional</span>
             </label>
             <textarea
@@ -993,24 +1029,10 @@
               class="cr-input mt-2 min-h-28 resize-y py-3"
               maxlength="500"
               rows="3"
-              placeholder="Weeks you are away, times that are hard, formats you would like to try"
+              placeholder="Weeks you are away, times that are hard"
               bind:value={notes}
             ></textarea>
             <p class="mt-1 text-right text-[13px] tabular-nums text-[#777]">{notes.length} of 500</p>
-
-            <h3 class="mt-6 text-[13px] font-semibold uppercase tracking-[0.12em] text-[#7a6553]">Your order</h3>
-            <ol class="mt-2 space-y-1.5 text-[15px]">
-              {#each picks as id, i (id)}
-                {@const s = slotById.get(id)}
-                {#if s}
-                  <li class="flex gap-3">
-                    <span class="w-6 shrink-0 text-right font-bold tabular-nums text-off-black">{i + 1}</span>
-                    <span class="min-w-0 text-off-black">{slotShort(s)} <span class="text-[#555]">· {s.class_type}</span></span>
-                  </li>
-                {/if}
-              {/each}
-            </ol>
-            <button type="button" class="cr-focus cr-link mt-2" onclick={() => goBack(3)}>Change the order</button>
 
             {#if sendError}
               <p class="mt-6 rounded-xl bg-[#fdecea] px-4 py-3 text-[15px] leading-relaxed text-[#8a1c12]" role="alert">{sendError}</p>
@@ -1065,10 +1087,12 @@
     background: #fff;
     box-shadow: 0 1px 0 rgb(30 30 30 / 0.07);
   }
-  /* The stepper's number: 4rem wide, narrower only when very large text
-     would push the stepper past a small screen. */
-  .cr-count {
-    width: min(4rem, 25vw);
+  /* "When you teach now" on a phone: the caret turns when it opens. */
+  .cr :global(.cr-now summary::-webkit-details-marker) {
+    display: none;
+  }
+  .cr :global(.cr-now[open] .cr-now-caret) {
+    transform: rotate(90deg);
   }
   .cr :global(.cr-focus:focus-visible) {
     outline: 2.5px solid #1e1e1e;
@@ -1169,24 +1193,6 @@
   }
   .cr :global(.cr-icon:disabled) {
     color: #cfcac3;
-  }
-  .cr :global(.cr-step) {
-    display: inline-flex;
-    height: 52px;
-    width: 52px;
-    align-items: center;
-    justify-content: center;
-    border-radius: 999px;
-    border: 1.5px solid rgb(30 30 30 / 0.2);
-    color: #1e1e1e;
-    background: #fff;
-  }
-  .cr :global(.cr-step:hover:not(:disabled)) {
-    border-color: #1e1e1e;
-  }
-  .cr :global(.cr-step:disabled) {
-    color: #cfcac3;
-    border-color: rgb(30 30 30 / 0.08);
   }
   .cr :global(.cr-bar-slot) {
     min-height: 72px;

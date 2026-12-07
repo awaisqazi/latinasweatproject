@@ -27,6 +27,7 @@
     slotLabel,
   } from "../../../lib/dashboard/scheduleBuilder.js";
   import {
+    answerFacts,
     buildRequestIndex,
     deleteRequest,
     formShareLink,
@@ -36,6 +37,7 @@
     loadRequestForms,
     loadRequests,
     peopleBoard,
+    termLabel,
   } from "../../../lib/dashboard/classRequests.js";
   import { formState, formStatusLine } from "./assignUi.js";
   import { copyText } from "./clipboard.js";
@@ -82,7 +84,10 @@
   const unlinked = $derived(index.unlinked);
   const linkOptions = $derived(roster.instructors.filter((p) => p.status === "active"));
   const isDraft = $derived(form?.plan_status !== "final");
-  const status = $derived(formStatusLine({ form, answers: answers.length, notAnswered: board.notAnswered.length, today, offered: detail ? detail.slotIds.length : null }));
+  const termFor = (m) => (m ? termLabel(m, forms.find((f) => f.month === m)?.runs_through || null) : "");
+  const term = $derived(termFor(month));
+  const facts = $derived(new Map(answers.map((a) => [a.request.id, answerFacts({ answer: a, planSlots: active })])));
+  const status = $derived(formStatusLine({ form, month, answers: answers.length, notAnswered: board.notAnswered.length, today, offered: detail ? detail.slotIds.length : null }));
 
   /* ---------------- loading ---------------- */
 
@@ -302,17 +307,17 @@
             size="sm"
             iconOnly
             icon={ChevronLeft}
-            label={at > 0 ? `Previous form, ${monthLabel(months[at - 1])}` : "No earlier form"}
+            label={at > 0 ? `Previous form, ${termFor(months[at - 1])}` : "No earlier form"}
             disabled={at <= 0}
             onclick={() => goMonth(months[at - 1])}
           />
-          <h3 class="min-w-[11.5rem] text-center text-2xl font-bold tabular-nums text-ink" aria-live="polite">{monthLabel(month)}</h3>
+          <h3 class="min-w-[11.5rem] text-center text-2xl font-bold tabular-nums text-ink" aria-live="polite">{term}</h3>
           <Button
             variant="ghost"
             size="sm"
             iconOnly
             icon={ChevronRight}
-            label={at < months.length - 1 ? `Next form, ${monthLabel(months[at + 1])}` : "No later form"}
+            label={at < months.length - 1 ? `Next form, ${termFor(months[at + 1])}` : "No later form"}
             disabled={at >= months.length - 1}
             onclick={() => goMonth(months[at + 1])}
           />
@@ -451,8 +456,9 @@
               <thead>
                 <tr class="border-y border-ink/8 bg-ink/[0.02] text-left text-[12px] font-semibold text-ink/70">
                   <th scope="col" class="px-5 py-2">Name</th>
-                  <th scope="col" class="px-3 py-2 text-right">A week</th>
-                  <th scope="col" class="px-3 py-2 text-right">Picks</th>
+                  <th scope="col" class="px-3 py-2 text-right">Teaches now</th>
+                  <th scope="col" class="px-3 py-2 text-right">Picked</th>
+                  <th scope="col" class="px-3 py-2 text-right">Weekly max</th>
                   <th scope="col" class="px-3 py-2">Top three</th>
                   <th scope="col" class="px-3 py-2">Note</th>
                   <th scope="col" class="px-3 py-2">Roster</th>
@@ -461,12 +467,15 @@
               </thead>
               <tbody>
                 {#each answers as a (a.request.id)}
+                  {@const f = facts.get(a.request.id)}
                   <tr class="border-b border-ink/[0.06] align-top last:border-b-0" data-answer={a.request.id}>
                     <td class="px-5 py-2.5">
                       <p class="font-semibold text-ink">{a.name}</p>
+                      {#if f?.overlapLine}<p class="mt-0.5 text-[12.5px] leading-4 text-ink/65" data-answer-overlap>{f.overlapLine}</p>{/if}
                     </td>
-                    <td class="whitespace-nowrap px-3 py-2.5 text-right tabular-nums {a.wanted ? 'text-ink/85' : 'text-ink/65'}">{a.wanted ?? "Not given"}</td>
-                    <td class="px-3 py-2.5 text-right tabular-nums text-ink/85">{pickCount(a)}</td>
+                    <td class="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-ink/85">{f?.teachesNow ?? 0}</td>
+                    <td class="px-3 py-2.5 text-right tabular-nums text-ink/85">{f?.picked ?? pickCount(a)}</td>
+                    <td class="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-ink/85">{f?.weeklyMax ?? ""}</td>
                     <td class="px-3 py-2.5">
                       <ol class="space-y-0.5 text-[12.5px] leading-4">
                         {#each topThree(a) as t (t.slot.id)}
@@ -499,13 +508,15 @@
           <!-- Phones: a list -->
           <ul class="divide-y divide-ink/[0.07] border-t border-ink/8 md:hidden">
             {#each answers as a (a.request.id)}
+              {@const f = facts.get(a.request.id)}
               <li class="px-4 py-3">
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0">
                     <p class="text-sm font-semibold text-ink">{a.name}</p>
                     <p class="text-[12.5px] tabular-nums text-ink/70">
-                      {a.wanted ? `Wants ${a.wanted} a week` : "No number given"} · {plural(pickCount(a), "pick")}{a.person ? "" : " · Not on the roster"}
+                      Teaches {f?.teachesNow ?? 0} now · picked {f?.picked ?? pickCount(a)}{f?.weeklyMax ? ` · weekly max ${f.weeklyMax}` : ""}{a.person ? "" : " · Not on the roster"}
                     </p>
+                    {#if f?.overlapLine}<p class="text-[12.5px] leading-4 text-ink/65">{f.overlapLine}</p>{/if}
                   </div>
                   {#if isDraft}
                     <Button variant="ghost" size="sm" iconOnly icon={Trash2} label={`Remove ${a.name}'s answer`} onclick={() => (removing = a)} />
@@ -535,7 +546,7 @@
   open={!!removing}
   title="Remove this answer?"
   message={removing
-    ? `${removing.name}'s ${monthLabel(month)} answer (${plural(removing.picks.length, "pick")}) is deleted. They can send the form again while it is open.`
+    ? `${removing.name}'s ${term} answer (${plural(removing.picks.length, "pick")}) is deleted. They can send the form again while it is open.`
     : ""}
   confirmLabel="Remove answer"
   tone="danger"

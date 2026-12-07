@@ -1,7 +1,8 @@
 <!--
   People rail (Schedule tab, assign from requests): everyone who answered
-  the request form, people with nothing first, each with "1 of 3 wanted"
-  and their ranked picks. Pick someone up by dragging (lg and up), or
+  the request form, people with nothing first, each with "1 assigned ·
+  teaches 3 now" (and their roster weekly max when set) and their ranked
+  picks. Pick someone up by dragging (lg and up), or
   select them with a click, tap or Enter and then pick a class.
   Names come from the database and the public form: text only.
 -->
@@ -35,8 +36,8 @@
   const shown = $derived(people.filter((p) => match(p.name)));
   const groups = $derived([
     { id: "nothing", title: "Nothing yet", list: shown.filter((p) => p.status === "nothing") },
-    { id: "some", title: "Want more", list: shown.filter((p) => p.status === "some") },
-    { id: "done", title: "Have what they asked for", list: shown.filter((p) => p.status === "done") },
+    { id: "some", title: "Have some", list: shown.filter((p) => p.status === "some") },
+    { id: "done", title: "At their weekly max", list: shown.filter((p) => p.status === "done") },
   ].filter((g) => g.list.length));
   const quiet = $derived(notAnswered.filter((p) => match(p.name)));
 
@@ -73,9 +74,8 @@
     onSelect(held, { keyboard: event.detail === 0 });
   }
 
-  function wantedLine(p) {
-    if (p.wanted) return `${p.assigned} of ${p.wanted} wanted`;
-    return p.assigned ? `${p.assigned} ${p.assigned === 1 ? "class" : "classes"}, no number given` : "None yet, no number given";
+  function factsLine(p) {
+    return `${p.assigned} assigned · teaches ${p.teachesNow} now${p.cap ? ` · max ${p.cap}` : ""}`;
   }
   const STATE_TEXT = { theirs: "Theirs", open: "Open" };
 </script>
@@ -171,7 +171,7 @@
           {@const open = expanded.has(p.id)}
           {@const picks = open ? p.picks : p.picks.slice(0, PICKS_SHOWN)}
           <li class="mx-2 mb-1 rounded-control border {isHeld ? 'border-accent bg-accent-soft' : 'border-transparent'}">
-            {@render personHeader(held, wantedLine(p), isHeld, p.linked ? null : "Not on the roster")}
+            {@render personHeader(held, factsLine(p), isHeld, p.linked ? null : "Not on the roster")}
             {#if picks.length}
               <ol class="pb-1.5 {canDrag ? (touch ? 'pl-11' : 'pl-7') : 'pl-3'} pr-2" aria-label={`${p.name}'s picks`}>
                 {#each picks as pick (pick.slot_id)}

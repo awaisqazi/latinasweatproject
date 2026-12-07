@@ -1,10 +1,11 @@
 <!--
   Schedule tab: the month's request form. Before it exists: what to offer,
-  an optional last day and note, "Create form" (two clicks with the
-  defaults). After: the link and a ready message to copy, where it stands,
-  Close form / Reopen, and changing what it offers.
+  how long the schedule runs, an optional last day and note, "Create form"
+  (two clicks with the defaults). After: the link and a ready message to
+  copy, where it stands, Close form / Reopen, and changing what it offers.
   Server contract: save_class_request_form in
-  supabase/migrations/20261204120000_class_requests.sql.
+  supabase/migrations/20261204120000_class_requests.sql and
+  20261207120000_class_request_term.sql (runs_through).
 -->
 <script>
   import { untrack } from "svelte";
@@ -14,8 +15,17 @@
   import Button from "../ui/Button.svelte";
   import { ROOM_SHORT } from "../../../lib/dashboard/spacesAdmin.js";
   import { monthLabel, shortFormatName } from "../../../lib/dashboard/scheduleBuilder.js";
-  import { dayAndDate, formShareLink, formShareMessage, saveRequestForm } from "../../../lib/dashboard/classRequests.js";
-  import { formState, formStatusLine, groupForOffer, offerChoiceFor, offerIds, picksLost } from "./assignUi.js";
+  import {
+    dayAndDate,
+    formShareLink,
+    formShareMessage,
+    saveRequestForm,
+    termEnd,
+    termLabel,
+    termMonths,
+    termOptions,
+  } from "../../../lib/dashboard/classRequests.js";
+  import { formState, formStatusLine, groupForOffer, offerChoiceFor, offerIds, picksLost, termHint } from "./assignUi.js";
   import { copyText } from "./clipboard.js";
   import { plural, time12 } from "./scheduleUi.js";
 
@@ -40,6 +50,7 @@
   let picked = $state.raw(new Set());
   let closesOn = $state("");
   let note = $state("");
+  let runsThrough = $state(""); // "YYYY-MM-01", the last month the schedule covers
   let saving = $state(false);
   let error = $state("");
   let copied = $state(""); // "link" | "message" | ""
@@ -65,6 +76,7 @@
     picked = new Set(fresh ? offerIds("all", slots) : slotIds);
     closesOn = form?.closes_on || "";
     note = form?.message || "";
+    runsThrough = plan ? termEnd(plan.month, form?.runs_through || null) : "";
     error = "";
     copied = "";
     copyFailed = "";
@@ -78,19 +90,24 @@
   const nextIds = $derived(offerIds(choice, slots, picked));
   const lost = $derived(form ? picksLost(slotIds, nextIds, index) : { classes: 0, people: 0 });
   const link = $derived(plan ? formShareLink(plan.month, typeof window !== "undefined" ? window.location.origin : "") : "");
-  // The message only mentions "classes you teach now" when the form offers one.
+  // What the saved form covers (the message, the status line) and what the
+  // fields say now (the title while creating, the hint under the select).
+  const savedThrough = $derived(form?.runs_through || null);
+  const savedTerm = $derived(plan ? termLabel(plan.month, savedThrough) : "");
+  const termChoices = $derived(plan ? termOptions(plan.month) : []);
+  const chosenMonths = $derived(plan ? termMonths(plan.month, runsThrough) : 1);
   const message = $derived(
     plan
       ? formShareMessage({
           month: plan.month,
+          runsThrough: savedThrough,
           closesOn: form?.closes_on || null,
           link,
           today,
-          offered: slots.filter((s) => slotIds.includes(s.id)),
         })
       : "",
   );
-  const statusLine = $derived(formStatusLine({ form, answers, notAnswered, today, offered: form ? slotIds.length : null }));
+  const statusLine = $derived(formStatusLine({ form, month: plan?.month || null, answers, notAnswered, today, offered: form ? slotIds.length : null }));
   const offerLine = $derived.by(() => {
     if (!form) return "";
     const c = offerChoiceFor(slotIds, slots);
@@ -104,7 +121,9 @@
   // the start, so it is refused at the field.
   const dateInPast = $derived(!!closesOn && !!today && closesOn < today);
   const canSave = $derived(!saving && nextIds.length > 0 && !noteTooLong && !dateInPast);
-  const title = $derived(form ? `${monthLabel(plan?.month)} request form` : `Ask instructors about ${monthLabel(plan?.month)}`);
+  const title = $derived(
+    form ? `${savedTerm} request form` : `Ask instructors about ${plan ? termLabel(plan.month, runsThrough) : ""}`,
+  );
 
   function togglePick(id) {
     const next = new Set(picked);
@@ -122,12 +141,19 @@
   }
   const allIn = (list) => list.every((s) => picked.has(s.id));
 
-  async function save({ status = null, keepOffer = false, closes = closesOn, msg = note } = {}) {
+  async function save({ status = null, keepOffer = false, closes = closesOn, msg = note, through = runsThrough } = {}) {
     if (!plan || saving) return;
     error = "";
     saving = true;
     const ids = keepOffer ? null : nextIds;
-    const res = await saveRequestForm(supabase, { planId: plan.id, slotIds: ids, closesOn: closes || null, message: msg, status: status || (form ? null : "open") });
+    const res = await saveRequestForm(supabase, {
+      planId: plan.id,
+      slotIds: ids,
+      closesOn: closes || null,
+      message: msg,
+      status: status || (form ? null : "open"),
+      runsThrough: through || null,
+    });
     saving = false;
     if (res.error) {
       error = res.error;
@@ -140,12 +166,12 @@
   }
 
   function closeForm() {
-    save({ status: "closed", keepOffer: true, closes: form?.closes_on || "", msg: form?.message || "" });
+    save({ status: "closed", keepOffer: true, closes: form?.closes_on || "", msg: form?.message || "", through: savedThrough });
   }
   function reopenForm() {
     // A passed last day would close it again straight away, so it goes.
     const keepDate = form?.closes_on && form.closes_on >= today ? form.closes_on : "";
-    save({ status: "open", keepOffer: true, closes: keepDate, msg: form?.message || "" });
+    save({ status: "open", keepOffer: true, closes: keepDate, msg: form?.message || "", through: savedThrough });
   }
 
   async function copy(kind) {
@@ -234,6 +260,16 @@
     </div>
   {/if}
 
+  <div>
+    <label class="block text-sm font-semibold text-ink" for="request-runs">Schedule runs</label>
+    <select id="request-runs" class="select mt-1.5 sm:!w-[13rem]" aria-describedby="request-runs-hint" bind:value={runsThrough}>
+      {#each termChoices as o (o.value)}
+        <option value={o.value}>{o.label}</option>
+      {/each}
+    </select>
+    <p id="request-runs-hint" class="mt-1 text-[12.5px] text-ink/65" data-request-runs-hint>{termHint(chosenMonths)}</p>
+  </div>
+
   <div class="grid gap-4 sm:grid-cols-[13rem_1fr]">
     <div>
       <label class="block text-sm font-semibold text-ink" for="request-closes">Last day to answer</label>
@@ -288,7 +324,7 @@
 
         {#if !form}
           <p class="text-sm leading-6 text-ink/75">
-            Instructors open one link, pick the {monthLabel(plan.month)} classes they want, and put them in order. Their answers show up here to assign from.
+            Instructors open one link, pick the times they can teach for {termLabel(plan.month, runsThrough)}, and put them in order. Their answers show up here to assign from.
           </p>
           {@render offerFields()}
         {:else}
@@ -353,6 +389,8 @@
               <dl class="grid grid-cols-[8.5rem_1fr] gap-x-4 gap-y-2 text-sm">
                 <dt class="text-ink/65">Classes</dt>
                 <dd class="tabular-nums {slotIds.length ? '' : 'font-semibold text-amber-900'}">{offerLine}</dd>
+                <dt class="text-ink/65">Schedule runs</dt>
+                <dd data-request-term>{termMonths(plan.month, savedThrough) > 1 ? `${savedTerm} (${termMonths(plan.month, savedThrough)} months)` : `${savedTerm} only`}</dd>
                 <dt class="text-ink/65">Last day</dt>
                 <dd>{form.closes_on ? dayAndDate(form.closes_on, { today }) : "None"}</dd>
                 <dt class="text-ink/65">Note</dt>

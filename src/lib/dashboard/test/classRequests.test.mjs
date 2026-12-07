@@ -3,7 +3,8 @@
 // Covers the request index, rank bonus, recommendations with requests, drop
 // states, the People rail, the three draft options (hard rules on a messy
 // case, determinism, empty cases), the share link and message, the public
-// form helpers, and the data calls against a small fake client.
+// form helpers, the term (how long the schedule runs), the facts shown to
+// the manager per answer, and the data calls against a small fake client.
 //
 // PRIVACY: every name below is invented for this file.
 
@@ -11,8 +12,11 @@ import {
   NOT_CONFIGURED,
   NOT_SET_UP,
   TIMED_OUT,
+  MAX_TERM_MONTHS,
+  answerFacts,
   assignSlots,
   buildRequestIndex,
+  carriedLoad,
   dayAndDate,
   deleteRequest,
   draftOptions,
@@ -30,10 +34,16 @@ import {
   peopleBoard,
   rankBonus,
   recommendWithRequests,
+  sameTimeListings,
   saveRequestForm,
   slotTimeRange,
   slotsTaughtBy,
   submitRequest,
+  termEnd,
+  termLabel,
+  termMonths,
+  termOptions,
+  termSentence,
   weeklyCap,
 } from "../classRequests.js";
 import { buildRoster, nameKey, splitInstructors } from "../scheduleBuilder.js";
@@ -81,13 +91,14 @@ const FORMATS = [
   { id: "f-pilates", name: "Mat Pilates", room: LV, sort_order: 1 },
   { id: "f-flow", name: "Yoga Flow", room: GP, sort_order: 2 },
 ];
+// Weekly max lives on the roster only (the form no longer asks for a number).
 const INSTRUCTORS = [
-  { id: "p-ana", name: "Ana Prado", status: "active", weekly_max: null },
-  { id: "p-bea", name: "Bea Lumen", status: "active", weekly_max: null },
-  { id: "p-cora", name: "Cora Vidal", status: "active", weekly_max: null },
+  { id: "p-ana", name: "Ana Prado", status: "active", weekly_max: 2 },
+  { id: "p-bea", name: "Bea Lumen", status: "active", weekly_max: 1 },
+  { id: "p-cora", name: "Cora Vidal", status: "active", weekly_max: 1 },
   { id: "p-dina", name: "Dina Faro", status: "active", weekly_max: 1 },
-  { id: "p-eva", name: "Eva Soto", status: "paused", weekly_max: null },
-  { id: "p-fia", name: "Fia Ramos", status: "active", weekly_max: null },
+  { id: "p-eva", name: "Eva Soto", status: "paused", weekly_max: 2 },
+  { id: "p-fia", name: "Fia Ramos", status: "active", weekly_max: 3 },
   { id: "p-gil", name: "Gil Torres", status: "active", weekly_max: null },
 ];
 const LINKS = [
@@ -100,6 +111,7 @@ const LINKS = [
   ["p-gil", "f-flow"],
 ].map(([instructor_id, format_id]) => ({ instructor_id, format_id }));
 const roster = buildRoster({ formats: FORMATS, instructors: INSTRUCTORS, links: LINKS });
+const ROSTER = roster;
 
 function slot(id, day, time, room, type, instructor = null, extra = {}) {
   return { id, plan_id: "plan-1", day_of_week: day, start_time: time, duration_minutes: 60, room, class_type: type, instructor, active: true, carried_instructor: null, ...extra };
@@ -108,7 +120,7 @@ const SLOTS = [
   slot("s1", 1, "06:00", LV, "Yoga Sculpt"),                    // open, two people rank it 1st
   slot("s3", 1, "06:30", GP, "Yoga Flow"),                      // open, overlaps s1 (other room)
   slot("s2", 1, "07:45", GP, "Yoga Flow", "Cora Vidal"),        // Cora holds and asked for it
-  slot("s4", 2, "09:00", LV, "Mat Pilates", "Dina Faro"),       // Dina holds; her cap is 1
+  slot("s4", 2, "09:00", LV, "Mat Pilates", "Dina Faro"),       // Dina holds; her weekly max is 1
   slot("s5", 2, "09:00", GP, "Yoga Flow"),                      // open; Bea asks but is not checked off
   slot("s6", 3, "18:00", LV, "Yoga Sculpt", "Bea Lumen"),
   slot("s7", 4, "12:00", LV, "Yoga Sculpt"),                    // open, nobody asks
@@ -124,7 +136,7 @@ const REQUESTS = [
   req("r-ana", "Ana Prado", "ana@example.com", 2, "p-ana"),
   req("r-fia", "fia  ramos", "fia@example.com", 3, null),          // links by name
   req("r-cora", "Cora Vidal", "cora@example.com", 1, "p-cora"),
-  req("r-dina", "Dina Faro", "dina@example.com", 3, "p-dina"),      // asks 3, roster max 1
+  req("r-dina", "Dina Faro", "dina@example.com", 3, "p-dina"),      // an older answer said 3; roster max 1 is what counts
   req("r-hal", "Hal Inventado", "hal@example.com", 2, null),        // no roster match
   req("r-bea", "Bea Lumen", "bea@example.com", 1, "p-bea"),
   req("r-eva", "Eva Soto", "eva@example.com", 2, "p-eva"),          // paused
@@ -155,7 +167,7 @@ function shuffled(list, seed) {
 }
 
 /** Applies a draft to the slots and checks every hard rule. */
-function checkHardRules(draft, slots, idx) {
+function checkHardRules(draft, slots, idx, roster = ROSTER) {
   const after = slots.map((s) => {
     const a = draft.assignments.find((x) => x.slot_id === s.id);
     return a ? { ...s, instructor: a.instructor } : s;
@@ -197,11 +209,12 @@ describe("ordinal and rankBonus", () => {
     deepEq([1, 2, 3, 4, 5, 6, 9, 100].map(rankBonus), [40, 30, 22, 16, 12, 8, 8, 8]);
     deepEq([0, -1, null, "x"].map(rankBonus), [0, 0, 0, 0]);
   });
-  it("weeklyCap is the lower of wanted and weekly_max", () => {
+  it("weeklyCap is the roster weekly_max only; a stored wanted_per_week is ignored", () => {
     eq(weeklyCap({ wanted_per_week: 3 }, { weekly_max: 1 }), 1);
-    eq(weeklyCap({ wanted_per_week: 2 }, { weekly_max: null }), 2);
-    eq(weeklyCap({ wanted_per_week: null }, { weekly_max: 4 }), 4);
+    eq(weeklyCap({ wanted_per_week: 2 }, { weekly_max: null }), Infinity);
+    eq(weeklyCap({ wanted_per_week: 1 }, { weekly_max: 4 }), 4);
     eq(weeklyCap({ wanted_per_week: null }, null), Infinity);
+    eq(weeklyCap(null, { weekly_max: 0 }), Infinity, "0 is not a max");
   });
 });
 
@@ -261,7 +274,7 @@ describe("recommendWithRequests", () => {
     const plain = recommendWithRequests({ slot: SLOTS[0], planSlots: SLOTS, roster, index: buildRequestIndex({}) });
     const base = (name) => [...plain.recommended, ...plain.busy, ...plain.others].find((x) => x.instructor.name === name).score;
     eq(find("Ana Prado").score, base("Ana Prado") + 90);
-    eq(find("Bea Lumen").score, base("Bea Lumen") - 15 - 60, "answered, did not ask, already holds the 1 she wanted");
+    eq(find("Bea Lumen").score, base("Bea Lumen") - 15, "answered, did not ask: -15, nothing for an asked-for number");
     eq(find("Gil Torres").score, base("Gil Torres"), "has not answered: no change");
     ok(find("Gil Torres").reasons.includes("Has not answered the form"));
     ok(find("Bea Lumen").reasons.includes("Did not ask for this slot"));
@@ -270,13 +283,22 @@ describe("recommendWithRequests", () => {
     const fia = (g) => [...g.recommended, ...g.busy, ...g.others].find((x) => x.instructor.name === "Fia Ramos");
     eq(fia(s6).score, fia(s6plain).score - 15, "answered, did not ask, room to spare: -15 only");
   });
-  it("holding as many as they asked for costs 60 with a reason", () => {
+  it("no reason or score ever comes from an asked-for number", () => {
     const rr = recommendWithRequests({ slot: SLOTS[4], planSlots: SLOTS, roster, index });
     const cora = [...rr.recommended, ...rr.busy, ...rr.others].find((x) => x.instructor.name === "Cora Vidal");
-    ok(cora.reasons.includes("Already has the 1 class they asked for"), cora.reasons.join(" | "));
+    ok(!cora.reasons.some((x) => /asked for$|they asked for|wants? /i.test(x)), cora.reasons.join(" | "));
+    ok(!("wanted" in cora), "no wanted field");
     const plain = recommendWithRequests({ slot: SLOTS[4], planSlots: SLOTS, roster, index: buildRequestIndex({}) });
     const base = [...plain.recommended, ...plain.busy, ...plain.others].find((x) => x.instructor.name === "Cora Vidal").score;
-    eq(cora.score, base - 15 - 60);
+    eq(cora.score, base - 15);
+  });
+  it("teachesNow counts the classes they held when the plan was carried over", () => {
+    const carried = SLOTS.map((s) => ({ ...s, carried_instructor: s.instructor }));
+    const moved = carried.map((s) => (s.id === "s2" ? { ...s, instructor: null } : s));
+    const rr = recommendWithRequests({ slot: moved[0], planSlots: moved, roster, index });
+    const cora = [...rr.recommended, ...rr.busy, ...rr.others].find((x) => x.instructor.name === "Cora Vidal");
+    deepEq([cora.load, cora.teachesNow], [0, 1], "assigned now 0, taught 1 when carried over");
+    eq(find("Ana Prado").teachesNow, 0);
   });
   it("asked lists every asker, eligible without a clash first, then rank; unlinked ones are flagged", () => {
     const s9 = recommendWithRequests({ slot: SLOTS[8], planSlots: SLOTS, roster, index });
@@ -352,9 +374,15 @@ describe("peopleBoard", () => {
       ["Dina Faro", "done"],
     ]);
   });
-  it("wanted, cap, assigned and linked", () => {
+  it("cap (roster weekly max), assigned, teachesNow and linked; no wanted", () => {
     const dina = board.people.find((p) => p.name === "Dina Faro");
-    deepEq([dina.wanted, dina.cap, dina.assigned, dina.linked], [3, 1, 1, true]);
+    deepEq([dina.cap, dina.assigned, dina.teachesNow, dina.linked], [1, 1, 0, true]);
+    ok(!("wanted" in dina));
+    const carried = peopleBoard({ planSlots: SLOTS.map((s) => ({ ...s, carried_instructor: s.instructor })), roster, index });
+    const d2 = carried.people.find((p) => p.name === "Dina Faro");
+    deepEq([d2.teachesNow, d2.picksTaughtNow], [1, 1]);
+    const fia = carried.people.find((p) => p.name === "Fia Ramos");
+    deepEq([fia.cap, fia.assigned, fia.teachesNow, fia.picksTaughtNow], [3, 0, 0, 0]);
     const hal = board.people.find((p) => p.name === "Hal Inventado");
     deepEq([hal.linked, hal.person], [false, null]);
   });
@@ -415,7 +443,7 @@ describe("draftOptions on the messy case", () => {
   it("overlapping asks in both rooms: never both", () => {
     for (const d of drafts) ok(!(map(d).s1 === "Ana Prado" && map(d).s3 === "Ana Prado"), `${d.id}: Ana cannot hold s1 and s3`);
   });
-  it("never above what they asked for: Ana wanted 2 of 5 picks", () => {
+  it("never above the roster weekly max: Ana's max is 2, she picked 5", () => {
     for (const d of drafts) {
       const ana = Object.values({ ...Object.fromEntries(SLOTS.map((s) => [s.id, s.instructor])), ...map(d) }).filter((n) => n === "Ana Prado").length;
       ok(ana <= 2, `${d.id}: Ana holds ${ana}`);
@@ -423,7 +451,7 @@ describe("draftOptions on the messy case", () => {
     eq(map(byId.keep).s5, "Ana Prado", "her 3rd choice fills her second class");
     ok(!Object.values(map(byId.keep)).includes(undefined));
   });
-  it("roster weekly_max lower than the ask wins: Dina keeps one class", () => {
+  it("roster weekly_max is the cap, whatever an older answer asked for: Dina keeps one class", () => {
     for (const d of drafts) ok(!Object.values(map(d)).includes("Dina Faro"), `${d.id}`);
   });
   it("not checked off, paused and unlinked people are never placed", () => {
@@ -493,8 +521,9 @@ describe("draftOptions: spread versus choices", () => {
 describe("draftOptions: stress fixes", () => {
   it("a shared class is never cut down to the one co-teacher who asked for it", () => {
     const slots = [slot("c", 1, "09:00", GP, "Yoga Flow", "Cora Vidal, Gil Torres"), slot("d", 2, "09:00", GP, "Yoga Flow")];
-    const idx = buildRequestIndex({ requests: [req("r-cora", "Cora Vidal", "cora@example.com", 3, "p-cora")], picks: picks("r-cora", ["c", 1], ["d", 2]), roster });
-    for (const d of draftOptions({ planSlots: slots, roster, index: idx })) {
+    const roomy = buildRoster({ formats: FORMATS, instructors: INSTRUCTORS.map((p) => (p.id === "p-cora" ? { ...p, weekly_max: 3 } : p)), links: LINKS });
+    const idx = buildRequestIndex({ requests: [req("r-cora", "Cora Vidal", "cora@example.com", 3, "p-cora")], picks: picks("r-cora", ["c", 1], ["d", 2]), roster: roomy });
+    for (const d of draftOptions({ planSlots: slots, roster: roomy, index: idx })) {
       ok(!d.assignments.some((a) => a.slot_id === "c"), `${d.id} keeps both names on c`);
       eq(d.assignments.find((a) => a.slot_id === "d")?.instructor, "Cora Vidal", `${d.id} fills d`);
     }
@@ -507,15 +536,17 @@ describe("draftOptions: stress fixes", () => {
       slot("m", 3, "09:00", LV, "Mat Pilates", "Dina Faro"),
       slot("y", 4, "09:00", GP, "Yoga Flow", "Cora Vidal"),
     ];
+    // Cora's weekly max is 2 here, so she has room for o once x is taken.
+    const roomy = buildRoster({ formats: FORMATS, instructors: INSTRUCTORS.map((p) => (p.id === "p-cora" ? { ...p, weekly_max: 2 } : p)), links: LINKS });
     const idx = buildRequestIndex({
       requests: [req("r-cora", "Cora Vidal", "cora@example.com", 2, "p-cora"), req("r-ana", "Ana Prado", "ana@example.com", 1, "p-ana")],
       picks: [...picks("r-cora", ["o", 1]), ...picks("r-ana", ["m", 1], ["x", 2])],
-      roster,
+      roster: roomy,
     });
-    const [, choices] = draftOptions({ planSlots: slots, roster, index: idx });
+    const [, choices] = draftOptions({ planSlots: slots, roster: roomy, index: idx });
     deepEq(choices.assignments.map((a) => [a.slot_id, a.instructor, a.from]), [["x", "Ana Prado", "Cora Vidal"], ["o", "Cora Vidal", null]]);
     eq(choices.metrics.stillOpen, 0);
-    checkHardRules(choices, slots, idx);
+    checkHardRules(choices, slots, idx, roomy);
   });
   it("identical drafts say so through sameAs and the summary", () => {
     const slots = [slot("o", 2, "09:00", GP, "Yoga Flow")];
@@ -632,26 +663,104 @@ describe("share link and message", () => {
     eq(dayAndDate("2025-01-01", { today: "2026-12-02" }), "Wednesday, Jan 1, 2025", "another year shows it");
     ok(formShareMessage({ month: "2027-01-01", closesOn: "2027-01-05", link: "x", today: "2026-12-02" }).includes("Tuesday, Jan 5, 2027"));
   });
-  it("formShareMessage names the month, the deadline and the link, with no dashes", () => {
+  it("formShareMessage for a one-month form: no term paragraph, no already-picked line", () => {
     const m = formShareMessage({ month: "2027-01-01", closesOn: "2026-12-10", link: "https://x.org/scheduleinterest/?m=2027-01" });
-    ok(m.startsWith("January 2027 teaching shifts: the class request form is open."));
-    ok(m.includes("Please answer by Thursday, Dec 10."));
-    ok(m.endsWith("https://x.org/scheduleinterest/?m=2027-01"));
-    ok(!/\u2014|\u2013/.test(m));
-    ok(!/free class/i.test(m));
+    eq(m, [
+      "January 2027 teaching schedule: the request form is open.",
+      "Pick the times you can teach and put them in order, most wanted first.",
+      "Please answer by Thursday, Dec 10.",
+      "https://x.org/scheduleinterest/?m=2027-01",
+    ].join("\n\n"));
+    ok(!/already picked|teach now|free class/i.test(m));
     ok(!formShareMessage({ month: "2027-01-01", link: "x" }).includes("answer by"));
+    eq(formShareMessage({ month: "2027-01-01", runsThrough: "2027-01-01", link: "x" }), formShareMessage({ month: "2027-01-01", link: "x" }), "end month = plan month is one month");
   });
-  it("formShareMessage says what is true about classes people teach now", () => {
-    const m = formShareMessage({ month: "2027-01-01", link: "x" });
-    ok(m.includes("Classes you teach now are already picked. Add any others you want, then put them all in order, most wanted first."));
-    ok(!/one tap|takes one/i.test(m), "keeping a class takes no tap");
-    const mixed = [{ id: "a", instructor: "" }, { id: "b", instructor: "Rosa Inventada" }];
-    ok(formShareMessage({ month: "2027-01-01", link: "x", offered: mixed }).includes("Classes you teach now"));
-    const open = [{ id: "a", instructor: null }, { id: "b", instructor: "  " }];
-    const o = formShareMessage({ month: "2027-01-01", link: "x", offered: open });
-    ok(!o.includes("teach now"), "open slots only: no sentence about classes you teach now");
-    ok(o.includes("Pick the classes you want to teach and put them in order, most wanted first."));
-    ok(!/\u2014|\u2013/.test(o));
+  it("formShareMessage for a three-month form, word for word", () => {
+    const m = formShareMessage({ month: "2027-01-01", runsThrough: "2027-03-01", closesOn: "2026-12-12", link: "<link>", today: "2026-12-07" });
+    eq(m, [
+      "January to March 2027 teaching schedule: the request form is open.",
+      "This schedule runs for three months, so pick times you can commit to through March.",
+      "Pick the times you can teach and put them in order, most wanted first.",
+      "Please answer by Saturday, Dec 12.",
+      "<link>",
+    ].join("\n\n"));
+    ok(!/\u2014|\u2013/.test(m));
+  });
+  it("formShareMessage across years", () => {
+    const m = formShareMessage({ month: "2026-11-01", runsThrough: "2027-02-15", link: "x" });
+    ok(m.startsWith("November 2026 to February 2027 teaching schedule: the request form is open."), m);
+    ok(m.includes("This schedule runs for four months, so pick times you can commit to through February."), m);
+  });
+});
+
+describe("term", () => {
+  it("termEnd keeps the end inside the plan month to 11 months after it", () => {
+    eq(termEnd("2027-01-01"), "2027-01-01");
+    eq(termEnd("2027-01-15", "2027-03-20"), "2027-03-01", "any day in the month");
+    eq(termEnd("2027-01-01", "2026-12-01"), "2027-01-01", "before the plan month reads as one month");
+    eq(termEnd("2027-01-01", "2027-12-01"), "2027-12-01", "11 months after is the limit");
+    eq(termEnd("2027-01-01", "2028-01-01"), "2027-01-01", "past the limit reads as one month");
+    eq(termEnd("2027-01-01", "garbage"), "2027-01-01");
+    eq(termEnd("nope", "2027-03-01"), "");
+  });
+  it("termMonths", () => {
+    eq(termMonths("2027-01-01", null), 1);
+    eq(termMonths("2027-01-01", "2027-03-01"), 3);
+    eq(termMonths("2026-11-01", "2027-02-01"), 4);
+    eq(termMonths("2027-01-01", "2027-12-01"), MAX_TERM_MONTHS);
+    eq(termMonths("", "2027-03-01"), 0);
+  });
+  it("termLabel: one month, same year, across years, short", () => {
+    eq(termLabel("2027-01-01"), "January 2027");
+    eq(termLabel("2027-01-01", "2027-03-01"), "January to March 2027");
+    eq(termLabel("2026-11-01", "2027-02-01"), "November 2026 to February 2027");
+    eq(termLabel("2027-01-01", null, { short: true }), "January");
+    eq(termLabel("2027-01-01", "2027-03-01", { short: true }), "January to March");
+    eq(termLabel("2026-11-01", "2027-02-01", { short: true }), "November to February");
+    eq(termLabel(""), "");
+  });
+  it("termSentence: the public commitment line, empty for one month", () => {
+    eq(termSentence("2027-01-01", "2027-03-01"), "This schedule runs January through March 2027. Pick times you can commit to for all three months.");
+    eq(termSentence("2026-11-01", "2027-02-01"), "This schedule runs November 2026 through February 2027. Pick times you can commit to for all four months.");
+    eq(termSentence("2027-01-01", null), "");
+    eq(termSentence("2027-01-01", "2027-01-01"), "");
+  });
+  it("termOptions: the plan month only, then through each later month, 12 in all", () => {
+    const o = termOptions("2027-01-01");
+    eq(o.length, 12);
+    deepEq(o[0], { value: "2027-01-01", label: "January only", months: 1 });
+    deepEq(o[2], { value: "2027-03-01", label: "Through March 2027", months: 3 });
+    deepEq(o[11], { value: "2027-12-01", label: "Through December 2027", months: 12 });
+    eq(termOptions("2026-11-01")[3].label, "Through February 2027");
+    deepEq(termOptions(""), []);
+  });
+});
+
+describe("facts for the manager", () => {
+  const carried = SLOTS.map((s) => ({ ...s, carried_instructor: s.instructor }));
+  it("carriedLoad counts active slots by carried_instructor, shared cells included", () => {
+    const load = carriedLoad([...carried, slot("sh", 6, "10:00", GP, "Yoga Flow", null, { carried_instructor: "Cora Vidal, Gil Torres" })]);
+    deepEq([load.get("cora vidal"), load.get("gil torres"), load.get("ana prado")], [2, 2, undefined]);
+    eq(carriedLoad(SLOTS).size, 0, "nothing carried");
+  });
+  it("answerFacts: teaches now, picked, weekly max, picks that are times they teach now", () => {
+    const picksOn = carried.map((s) => (s.id === "s1" ? { ...s, carried_instructor: "Ana Prado" } : s));
+    const idx = buildRequestIndex({ requests: REQUESTS, picks: PICKS, roster });
+    const ana = answerFacts({ answer: idx.byId.get("r-ana"), planSlots: picksOn });
+    deepEq([ana.teachesNow, ana.picked, ana.weeklyMax, ana.picksTaughtNow], [1, 5, 2, 1]);
+    eq(ana.overlapLine, "1 of 5 picks is a time they teach now");
+    const cora = answerFacts({ answer: idx.byId.get("r-cora"), planSlots: picksOn });
+    eq(cora.overlapLine, "1 of 2 picks is a time they teach now");
+    const many = answerFacts({ answer: { key: "ana prado", picks: [{ slot_id: "a", rank: 1 }, { slot_id: "b", rank: 2 }, { slot_id: "c", rank: 3 }] }, planSlots: ["a", "b", "c"].map((id, i) => slot(id, 1, `0${6 + i}:00`, LV, "Yoga Sculpt", null, { carried_instructor: i < 2 ? "Ana Prado" : null })) });
+    eq(many.overlapLine, "2 of 3 picks are times they teach now");
+    eq(many.weeklyMax, null, "no person, no max");
+    const hal = answerFacts({ answer: idx.byId.get("r-hal"), planSlots: picksOn });
+    deepEq([hal.teachesNow, hal.picked, hal.picksTaughtNow, hal.overlapLine], [0, 1, 0, ""]);
+    deepEq(answerFacts({}), { teachesNow: 0, picked: 0, weeklyMax: null, picksTaughtNow: 0, overlapLine: "" });
+  });
+  it("answerFacts leaves out picks no longer on the plan", () => {
+    const idx = buildRequestIndex({ requests: REQUESTS, picks: PICKS, roster });
+    eq(answerFacts({ answer: idx.byId.get("r-ana"), planSlots: carried.filter((s) => s.id !== "s1") }).picked, 4);
   });
 });
 
@@ -669,6 +778,13 @@ describe("public form helpers", () => {
     eq(slotTimeRange({ start_time: "06:00", duration_minutes: 60 }), "6:00 to 7:00 AM");
     eq(slotTimeRange({ start_time: "11:30", duration_minutes: 60 }), "11:30 AM to 12:30 PM");
     eq(slotTimeRange({ start_time: "19:00:00", duration_minutes: 75 }), "7:00 to 8:15 PM");
+  });
+  it("sameTimeListings numbers classes that would read the same, and only those", () => {
+    const twins = [slot("b", 1, "06:00", LV, "Mat Pilates"), slot("a", 1, "06:00", LV, "Yoga Sculpt"), slot("c", 1, "06:00", GP, "Yoga Flow"), slot("d", 2, "06:00", LV, "Yoga Sculpt")];
+    const m = sameTimeListings(twins);
+    deepEq([...m.entries()], [["a", { n: 1, of: 2 }], ["b", { n: 2, of: 2 }]]);
+    eq(sameTimeListings(SLOTS).size, 0);
+    eq(sameTimeListings(null).size, 0);
   });
   it("slotsTaughtBy finds a name inside shared cells", () => {
     const s = [slot("x", 2, "06:00", LV, "Yoga Sculpt", "Bea Lumen, ana prado"), slot("y", 1, "06:00", LV, "Yoga Sculpt", "Ana Prado"), slot("z", 1, "07:00", LV, "Yoga Sculpt", "Bea Lumen")];
@@ -753,12 +869,38 @@ describe("data calls: admin", () => {
     const c = fakeClient({ "rpc:save_class_request_form": { data: { id: "f1", slot_count: 2 }, error: null } });
     const r = await saveRequestForm(c, { planId: "p", slotIds: ["a", "b"], closesOn: "2026-12-10", message: "  Hi  ", status: "open" });
     eq(r.data.slot_count, 2);
-    deepEq(c.calls[0], ["rpc", "save_class_request_form", { p_plan_id: "p", p_slot_ids: ["a", "b"], p_closes_on: "2026-12-10", p_message: "Hi", p_status: "open" }]);
+    deepEq(c.calls[0], ["rpc", "save_class_request_form", { p_plan_id: "p", p_slot_ids: ["a", "b"], p_closes_on: "2026-12-10", p_message: "Hi", p_status: "open" }], "no term: p_runs_through left out");
     const long = await saveRequestForm(fakeClient(), { planId: "p", message: "x".repeat(601) });
     ok(/600/.test(long.error));
     const keep = fakeClient({ "rpc:save_class_request_form": { data: {}, error: null } });
     await saveRequestForm(keep, { planId: "p", status: "closed" });
     eq(keep.calls[0][2].p_slot_ids, null, "null keeps the offer");
+  });
+  it("saveRequestForm sends the term as the first of its month, only when set", async () => {
+    const c = fakeClient({ "rpc:save_class_request_form": { data: { id: "f1", runs_through: "2027-03-01" }, error: null } });
+    await saveRequestForm(c, { planId: "p", runsThrough: "2027-03-15" });
+    eq(c.calls[0][2].p_runs_through, "2027-03-01");
+    const none = fakeClient({ "rpc:save_class_request_form": { data: {}, error: null } });
+    await saveRequestForm(none, { planId: "p", runsThrough: null });
+    ok(!("p_runs_through" in none.calls[0][2]));
+    const bad = await saveRequestForm(fakeClient({ "rpc:save_class_request_form": { data: null, error: { code: "22023", message: "Pick an end month from the plan's month to 11 months after it." } } }), { planId: "p", runsThrough: "2029-01-01" });
+    eq(bad.error, "Pick an end month from the plan's month to 11 months after it.");
+  });
+  it("loadRequestForm and loadRequestForms read runs_through, and still work before the term update", async () => {
+    let n = 0;
+    const old = fakeClient({
+      class_request_forms: () => (n++ === 0 ? { data: null, error: { code: "42703", message: "column runs_through does not exist" } } : { data: { id: "f1", plan_id: "p" }, error: null }),
+      class_request_form_slots: { data: [], error: null },
+    });
+    const r = await loadRequestForm(old, "p");
+    deepEq(r.data.form, { id: "f1", plan_id: "p" });
+    ok(old.calls.some((x) => x[0] === "select" && /runs_through/.test(x[1])), "asks for runs_through first");
+    let m = 0;
+    const old2 = fakeClient({
+      class_request_forms: () => (m++ === 0 ? { data: null, error: { code: "42703", message: "x" } } : { data: [{ id: "f1", plan_id: "p1" }], error: null }),
+      schedule_plans: { data: [{ id: "p1", month: "2027-01-01", status: "draft" }], error: null },
+    });
+    deepEq((await loadRequestForms(old2)).data.map((f) => f.id), ["f1"]);
   });
   it("deleteRequest says so when nothing was removed", async () => {
     eq((await deleteRequest(fakeClient({ class_requests: { data: [{ id: "r" }], error: null } }), "r")).data.id, "r");
@@ -807,7 +949,7 @@ describe("data calls: public", () => {
   it("submitRequest sends a clean payload with no email", async () => {
     const c = fakeClient({ "rpc:submit_class_request": { data: { ok: true, id: "r", result: "inserted", accepted: 2, dropped: 0 }, error: null } });
     const r = await submitRequest(c, { formId: "f", name: " Ana Prado ", slotIds: ["a", "b"], wantedPerWeek: 2, notes: "  ", instructorId: "p-ana" });
-    deepEq(c.calls[0][2], { p_form_id: "f", p_name: "Ana Prado", p_email: null, p_slot_ids: ["a", "b"], p_wanted_per_week: 2, p_notes: null, p_instructor_id: "p-ana" });
+    deepEq(c.calls[0][2], { p_form_id: "f", p_name: "Ana Prado", p_email: null, p_slot_ids: ["a", "b"], p_wanted_per_week: null, p_notes: null, p_instructor_id: "p-ana" }, "no wanted number, even if a caller passes one");
     deepEq([r.error, r.code, r.data.result], [null, null, "inserted"]);
   });
   it("submitRequest never sends an email, even when a caller passes one", async () => {

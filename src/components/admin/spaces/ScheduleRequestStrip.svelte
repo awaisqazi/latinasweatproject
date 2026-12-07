@@ -32,7 +32,7 @@
   } = $props();
 
   const formNow = $derived(formState(form, today));
-  const line = $derived(formStatusLine({ form, answers, notAnswered, today, offered }));
+  const line = $derived(formStatusLine({ form, month, answers, notAnswered, today, offered }));
 </script>
 
 {#if phase === "off"}

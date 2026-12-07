@@ -5,6 +5,7 @@
 
 import { CLASS_ROOMS, DOW_FULL } from "../../../lib/dashboard/spacesAdmin.js";
 import { WEEK_ORDER, minutesOf, nameKey, shortDate, splitInstructors } from "../../../lib/dashboard/scheduleBuilder.js";
+import { termLabel, termMonths } from "../../../lib/dashboard/classRequests.js";
 
 function hasText(v) {
   return typeof v === "string" && v.trim() !== "";
@@ -40,13 +41,17 @@ export function formState(form, today) {
 /**
  * The one line that says where the request form stands, for the canvas
  * header and the drawer: "Open until Dec 10 · 12 answers · 6 have not answered".
- * @param {{ form: object|null, answers?: number, notAnswered?: number, today: string, offered?: number|null }} args
+ * With the plan `month` and a form that runs longer than that month, the
+ * term leads: "Runs January to March · Open until Dec 12 · 1 answer".
+ * @param {{ form: object|null, month?: string|null, answers?: number, notAnswered?: number, today: string, offered?: number|null }} args
  * @returns {string}
  */
-export function formStatusLine({ form, answers = 0, notAnswered = 0, today, offered = null }) {
+export function formStatusLine({ form, month = null, answers = 0, notAnswered = 0, today, offered = null }) {
   const state = formState(form, today);
   if (state === "none") return "";
   const parts = [];
+  const m = month || form.month || null;
+  if (m && termMonths(m, form.runs_through) > 1) parts.push(`Runs ${termLabel(m, form.runs_through, { short: true })}`);
   // A last day in another year than today shows its year.
   const day = (d) => `${shortDate(d)}${today && String(d).slice(0, 4) !== String(today).slice(0, 4) ? `, ${String(d).slice(0, 4)}` : ""}`;
   if (state === "open") parts.push(form.closes_on ? `Open until ${day(form.closes_on)}` : "Open, no end date");
@@ -56,6 +61,18 @@ export function formStatusLine({ form, answers = 0, notAnswered = 0, today, offe
   parts.push(answers ? count(answers, "answer") : "no answers yet");
   if (notAnswered > 0 && state === "open") parts.push(`${notAnswered} ${notAnswered === 1 ? "has" : "have"} not answered`);
   return parts.join(" · ");
+}
+
+/**
+ * The quiet line under the drawer's "Schedule runs" select.
+ * @param {number} months termMonths() of the choice
+ * @returns {string}
+ */
+export function termHint(months) {
+  const n = Number(months) || 1;
+  return n > 1
+    ? `Instructors are asked to commit for all ${n} months.`
+    : "One month. Pick a later month to ask instructors to commit for longer.";
 }
 
 /**
