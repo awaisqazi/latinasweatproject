@@ -42,6 +42,9 @@ const ASSIGN_BAD_TASK = "This task is no longer in the operations manual, so it 
 const ASSIGN_NOT_FOUND = "This task was removed in the meantime. Reload to see the latest list.";
 const ASSIGN_BAD_EMPLOYEE =
   "This person is no longer a coordinator on the Time Clock. Pick someone else, or Any coordinator.";
+const ASSIGN_CHANGED =
+  "This task was changed on the front desk iPad or in another window while you had it open. " +
+  "The list now shows the latest. Make your change again if it is still needed.";
 const ASSIGN_TOO_MANY = "There are 300 assigned tasks already. Remove some you no longer need first.";
 const ASSIGN_RANGE = "Pick a range of 62 days or less.";
 const ASSIGN_REMOVE_ERROR = "Could not remove this task. Check your connection and try again.";
@@ -148,6 +151,7 @@ function assignError(reason, fallback) {
   if (reason === "not-found") return ASSIGN_NOT_FOUND;
   if (reason === "bad-employee") return ASSIGN_BAD_EMPLOYEE;
   if (reason === "too-many") return ASSIGN_TOO_MANY;
+  if (reason === "changed") return ASSIGN_CHANGED;
   if (reason === "bad-range") return ASSIGN_RANGE;
   return rpcError(reason, fallback);
 }
@@ -177,9 +181,15 @@ export async function loadAssignments(supabase, { slug = STUDIO_SLUG, from, to }
   };
 }
 
-/** Creates (no id) or replaces (with its id) an assignment. Answers { assignment: object | null, error, reason? }. */
-export async function saveAssignment(supabase, { slug = STUDIO_SLUG, assignment } = {}) {
-  const res = await callRpc(supabase, "studio_ops_assign_save", { p_slug: slug, p_assignment: assignment ?? null });
+/**
+ * Creates (no id) or replaces (with its id) an assignment. `ifUpdatedAt` is the
+ * updated_at of the row as it was loaded: when the stored row has changed since
+ * (on the iPad, in another window) nothing is saved and the reason is "changed".
+ * Answers { assignment: object | null, error, reason? }.
+ */
+export async function saveAssignment(supabase, { slug = STUDIO_SLUG, assignment, ifUpdatedAt = null } = {}) {
+  const body = assignment && typeof assignment === "object" && ifUpdatedAt ? { ...assignment, if_updated_at: ifUpdatedAt } : (assignment ?? null);
+  const res = await callRpc(supabase, "studio_ops_assign_save", { p_slug: slug, p_assignment: body });
   if (!res.data) return { assignment: null, error: assignError(res.reason, ASSIGN_SAVE_ERROR), reason: res.reason };
   return { assignment: res.data.assignment ?? null, error: null };
 }
@@ -230,6 +240,38 @@ const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 export function tickedCount(ticks) {
   if (!ticks || typeof ticks !== "object" || Array.isArray(ticks)) return 0;
   return Object.values(ticks).filter((v) => v !== null && v !== undefined && v !== "").length;
+}
+
+/**
+ * The boxes ticked on a run, in the order they were ticked:
+ * [ { key, text, at } ]. For a run that is not signed off yet, which has no
+ * saved task list. `doc` is the manual and `dayItems` the resolved assigned
+ * tasks of the run's date (loadAssignments' days[date]); a key found in
+ * neither has text "". A tick without a readable time sorts last.
+ */
+export function tickedSoFar(ticks, doc = null, dayItems = []) {
+  if (!ticks || typeof ticks !== "object" || Array.isArray(ticks)) return [];
+  const texts = new Map();
+  const sections = doc && typeof doc === "object" && Array.isArray(doc.sections) ? doc.sections : [];
+  for (const s of sections) {
+    for (const b of Array.isArray(s?.blocks) ? s.blocks : []) {
+      if (b?.type !== "tasks" || !Array.isArray(b.items)) continue;
+      for (const t of b.items) {
+        if (typeof t?.id === "string" && typeof t.text === "string" && !texts.has(t.id)) texts.set(t.id, t.text);
+      }
+    }
+  }
+  for (const item of Array.isArray(dayItems) ? dayItems : []) {
+    if (typeof item?.key === "string" && typeof item.text === "string") texts.set(item.key, item.text);
+  }
+  const when = (at) => {
+    const ms = typeof at === "string" ? Date.parse(at) : NaN;
+    return Number.isFinite(ms) ? ms : Infinity;
+  };
+  return Object.entries(ticks)
+    .filter(([, v]) => v !== null && v !== undefined && v !== "")
+    .map(([key, at]) => ({ key, text: texts.get(key) || "", at: typeof at === "string" ? at : null }))
+    .sort((a, b) => when(a.at) - when(b.at) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }
 
 /* ------------------------------------------------------------------ *

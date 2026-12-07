@@ -9,6 +9,7 @@
 import {
   WEEKDAY_CHOICES,
   WEEKDAY_NAMES,
+  changedElsewhere,
   countLine,
   dayCell,
   daysFrom,
@@ -251,6 +252,20 @@ describe("repeating tasks", () => {
   it("nothing repeating is no groups", () => deepEq(repeatingGroups([ROWS[2]], VALID), []));
   it("a task for one coordinator says so", () => {
     eq(repeatingGroups([MINE], VALID, "2026-12-01", PEOPLE)[0].items[0].facts, "9:30 AM · Every shift · For Test Ana Rivera · Every day");
+  });
+});
+
+describe("changedElsewhere", () => {
+  const row = (id, at) => ({ id, updated_at: at });
+  const before = [row("a", "2026-12-02T15:00:00.1+00:00"), row("b", "2026-12-02T15:00:00.2+00:00"), row("c", "2026-12-02T15:00:00.3+00:00"), row("tmp-1", null)];
+  it("nothing moved is nothing", () => deepEq([...changedElsewhere(before, before.slice(0, 3).concat(row("tmp-1", null)))], []));
+  it("a new stamp or a missing row counts; a row still saving and a new row do not", () => {
+    const after = [row("a", "2026-12-02T15:00:00.1+00:00"), row("b", "2026-12-02T15:00:09.9+00:00"), row("d", "2026-12-02T15:00:10+00:00")];
+    deepEq([...changedElsewhere(before, after)].sort(), ["b", "c"]);
+  });
+  it("junk in is nothing out", () => {
+    deepEq([...changedElsewhere(null, undefined)], []);
+    deepEq([...changedElsewhere([null, {}, row("a", "x")], "junk")], ["a"]);
   });
 });
 

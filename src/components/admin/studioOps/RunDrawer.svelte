@@ -21,12 +21,15 @@
     groupSnapshot,
     hasText,
     isLinked,
+    loadAssignments,
+    loadManual,
     loadSnapshot,
     onlyNotDone,
     runStatus,
     shiftLabel,
     sourceText,
     tickedCount,
+    tickedSoFar,
     whenLabel,
   } from "../../../lib/dashboard/studioOps.js";
   import { formatTime as formatClockTime } from "../../../lib/opsManual/schema.js";
@@ -40,6 +43,7 @@
   let snapshotPhase = $state("idle"); // idle | loading | error | ready
   let snapshotError = $state("");
   let notDoneOnly = $state(false);
+  let soFar = $state.raw([]); // a run not signed off yet: [{ key, text, at }], oldest tick first
   let confirming = $state(false);
   let deleting = $state(false);
   let deleteError = $state("");
@@ -72,8 +76,30 @@
     confirming = false;
     deleteError = "";
     drawerOpen = true;
+    soFar = [];
     if (next.submitted_at) fetchSnapshot();
-    else snapshotPhase = "idle";
+    else {
+      snapshotPhase = "idle";
+      fetchSoFar();
+    }
+  }
+
+  /**
+   * A run still open has no saved task list: name its ticks from the manual
+   * and that day's assigned tasks. When either cannot be read the count line
+   * stands alone.
+   */
+  async function fetchSoFar() {
+    if (!shown || !tickedCount(shown.ticks)) return;
+    const id = shown.id;
+    const slug = shown.slug || undefined;
+    const mine = ++seq;
+    const [m, a] = await Promise.all([
+      loadManual(supabase, slug),
+      shown.shift_date ? loadAssignments(supabase, { slug, from: shown.shift_date, to: shown.shift_date }) : { days: {} },
+    ]);
+    if (mine !== seq || shown?.id !== id || m.error || !m.content) return;
+    soFar = tickedSoFar(shown.ticks, m.content, a.days?.[shown.shift_date] || []);
   }
 
   async function fetchSnapshot() {
@@ -104,6 +130,7 @@
     shown = null;
     snapshot = null;
     assigned = null;
+    soFar = [];
     seq++;
     onClose();
   }
@@ -236,6 +263,17 @@
             {status === "in-progress" ? "This checklist has not been submitted yet." : "This checklist was not submitted."}
             {ticked === 1 ? "1 box was ticked so far." : `${ticked} boxes were ticked so far.`}
           </p>
+          {#if soFar.length}
+            <h4 class="mt-4 text-sm font-bold">Ticked so far</h4>
+            <ul class="mt-1.5 space-y-1.5">
+              {#each soFar as t (t.key)}
+                <li class="flex items-start justify-between gap-3 text-sm leading-5">
+                  <span class="min-w-0 break-words text-ink/80">{t.text ? plain(t.text) : "A task no longer on the list"}</span>
+                  <span class="shrink-0 text-right text-xs tabular-nums text-ink/60">{t.at ? doneLine({ done_at: t.at }, shown.shift_date) : ""}</span>
+                </li>
+              {/each}
+            </ul>
+          {/if}
         {:else if snapshotPhase === "loading"}
           <SkeletonCard lines={5} />
         {:else if snapshotPhase === "error"}

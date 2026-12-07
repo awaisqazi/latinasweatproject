@@ -334,6 +334,26 @@ export const seedAssignmentId = (i) => `00000000-5eed-4000-8000-${String(i).padS
 /** created_at as the server writes it: UTC, microseconds, "Z" (sorts as text). */
 const createdAt = (ms) => new Date(ms).toISOString().replace(/\.(\d{3})Z$/, ".$1000Z");
 
+/** The stamp of a change to a row: now, and at least 2 ms after the row's last stamp. */
+function stampAfter(ms, prev) {
+  const before = typeof prev === "string" ? Date.parse(prev) : NaN;
+  return createdAt(Number.isFinite(before) ? Math.max(ms, before + 2) : ms);
+}
+
+/**
+ * `if_updated_at` of a save: { has: false } when absent or null, { has: true,
+ * ms } for a timestamp string, { bad: true } for anything else.
+ */
+function readIfUpdatedAt(a) {
+  if (!a || typeof a !== "object" || Array.isArray(a) || !("if_updated_at" in a) || a.if_updated_at === null) return { has: false };
+  const v = a.if_updated_at;
+  const ms = typeof v === "string" && /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(v) ? Date.parse(v) : NaN;
+  return Number.isFinite(ms) ? { has: true, ms } : { bad: true };
+}
+
+/** Whether a row's stamp is the one the caller loaded (to the millisecond). */
+const sameStamp = (stored, ms) => typeof stored === "string" && Math.abs(Date.parse(stored) - ms) < 1;
+
 /**
  * @param {{ loadContent: (slug: string) => Promise<object|null>,
  *           loadAssignments?: (slug: string) => Promise<object[]|null>,
@@ -724,7 +744,15 @@ export function createLocalDriver({
       if (!can("studio_ops")) return fail("forbidden");
       const doc = await manual(p_slug);
       if (!doc) return fail("no-manual");
-      const v = validateAssignment(p_assignment, doc);
+      // `if_updated_at` is not a field of the row: it is read, then taken out.
+      const stamp = readIfUpdatedAt(p_assignment);
+      if (stamp.bad) return fail("bad-assignment");
+      let input = p_assignment;
+      if (input && typeof input === "object" && !Array.isArray(input) && "if_updated_at" in input) {
+        input = { ...input };
+        delete input.if_updated_at;
+      }
+      const v = validateAssignment(input, doc);
       if (!v.ok) return fail(v.reason);
       if (v.assignment.employee_id && !isCoordinator(employeeById(v.assignment.employee_id))) return fail("bad-employee");
       const slug = p_slug.trim();
@@ -734,7 +762,10 @@ export function createLocalDriver({
       if (v.assignment.id) {
         const i = rows.findIndex((r) => r.id === v.assignment.id);
         if (i < 0) return fail("not-found");
-        row = { ...v.assignment, created_at: rows[i].created_at, updated_at: at, updated_by_name: "Local preview" };
+        if (stamp.has && !sameStamp(rows[i].updated_at, stamp.ms)) {
+          return { ok: false, reason: "changed", assignment: rowOut(rows[i]) };
+        }
+        row = { ...v.assignment, created_at: rows[i].created_at, updated_at: stampAfter(now(), rows[i].updated_at), updated_by_name: "Local preview" };
         rows[i] = row;
       } else {
         if (rows.length >= ASSIGN_LIMITS.perSlug) return fail("too-many");
@@ -767,7 +798,7 @@ export function createLocalDriver({
       const set = new Set(rows[i].skip_dates || []);
       if (p_skip === false) set.delete(p_date);
       else set.add(p_date);
-      const at = createdAt(now());
+      const at = stampAfter(now(), rows[i].updated_at);
       rows[i] = { ...rows[i], skip_dates: [...set].sort().slice(-ASSIGN_LIMITS.skips), updated_at: at, updated_by_name: "Local preview" };
       writeStored({ ...readStored(), [slug]: rows });
       return { ok: true, assignment: rowOut(rows[i]) };

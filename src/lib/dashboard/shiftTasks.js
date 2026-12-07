@@ -392,6 +392,24 @@ export function formToAssignment(form) {
   return out;
 }
 
+/**
+ * Ids of the assignments someone else changed between two reads of the list
+ * (the iPad, another window): rows of `before` whose updated_at is different
+ * in `after`, or that are gone from it. Rows still being saved for the first
+ * time (no stamp yet) are left out. Only meaningful while no change of this
+ * page is on its way.
+ */
+export function changedElsewhere(before, after) {
+  const next = new Map((Array.isArray(after) ? after : []).map((a) => [a?.id, a]));
+  const ids = new Set();
+  for (const a of Array.isArray(before) ? before : []) {
+    if (!a || !a.updated_at) continue;
+    const b = next.get(a.id);
+    if (!b || b.updated_at !== a.updated_at) ids.add(a.id);
+  }
+  return ids;
+}
+
 /* ------------------------------------------------------------------ *
  * The "Repeating tasks" tab
  * ------------------------------------------------------------------ */

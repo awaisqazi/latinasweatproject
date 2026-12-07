@@ -439,7 +439,10 @@ Rules:
 ### Dashboard RPCs (authenticated only, module `studio_ops`)
 
 Each answers `{ ok: false, reason: "forbidden" }` when the caller does not hold
-`studio_ops` (checked first). `anon` cannot execute them.
+`studio_ops` (checked first). `anon` cannot execute them. The assign RPCs
+(`assign_list`, `assign_save`, `assign_delete`, `assign_skip`,
+`assign_override`, `assign_library`) also accept a caller holding `time_clock`:
+see "Kiosk admin".
 
 ```
 studio_ops_assign_list(p_slug text, p_from date, p_to date)
@@ -453,6 +456,7 @@ studio_ops_assign_save(p_slug text, p_assignment jsonb)
   ok   -> { ok: true, assignment: Assignment }
   fail -> { ok: false, reason: "forbidden" | "no-manual" | "bad-assignment" | "bad-task"
                               | "bad-employee" | "not-found" | "too-many" }
+        | { ok: false, reason: "changed", assignment: Assignment }   // the row as stored now
 
 studio_ops_assign_delete(p_slug text, p_id uuid)
   ok   -> { ok: true }                         // also when there was nothing to remove
@@ -484,7 +488,8 @@ studio_ops_followthrough(p_slug text, p_from date, p_to date)
   then `bad-employee`), then with an `id`: `not-found` when the slug has no such row (the row is
   replaced whole, `created_at` kept); without one: `too-many` when the slug
   already has 300. Stamps `updated_at`, `updated_by = auth.uid()` and
-  `updated_by_name`.
+  `updated_by_name`. `p_assignment` may carry one key that is not a field of
+  the row, `if_updated_at`: see "Kiosk admin".
 - `assign_delete`: deletes the row of the slug with that id.
 - `assign_skip`: `not-found` when the slug has no such row; `bad-assignment`
   for a `once` row or a null `p_date`. `p_skip` true (or null) adds the date
@@ -516,10 +521,91 @@ studio_ops_kiosk_plan(p_slug text)
 
 studio_ops_kiosk_signoff(p_slug text, p_punch_id uuid, p_opened boolean,
                          p_closing boolean, p_done text[], p_skip_note text,
-                         p_at timestamptz)
+                         p_at timestamptz, p_done_at jsonb default null)
   ok   -> { ok: true, run_id, assigned_count, assigned_done, already: bool }
   fail -> { ok: false, reason: "forbidden" | "no-manual" | "bad-done" | "bad-punch" }
 ```
+
+- `p_done_at` (migration `20261208150000_studio_ops_kiosk_tick_times.sql`):
+  `{ "<key of p_done>": "<ISO time>" }`, the time each box was ticked on the
+  iPad. A key of `p_done` with a usable time (a timestamp, not before the
+  clock-in less 5 minutes, not after the sign-off time `p_at`) is stamped with
+  it; any other key of `p_done` gets `p_at`, as before. Keys that are not in
+  `p_done` are ignored. A box already ticked (on the phone, or by an earlier
+  sign-off) keeps the time it has. Not an object, or more than 400 keys:
+  `bad-done`. Null or omitted: every new tick gets `p_at`. These times are
+  what the dashboard's run drawer shows beside each task (`done_at`).
+
+### Kiosk admin (the same rows from the iPad)
+
+Migration `20261208140000_studio_ops_kiosk_assign.sql`. The time clock iPad's
+admin screen and the dashboard's Shift Tasks page read and write the same
+`studio_ops_assignments` rows through the same RPCs, so each mirrors the other.
+Nothing is copied: a change made on one shows on the other at its next read
+(the dashboard reads again every 15 seconds while it is in front, and when it
+comes back into view).
+
+- **Who.** `assign_list`, `assign_save`, `assign_delete`, `assign_skip`,
+  `assign_override` and `assign_library` answer for a caller holding
+  `studio_ops` or `time_clock` (`app_private.studio_ops_can_assign()`);
+  anyone else gets `forbidden`. `followthrough` stays `studio_ops` only, the
+  kiosk RPCs `time_clock` only.
+- **Not overwriting each other.** `assign_save` takes an optional
+  `if_updated_at` in `p_assignment`: the `updated_at` of the row as the caller
+  loaded it (send the string back as received). It is read and removed before
+  the rules of "Assignments" run, so it is the one extra key a save accepts.
+  A value that is not a timestamp string is `bad-assignment`; null or absent
+  means no check (last write wins, as before). With an `id`, when the stored
+  row's `updated_at` is not that stamp (they differ by a millisecond or more),
+  nothing is written and the answer is
+  `{ ok: false, reason: "changed", assignment }` with the row as stored now.
+  Order: `forbidden`, `no-manual`, a bad stamp, the assignment rules,
+  `not-found`, `changed`. Without an `id` the stamp is ignored. Every change
+  to a row (save, skip, override) moves its `updated_at` forward by at least
+  2 ms, so a client that keeps dates to the millisecond can still send one
+  back. `assign_skip` and `assign_delete` take no stamp: a skip only adds or
+  removes one date, and a delete of a row already gone is `ok`.
+
+```
+studio_ops_assign_override(p_slug text, p_id uuid, p_date date, p_assignment jsonb)
+  ok   -> { ok: true, assignment: Assignment,     // the new one-day row
+            original: Assignment }                // the repeating row, now skipping p_date
+  fail -> { ok: false, reason: "forbidden" | "no-manual" | "not-found" | "bad-assignment"
+                              | "bad-task" | "bad-employee" | "too-many" }
+        | { ok: false, reason: "changed", assignment: Assignment }
+
+studio_ops_assign_library(p_slug text)
+  ok   -> { ok: true, groups: [ { id, title, part, tasks: [ { id, text } ] } ] }
+  fail -> { ok: false, reason: "forbidden" | "no-manual" }
+```
+
+- `assign_override`: "change this task on this day only". The repeating row
+  `p_id` gets `p_date` added to its `skip_dates`, and a `once` row on `p_date`
+  is created from `p_assignment`, in one transaction (both or neither).
+  `p_assignment` holds the fields of an assignment (`task_id` or `text`,
+  `shift`, `at_time`, `note`, `employee_id`) under the rules of a save; its
+  `id`, `repeat`, `on_date`, `weekdays`, `starts_on`, `ends_on` and
+  `skip_dates` are ignored, and any other key is `bad-assignment`.
+  `if_updated_at`, when given, is checked against the repeating row. Order:
+  `forbidden`, `no-manual`, `not-found`, `bad-assignment` (a `once` row, a null
+  date, a date the row does not apply on, or a payload that is not an object),
+  a bad stamp, `changed`, the rules of the new row (`bad-assignment`,
+  `bad-task`, `bad-employee`), `too-many`. The new row has its own id, so a
+  tick already made on the repeating task that day does not carry to it.
+  To undo: `assign_delete` the one-day row and `assign_skip(..., false)` the
+  date.
+- `assign_library`: every task a save accepts as `task_id` (any part; not
+  `remind`, not `checklist: false`), grouped by its tasks block (`id` and
+  `title` are the block's, `""` when it has none). Groups come in the order of
+  the dashboard's "Pick from the manual": by part (opening, shift, cleaning,
+  weekly, closing), then the block's numeric `order` (blocks without one
+  last), then document position; tasks in block order. A task whose `part` is
+  `opening` or `closing` has its shift fixed by the part. The same groups and
+  tasks as `groupLibrary(doc)` in `src/lib/dashboard/studioOps.js`, for a
+  client that does not read the manual document.
+- "This day or every day" on a repeating task maps to: every day, `assign_save`
+  with its `id` (or `assign_delete`); this day only, `assign_override` (or
+  `assign_skip` to take it off that day). A `once` row has only "this day".
 
 ### Grants and module
 
@@ -752,8 +838,10 @@ sentence or null.
 - `loadAssignments(supabase, { slug, from, to }) -> { today, assignments,
   days: { "YYYY-MM-DD": [ item ] }, coordinators: [ { id, name } ], error,
   reason? }` (`studio_ops_assign_list`)
-- `saveAssignment(supabase, { slug, assignment }) -> { assignment | null,
-  error, reason? }` (creates without `id`, replaces with it)
+- `saveAssignment(supabase, { slug, assignment, ifUpdatedAt }) -> {
+  assignment | null, error, reason? }` (creates without `id`, replaces with
+  it; `ifUpdatedAt` is sent as `if_updated_at`, and reason `changed` means
+  someone else changed the row first)
 - `deleteAssignment(supabase, { slug, id }) -> { error, reason? }`
 - `skipAssignment(supabase, { slug, id, date, skip = true }) -> {
   assignment | null, error, reason? }`

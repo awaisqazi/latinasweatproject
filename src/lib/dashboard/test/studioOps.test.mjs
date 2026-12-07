@@ -29,6 +29,7 @@ import {
   summarize,
   tableRow,
   tickedCount,
+  tickedSoFar,
   RUN_COLUMNS,
   deleteAssignment,
   groupLibrary,
@@ -391,6 +392,24 @@ describe("assignment calls", () => {
       ["studio_ops_assign_delete", { p_slug: "studio", p_id: A1 }],
     ]);
   });
+  it("a save sends the stamp of the row it loaded, and only then", async () => {
+    const assignment = { id: A1, text: "Fern", repeat: "daily", updated_at: "2026-12-02T15:00:00.123456+00:00" };
+    const client = rpcClient({ data: { ok: true, assignment }, error: null });
+    const sent = { id: A1, text: "Fern", repeat: "daily" };
+    await saveAssignment(client, { slug: "studio", assignment: sent, ifUpdatedAt: "2026-12-02T14:00:00.5+00:00" });
+    await saveAssignment(client, { slug: "studio", assignment: sent, ifUpdatedAt: null });
+    await saveAssignment(client, { slug: "studio", assignment: sent, ifUpdatedAt: "" });
+    await saveAssignment(client, { slug: "studio", ifUpdatedAt: "2026-12-02T14:00:00.5+00:00" });
+    deepEq(client.calls, [
+      ["studio_ops_assign_save", { p_slug: "studio", p_assignment: { ...sent, if_updated_at: "2026-12-02T14:00:00.5+00:00" } }],
+      ["studio_ops_assign_save", { p_slug: "studio", p_assignment: sent }],
+      ["studio_ops_assign_save", { p_slug: "studio", p_assignment: sent }],
+      ["studio_ops_assign_save", { p_slug: "studio", p_assignment: null }],
+    ]);
+    deepEq(Object.keys(sent), ["id", "text", "repeat"], "the caller's object is left alone");
+    const changed = await saveAssignment(rpcClient({ data: { ok: false, reason: "changed", assignment }, error: null }), { assignment: sent, ifUpdatedAt: "x" });
+    deepEq([changed.assignment, changed.reason, /front desk iPad or in another window/.test(changed.error)], [null, "changed", true]);
+  });
   it("reasons become sentences, and the reason is kept", async () => {
     const said = async (reason, fn) => fn(rpcClient({ data: { ok: false, reason }, error: null }));
     const f = await said("forbidden", (c) => loadAssignments(c, { from: "a", to: "b" }));
@@ -565,6 +584,29 @@ describe("loadRun and reasons", () => {
  * ------------------------------------------------------------------ */
 
 await Promise.all(pending);
+describe("tickedSoFar", () => {
+  const doc = { sections: [{ blocks: [{ type: "p", text: "x" }, { type: "tasks", part: "opening", items: [{ id: "unlock", text: "Unlock the door" }, { id: "lamps", text: "Turn on the lamps" }, { id: 5 }] }] }, null] };
+  const day = [{ key: "a-1", text: "Water the plants" }, { key: "lamps", text: "Lamps, as assigned" }, null];
+  it("names each tick and lists them oldest first", () => {
+    const ticks = { lamps: "2026-12-07T15:30:00.000Z", unlock: "2026-12-07T14:05:00.000Z", "a-1": "2026-12-07T16:00:00.000Z", gone: "2026-12-07T15:00:00.000Z" };
+    deepEq(tickedSoFar(ticks, doc, day), [
+      { key: "unlock", text: "Unlock the door", at: "2026-12-07T14:05:00.000Z" },
+      { key: "gone", text: "", at: "2026-12-07T15:00:00.000Z" },
+      { key: "lamps", text: "Lamps, as assigned", at: "2026-12-07T15:30:00.000Z" },
+      { key: "a-1", text: "Water the plants", at: "2026-12-07T16:00:00.000Z" },
+    ]);
+  });
+  it("empty ticks are left out; a tick without a readable time sorts last", () => {
+    deepEq(tickedSoFar({ b: true, a: "junk", unlock: "2026-12-07T14:05:00.000Z", x: "", y: null }, doc).map((t) => [t.key, t.at]), [["unlock", "2026-12-07T14:05:00.000Z"], ["a", "junk"], ["b", null]]);
+    eq(tickedSoFar({ b: true, x: "" }).length, tickedCount({ b: true, x: "" }), "the same boxes tickedCount counts");
+  });
+  it("junk in is nothing out", () => {
+    deepEq(tickedSoFar(null), []);
+    deepEq(tickedSoFar([1], doc, day), []);
+    deepEq(tickedSoFar({ unlock: "2026-12-07T14:05:00.000Z" }, "junk", "junk"), [{ key: "unlock", text: "", at: "2026-12-07T14:05:00.000Z" }]);
+  });
+});
+
 const total = passed + failures.length;
 if (failures.length) {
   console.log(`\nFAIL  ${failures.length} of ${total} checks failed\n`);

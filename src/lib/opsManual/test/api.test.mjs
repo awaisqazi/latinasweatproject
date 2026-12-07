@@ -676,6 +676,27 @@ describe("local driver: assignments (dashboard)", () => {
     eq((await saveA(rpc, { text: "One more", repeat: "daily" })).reason, "too-many");
     eq((await saveA(rpc, { id: S(1), text: "Edited", repeat: "daily" })).ok, true, "an update is fine at the cap");
   });
+  it("if_updated_at: a save over a row changed since is refused with the current row", async () => {
+    const { rpc } = planDriver();
+    const made = (await saveA(rpc, { text: "Stamp", repeat: "daily" })).assignment;
+    const edit = (extra) => ({ id: made.id, text: "Stamp", repeat: "daily", ...extra });
+    const one = await saveA(rpc, edit({ note: "one", if_updated_at: made.updated_at }));
+    deepEq([one.ok, one.assignment.note, "if_updated_at" in one.assignment], [true, "one", false]);
+    ok(Date.parse(one.assignment.updated_at) - Date.parse(made.updated_at) >= 2, "each change moves the stamp on");
+    const stale = await saveA(rpc, edit({ note: "two", if_updated_at: made.updated_at }));
+    deepEq([stale.ok, stale.reason, stale.assignment], [false, "changed", one.assignment]);
+    eq((await listA(rpc, "2026-12-02")).assignments.find((a) => a.id === made.id).note, "one", "nothing written");
+    eq((await saveA(rpc, edit({ note: "three" }))).assignment.note, "three", "no stamp: last write wins");
+    eq((await saveA(rpc, edit({ note: "four", if_updated_at: null }))).assignment.note, "four", "null is no stamp");
+    for (const bad of ["soon", "", 5, true, {}]) eq((await saveA(rpc, edit({ if_updated_at: bad }))).reason, "bad-assignment", JSON.stringify(bad));
+    eq((await saveA(rpc, { text: "New", repeat: "daily", if_updated_at: "2020-01-01T00:00:00Z" })).ok, true, "ignored on a new row");
+    eq((await saveA(rpc, edit({ if_updated_at: made.updated_at, extra: 1 }))).reason, "bad-assignment", "other unknown keys still refuse");
+    eq((await saveA(rpc, { id: "00000000-0000-4000-8000-0000000000ff", text: "x", repeat: "daily", if_updated_at: made.updated_at })).reason, "not-found");
+    const now = (await listA(rpc, "2026-12-02")).assignments.find((a) => a.id === made.id);
+    const sk = await rpc("studio_ops_assign_skip", { p_slug: "studio-dev", p_id: made.id, p_date: "2026-12-03", p_skip: true });
+    eq((await saveA(rpc, edit({ note: "late", if_updated_at: now.updated_at }))).reason, "changed", "a skip moves the stamp too");
+    eq((await saveA(rpc, edit({ note: "ok", skip_dates: sk.assignment.skip_dates, if_updated_at: sk.assignment.updated_at }))).ok, true);
+  });
   it("skip and un-skip a repeating one; once refuses; delete is idempotent", async () => {
     const { rpc } = planDriver();
     const sk = await rpc("studio_ops_assign_skip", { p_slug: "studio-dev", p_id: S(1), p_date: "2026-12-02", p_skip: true });

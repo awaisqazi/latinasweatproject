@@ -42,6 +42,7 @@
   } from "../../../lib/dashboard/studioOps.js";
   import {
     PAST_DAY_LINE,
+    changedElsewhere,
     countLine,
     daysFrom,
     doneIndexFrom,
@@ -96,6 +97,7 @@
   let pendingCount = $state(0);
   let savedOnce = $state(false);
   let saveError = $state.raw(null); // { message, retry }
+  let notice = $state(""); // a task open here was changed somewhere else
   let coordinators = $state.raw([]); // [{ id, name }]: who a task can be for
 
   const tasks = $derived(assignableTasks(doc));
@@ -122,11 +124,15 @@
   }
 
   let loadSeq = 0;
+  let lastLoadAt = 0;
+  const CLOSED_LINE =
+    "The task you had open was just changed on the front desk iPad or in another window, so it was closed here. The list shows the latest.";
 
   /** Reads the assignments and the shown week's ticks. quiet: no skeleton. */
   async function loadList({ quiet = false } = {}) {
     const dates = weekDates;
     const mine = ++loadSeq;
+    lastLoadAt = Date.now();
     if (!quiet) listPhase = "loading";
     const res = await loadAssignments(supabase, { slug, from: dates[0], to: dates[dates.length - 1] });
     if (mine !== loadSeq) return;
@@ -142,7 +148,15 @@
     doneIndex = doneIndexFrom(res.days);
     coordinators = res.coordinators;
     // A change still on its way would be undone by this answer; it reloads after.
-    if (pendingCount === 0) assignments = res.assignments;
+    if (pendingCount === 0) {
+      // A task open in the editor that changed elsewhere would save old values
+      // over the new ones: close it, so it opens again from the latest.
+      if (editing?.id && changedElsewhere(assignments, res.assignments).has(editing.id)) {
+        editing = null;
+        if (!saveError) notice = CLOSED_LINE;
+      }
+      assignments = res.assignments;
+    }
     listError = "";
     listPhase = "ready";
   }
@@ -187,6 +201,18 @@
 
   /* ---------------- saving: optimistic, in order ---------------- */
 
+  // The stamp (updated_at) of each task as this page's editor knows it: taken
+  // when the editor opens and from this page's own saves, never from a reload.
+  // A save sends it, so a form opened before the iPad or another window changed
+  // the task is refused ("changed") and does not put old values back.
+  const known = new Map();
+
+  /** Opens the editor (or closes it, with null). */
+  function openEditor(next) {
+    editing = next;
+    if (next?.id) known.set(next.id, rowOf(assignments, next.id)?.updated_at ?? null);
+  }
+
   let queue = Promise.resolve();
   let tmpSeq = 0;
   const idMap = new Map(); // made-up id -> the server's id
@@ -199,6 +225,7 @@
    */
   function change(apply, call) {
     saveError = null;
+    notice = "";
     apply();
     pendingCount += 1;
     queue = queue.then(async () => {
@@ -210,7 +237,8 @@
       }
       pendingCount -= 1;
       if (res?.error) {
-        saveError = { message: res.error, retry: () => change(apply, call) };
+        // Someone else's change is never retried over: the list reloads instead.
+        saveError = { message: res.error, retry: res.reason === "changed" ? null : () => change(apply, call) };
         if (res.reason === "forbidden") failFrom(res);
         else loadList({ quiet: true });
         return;
@@ -223,6 +251,7 @@
   /** Puts the server's copy of a row in place of the one on screen (made-up id or not). */
   function settle(localId, row) {
     if (!row) return;
+    known.set(row.id, row.updated_at ?? null);
     assignments = assignments.map((a) => (a.id === localId || a.id === row.id ? row : a));
     if (editing?.id === localId) editing = { ...editing, id: row.id };
   }
@@ -250,7 +279,10 @@
     change(
       () => (assignments = assignments.map((a) => (a.id === localId ? { ...a, ...payload } : a))),
       async () => {
-        const res = await saveAssignment(supabase, { slug, assignment: { ...payload, id: realId(localId) } });
+        const id = realId(localId);
+        const res = await saveAssignment(supabase, { slug, assignment: { ...payload, id }, ifUpdatedAt: known.get(id) || null });
+        // Its form holds values from before the other change: close it.
+        if (res.reason === "changed" && (editing?.id === localId || editing?.id === id)) editing = null;
         settle(localId, res.assignment);
         return res;
       },
@@ -287,12 +319,12 @@
   /* ---------------- the day's actions ---------------- */
 
   function addOwn() {
-    editing = { kind: "new", id: null };
+    openEditor({ kind: "new", id: null });
   }
 
   function createOwn(payload) {
     const id = create({ ...payload, on_date: payload.on_date || selected });
-    editing = { kind: "new", id };
+    openEditor({ kind: "new", id });
   }
 
   function tick(taskId) {
@@ -320,7 +352,7 @@
 
   function openOptions(taskId) {
     const first = (tickedOn(items).get(taskId) || [])[0];
-    if (first) editing = { kind: "library", id: first.key, task: taskId };
+    if (first) openEditor({ kind: "library", id: first.key, task: taskId });
   }
 
   const undoSkip = (taskId) => skippedOn(assignments, taskId, selected).forEach((a) => skip(a.id, selected, false));
@@ -355,6 +387,26 @@
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
+  });
+
+  // The front desk iPad edits the same tasks: read them again every few
+  // seconds while this page is in front, and when it comes back into view.
+  const REFRESH_MS = 15000;
+  function refresh() {
+    if (phase !== "ready" || listPhase === "loading" || pendingCount > 0 || document.hidden) return;
+    if (Date.now() - lastLoadAt < 4000) return;
+    loadList({ quiet: true });
+  }
+  $effect(() => {
+    if (phase !== "ready") return;
+    const timer = setInterval(refresh, REFRESH_MS);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
   });
 
   let seenKey = untrack(() => refreshKey);
@@ -481,6 +533,8 @@
 
     {#if saveError}
       <Banner tone="error" message={saveError.message} onRetry={saveError.retry} onDismiss={() => (saveError = null)} />
+    {:else if notice}
+      <Banner tone="info" message={notice} onDismiss={() => (notice = "")} />
     {/if}
 
     <div id="st-panel" role="tabpanel" aria-labelledby={tab === "day" ? "st-tab-day" : "st-tab-repeating"} class="space-y-6">
@@ -549,7 +603,7 @@
                         <p class="text-xs leading-5 text-ink/65">{factsLine(item, row, { date: selected, today, coordinators })}</p>
                       </div>
                       {#if !isPast && !open && editing?.id !== item.key}
-                        <button type="button" class={linkClass} onclick={() => (editing = { kind: "row", id: item.key })}>
+                        <button type="button" class={linkClass} onclick={() => openEditor({ kind: "row", id: item.key })}>
                           Edit<span class="sr-only"> {plain(item.text)}</span>
                         </button>
                       {/if}
@@ -608,7 +662,7 @@
               {today}
               editingId={editing?.kind === "repeating" ? editing.id : ""}
               editor={repeatingEditor}
-              onEdit={(id) => (editing = { kind: "repeating", id })}
+              onEdit={(id) => openEditor({ kind: "repeating", id })}
               onUnskip={(id, d) => skip(id, d, false)}
               onRemove={remove}
             />
