@@ -884,8 +884,9 @@ describe("local driver: a task for one coordinator", () => {
       { id: PA.employee_id, name: "Test Ana Rivera" },
       { id: BETO, name: "Test Beto Mora" },
     ]);
-    deepEq(l.assignments.map((a) => a.employee_name), ["Test Beto Mora", "Test Idle Coord"]);
-    eq(l.days["2026-12-02"][0].employee_id, BETO);
+    // Both rows were made in the same millisecond, so their order is not fixed.
+    deepEq(l.assignments.map((a) => a.employee_name).sort(), ["Test Beto Mora", "Test Idle Coord"]);
+    ok(l.days["2026-12-02"].some((d) => d.employee_id === BETO), "the day list carries the employee id");
     const plain = await saveA(rpc, { ...ok1.assignment, employee_id: undefined });
     deepEq([plain.assignment.employee_id, plain.assignment.employee_name], [null, null], "a save without employee_id is for anyone");
   });

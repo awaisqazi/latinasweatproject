@@ -1,6 +1,7 @@
 <!--
   "I'm opening the studio" and "I'm closing the studio", on the start screen
-  and at the top of a running checklist. onchange(part, on).
+  and at the top of a running checklist. onchange(part, on). A shift is one
+  or the other, never both: the page unticks the other one when one is ticked.
 -->
 <script>
   import Box from "./Box.svelte";

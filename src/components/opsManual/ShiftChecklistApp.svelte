@@ -94,7 +94,6 @@
   const SHIFT_CHOICES = [
     { id: "opening", label: "I'm opening", parts: ["opening"] },
     { id: "closing", label: "I'm closing", parts: ["closing"] },
-    { id: "both", label: "I'm opening and closing", parts: ["opening", "closing"] },
     { id: "mid", label: "Mid-day shift", parts: [] },
   ];
 
@@ -829,19 +828,15 @@
     changed();
   }
 
+  // Nobody opens and closes in one shift: ticking one unticks the other, and
+  // neither ticked is a mid-day shift.
   function togglePart(part, on) {
-    const set = new Set(parts);
-    if (on) set.add(part);
-    else set.delete(part);
-    parts = PICKABLE_PARTS.filter((p) => set.has(p));
+    parts = on && PICKABLE_PARTS.includes(part) ? [part] : [];
     changed();
   }
 
   function toggleStartPart(part, on) {
-    const set = new Set(startParts);
-    if (on) set.add(part);
-    else set.delete(part);
-    startParts = PICKABLE_PARTS.filter((p) => set.has(p));
+    startParts = on && PICKABLE_PARTS.includes(part) ? [part] : [];
     startPartsTouched = true;
   }
 
