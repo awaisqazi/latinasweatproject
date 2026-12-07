@@ -18,6 +18,21 @@
 // (the ?local=1 preview) the seed gets one invented task for Test Beto M.
 // only (PRACTICE_PERSONAL), so the preview shows a person's task.
 //
+// From migration 20261208160000 (README "Mid-shift saves from the iPad",
+// "iPad editors", "Change log"): studio_ops_kiosk_tick and the iPad's own
+// ticks (`kiosk_ticks`), the change log (studio_ops_assign_history) and the
+// iPad editors list. Gaps, on purpose:
+//   - The change log and the editors list live in memory only (this driver
+//     instance), so a reload of ?local=1 starts them empty.
+//   - Callers are modelled by `modules` as before: the assignment RPCs that
+//     existed already still need `studio_ops` here (the server also lets a
+//     `time_clock`-only caller in, with a badge), so `badge-required` is never
+//     answered locally. A badge that is sent is checked as the server checks
+//     it: an employee's tag is `rfid_tag` in `employees` (the fake coordinators
+//     read off the punches have none, so any badge sent to them is
+//     `not-editor`).
+//   - There is no assign_override or assign_library here.
+//
 // Not a security boundary: tokens sit in localStorage next to the runs.
 
 import {
@@ -354,6 +369,24 @@ function readIfUpdatedAt(a) {
 /** Whether a row's stamp is the one the caller loaded (to the millisecond). */
 const sameStamp = (stored, ms) => typeof stored === "string" && Math.abs(Date.parse(stored) - ms) < 1;
 
+/** JSON with keys in order, to tell whether two rows hold the same values. */
+function canonical(value) {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (isObj(value)) return `{${Object.keys(value).sort().map((k) => `${JSON.stringify(k)}:${canonical(value[k])}`).join(",")}}`;
+  return JSON.stringify(value ?? null);
+}
+
+/** The text of a manual task as the manual has it now (first occurrence), or null. */
+function manualTaskText(doc, id) {
+  for (const s of isObj(doc) && Array.isArray(doc.sections) ? doc.sections : []) {
+    for (const b of Array.isArray(s?.blocks) ? s.blocks : []) {
+      if (b?.type !== "tasks" || !Array.isArray(b.items)) continue;
+      for (const t of b.items) if (t?.id === id && typeof t.text === "string") return t.text;
+    }
+  }
+  return null;
+}
+
 /**
  * @param {{ loadContent: (slug: string) => Promise<object|null>,
  *           loadAssignments?: (slug: string) => Promise<object[]|null>,
@@ -528,6 +561,79 @@ export function createLocalDriver({
 
   const fail = (reason) => ({ ok: false, reason });
   const can = (module) => modules.includes(module);
+  // assign_history and editor_check: either module (app_private.studio_ops_can_assign).
+  const canAssign = () => can("studio_ops") || can("time_clock");
+
+  /* ---------------- iPad editors and the change log (memory only) ---------------- */
+
+  const editorsOf = new Map(); // slug -> Map(employee id -> { added_at, added_by_name })
+  const changeLog = []; // { id, slug, op, at, via, by, before, after }
+  let logSeq = 0;
+
+  /** The editor a badge belongs to: exactly one not-deleted employee with that tag, active, on the list. */
+  function badgeEditor(slug, badge) {
+    const tag = typeof badge === "string" ? badge.trim() : "";
+    if (!tag) return null;
+    const all = clockEmployees().filter((e) => !e.deleted && typeof e.rfid_tag === "string" && e.rfid_tag === tag);
+    if (all.length !== 1 || !all[0].is_active) return null;
+    if (!editorsOf.get(slug)?.has(all[0].id)) return null;
+    return { id: all[0].id, name: fullName(all[0].first_name, all[0].last_name) || "Someone" };
+  }
+
+  /**
+   * README "Badge to save", for a caller already let in: no badge is fine (it
+   * holds studio_ops); a badge must be an editor's. Answers { editor } or a fail.
+   */
+  async function writeGate(p_slug, p_badge) {
+    if (typeof p_badge !== "string" || p_badge.trim() === "") return { editor: null };
+    if (!(await manual(p_slug))) return fail("no-manual");
+    const editor = badgeEditor(String(p_slug).trim(), p_badge);
+    return editor ? { editor } : fail("not-editor");
+  }
+
+  /** A row as the log keeps it: as answered, without updated_at and updated_by_name. */
+  function logRow(row) {
+    if (!row) return null;
+    const { updated_at, updated_by_name, ...rest } = rowOut(row);
+    return rest;
+  }
+
+  /** Files one change, as the server's trigger does; an update that changes nothing is not filed. */
+  function logChange(slug, op, before, after, editor) {
+    const b = logRow(before);
+    const a = logRow(after);
+    if (op === "update" && canonical(b) === canonical(a)) return;
+    changeLog.push({
+      id: ++logSeq,
+      slug,
+      op,
+      at: new Date(now()).toISOString(),
+      via: editor ? "kiosk" : "web",
+      by: editor ? editor.name : "Local preview",
+      before: b,
+      after: a,
+    });
+  }
+
+  /** The slug's editors and the people who could be made one, as studio_ops_editors_list answers. */
+  function editorsAnswer(slug) {
+    const byName = (x, y) => {
+      const a = x.name.toLowerCase();
+      const b = y.name.toLowerCase();
+      return a < b ? -1 : a > b ? 1 : x.id < y.id ? -1 : x.id > y.id ? 1 : 0;
+    };
+    const list = editorsOf.get(slug) || new Map();
+    const staff = clockEmployees().filter((e) => !e.deleted);
+    const editors = staff
+      .filter((e) => list.has(e.id))
+      .map((e) => ({ id: e.id, name: fullName(e.first_name, e.last_name) || "Someone", ...list.get(e.id) }))
+      .sort(byName);
+    const people = staff
+      .filter((e) => e.is_active)
+      .map((e) => ({ id: e.id, name: fullName(e.first_name, e.last_name) || "Someone" }))
+      .sort(byName);
+    return { ok: true, editors, people };
+  }
 
   function newRun(fields, nowMs) {
     const at = new Date(nowMs).toISOString();
@@ -655,7 +761,14 @@ export function createLocalDriver({
         if (!punch) return fail("bad-punch");
         // One run per punch; its token is never handed out again.
         const existing = all.find((r) => r.slug === slug && r.punch_id === punch.id);
-        if (existing) return fail(existing.submitted_at ? "signed-off" : "in-use");
+        if (existing && (existing.submitted_at || existing.token)) return fail(existing.submitted_at ? "signed-off" : "in-use");
+        if (existing) {
+          // The iPad made this run (a mid-shift save) and no phone holds it
+          // yet: this phone takes it over, the iPad's ticks kept.
+          Object.assign(existing, { parts, updated_at: new Date(nowMs).toISOString(), token: randomHex(32) });
+          writeAll(all);
+          return { ok: true, run_id: existing.id, token: existing.token, shift_date: existing.shift_date, started_at: existing.started_at };
+        }
         fields = {
           ...fields,
           shift_date: chicagoDate(Date.parse(punch.clock_in_at)),
@@ -740,8 +853,11 @@ export function createLocalDriver({
       return { ok: true, today: chicagoDate(now()), assignments: rows.map(rowOut), days, coordinators };
     },
 
-    async studio_ops_assign_save({ p_slug, p_assignment }) {
+    async studio_ops_assign_save({ p_slug, p_assignment, p_badge }) {
       if (!can("studio_ops")) return fail("forbidden");
+      const gate = await writeGate(p_slug, p_badge);
+      if (gate.reason) return gate;
+      const byName = gate.editor ? gate.editor.name : "Local preview";
       const doc = await manual(p_slug);
       if (!doc) return fail("no-manual");
       // `if_updated_at` is not a field of the row: it is read, then taken out.
@@ -765,29 +881,39 @@ export function createLocalDriver({
         if (stamp.has && !sameStamp(rows[i].updated_at, stamp.ms)) {
           return { ok: false, reason: "changed", assignment: rowOut(rows[i]) };
         }
-        row = { ...v.assignment, created_at: rows[i].created_at, updated_at: stampAfter(now(), rows[i].updated_at), updated_by_name: "Local preview" };
+        row = { ...v.assignment, created_at: rows[i].created_at, updated_at: stampAfter(now(), rows[i].updated_at), updated_by_name: byName };
+        logChange(slug, "update", rows[i], row, gate.editor);
         rows[i] = row;
       } else {
         if (rows.length >= ASSIGN_LIMITS.perSlug) return fail("too-many");
-        row = { ...v.assignment, id: randomUuid().toLowerCase(), created_at: at, updated_at: at, updated_by_name: "Local preview" };
+        row = { ...v.assignment, id: randomUuid().toLowerCase(), created_at: at, updated_at: at, updated_by_name: byName };
+        logChange(slug, "insert", null, row, gate.editor);
         rows.push(row);
       }
       writeStored({ ...readStored(), [slug]: rows });
       return { ok: true, assignment: rowOut(row) };
     },
 
-    async studio_ops_assign_delete({ p_slug, p_id }) {
+    async studio_ops_assign_delete({ p_slug, p_id, p_badge }) {
       if (!can("studio_ops")) return fail("forbidden");
+      const gate = await writeGate(p_slug, p_badge);
+      if (gate.reason) return gate;
       const slug = typeof p_slug === "string" ? p_slug.trim() : "";
       const doc = await manual(slug);
       const id = String(p_id ?? "").toLowerCase();
       const rows = await assignmentsOf(slug, doc || {});
-      if (rows.some((r) => r.id === id)) writeStored({ ...readStored(), [slug]: rows.filter((r) => r.id !== id) });
+      const gone = rows.find((r) => r.id === id);
+      if (gone) {
+        logChange(slug, "delete", gone, null, gate.editor);
+        writeStored({ ...readStored(), [slug]: rows.filter((r) => r.id !== id) });
+      }
       return { ok: true };
     },
 
-    async studio_ops_assign_skip({ p_slug, p_id, p_date, p_skip }) {
+    async studio_ops_assign_skip({ p_slug, p_id, p_date, p_skip, p_badge }) {
       if (!can("studio_ops")) return fail("forbidden");
+      const gate = await writeGate(p_slug, p_badge);
+      if (gate.reason) return gate;
       const slug = typeof p_slug === "string" ? p_slug.trim() : "";
       const doc = await manual(slug);
       const id = String(p_id ?? "").toLowerCase();
@@ -799,9 +925,79 @@ export function createLocalDriver({
       if (p_skip === false) set.delete(p_date);
       else set.add(p_date);
       const at = stampAfter(now(), rows[i].updated_at);
-      rows[i] = { ...rows[i], skip_dates: [...set].sort().slice(-ASSIGN_LIMITS.skips), updated_at: at, updated_by_name: "Local preview" };
+      const next = {
+        ...rows[i],
+        skip_dates: [...set].sort().slice(-ASSIGN_LIMITS.skips),
+        updated_at: at,
+        updated_by_name: gate.editor ? gate.editor.name : "Local preview",
+      };
+      logChange(slug, "update", rows[i], next, gate.editor);
+      rows[i] = next;
       writeStored({ ...readStored(), [slug]: rows });
       return { ok: true, assignment: rowOut(rows[i]) };
+    },
+
+    async studio_ops_assign_history({ p_slug, p_limit, p_before }) {
+      if (!canAssign()) return fail("forbidden");
+      const doc = await manual(p_slug);
+      if (!doc) return fail("no-manual");
+      const slug = p_slug.trim();
+      const n = p_limit === null || p_limit === undefined ? 100 : Math.trunc(Number(p_limit));
+      const limit = Math.min(Math.max(Number.isFinite(n) ? n : 100, 1), 200);
+      const before = p_before === null || p_before === undefined ? null : Number(p_before);
+      const entries = changeLog
+        .filter((l) => l.slug === slug && (before === null || l.id < before))
+        .sort((a, b) => b.id - a.id)
+        .slice(0, limit)
+        .map((l) => {
+          const cur = l.after || l.before || {};
+          const skipsOnly =
+            l.op === "update" && canonical({ ...l.before, skip_dates: null }) === canonical({ ...l.after, skip_dates: null });
+          const was = Array.isArray(l.before?.skip_dates) ? l.before.skip_dates : [];
+          const is = Array.isArray(l.after?.skip_dates) ? l.after.skip_dates : [];
+          return {
+            id: l.id,
+            at: l.at,
+            by: l.by,
+            via: l.via,
+            action:
+              l.op === "insert" ? "added" : l.op === "delete" ? "removed" : skipsOnly ? (is.length >= was.length ? "skipped" : "unskipped") : "changed",
+            title: (typeof cur.text === "string" && cur.text !== "" ? cur.text : null) ?? (typeof cur.task_id === "string" ? manualTaskText(doc, cur.task_id) : null),
+            dates: skipsOnly ? [...new Set([...is.filter((d) => !was.includes(d)), ...was.filter((d) => !is.includes(d))])].sort() : [],
+            before: l.before,
+            after: l.after,
+          };
+        });
+      return { ok: true, entries };
+    },
+
+    async studio_ops_editor_check({ p_slug, p_badge }) {
+      if (!canAssign()) return fail("forbidden");
+      const editor = badgeEditor(String(p_slug ?? "").trim(), p_badge);
+      return editor ? { ok: true, id: editor.id, name: editor.name } : fail("not-editor");
+    },
+
+    async studio_ops_editors_list({ p_slug }) {
+      if (!can("studio_ops")) return fail("forbidden");
+      if (!(await manual(p_slug))) return fail("no-manual");
+      return editorsAnswer(p_slug.trim());
+    },
+
+    async studio_ops_editors_set({ p_slug, p_employee_id, p_on }) {
+      if (!can("studio_ops")) return fail("forbidden");
+      if (!(await manual(p_slug))) return fail("no-manual");
+      const slug = p_slug.trim();
+      const id = String(p_employee_id ?? "").toLowerCase();
+      if (!editorsOf.has(slug)) editorsOf.set(slug, new Map());
+      const list = editorsOf.get(slug);
+      if (p_on !== false) {
+        const e = employeeById(id);
+        if (!e || e.deleted || !e.is_active) return fail("bad-employee");
+        if (!list.has(id)) list.set(id, { added_at: new Date(now()).toISOString(), added_by_name: "Local preview" });
+      } else {
+        list.delete(id);
+      }
+      return editorsAnswer(slug);
     },
 
     async studio_ops_followthrough({ p_slug, p_from, p_to }) {
@@ -865,76 +1061,145 @@ export function createLocalDriver({
         runs: runs
           .filter((r) => r.shift_date === today && r.punch_id)
           .sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at))
-          .map((r) => ({ punch_id: r.punch_id, parts: r.parts, ticked: Object.keys(r.ticks || {}).sort(), submitted_at: r.submitted_at })),
+          .map((r) => ({
+            punch_id: r.punch_id,
+            parts: r.parts,
+            ticked: Object.keys(r.ticks || {}).sort(),
+            submitted_at: r.submitted_at,
+            ticks: r.ticks || {},
+            kiosk_ticked: Object.keys(r.kiosk_ticks || {}).sort(),
+          })),
       };
     },
 
-    async studio_ops_kiosk_signoff({ p_slug, p_punch_id, p_opened, p_closing, p_done, p_skip_note, p_at }) {
-      if (!can("time_clock")) return fail("forbidden");
-      if (!(await manual(p_slug))) return fail("no-manual");
-      const slug = p_slug.trim();
-      const done = p_done === null || p_done === undefined ? [] : p_done;
-      if (!Array.isArray(done) || done.length > LIMITS.tasks || done.some((k) => typeof k !== "string" || !ID_RE.test(k))) {
-        return fail("bad-done");
-      }
-      const punch = clockPunches().find(
-        (p) => p.id === String(p_punch_id ?? "").toLowerCase() && p.shift_role === "coordinator" && !p.deleted,
-      );
-      if (!punch) return fail("bad-punch");
-      const nowMs = now();
-      const t = typeof p_at === "string" ? Date.parse(p_at) : NaN;
-      const atMs = !Number.isFinite(t) || t > nowMs + FUTURE_SLACK_MS ? nowMs : t;
-      const atText = new Date(atMs).toISOString();
-      const flags = [p_opened ? "opening" : null, p_closing ? "closing" : null].filter(Boolean);
-      const note = cleanNote(p_skip_note);
+    async studio_ops_kiosk_signoff(args) {
+      return kioskWrite(args, true);
+    },
 
-      const all = readAll();
-      let r = all.find((x) => x.slug === slug && x.punch_id === punch.id);
-      // Another person's task is not this coordinator's to tick: leave it out.
-      const persons = personMap(await assignmentsOf(slug, (await manual(slug)) || {}));
-      const mineOnly = done.filter((k) => !foreignTick(persons, k, { employee_id: punch.employee_id }));
-      // Every check before a run is made, so a refused call leaves nothing.
-      const ticks = { ...(r?.ticks || {}) };
-      for (const k of mineOnly) if (!(k in ticks)) ticks[k] = atText;
-      if (Object.keys(ticks).length > LIMITS.tasks) return fail("bad-done");
-      if (!r) {
-        r = newRun(
-          {
-            slug,
-            // A new run files the shift on the punch's clock-in date.
-            shift_date: chicagoDate(Date.parse(punch.clock_in_at)),
-            coordinator_name: shortName(punch.first_name, punch.last_name),
-            employee_name: fullName(punch.first_name, punch.last_name),
-            employee_id: punch.employee_id,
-            punch_id: punch.id,
-            parts: cleanParts(flags),
-            source: "kiosk",
-          },
-          nowMs,
-        );
-        all.push(r);
-      }
-      const already = !!r.submitted_at;
-      const parts = cleanParts([...(r.parts || []), ...flags]);
-      let changed = parts.join() !== (r.parts || []).join() || Object.keys(ticks).length !== Object.keys(r.ticks || {}).length;
-      if (note && note !== r.skip_note) changed = true;
-      Object.assign(r, { parts, ticks, skip_note: note || r.skip_note || null });
-
-      if (!already) {
-        await finish(r, all, nowMs);
-      } else if (changed) {
-        const assigned = buildAssignedRecord(await assignedOn(slug, r.shift_date), r, all.filter((x) => x.slug === slug), persons);
-        Object.assign(r, {
-          assigned,
-          assigned_count: assigned.length,
-          assigned_done: assigned.filter((x) => x.done_at).length,
-          updated_at: new Date(nowMs).toISOString(),
-        });
-      }
-      writeAll(all);
-      return { ok: true, run_id: r.id, assigned_count: r.assigned_count, assigned_done: r.assigned_done, already };
+    // Save and stay clocked in (README "Mid-shift saves from the iPad").
+    async studio_ops_kiosk_tick(args) {
+      return kioskWrite(args, false);
     },
   };
+
+  /** The keys of p_done or p_undone: null and missing are none; anything not a list of ids is null. */
+  function cleanKeys(list) {
+    if (list === null || list === undefined) return [];
+    if (!Array.isArray(list) || list.length > LIMITS.tasks || list.some((k) => typeof k !== "string" || !ID_RE.test(k))) return null;
+    return list;
+  }
+
+  /**
+   * The iPad's write: the sign-off (submit true) and the mid-shift save
+   * (submit false), as app_private.studio_ops_kiosk_write.
+   */
+  async function kioskWrite({ p_slug, p_punch_id, p_opened, p_closing, p_done, p_undone, p_skip_note, p_at, p_done_at }, submit) {
+    if (!can("time_clock")) return fail("forbidden");
+    if (!(await manual(p_slug))) return fail("no-manual");
+    const slug = p_slug.trim();
+    const done = cleanKeys(p_done);
+    const undone = submit ? [] : cleanKeys(p_undone);
+    if (!done || !undone) return fail("bad-done");
+    if (p_done_at !== null && p_done_at !== undefined && (!isObj(p_done_at) || Object.keys(p_done_at).length > LIMITS.tasks)) {
+      return fail("bad-done");
+    }
+    const punch = clockPunches().find(
+      (p) => p.id === String(p_punch_id ?? "").toLowerCase() && p.shift_role === "coordinator" && !p.deleted,
+    );
+    if (!punch) return fail("bad-punch");
+    const nowMs = now();
+    const t = typeof p_at === "string" ? Date.parse(p_at) : NaN;
+    const atMs = !Number.isFinite(t) || t > nowMs + FUTURE_SLACK_MS ? nowMs : t;
+    const atText = new Date(atMs).toISOString();
+    const clockIn = Date.parse(punch.clock_in_at);
+    // The time a box was ticked on the iPad when it is usable, else the sign-off time.
+    const tickTime = (k) => {
+      const v = isObj(p_done_at) ? p_done_at[k] : undefined;
+      const ms = typeof v === "string" && ISO_RE.test(v) ? Date.parse(v) : NaN;
+      return Number.isFinite(ms) && ms <= atMs && ms >= clockIn - FUTURE_SLACK_MS ? new Date(ms).toISOString() : atText;
+    };
+    // A mid-shift save never says which shift it is: that is told at sign-off.
+    const flags = submit ? [p_opened ? "opening" : null, p_closing ? "closing" : null].filter(Boolean) : [];
+    const note = submit ? cleanNote(p_skip_note) : null;
+
+    const all = readAll();
+    let r = all.find((x) => x.slug === slug && x.punch_id === punch.id);
+    // Another person's task is not this coordinator's to tick: leave it out.
+    const persons = personMap(await assignmentsOf(slug, (await manual(slug)) || {}));
+    const mineOnly = done.filter((k) => !foreignTick(persons, k, { employee_id: punch.employee_id }));
+    // Every check before a run is made, so a refused call leaves nothing.
+    const ticks = { ...(r?.ticks || {}) };
+    const kiosk = { ...(r?.kiosk_ticks || {}) };
+    // A box ticked on the iPad can be unticked on the iPad, until the sign-off.
+    if (r && !r.submitted_at) {
+      for (const k of undone) {
+        if (k in kiosk) {
+          delete ticks[k];
+          delete kiosk[k];
+        }
+      }
+    }
+    for (const k of mineOnly) {
+      if (!(k in ticks)) {
+        ticks[k] = tickTime(k);
+        kiosk[k] = ticks[k];
+      }
+    }
+    if (Object.keys(ticks).length > LIMITS.tasks) return fail("bad-done");
+    if (!r) {
+      // A mid-shift save with nothing ticked makes no run.
+      if (!submit && mineOnly.length === 0) return { ok: true, run_id: null, submitted: false, ticks: {}, kiosk_ticked: [] };
+      r = newRun(
+        {
+          slug,
+          // A new run files the shift on the punch's clock-in date.
+          shift_date: chicagoDate(clockIn),
+          coordinator_name: shortName(punch.first_name, punch.last_name),
+          employee_name: fullName(punch.first_name, punch.last_name),
+          employee_id: punch.employee_id,
+          punch_id: punch.id,
+          parts: cleanParts(flags),
+          source: "kiosk",
+        },
+        nowMs,
+      );
+      all.push(r);
+    }
+    const already = !!r.submitted_at;
+    const recount = async () => {
+      const assigned = buildAssignedRecord(await assignedOn(slug, r.shift_date), r, all.filter((x) => x.slug === slug), persons);
+      Object.assign(r, {
+        assigned,
+        assigned_count: assigned.length,
+        assigned_done: assigned.filter((x) => x.done_at).length,
+        updated_at: new Date(nowMs).toISOString(),
+      });
+    };
+
+    if (!submit) {
+      // The ticks only: parts, notes and the sign-off are left as they are.
+      if (canonical(ticks) !== canonical(r.ticks || {}) || canonical(kiosk) !== canonical(r.kiosk_ticks || {})) {
+        Object.assign(r, { ticks, kiosk_ticks: kiosk, updated_at: new Date(nowMs).toISOString() });
+        // A save that syncs after the sign-off still counts in its record.
+        if (already) await recount();
+      }
+      writeAll(all);
+      return { ok: true, run_id: r.id, submitted: already, ticks: r.ticks, kiosk_ticked: Object.keys(r.kiosk_ticks || {}).sort() };
+    }
+
+    const parts = cleanParts([...(r.parts || []), ...flags]);
+    let changed = parts.join() !== (r.parts || []).join() || Object.keys(ticks).length !== Object.keys(r.ticks || {}).length;
+    if (note && note !== r.skip_note) changed = true;
+    Object.assign(r, { parts, ticks, kiosk_ticks: kiosk, skip_note: note || r.skip_note || null });
+
+    if (!already) {
+      await finish(r, all, nowMs);
+    } else if (changed) {
+      await recount();
+    }
+    writeAll(all);
+    return { ok: true, run_id: r.id, assigned_count: r.assigned_count, assigned_done: r.assigned_done, already };
+  }
 
   async function save({ p_run_id, p_token, p_ticks, p_parts, p_handoff_note, p_staff_note, p_skip_note }, submit) {
     const found = findRun(p_run_id, p_token);
@@ -953,7 +1218,8 @@ export function createLocalDriver({
     for (const k of Object.keys(ticks)) if (foreignTick(persons, k, r)) delete ticks[k];
     const at = new Date(nowMs).toISOString();
     Object.assign(r, {
-      ticks,
+      // The phone sends only what it ticked: boxes ticked on the iPad stay.
+      ticks: { ...(isObj(r.kiosk_ticks) ? r.kiosk_ticks : {}), ...ticks },
       parts,
       handoff_note: cleanNote(p_handoff_note),
       staff_note: cleanNote(p_staff_note),

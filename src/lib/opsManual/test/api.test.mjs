@@ -979,6 +979,158 @@ describe("local driver: a task for one coordinator", () => {
   });
 });
 
+describe("local driver: change log", () => {
+  const hist = (rpc, args = {}) => rpc("studio_ops_assign_history", { p_slug: "studio-dev", ...args });
+  it("every write is filed, newest first, with the right action", async () => {
+    const { rpc } = planDriver();
+    eq((await hist(rpc)).entries.length, 0, "the seed is not a change");
+    const made = (await saveA(rpc, { text: "Fold the towels", repeat: "daily", at_time: "08:00" })).assignment;
+    await saveA(rpc, { ...made, at_time: "09:30", note: "both shelves" });
+    await saveA(rpc, { ...made, at_time: "09:30", note: "both shelves" }); // nothing changed: not filed
+    await rpc("studio_ops_assign_skip", { p_slug: "studio-dev", p_id: made.id, p_date: "2026-12-03", p_skip: true });
+    await rpc("studio_ops_assign_skip", { p_slug: "studio-dev", p_id: made.id, p_date: "2026-12-03", p_skip: false });
+    await rpc("studio_ops_assign_delete", { p_slug: "studio-dev", p_id: made.id });
+    await rpc("studio_ops_assign_delete", { p_slug: "studio-dev", p_id: made.id }); // already gone: not filed
+    await rpc("studio_ops_assign_skip", { p_slug: "studio-dev", p_id: S(2), p_date: "2026-12-09", p_skip: true });
+    const h = await hist(rpc);
+    eq(h.ok, true);
+    deepEq(h.entries.map((e) => e.action), ["skipped", "removed", "unskipped", "skipped", "changed", "added"]);
+    ok(h.entries.every((e, i, all) => i === 0 || all[i - 1].id > e.id), "newest first");
+    deepEq([h.entries[0].title, h.entries[0].dates], ["Sweep", ["2026-12-09"]], "a manual task is titled from the manual");
+    deepEq([h.entries[1].title, h.entries[1].after, h.entries[1].before.at_time], ["Fold the towels", null, "09:30"]);
+    deepEq([h.entries[5].before, h.entries[5].after.at_time], [null, "08:00"]);
+    deepEq([h.entries[3].dates, h.entries[2].dates, h.entries[4].dates], [["2026-12-03"], ["2026-12-03"], []]);
+    const keys = Object.keys(h.entries[4].before);
+    ok(!keys.includes("updated_at") && !keys.includes("updated_by_name") && keys.includes("employee_name"), keys.join());
+    deepEq([h.entries[4].by, h.entries[4].via], ["Local preview", "web"]);
+  });
+  it("paging, limits, forbidden and no-manual", async () => {
+    const { rpc } = planDriver();
+    for (let i = 0; i < 5; i++) await saveA(rpc, { text: `Task ${i}`, repeat: "daily" });
+    const first = await hist(rpc, { p_limit: 2 });
+    deepEq(first.entries.map((e) => e.title), ["Task 4", "Task 3"]);
+    const next = await hist(rpc, { p_limit: 2, p_before: first.entries[1].id });
+    deepEq(next.entries.map((e) => e.title), ["Task 2", "Task 1"]);
+    eq((await hist(rpc, { p_limit: 0 })).entries.length, 1, "clamped to 1");
+    eq((await hist(rpc, { p_limit: null })).entries.length, 5);
+    eq((await hist(rpc, { p_slug: "nope-slug" })).reason, "no-manual");
+    eq((await planDriver({ modules: [] }).rpc("studio_ops_assign_history", { p_slug: "studio-dev" })).reason, "forbidden");
+    eq((await planDriver({ modules: ["time_clock"] }).rpc("studio_ops_assign_history", { p_slug: "studio-dev" })).ok, true, "the iPad reads it too");
+  });
+});
+
+describe("local driver: iPad editors and badges", () => {
+  const ANA_ID = PA.employee_id;
+  const BETO_ID = PB.employee_id;
+  const employees = [
+    { id: ANA_ID, first_name: "Test Ana", last_name: "Rivera", profile_role: "coordinator", rfid_tag: "TAG-ANA" },
+    { id: BETO_ID, first_name: "Test Beto", last_name: "Mora", profile_role: "instructor", rfid_tag: "TAG-BETO" },
+    { id: "0000b003-0000-4000-8000-000000000003", first_name: "Test Idle", last_name: "Person", is_active: false, rfid_tag: "TAG-IDLE" },
+    { id: "0000b004-0000-4000-8000-000000000004", first_name: "Test Twin", last_name: "One", rfid_tag: "TAG-TWIN" },
+    { id: "0000b005-0000-4000-8000-000000000005", first_name: "Test Twin", last_name: "Two", rfid_tag: "TAG-TWIN" },
+  ];
+  it("list, add, remove; bad-employee; any role", async () => {
+    const { rpc } = planDriver({ employees });
+    const l = await rpc("studio_ops_editors_list", { p_slug: "studio-dev" });
+    deepEq([l.ok, l.editors, l.people.map((p) => p.name)], [true, [], ["Test Ana Rivera", "Test Beto Mora", "Test Twin One", "Test Twin Two"]]);
+    const set = (id, on) => rpc("studio_ops_editors_set", { p_slug: "studio-dev", p_employee_id: id, p_on: on });
+    const a = await set(BETO_ID, true);
+    deepEq([a.editors.map((e) => e.name), a.editors[0].added_by_name, typeof a.editors[0].added_at], [["Test Beto Mora"], "Local preview", "string"]);
+    eq((await set(BETO_ID, true)).editors.length, 1, "adding twice is fine");
+    eq((await set(ANA_ID, null)).editors.length, 2, "null adds");
+    deepEq((await set("0000b003-0000-4000-8000-000000000003", true)), { ok: false, reason: "bad-employee" }, "inactive");
+    eq((await set("0000b009-0000-4000-8000-000000000009", true)).reason, "bad-employee");
+    deepEq((await set(BETO_ID, false)).editors.map((e) => e.name), ["Test Ana Rivera"]);
+    eq((await set(BETO_ID, false)).ok, true, "removing one who is not there is fine");
+    eq((await rpc("studio_ops_editors_list", { p_slug: "nope-slug" })).reason, "no-manual");
+    const kiosk = planDriver({ modules: ["time_clock"], employees });
+    eq((await kiosk.rpc("studio_ops_editors_list", { p_slug: "studio-dev" })).reason, "forbidden");
+    eq((await kiosk.rpc("studio_ops_editors_set", { p_slug: "studio-dev", p_employee_id: ANA_ID, p_on: true })).reason, "forbidden");
+  });
+  it("a badge: checked, stamped and filed under the editor", async () => {
+    const { rpc } = planDriver({ employees });
+    await rpc("studio_ops_editors_set", { p_slug: "studio-dev", p_employee_id: ANA_ID, p_on: true });
+    await rpc("studio_ops_editors_set", { p_slug: "studio-dev", p_employee_id: "0000b004-0000-4000-8000-000000000004", p_on: true });
+    const check = (badge) => rpc("studio_ops_editor_check", { p_slug: "studio-dev", p_badge: badge });
+    deepEq(await check(" TAG-ANA "), { ok: true, id: ANA_ID, name: "Test Ana Rivera" });
+    for (const badge of ["TAG-BETO", "TAG-TWIN", "nobody", "", null]) eq((await check(badge)).reason, "not-editor", String(badge));
+    const sv = await rpc("studio_ops_assign_save", { p_slug: "studio-dev", p_assignment: { text: "Badge task", repeat: "daily" }, p_badge: "TAG-ANA" });
+    deepEq([sv.ok, sv.assignment.updated_by_name], [true, "Test Ana Rivera"]);
+    for (const [name, args] of [
+      ["studio_ops_assign_save", { p_assignment: { text: "x", repeat: "daily" } }],
+      ["studio_ops_assign_delete", { p_id: sv.assignment.id }],
+      ["studio_ops_assign_skip", { p_id: sv.assignment.id, p_date: "2026-12-03", p_skip: true }],
+    ]) {
+      eq((await rpc(name, { p_slug: "studio-dev", ...args, p_badge: "TAG-BETO" })).reason, "not-editor", name);
+      eq((await rpc(name, { p_slug: "nope-slug", ...args, p_badge: "TAG-ANA" })).reason, "no-manual", `${name} with a badge checks the manual`);
+    }
+    await rpc("studio_ops_assign_skip", { p_slug: "studio-dev", p_id: sv.assignment.id, p_date: "2026-12-03", p_skip: true, p_badge: "TAG-ANA" });
+    await rpc("studio_ops_assign_delete", { p_slug: "studio-dev", p_id: sv.assignment.id, p_badge: "  " });
+    const h = (await rpc("studio_ops_assign_history", { p_slug: "studio-dev" })).entries;
+    deepEq(h.map((e) => [e.action, e.by, e.via]), [["removed", "Local preview", "web"], ["skipped", "Test Ana Rivera", "kiosk"], ["added", "Test Ana Rivera", "kiosk"]]);
+    eq((await planDriver({ modules: [] }).rpc("studio_ops_editor_check", { p_slug: "studio-dev", p_badge: "TAG-ANA" })).reason, "forbidden");
+  });
+});
+
+describe("local driver: mid-shift saves from the iPad", () => {
+  const tick = (rpc, args) => rpc("studio_ops_kiosk_tick", { p_slug: "studio-dev", p_punch_id: PA.id, ...args });
+  const runsOf = (s) => JSON.parse(s.getItem("lsp.opsManual.local.runs") || "[]");
+  it("nothing to tick makes no run; a tick makes one without parts, and is idempotent", async () => {
+    const { rpc, driverStorage } = planDriver();
+    deepEq(await tick(rpc, { p_done: [] }), { ok: true, run_id: null, submitted: false, ticks: {}, kiosk_ticked: [] });
+    deepEq(await tick(rpc, { p_done: null, p_undone: [S(1)] }), { ok: true, run_id: null, submitted: false, ticks: {}, kiosk_ticked: [] });
+    eq(runsOf(driverStorage).length, 0);
+    const t1 = await tick(rpc, { p_done: [S(1)], p_at: "2026-12-02T15:00:00Z", p_done_at: { [S(1)]: "2026-12-02T14:30:00Z" } });
+    deepEq([t1.ok, t1.submitted, t1.ticks, t1.kiosk_ticked], [true, false, { [S(1)]: "2026-12-02T14:30:00.000Z" }, [S(1)]]);
+    const run = runsOf(driverStorage)[0];
+    deepEq([run.source, run.parts, run.submitted_at, run.token], ["kiosk", [], null, null]);
+    const t2 = await tick(rpc, { p_done: [S(1)], p_at: "2026-12-02T15:00:00Z", p_done_at: { [S(1)]: "2026-12-02T14:30:00Z" } });
+    deepEq([t2.run_id, runsOf(driverStorage)[0].updated_at], [t1.run_id, run.updated_at], "sent again: nothing changes");
+  });
+  it("p_done_at outside the shift or after p_at falls back to p_at; bad input is bad-done", async () => {
+    const { rpc } = planDriver();
+    const t = await tick(rpc, {
+      p_done: [S(1), S(2), S(3)],
+      p_at: "2026-12-02T15:00:00Z",
+      p_done_at: { [S(1)]: "2026-12-02T16:00:00Z", [S(2)]: "2026-12-01T10:00:00Z", [S(3)]: "soon" },
+    });
+    deepEq(Object.values(t.ticks), ["2026-12-02T15:00:00.000Z", "2026-12-02T15:00:00.000Z", "2026-12-02T15:00:00.000Z"]);
+    for (const bad of [{ p_done: ["Bad Key"] }, { p_done: [], p_undone: ["Bad Key"] }, { p_done: [S(1)], p_done_at: "x" }, { p_done: [S(1)], p_done_at: [1] }]) {
+      eq((await tick(rpc, bad)).reason, "bad-done", JSON.stringify(bad));
+    }
+    eq((await tick(rpc, { p_punch_id: "0000a009-0000-4000-8000-000000000009", p_done: [S(1)] })).reason, "bad-punch");
+    eq((await planDriver({ modules: ["studio_ops"] }).rpc("studio_ops_kiosk_tick", { p_slug: "studio-dev", p_punch_id: PA.id, p_done: [] })).reason, "forbidden");
+  });
+  it("the iPad unticks only its own ticks, and only before sign-off; a key in both lists ends ticked", async () => {
+    const { rpc, api } = planDriver();
+    await tick(rpc, { p_done: [S(1), S(2)] });
+    const phone = api();
+    const s = await phone.startRun({ parts: ["opening"], punchId: PA.id });
+    deepEq([s.ok, s.shift_date], [true, "2026-12-02"], "the phone takes over the iPad's run");
+    eq((await phone.saveRun({ ticks: { [S(3)]: "2026-12-02T15:10:00Z" }, parts: ["opening"] })).ok, true);
+    const u = await tick(rpc, { p_done: [S(6)], p_undone: [S(1), S(3), S(6)] });
+    deepEq([Object.keys(u.ticks).sort(), u.kiosk_ticked], [[S(2), S(3), S(6)].sort(), [S(2), S(6)].sort()], "the phone's tick stays; S(6) ticked and unticked ends ticked");
+    const plan = await rpc("studio_ops_kiosk_plan", { p_slug: "studio-dev" });
+    deepEq([plan.runs[0].kiosk_ticked, Object.keys(plan.runs[0].ticks).sort()], [[S(2), S(6)].sort(), [S(2), S(3), S(6)].sort()]);
+    eq((await api().startRun({ parts: [], punchId: PA.id })).reason, "in-use", "a run a phone holds is not taken again");
+    await phone.submitRun({ ticks: {}, parts: ["opening"] });
+    const late = await tick(rpc, { p_done: [S(4)], p_undone: [S(2)] });
+    deepEq([late.submitted, S(2) in late.ticks, S(4) in late.ticks], [true, true, true], "after sign-off: added, never removed");
+  });
+  it("a phone save that has not seen the iPad's ticks keeps them; the sign-off adds to them", async () => {
+    const { rpc, api, driverStorage } = planDriver();
+    const phone = api();
+    await phone.startRun({ parts: [], punchId: PB.id });
+    await rpc("studio_ops_kiosk_tick", { p_slug: "studio-dev", p_punch_id: PB.id, p_done: [S(2)] });
+    await phone.saveRun({ ticks: { [S(3)]: "2026-12-02T15:10:00Z" }, parts: [] });
+    const run = runsOf(driverStorage).find((r) => r.punch_id === PB.id);
+    deepEq(Object.keys(run.ticks).sort(), [S(2), S(3)].sort());
+    await rpc("studio_ops_kiosk_signoff", { p_slug: "studio-dev", p_punch_id: PB.id, p_closing: true, p_done: [S(4)] });
+    const plan = await rpc("studio_ops_kiosk_plan", { p_slug: "studio-dev" });
+    deepEq(plan.runs.find((r) => r.punch_id === PB.id).kiosk_ticked, [S(2), S(4)].sort());
+  });
+});
+
 /* ------------------------------------------------------------------ *
  * run and summary
  * ------------------------------------------------------------------ */

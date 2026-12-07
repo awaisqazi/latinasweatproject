@@ -4,12 +4,15 @@
   Every assigned task is one assignment with its own schedule: one day, chosen
   weekdays or every day, with optional From and Until dates, skipped days, a
   time, who it is for (every shift, the opening shift or the closing shift)
-  and a note. Two tabs: "By day" (the week strip, the day's list, "Add your
-  own task" and "Pick from the manual") and "Repeating tasks".
+  and a note. Four tabs: "By day" (the week strip, the day's list, "Add your
+  own task" and "Pick from the manual"), "Repeating tasks", "Changes" (the
+  change log, ChangeHistory) and "iPad access" (who may save a change on the
+  time clock iPad, IpadEditors).
   Every change saves at once: the list changes first, the server is asked in
   order behind it, and a line says "Saving" or "Saved" (an error says why,
   with Retry, and the list is read again from the server).
-  Contract: src/lib/opsManual/README.md ("Assignments", "Dashboard RPCs").
+  Contract: src/lib/opsManual/README.md ("Assignments", "Dashboard RPCs",
+  "iPad editors", "Change log").
   Pure logic: src/lib/dashboard/shiftTasks.js.
 
   Manual text, the chair's tasks and coordinator names are rendered as text,
@@ -26,17 +29,23 @@
   import TaskLibrary from "./TaskLibrary.svelte";
   import RepeatingTasks from "./RepeatingTasks.svelte";
   import AssignmentEditor from "./AssignmentEditor.svelte";
+  import ChangeHistory from "./ChangeHistory.svelte";
+  import IpadEditors from "./IpadEditors.svelte";
   import { assignableTasks } from "../../../lib/opsManual/schema.js";
   import { plain } from "../../../lib/opsManual/text.js";
   import {
+    HISTORY_PAGE,
     STUDIO_SLUG,
     addDays,
     chicagoDate,
     deleteAssignment,
     groupLibrary,
     loadAssignments,
+    loadEditors,
+    loadHistory,
     loadManual,
     saveAssignment,
+    setEditor,
     skipAssignment,
     weekOf,
   } from "../../../lib/dashboard/studioOps.js";
@@ -84,7 +93,7 @@
   let today = $state(firstDay);
   let selected = $state(firstDay);
   let weekDates = $state.raw(weekOf(firstDay));
-  let tab = $state("day"); // day | repeating
+  let tab = $state("day"); // day | repeating | changes | access
 
   let assignments = $state.raw([]);
   let doneIndex = $state.raw({});
@@ -99,6 +108,21 @@
   let saveError = $state.raw(null); // { message, retry }
   let notice = $state(""); // a task open here was changed somewhere else
   let coordinators = $state.raw([]); // [{ id, name }]: who a task can be for
+
+  // The "Changes" tab: the change log, newest first, a page at a time.
+  let history = $state.raw([]);
+  let historyPhase = $state("loading"); // loading | ready | error
+  let historyError = $state("");
+  let historyMore = $state(false);
+  let historyLoadingMore = $state(false);
+
+  // The "iPad access" tab.
+  let editors = $state.raw([]);
+  let people = $state.raw([]);
+  let editorsPhase = $state("loading"); // loading | ready | error
+  let editorsError = $state("");
+  let editorsBusy = $state(false);
+  let editorsNotice = $state("");
 
   const tasks = $derived(assignableTasks(doc));
   const days = $derived(daysFrom(doc, assignments, weekDates, doneIndex));
@@ -159,6 +183,103 @@
     }
     listError = "";
     listPhase = "ready";
+  }
+
+  /* ---------------- the change log ---------------- */
+
+  let historySeq = 0;
+  let lastHistoryAt = 0;
+  const idOf = (e) => Number(e?.id);
+
+  /**
+   * Reads the newest page of the log. quiet (a refresh, or the tab opened
+   * again): no skeleton, and the newer entries go on top of the pages already
+   * shown; a failure leaves what is shown.
+   */
+  async function loadChanges({ quiet = false } = {}) {
+    const mine = ++historySeq;
+    lastHistoryAt = Date.now();
+    const keep = quiet && historyPhase === "ready";
+    if (!keep) historyPhase = "loading";
+    const res = await loadHistory(supabase, { slug, limit: HISTORY_PAGE });
+    if (mine !== historySeq) return;
+    if (res.error) {
+      if (!keep) {
+        historyError = res.error;
+        historyPhase = "error";
+      }
+      return;
+    }
+    const top = history.length ? idOf(history[0]) : NaN;
+    const fresh = keep && Number.isFinite(top) ? res.entries.filter((e) => idOf(e) > top) : res.entries;
+    if (keep && history.length && fresh.length < res.entries.length) {
+      history = [...fresh, ...history];
+    } else {
+      history = res.entries;
+      historyMore = res.entries.length >= HISTORY_PAGE;
+    }
+    historyError = "";
+    historyPhase = "ready";
+  }
+
+  /** "Show older changes": the page before the oldest entry shown. */
+  async function moreChanges() {
+    if (historyLoadingMore || !history.length) return;
+    historyLoadingMore = true;
+    historyError = "";
+    const res = await loadHistory(supabase, { slug, limit: HISTORY_PAGE, before: Math.min(...history.map(idOf)) });
+    historyLoadingMore = false;
+    if (res.error) {
+      historyError = res.error;
+      return;
+    }
+    const oldest = Math.min(...history.map(idOf));
+    history = [...history, ...res.entries.filter((e) => idOf(e) < oldest)];
+    historyMore = res.entries.length >= HISTORY_PAGE;
+  }
+
+  /* ---------------- iPad access ---------------- */
+
+  let editorsSeq = 0;
+  let lastEditorsAt = 0;
+
+  async function loadAccess({ quiet = false } = {}) {
+    const mine = ++editorsSeq;
+    lastEditorsAt = Date.now();
+    const keep = quiet && editorsPhase === "ready";
+    if (!keep) editorsPhase = "loading";
+    const res = await loadEditors(supabase, { slug });
+    if (mine !== editorsSeq) return;
+    if (res.error) {
+      if (!keep) {
+        editorsError = res.error;
+        editorsPhase = "error";
+      }
+      return;
+    }
+    editors = res.editors;
+    people = res.people;
+    editorsPhase = "ready";
+  }
+
+  /** Gives (on) or takes away iPad access at once; the answer is the new list. */
+  async function setAccess(id, on) {
+    if (editorsBusy) return;
+    const name = (people.find((p) => p.id === id) || editors.find((e) => e.id === id))?.name || "That person";
+    editorsBusy = true;
+    editorsError = "";
+    editorsNotice = "Saving";
+    editorsSeq += 1; // a refresh on its way would put the old list back
+    const res = await setEditor(supabase, { slug, employeeId: id, on });
+    editorsBusy = false;
+    if (res.error) {
+      editorsError = res.error;
+      editorsNotice = "";
+      return;
+    }
+    editors = res.editors;
+    people = res.people;
+    editorsNotice = on ? `Saved. ${name} can now save changes on the iPad.` : `Saved. ${name} can no longer save changes on the iPad.`;
   }
 
   async function init() {
@@ -245,6 +366,8 @@
       }
       savedOnce = true;
       if (pendingCount === 0) loadList({ quiet: true });
+      // A change that lands while the log is in front shows there at once.
+      if (tab === "changes") loadChanges({ quiet: true });
     });
   }
 
@@ -393,7 +516,15 @@
   // seconds while this page is in front, and when it comes back into view.
   const REFRESH_MS = 15000;
   function refresh() {
-    if (phase !== "ready" || listPhase === "loading" || pendingCount > 0 || document.hidden) return;
+    if (phase !== "ready" || document.hidden) return;
+    // The tab in front, cheaply: the newest page of the log, or the editors.
+    if (tab === "changes" && historyPhase === "ready" && !historyLoadingMore && Date.now() - lastHistoryAt >= 4000) {
+      loadChanges({ quiet: true });
+    }
+    if (tab === "access" && editorsPhase === "ready" && !editorsBusy && Date.now() - lastEditorsAt >= 4000) {
+      loadAccess({ quiet: true });
+    }
+    if (listPhase === "loading" || pendingCount > 0) return;
     if (Date.now() - lastLoadAt < 4000) return;
     loadList({ quiet: true });
   }
@@ -419,6 +550,8 @@
       else {
         today = chicagoDate(new Date());
         loadList({ quiet: true });
+        if (tab === "changes") loadChanges({ quiet: true });
+        if (tab === "access" && !editorsBusy) loadAccess({ quiet: true });
       }
     });
   });
@@ -428,13 +561,36 @@
   const linkClass =
     "min-h-11 shrink-0 rounded-control px-3 text-sm font-semibold text-accent-strong underline-offset-2 hover:underline disabled:cursor-not-allowed disabled:text-ink/35 disabled:no-underline";
 
-  function onTabKey(event) {
-    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-      event.preventDefault();
-      tab = tab === "day" ? "repeating" : "day";
-      editing = null;
-      document.getElementById(`st-tab-${tab}`)?.focus();
+  const TABS = [
+    { id: "day", label: "By day" },
+    { id: "repeating", label: "Repeating tasks" },
+    { id: "changes", label: "Changes" },
+    { id: "access", label: "iPad access" },
+  ];
+
+  /** Puts a tab in front; the log is read each time it opens, the editors too. */
+  function showTab(next) {
+    if (next === tab) return;
+    tab = next;
+    editing = null;
+    if (next === "changes") loadChanges({ quiet: true });
+    if (next === "access") {
+      editorsNotice = "";
+      if (!editorsBusy) loadAccess({ quiet: true });
     }
+  }
+
+  function onTabKey(event) {
+    const i = TABS.findIndex((t) => t.id === tab);
+    let next = -1;
+    if (event.key === "ArrowRight") next = (i + 1) % TABS.length;
+    else if (event.key === "ArrowLeft") next = (i - 1 + TABS.length) % TABS.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = TABS.length - 1;
+    if (next < 0) return;
+    event.preventDefault();
+    showTab(TABS[next].id);
+    document.getElementById(`st-tab-${TABS[next].id}`)?.focus();
   }
 </script>
 
@@ -492,39 +648,22 @@
     />
   {:else}
     <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b border-ink/10">
-      <div class="flex gap-5" role="tablist" aria-label="Show">
-        <button
-          type="button"
-          id="st-tab-day"
-          role="tab"
-          aria-selected={tab === "day"}
-          aria-controls="st-panel"
-          tabindex={tab === "day" ? 0 : -1}
-          class={tabClass(tab === "day")}
-          onclick={() => {
-            tab = "day";
-            editing = null;
-          }}
-          onkeydown={onTabKey}
-        >
-          By day
-        </button>
-        <button
-          type="button"
-          id="st-tab-repeating"
-          role="tab"
-          aria-selected={tab === "repeating"}
-          aria-controls="st-panel"
-          tabindex={tab === "repeating" ? 0 : -1}
-          class={tabClass(tab === "repeating")}
-          onclick={() => {
-            tab = "repeating";
-            editing = null;
-          }}
-          onkeydown={onTabKey}
-        >
-          Repeating tasks{#if listPhase === "ready"}<span class="ml-1 font-normal tabular-nums text-ink/55">{repeatingCount}</span>{/if}
-        </button>
+      <div class="flex flex-wrap gap-x-5" role="tablist" aria-label="Show">
+        {#each TABS as t (t.id)}
+          <button
+            type="button"
+            id={`st-tab-${t.id}`}
+            role="tab"
+            aria-selected={tab === t.id}
+            aria-controls="st-panel"
+            tabindex={tab === t.id ? 0 : -1}
+            class={tabClass(tab === t.id)}
+            onclick={() => showTab(t.id)}
+            onkeydown={onTabKey}
+          >
+            {t.label}{#if t.id === "repeating" && listPhase === "ready"}<span class="ml-1 font-normal tabular-nums text-ink/55">{repeatingCount}</span>{/if}
+          </button>
+        {/each}
       </div>
       <p class="min-h-11 py-3 text-sm text-ink/65" role="status" aria-live="polite">
         {#if pendingCount > 0}Saving{:else if savedOnce && !saveError}Saved{/if}
@@ -537,7 +676,7 @@
       <Banner tone="info" message={notice} onDismiss={() => (notice = "")} />
     {/if}
 
-    <div id="st-panel" role="tabpanel" aria-labelledby={tab === "day" ? "st-tab-day" : "st-tab-repeating"} class="space-y-6">
+    <div id="st-panel" role="tabpanel" aria-labelledby={`st-tab-${tab}`} class="space-y-6">
       {#if tab === "day"}
         <div class="rounded-card border border-ink/8 bg-white p-4 shadow-card md:p-5">
           <WeekStrip
@@ -650,6 +789,37 @@
             {/if}
           </div>
         {/if}
+      {:else if tab === "changes"}
+        <div class="rounded-card border border-ink/8 bg-white p-4 shadow-card md:p-5">
+          <ChangeHistory
+            entries={history}
+            phase={historyPhase}
+            error={historyError}
+            {today}
+            {coordinators}
+            {doc}
+            canLoadMore={historyMore}
+            loadingMore={historyLoadingMore}
+            onRetry={() => loadChanges()}
+            onMore={moreChanges}
+          />
+        </div>
+      {:else if tab === "access"}
+        <div class="rounded-card border border-ink/8 bg-white p-4 shadow-card md:p-5">
+          <IpadEditors
+            {editors}
+            {people}
+            phase={editorsPhase}
+            error={editorsError}
+            busy={editorsBusy}
+            notice={editorsNotice}
+            {today}
+            onAdd={(id) => setAccess(id, true)}
+            onRemove={(id) => setAccess(id, false)}
+            onRetry={() => loadAccess()}
+            onDismiss={() => (editorsError = "")}
+          />
+        </div>
       {:else}
         <div class="rounded-card border border-ink/8 bg-white p-4 shadow-card md:p-5" aria-busy={listPhase === "loading" || undefined}>
           {#if listPhase === "loading"}

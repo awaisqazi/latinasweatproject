@@ -366,8 +366,13 @@ Rules:
   `coordinator_name` = "Ana R.". One run per punch, and its token is handed
   out once, to the caller that made the run: when the punch already has a
   SUBMITTED run the answer is `signed-off`, when it has an UNSUBMITTED one
-  the answer is `in-use`, and in both cases nothing changes (no token, no new
-  hash, parts untouched). Two starts racing for one punch: the one whose
+  that a phone already holds the answer is `in-use`, and in both cases nothing
+  changes (no token, no new hash, parts untouched). One exception, from
+  migration `20261208160000`: an unsubmitted run that has no token yet was
+  made by the iPad's mid-shift save (`studio_ops_kiosk_tick`), and the first
+  phone to start on the punch takes it over. It gets `ok` with that run's id
+  and a new token, the run's parts become the phone's, and the boxes ticked on
+  the iPad stay ticked (see "Mid-shift saves from the iPad"). Two starts racing for one punch: the one whose
   insert loses answers `in-use` (or `signed-off` if the run is already
   submitted) and the winner's token stays valid. Check order: `no-manual`,
   `bad-parts`, then the punch (`bad-punch`, `signed-off`, `in-use`) or the
@@ -452,19 +457,23 @@ studio_ops_assign_list(p_slug text, p_from date, p_to date)
             coordinators: [ { id, name } ] }      // who a task can be for
   fail -> { ok: false, reason: "forbidden" | "no-manual" | "bad-range" }
 
-studio_ops_assign_save(p_slug text, p_assignment jsonb)
+studio_ops_assign_save(p_slug text, p_assignment jsonb, p_badge text default null)
   ok   -> { ok: true, assignment: Assignment }
   fail -> { ok: false, reason: "forbidden" | "no-manual" | "bad-assignment" | "bad-task"
                               | "bad-employee" | "not-found" | "too-many" }
         | { ok: false, reason: "changed", assignment: Assignment }   // the row as stored now
 
-studio_ops_assign_delete(p_slug text, p_id uuid)
+studio_ops_assign_delete(p_slug text, p_id uuid, p_badge text default null)
   ok   -> { ok: true }                         // also when there was nothing to remove
   fail -> { ok: false, reason: "forbidden" }
 
-studio_ops_assign_skip(p_slug text, p_id uuid, p_date date, p_skip boolean)
+studio_ops_assign_skip(p_slug text, p_id uuid, p_date date, p_skip boolean,
+                       p_badge text default null)
   ok   -> { ok: true, assignment: Assignment }
   fail -> { ok: false, reason: "forbidden" | "not-found" | "bad-assignment" }
+
+// every write above, and assign_override, can also fail with
+//   { ok: false, reason: "badge-required" | "not-editor" }   see "Badge to save"
 
 studio_ops_followthrough(p_slug text, p_from date, p_to date)
   ok   -> { ok: true, rows: [ {
@@ -516,8 +525,17 @@ See "Time Clock link". Each answers `forbidden` without `time_clock`.
 studio_ops_kiosk_plan(p_slug text)
   ok   -> { ok: true, today: "YYYY-MM-DD", assigned: [ Resolved ],
             day: [ { key, name, at } ],
-            runs: [ { punch_id, parts, ticked: [ keys ], submitted_at } ] }
+            runs: [ { punch_id, parts, ticked: [ keys ], submitted_at,
+                      ticks: { key: "<ISO time>" },      // the same keys, with times
+                      kiosk_ticked: [ keys ] } ] }       // the ones ticked on the iPad
   fail -> { ok: false, reason: "forbidden" | "no-manual" }
+
+studio_ops_kiosk_tick(p_slug text, p_punch_id uuid, p_done text[],
+                      p_undone text[] default null, p_at timestamptz default null,
+                      p_done_at jsonb default null)
+  ok   -> { ok: true, run_id: uuid | null, submitted: bool,
+            ticks: { key: "<ISO time>" }, kiosk_ticked: [ keys ] }
+  fail -> { ok: false, reason: "forbidden" | "no-manual" | "bad-done" | "bad-punch" }
 
 studio_ops_kiosk_signoff(p_slug text, p_punch_id uuid, p_opened boolean,
                          p_closing boolean, p_done text[], p_skip_note text,
@@ -536,6 +554,43 @@ studio_ops_kiosk_signoff(p_slug text, p_punch_id uuid, p_opened boolean,
   `bad-done`. Null or omitted: every new tick gets `p_at`. These times are
   what the dashboard's run drawer shows beside each task (`done_at`).
 
+#### Mid-shift saves from the iPad
+
+Migration `20261208160000_studio_ops_midshift_log_editors.sql`. A coordinator
+who scans their badge mid-shift sees their list, ticks boxes and leaves again
+without clocking out. `studio_ops_kiosk_tick` saves those ticks and does not
+sign the shift off.
+
+- The punch, `p_done`, `p_at` and `p_done_at` follow the rules of the sign-off
+  (same checks, same `bad-done` and `bad-punch`, another coordinator's task
+  ignored, a box already ticked keeps its time). It never sets parts, a note
+  or `submitted_at`.
+- The run for the punch is found, or made when there is something to tick
+  (`source 'kiosk'`, no parts). With nothing to tick and no run, none is made
+  and the answer is `{ ok: true, run_id: null, submitted: false, ticks: {},
+  kiosk_ticked: [] }`.
+- `kiosk_ticks` on the run remembers which boxes the iPad ticked (the sign-off
+  adds to it too). `p_undone` unticks a key only when it is in `kiosk_ticks`
+  and the run is not signed off; any other key in `p_undone` is ignored, never
+  an error. A key in both lists ends ticked. So the iPad can take back its own
+  tick, and never a tick made on the phone.
+- The answer is the run as stored after the save: every tick with its time
+  (`ticks`), which of them the iPad may untick (`kiosk_ticked`), and whether
+  the run is signed off. Sending the same save again changes nothing, so it
+  can be queued offline and resent.
+- After a sign-off a late save still lands: new ticks are added and the
+  assigned record recounted (the snapshot is never rewritten), `p_undone` is
+  ignored, `submitted` is true.
+- Phone and iPad on one shift. A phone save (`run_save`, `run_submit`) sends
+  the whole `ticks` object it knows; the server keeps every key of
+  `kiosk_ticks` on top of it, so a phone that has not seen the iPad's ticks
+  cannot drop them. A phone that starts on a punch whose run the iPad made
+  takes that run over (see `run_start`). The phone's page shows the iPad's
+  ticks the way it shows any tick made elsewhere, from the board.
+- The dashboard needs nothing new: these runs are ordinary runs (in progress
+  until the sign-off), their ticks carry times, and "Ticked so far" in the run
+  drawer lists them.
+
 ### Kiosk admin (the same rows from the iPad)
 
 Migration `20261208140000_studio_ops_kiosk_assign.sql`. The time clock iPad's
@@ -546,10 +601,26 @@ Nothing is copied: a change made on one shows on the other at its next read
 comes back into view).
 
 - **Who.** `assign_list`, `assign_save`, `assign_delete`, `assign_skip`,
-  `assign_override` and `assign_library` answer for a caller holding
-  `studio_ops` or `time_clock` (`app_private.studio_ops_can_assign()`);
-  anyone else gets `forbidden`. `followthrough` stays `studio_ops` only, the
-  kiosk RPCs `time_clock` only.
+  `assign_override`, `assign_library`, `assign_history` and `editor_check`
+  answer for a caller holding `studio_ops` or `time_clock`
+  (`app_private.studio_ops_can_assign()`); anyone else gets `forbidden`.
+  `followthrough` and the editors list stay `studio_ops` only, the kiosk RPCs
+  `time_clock` only.
+- **Badge to save.** Migration `20261208160000`. The four writes
+  (`assign_save`, `assign_delete`, `assign_skip`, `assign_override`) take a
+  last argument `p_badge text default null`: the tag of the badge scanned to
+  confirm the change. A caller holding `studio_ops` (the dashboard) needs
+  none. A caller holding only `time_clock` (the iPad's account) must send the
+  badge of someone on the slug's editors list, or nothing is written:
+  no badge, or a blank one, is `badge-required`; a badge that is not an
+  editor's is `not-editor`. A badge is an editor's when exactly one active,
+  not deleted time clock employee has that tag (trimmed, compared exactly)
+  and that employee is on the list. When a badge is sent, the change is
+  stamped and logged under that person: `updated_by_name` is their full
+  name. A `studio_ops` caller that sends a badge is held to the same check.
+  Order: `forbidden`, then the badge (`badge-required`, or with a badge
+  `no-manual` then `not-editor`), then the RPC's own checks. Reads take no
+  badge.
 - **Not overwriting each other.** `assign_save` takes an optional
   `if_updated_at` in `p_assignment`: the `updated_at` of the row as the caller
   loaded it (send the string back as received). It is read and removed before
@@ -567,7 +638,8 @@ comes back into view).
   removes one date, and a delete of a row already gone is `ok`.
 
 ```
-studio_ops_assign_override(p_slug text, p_id uuid, p_date date, p_assignment jsonb)
+studio_ops_assign_override(p_slug text, p_id uuid, p_date date, p_assignment jsonb,
+                           p_badge text default null)
   ok   -> { ok: true, assignment: Assignment,     // the new one-day row
             original: Assignment }                // the repeating row, now skipping p_date
   fail -> { ok: false, reason: "forbidden" | "no-manual" | "not-found" | "bad-assignment"
@@ -606,6 +678,67 @@ studio_ops_assign_library(p_slug text)
 - "This day or every day" on a repeating task maps to: every day, `assign_save`
   with its `id` (or `assign_delete`); this day only, `assign_override` (or
   `assign_skip` to take it off that day). A `once` row has only "this day".
+
+#### iPad editors
+
+Table `studio_ops_editors (slug, employee_id, added_at, added_by,
+added_by_name)`, one row per time clock employee whose badge may save a
+change on the iPad, per slug. No direct access for any role; removing the
+employee removes the row. Managed from the dashboard's Shift Tasks page.
+
+```
+studio_ops_editor_check(p_slug text, p_badge text)           // studio_ops or time_clock
+  ok   -> { ok: true, id: uuid, name: "Full Name" }
+  fail -> { ok: false, reason: "forbidden" | "not-editor" }
+
+studio_ops_editors_list(p_slug text)                         // studio_ops only
+studio_ops_editors_set(p_slug text, p_employee_id uuid, p_on boolean)
+  ok   -> { ok: true,
+            editors: [ { id, name, added_at, added_by_name } ],   // by name
+            people:  [ { id, name } ] }       // every active employee, by name
+  fail -> { ok: false, reason: "forbidden" | "no-manual" | "bad-employee" }
+```
+
+- `editor_check` lets the iPad say "this badge cannot change the list" as
+  soon as it is scanned, before the person edits anything. It writes nothing.
+  The write still checks the badge again.
+- `editors_set`: `p_on` true (or null) adds the employee, false removes them;
+  adding one already there, or removing one who is not, is `ok`. Only an
+  active, not deleted employee can be added, else `bad-employee`. Any role
+  (instructor, coordinator, both) can be an editor. A change takes effect on
+  the next save.
+
+#### Change log
+
+Table `studio_ops_assignment_log`, written by a trigger on
+`studio_ops_assignments`, so every insert, update and delete of a row is
+kept whatever made it: the dashboard, the iPad, or a script. One row per
+change with the time, the signed-in account (`actor_id`, `actor_name`), the
+badge holder when a badge confirmed it (`editor_id`, `editor_name`), `via`
+(`web` for a signed-in account without a badge, `kiosk` with a badge, `system`
+with no account), and the row before and after (without `updated_at` and
+`updated_by_name`). An update that changes nothing else is not logged. No
+direct access for any role; rows are never removed with their assignment.
+
+```
+studio_ops_assign_history(p_slug text, p_limit integer default 100,
+                          p_before bigint default null)      // studio_ops or time_clock
+  ok   -> { ok: true, entries: [ {
+              id, at, by: "Full Name" | null, via: "web" | "kiosk" | "system",
+              action: "added" | "removed" | "changed" | "skipped" | "unskipped",
+              title: string, dates: [ "YYYY-MM-DD" ],
+              before: Assignment | null, after: Assignment | null } ] }
+  fail -> { ok: false, reason: "forbidden" | "no-manual" }
+```
+
+- Newest first. `p_limit` 1 to 200 (out of range is clamped, null is 100).
+  `p_before`: only entries with a smaller `id`, to page back.
+- `by` is the badge holder when there was one, else the account's name, else
+  null. `title` is the task's own words, or the manual task's text as it reads
+  now. `action` is `skipped` or `unskipped` when the only difference is dates
+  added to or taken off `skip_dates` (`dates` lists them), else `changed`.
+  "This day only" on a repeating task shows as two entries: the new one-day
+  task `added`, and the repeating one `skipped` for that date.
 
 ### Grants and module
 
@@ -846,8 +979,21 @@ sentence or null.
 - `skipAssignment(supabase, { slug, id, date, skip = true }) -> {
   assignment | null, error, reason? }`
 - Each assignment reason gets its own sentence in `error` (`bad-assignment`,
-  `bad-task`, `bad-employee`, `not-found`, `too-many`, `bad-range`); other reasons read as in
-  every dashboard call.
+  `bad-task`, `bad-employee`, `not-found`, `too-many`, `bad-range`, and
+  `badge-required`, `not-editor`, which the website never meets because it
+  sends no badge); other reasons read as in every dashboard call.
+- `loadHistory(supabase, { slug, limit = 50, before = null }) -> { entries,
+  error, reason? }` (`studio_ops_assign_history`; `HISTORY_PAGE` is 50;
+  `before` is the smallest entry id already shown)
+- `loadEditors(supabase, { slug }) -> { editors, people, error, reason? }`
+  and `setEditor(supabase, { slug, employeeId, on = true })` (same answer,
+  the lists after the change) for `studio_ops_editors_list` and
+  `studio_ops_editors_set`; `bad-employee` reads "That person is no longer on
+  the time clock, so they cannot be given access."
+- `describeChange(entry, { today, coordinators, doc? })` in `shiftTasks.js`
+  turns one log entry into `{ who, verb, title, rest, sentence, details,
+  when, where }` for the "Changes" tab (`ChangeHistory.svelte`); the "iPad
+  access" tab is `IpadEditors.svelte`.
 - `loadFollowthrough(supabase, { slug, from, to }) -> { rows, error }`
 - `groupLibrary(doc) -> [ { id, title, part, label, tasks: [ { id, text,
   items } ] } ]` (assignable tasks by tasks block, checklist order, all parts)

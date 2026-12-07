@@ -20,9 +20,11 @@ import {
   describeRepeat,
   formatTime,
   isoDow,
+  joinWords,
   resolveAssignments,
 } from "../opsManual/schema.js";
-import { chicagoDate, formatDay, formatTime as formatClock, formatWeekday, hasText } from "./studioOps.js";
+import { plain } from "../opsManual/text.js";
+import { chicagoDate, formatDateTime, formatDay, formatTime as formatClock, formatWeekday, hasText } from "./studioOps.js";
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 export const WEEKDAY_NAMES = Object.freeze(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]);
@@ -455,4 +457,143 @@ export function repeatingGroups(assignments, doc, today = "", coordinators = [])
 /** "Mon, Dec 7" for a skipped date. */
 export function skipLabel(date, today = "") {
   return formatDay(date, today);
+}
+
+/* ------------------------------------------------------------------ *
+ * The "Changes" tab
+ * ------------------------------------------------------------------ */
+
+const WHERE = Object.freeze({ web: "on the website", kiosk: "on the iPad", system: "by a script" });
+const VERBS = Object.freeze({ added: "added", removed: "removed", changed: "changed", skipped: "took", unskipped: "put" });
+
+const lowerFirst = (s) => (s ? s[0].toLowerCase() + s.slice(1) : "");
+const asRow = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : null);
+const dateList = (v) => (Array.isArray(v) ? v.filter((d) => typeof d === "string" && DATE_RE.test(d)) : []);
+
+/** "Mon, Dec 7 and Tue, Dec 8" for a list of dates. */
+function daysInWords(dates, today) {
+  return joinWords(dates.map((d) => formatDay(d, today)).filter(Boolean));
+}
+
+/** The words of a row's task: its own text, else the manual's, else a stand-in. */
+function taskWords(row, tasks) {
+  if (hasText(row?.text)) return plain(row.text.trim());
+  const t = typeof row?.task_id === "string" ? tasks.get(row.task_id) : null;
+  return t ? plain(t.text) : "a task from the manual";
+}
+
+/** Who a row is for, in words. */
+function personWords(row, coordinators) {
+  const id = typeof row?.employee_id === "string" ? row.employee_id.toLowerCase() : "";
+  if (!id) return "anyone on shift";
+  if (hasText(row.employee_name)) return row.employee_name.trim();
+  const listed = (Array.isArray(coordinators) ? coordinators : []).find((c) => String(c?.id ?? "").toLowerCase() === id);
+  return hasText(listed?.name) ? listed.name.trim() : "one coordinator";
+}
+
+/** When a row applies, in words: "every Monday until Dec 20", "only on Mon, Dec 7". */
+function repeatWords(row, today) {
+  if (row?.repeat === "once") {
+    const day = formatDay(row.on_date, today);
+    return day ? `only on ${day}` : "one day";
+  }
+  return lowerFirst(describeRepeat(row)) || "no set days";
+}
+
+const shiftWords = (shift) => (shift === "opening" ? "opening" : shift === "closing" ? "closing" : "every shift");
+const sameList = (a, b) => JSON.stringify(Array.isArray(a) ? a : []) === JSON.stringify(Array.isArray(b) ? b : []);
+
+/** A row's facts in one line, as the Repeating tasks tab writes them, with the day for a one-day task. */
+function rowFacts(row, tasks, today, coordinators) {
+  const t = typeof row.task_id === "string" ? tasks.get(row.task_id) : null;
+  const item = { when: t && fixedWhen(t.part) ? t.part : row.shift ?? null };
+  if (row.repeat === "once") {
+    const day = formatDay(row.on_date, today);
+    const rest = factsLine(item, { ...row, repeat: undefined }, { coordinators });
+    return [day, rest].filter(Boolean).join(" · ");
+  }
+  return factsLine(item, row, { coordinators });
+}
+
+/** One line per field that differs between two rows, old to new, in words. */
+function changeLines(before, after, tasks, today, coordinators) {
+  const out = [];
+  if ((before.task_id ?? null) !== (after.task_id ?? null) || (before.text ?? null) !== (after.text ?? null)) {
+    out.push(`Task: ${taskWords(before, tasks)}, now ${taskWords(after, tasks)}`);
+  }
+  if ((before.shift ?? null) !== (after.shift ?? null)) {
+    out.push(`Shift: ${shiftWords(before.shift)}, now ${shiftWords(after.shift)}`);
+  }
+  const repeatChanged =
+    (before.repeat ?? null) !== (after.repeat ?? null) ||
+    (before.on_date ?? null) !== (after.on_date ?? null) ||
+    !sameList(before.weekdays, after.weekdays) ||
+    (before.starts_on ?? null) !== (after.starts_on ?? null) ||
+    (before.ends_on ?? null) !== (after.ends_on ?? null);
+  if (repeatChanged) {
+    if (before.repeat === "once" && after.repeat === "once") {
+      out.push(`Day: ${formatDay(before.on_date, today) || "none"}, now ${formatDay(after.on_date, today) || "none"}`);
+    } else {
+      out.push(`Repeats: ${repeatWords(before, today)}, now ${repeatWords(after, today)}`);
+    }
+  }
+  if ((before.at_time ?? null) !== (after.at_time ?? null)) {
+    out.push(`Time: ${formatTime(before.at_time) || "no time"}, now ${formatTime(after.at_time) || "no time"}`);
+  }
+  const was = String(before.employee_id ?? "").toLowerCase();
+  const now = String(after.employee_id ?? "").toLowerCase();
+  if (was !== now) out.push(`For: ${personWords(before, coordinators)}, now ${personWords(after, coordinators)}`);
+  const noteBefore = hasText(before.note) ? before.note.trim() : "";
+  const noteAfter = hasText(after.note) ? after.note.trim() : "";
+  if (noteBefore !== noteAfter) {
+    out.push(`Note: ${!noteBefore ? "added" : !noteAfter ? "removed" : "changed"}`);
+  }
+  const skipsBefore = dateList(before.skip_dates);
+  const skipsAfter = dateList(after.skip_dates);
+  const off = skipsAfter.filter((d) => !skipsBefore.includes(d)).sort();
+  const back = skipsBefore.filter((d) => !skipsAfter.includes(d)).sort();
+  if (off.length) out.push(`Taken off: ${daysInWords(off, today)}`);
+  if (back.length) out.push(`Put back: ${daysInWords(back, today)}`);
+  return out;
+}
+
+/**
+ * One entry of the change log (studio_ops_assign_history) in words:
+ * { who, verb, title, rest, sentence, details: [string], when, where }.
+ * sentence is "<who> <verb> <title>" plus, for a skip, "off for Mon, Dec 7"
+ * (or "back for ..."); details are the facts of an added or removed task, or
+ * one line per field a change touched ("Time: 8:00 AM, now 9:30 AM"). `doc`
+ * (the manual) is optional: it names a manual task that is not in the title
+ * and says when an opening or closing task's shift is fixed. Never throws.
+ */
+export function describeChange(entry, { today = "", coordinators = [], doc = null } = {}) {
+  const e = asRow(entry) || {};
+  const before = asRow(e.before);
+  const after = asRow(e.after);
+  const tasks = doc ? assignableTasks(doc) : new Map();
+  const action = Object.hasOwn(VERBS, e.action) ? e.action : "changed";
+  const who = hasText(e.by) ? e.by.trim() : e.via === "system" ? "An automatic update" : "Someone";
+  const row = after || before;
+  const title = hasText(e.title) ? plain(e.title.trim()) : row ? taskWords(row, tasks) : "a task";
+  const dates = daysInWords(dateList(e.dates), today);
+  let rest = "";
+  if (action === "skipped") rest = dates ? `off for ${dates}` : "off for a day";
+  if (action === "unskipped") rest = dates ? `back for ${dates}` : "back for a day";
+
+  let details = [];
+  if (action === "added" && after) details = [rowFacts(after, tasks, today, coordinators)];
+  else if (action === "removed" && before) details = [rowFacts(before, tasks, today, coordinators)];
+  else if (action === "changed" && before && after) details = changeLines(before, after, tasks, today, coordinators);
+
+  const verb = VERBS[action];
+  return {
+    who,
+    verb,
+    title,
+    rest,
+    sentence: [who, verb, title, rest].filter(Boolean).join(" "),
+    details: details.filter(Boolean),
+    when: formatDateTime(e.at, today),
+    where: WHERE[e.via] || "",
+  };
 }

@@ -48,6 +48,13 @@ const ASSIGN_CHANGED =
 const ASSIGN_TOO_MANY = "There are 300 assigned tasks already. Remove some you no longer need first.";
 const ASSIGN_RANGE = "Pick a range of 62 days or less.";
 const ASSIGN_REMOVE_ERROR = "Could not remove this task. Check your connection and try again.";
+// The website never sends a badge, so these two only show if that changes.
+const ASSIGN_BADGE_REQUIRED = "This change needs a badge scan to be saved, so nothing was changed.";
+const ASSIGN_NOT_EDITOR = "That badge is not on the iPad access list, so nothing was changed.";
+const HISTORY_ERROR = "Could not load the changes. Check your connection and try again.";
+const EDITORS_ERROR = "Could not load who has iPad access. Check your connection and try again.";
+const EDITORS_SAVE_ERROR = "Could not save this change to iPad access. Check your connection and try again.";
+const EDITORS_BAD_EMPLOYEE = "That person is no longer on the time clock, so they cannot be given access.";
 const FOLLOW_ERROR = "Could not load sign-offs. Check your connection and try again.";
 const FOLLOW_RANGE = "Pick a range of 120 days or less.";
 const MANUAL_ERROR = "Could not load the operations manual. Check your connection and try again.";
@@ -153,6 +160,14 @@ function assignError(reason, fallback) {
   if (reason === "too-many") return ASSIGN_TOO_MANY;
   if (reason === "changed") return ASSIGN_CHANGED;
   if (reason === "bad-range") return ASSIGN_RANGE;
+  if (reason === "badge-required") return ASSIGN_BADGE_REQUIRED;
+  if (reason === "not-editor") return ASSIGN_NOT_EDITOR;
+  return rpcError(reason, fallback);
+}
+
+/** A plain sentence for an iPad access RPC that did not answer ok. */
+function editorsError(reason, fallback) {
+  if (reason === "bad-employee") return EDITORS_BAD_EMPLOYEE;
   return rpcError(reason, fallback);
 }
 
@@ -209,6 +224,50 @@ export async function skipAssignment(supabase, { slug = STUDIO_SLUG, id, date, s
   const res = await callRpc(supabase, "studio_ops_assign_skip", { p_slug: slug, p_id: id || null, p_date: date || null, p_skip: skip !== false });
   if (!res.data) return { assignment: null, error: assignError(res.reason, ASSIGN_SAVE_ERROR), reason: res.reason };
   return { assignment: res.data.assignment ?? null, error: null };
+}
+
+/** Page size of the change log on the Shift Tasks page. */
+export const HISTORY_PAGE = 50;
+
+/**
+ * The log of changes to the assigned tasks, newest first. `before` is the
+ * smallest entry id already shown, to read the page before it.
+ * Answers { entries: array, error, reason? }.
+ */
+export async function loadHistory(supabase, { slug = STUDIO_SLUG, limit = HISTORY_PAGE, before = null } = {}) {
+  const res = await callRpc(supabase, "studio_ops_assign_history", { p_slug: slug, p_limit: limit, p_before: before ?? null });
+  if (!res.data) return { entries: [], error: assignError(res.reason, HISTORY_ERROR), reason: res.reason };
+  const entries = (Array.isArray(res.data.entries) ? res.data.entries : []).filter(
+    (e) => e && typeof e === "object" && !Array.isArray(e) && e.id !== null && e.id !== undefined,
+  );
+  return { entries, error: null };
+}
+
+/** { editors, people } from an editors answer, keeping only well-formed entries. */
+function editorsFrom(data) {
+  const named = (x) => x && typeof x === "object" && typeof x.id === "string" && typeof x.name === "string";
+  return {
+    editors: (Array.isArray(data?.editors) ? data.editors : []).filter(named),
+    people: (Array.isArray(data?.people) ? data.people : []).filter(named),
+  };
+}
+
+/**
+ * Who may save a task change on the time clock iPad (`editors`: [{ id, name,
+ * added_at, added_by_name }]), and every active time clock person who could
+ * be added (`people`: [{ id, name }]). Answers { editors, people, error, reason? }.
+ */
+export async function loadEditors(supabase, { slug = STUDIO_SLUG } = {}) {
+  const res = await callRpc(supabase, "studio_ops_editors_list", { p_slug: slug });
+  if (!res.data) return { editors: [], people: [], error: editorsError(res.reason, EDITORS_ERROR), reason: res.reason };
+  return { ...editorsFrom(res.data), error: null };
+}
+
+/** Gives (on true) or takes away (false) iPad access. Answers like loadEditors, with the lists after the change. */
+export async function setEditor(supabase, { slug = STUDIO_SLUG, employeeId, on = true } = {}) {
+  const res = await callRpc(supabase, "studio_ops_editors_set", { p_slug: slug, p_employee_id: employeeId || null, p_on: on !== false });
+  if (!res.data) return { editors: [], people: [], error: editorsError(res.reason, EDITORS_SAVE_ERROR), reason: res.reason };
+  return { ...editorsFrom(res.data), error: null };
 }
 
 /** Coordinator punches and runs between two dates. Answers { rows: array, error }. */

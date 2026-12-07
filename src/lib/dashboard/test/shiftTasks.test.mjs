@@ -13,6 +13,7 @@ import {
   countLine,
   dayCell,
   daysFrom,
+  describeChange,
   doneByLine,
   doneIndexFrom,
   doneText,
@@ -266,6 +267,74 @@ describe("changedElsewhere", () => {
   it("junk in is nothing out", () => {
     deepEq([...changedElsewhere(null, undefined)], []);
     deepEq([...changedElsewhere([null, {}, row("a", "x")], "junk")], ["a"]);
+  });
+});
+
+describe("describeChange", () => {
+  const T = "2026-12-07";
+  const base = {
+    id: A(1), task_id: null, text: "Fold the towels", shift: null, repeat: "daily", on_date: null, weekdays: null,
+    starts_on: null, ends_on: null, skip_dates: [], at_time: "08:00", note: null, employee_id: null, employee_name: null,
+    created_at: "2026-12-01T10:00:00.000001Z",
+  };
+  const entry = (fields) => ({ id: 5, at: "2026-12-07T15:12:00.000Z", by: "Test Ana Rivera", via: "web", action: "changed", title: "Fold the towels", dates: [], before: base, after: base, ...fields });
+  const lines = (after, opts = {}) => describeChange(entry({ after: { ...base, ...after } }), { today: T, ...opts }).details;
+  it("who, where and when", () => {
+    const d = describeChange(entry({}), { today: T });
+    deepEq([d.who, d.verb, d.title, d.when, d.where], ["Test Ana Rivera", "changed", "Fold the towels", "Mon, Dec 7, 9:12 AM", "on the website"]);
+    deepEq([describeChange(entry({ by: null, via: "system" })).who, describeChange(entry({ by: null, via: "system" })).where], ["An automatic update", "by a script"]);
+    deepEq([describeChange(entry({ by: "  ", via: "kiosk" })).who, describeChange(entry({ via: "kiosk" })).where], ["Someone", "on the iPad"]);
+    eq(describeChange(entry({ via: "other" })).where, "");
+    eq(describeChange(entry({ at: "2027-01-02T15:00:00.000Z" }), { today: T }).when, "Sat, Jan 2, 2027, 9:00 AM");
+  });
+  it("added and removed give one facts line", () => {
+    const add = describeChange(entry({ action: "added", before: null, after: { ...base, note: "both shelves", employee_id: ANA, employee_name: "Test Ana Rivera" } }), { today: T });
+    deepEq([add.sentence, add.details], ["Test Ana Rivera added Fold the towels", ["8:00 AM · Every shift · For Test Ana Rivera · Every day · both shelves"]]);
+    const once = describeChange(entry({ action: "added", before: null, after: { ...base, task_id: "unlock-door", text: null, repeat: "once", on_date: "2026-12-08", at_time: null } }), { today: T, doc: VALID });
+    deepEq(once.details, ["Tue, Dec 8 · Opening shift"], "the day, and the shift the manual fixes");
+    const gone = describeChange(entry({ action: "removed", before: { ...base, repeat: "weekly", weekdays: [1, 5] }, after: null }), { today: T });
+    deepEq([gone.verb, gone.details], ["removed", ["8:00 AM · Every shift · Every Monday and Friday"]]);
+  });
+  it("skipped and unskipped name the dates", () => {
+    const s = describeChange(entry({ action: "skipped", dates: ["2026-12-08", "2026-12-07"] }), { today: T });
+    deepEq([s.verb, s.rest, s.sentence, s.details], ["took", "off for Tue, Dec 8 and Mon, Dec 7", "Test Ana Rivera took Fold the towels off for Tue, Dec 8 and Mon, Dec 7", []]);
+    eq(describeChange(entry({ action: "unskipped", dates: ["2026-12-09"] }), { today: T }).sentence, "Test Ana Rivera put Fold the towels back for Wed, Dec 9");
+    eq(describeChange(entry({ action: "skipped", dates: "junk" })).rest, "off for a day");
+  });
+  it("changed: one line per field, in words", () => {
+    deepEq(lines({ at_time: "09:30" }), ["Time: 8:00 AM, now 9:30 AM"]);
+    deepEq(lines({ at_time: null }), ["Time: 8:00 AM, now no time"]);
+    deepEq(lines({ employee_id: ANA, employee_name: "Test Ana Rivera" }), ["For: anyone on shift, now Test Ana Rivera"]);
+    deepEq(lines({ employee_id: BETO }, { coordinators: PEOPLE }), ["For: anyone on shift, now Test Beto Mora"], "the name from the coordinators list");
+    deepEq(lines({ employee_id: BETO }), ["For: anyone on shift, now one coordinator"]);
+    deepEq(lines({ note: "both shelves" }), ["Note: added"]);
+    deepEq(describeChange(entry({ before: { ...base, note: "a" }, after: { ...base, note: "b" } })).details, ["Note: changed"]);
+    deepEq(describeChange(entry({ before: { ...base, note: "a" }, after: base })).details, ["Note: removed"]);
+    deepEq(lines({ repeat: "weekly", weekdays: [1, 5] }), ["Repeats: every day, now every Monday and Friday"]);
+    deepEq(lines({ ends_on: "2026-12-20" }), ["Repeats: every day, now every day until Dec 20"]);
+    deepEq(lines({ repeat: "once", on_date: "2026-12-08" }), ["Repeats: every day, now only on Tue, Dec 8"]);
+    deepEq(describeChange(entry({ before: { ...base, repeat: "once", on_date: "2026-12-08" }, after: { ...base, repeat: "once", on_date: "2026-12-09" } }), { today: T }).details, ["Day: Tue, Dec 8, now Wed, Dec 9"]);
+    deepEq(lines({ shift: "opening" }), ["Shift: every shift, now opening"]);
+    deepEq(lines({ text: "Fold all the towels" }), ["Task: Fold the towels, now Fold all the towels"]);
+    deepEq(lines({ text: null, task_id: "unlock-door" }, { doc: VALID }), ["Task: Fold the towels, now Unlock the door"]);
+    deepEq(lines({ text: null, task_id: "unlock-door" }), ["Task: Fold the towels, now a task from the manual"]);
+    deepEq(lines({ skip_dates: ["2026-12-08"], at_time: "09:00" }), ["Time: 8:00 AM, now 9:00 AM", "Taken off: Tue, Dec 8"]);
+    const many = lines({ shift: "closing", at_time: "21:00", note: "n", repeat: "weekly", weekdays: [3] });
+    deepEq(many, ["Shift: every shift, now closing", "Repeats: every day, now every Wednesday", "Time: 8:00 AM, now 9:00 PM", "Note: added"]);
+  });
+  it("never prints ids, field names or raw values", () => {
+    const d = describeChange(entry({ after: { ...base, at_time: "09:30", employee_id: ANA, employee_name: "Test Ana Rivera", note: "secret words" } }), { today: T });
+    const text = JSON.stringify(d);
+    ok(!/at_time|employee_id|0000a001|secret words|\{/.test(d.details.join(" ")), text);
+  });
+  it("malformed input does not throw", () => {
+    for (const bad of [null, undefined, "x", 5, [], {}, { action: "exploded" }, { action: "changed", before: "x", after: [1] }, { action: "added", after: null }, { action: "removed", before: 5 }]) {
+      const d = describeChange(bad, { today: T, coordinators: "junk", doc: "junk" });
+      ok(typeof d.sentence === "string" && Array.isArray(d.details), JSON.stringify(bad));
+    }
+    const d = describeChange({}, {});
+    deepEq([d.who, d.verb, d.title, d.details, d.when, d.where], ["Someone", "changed", "a task", [], "", ""]);
+    eq(describeChange({ action: "changed", title: "", before: { text: "Old" }, after: { text: "**New** one" } }).title, "New one", "title from the row, as plain text");
   });
 });
 

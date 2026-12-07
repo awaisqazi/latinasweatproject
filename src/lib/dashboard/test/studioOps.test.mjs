@@ -51,6 +51,10 @@ import {
   loadRun,
   shiftsFor,
   sourceText,
+  HISTORY_PAGE,
+  loadEditors,
+  loadHistory,
+  setEditor,
 } from "../studioOps.js";
 import { VALID } from "../../opsManual/test/fixture.mjs";
 
@@ -576,6 +580,69 @@ describe("loadRun and reasons", () => {
     eq(await said("forbidden", (c) => loadAssignments(c, { from: "2026-12-01", to: "2026-12-01" })), "forbidden");
     eq(await said("no-manual", (c) => loadManual(c, "studio")), "no-manual");
     eq((await loadManual(rpcClient("throw"), "studio")).reason, "network");
+  });
+});
+
+describe("change log and iPad access calls", () => {
+  const E1 = "0000b001-0000-4000-8000-000000000001";
+  const E2 = "0000b002-0000-4000-8000-000000000002";
+  it("loadHistory sends slug, page size and the page start, and keeps entries", async () => {
+    const entries = [{ id: 9, action: "added" }, null, "junk", { action: "no id" }, { id: 7, action: "removed" }];
+    const client = rpcClient({ data: { ok: true, entries }, error: null });
+    deepEq(await loadHistory(client, { slug: "studio" }), { entries: [{ id: 9, action: "added" }, { id: 7, action: "removed" }], error: null });
+    await loadHistory(client, { slug: "studio", limit: 20, before: 7 });
+    await loadHistory(client);
+    deepEq(client.calls, [
+      ["studio_ops_assign_history", { p_slug: "studio", p_limit: 50, p_before: null }],
+      ["studio_ops_assign_history", { p_slug: "studio", p_limit: 20, p_before: 7 }],
+      ["studio_ops_assign_history", { p_slug: "studio", p_limit: HISTORY_PAGE, p_before: null }],
+    ]);
+    deepEq(await loadHistory(rpcClient({ data: { ok: true }, error: null })), { entries: [], error: null });
+  });
+  it("loadEditors and setEditor send their arguments and keep well-formed people", async () => {
+    const answer = {
+      ok: true,
+      editors: [{ id: E1, name: "Test Ana Rivera", added_at: "2026-12-07T15:00:00Z", added_by_name: null }, { id: 3 }],
+      people: [{ id: E1, name: "Test Ana Rivera" }, { id: E2, name: "Test Beto Mora" }, null],
+    };
+    const client = rpcClient({ data: answer, error: null });
+    const l = await loadEditors(client, { slug: "studio" });
+    deepEq([l.editors.length, l.people.map((p) => p.name), l.error], [1, ["Test Ana Rivera", "Test Beto Mora"], null]);
+    eq(l.editors[0].added_by_name, null);
+    deepEq((await setEditor(client, { slug: "studio", employeeId: E2, on: true })).people.length, 2);
+    await setEditor(client, { slug: "studio", employeeId: E1, on: false });
+    await setEditor(client, { slug: "studio", employeeId: E1 });
+    deepEq(client.calls, [
+      ["studio_ops_editors_list", { p_slug: "studio" }],
+      ["studio_ops_editors_set", { p_slug: "studio", p_employee_id: E2, p_on: true }],
+      ["studio_ops_editors_set", { p_slug: "studio", p_employee_id: E1, p_on: false }],
+      ["studio_ops_editors_set", { p_slug: "studio", p_employee_id: E1, p_on: true }],
+    ]);
+  });
+  it("reasons become sentences, and the reason is kept", async () => {
+    const said = async (reason, fn) => fn(rpcClient({ data: { ok: false, reason }, error: null }));
+    const be = await said("bad-employee", (c) => setEditor(c, { employeeId: E1 }));
+    deepEq([be.error, be.reason, be.editors, be.people], ["That person is no longer on the time clock, so they cannot be given access.", "bad-employee", [], []]);
+    for (const fn of [(c) => loadHistory(c), (c) => loadEditors(c), (c) => setEditor(c, { employeeId: E1 })]) {
+      const f = await said("forbidden", fn);
+      deepEq([/does not have access/.test(f.error), f.reason], [true, "forbidden"]);
+      ok(/not set up/.test((await said("no-manual", fn)).error));
+    }
+    ok(/Could not load the changes/.test((await said("weird", (c) => loadHistory(c))).error));
+    ok(/Could not load who has iPad access/.test((await said("weird", (c) => loadEditors(c))).error));
+    ok(/Could not save this change to iPad access/.test((await said("weird", (c) => setEditor(c, {}))).error));
+    ok(/badge scan/.test((await said("badge-required", (c) => saveAssignment(c, {}))).error));
+    ok(/not on the iPad access list/.test((await said("not-editor", (c) => deleteAssignment(c, {}))).error));
+  });
+  it("network trouble never throws", async () => {
+    for (const client of [rpcClient("throw"), rpcClient({ data: null, error: { message: "x" } }), rpcClient({ data: "junk", error: null }), null]) {
+      const h = await loadHistory(client);
+      deepEq([h.entries, h.reason], [[], "network"]);
+      ok(h.error);
+      const l = await loadEditors(client);
+      deepEq([l.editors, l.people, l.reason], [[], [], "network"]);
+      ok((await setEditor(client, { employeeId: E1 })).error);
+    }
   });
 });
 
