@@ -46,6 +46,7 @@
     loadMonthBookings,
     loadPlanSlots,
     loadPlans,
+    loadHistoryRooms,
     loadRosterRows,
     loadTypeStats,
     minutesOf,
@@ -79,6 +80,7 @@
   } from "../../../lib/dashboard/classRequests.js";
   import { setEligibility } from "../../../lib/dashboard/scheduleBuilder.js";
   import RequestFormDrawer from "./RequestFormDrawer.svelte";
+  import AdjustPlanDrawer from "./AdjustPlanDrawer.svelte";
   import ScheduleAssignBar from "./ScheduleAssignBar.svelte";
   import ScheduleChoiceDialog from "./ScheduleChoiceDialog.svelte";
   import ScheduleDraftOptions from "./ScheduleDraftOptions.svelte";
@@ -141,6 +143,8 @@
   let reqSlotIds = $state.raw([]);
   let reqRows = $state.raw({ requests: [], picks: [] });
   let formDrawerOpen = $state(false);
+  let adjustOpen = $state(false);
+  let formAfterAdjust = false; // "Choose exactly what the form offers": open the form drawer once Adjust plan has closed
   let linkCopied = $state(false);
   let assignMode = $state(false);
   let held = $state.raw(null); // { key, name, person, entry }
@@ -341,7 +345,7 @@
     const mine = ++seq;
     if (!quiet) phase = "loading";
     loadError = "";
-    const [p, r, t] = await Promise.all([loadPlans(supabase), loadRosterRows(supabase), loadTypeStats(supabase)]);
+    const [p, r, t, h] = await Promise.all([loadPlans(supabase), loadRosterRows(supabase), loadTypeStats(supabase), loadHistoryRooms(supabase)]);
     if (mine !== seq) return;
     if (MISSING_TABLE.has(p.code) || MISSING_TABLE.has(r.code)) {
       phase = "off";
@@ -353,7 +357,8 @@
       return;
     }
     plans = p.data;
-    rosterRows = r.data;
+    // history: what the room rule reads (null before the rooms update).
+    rosterRows = { ...r.data, history: h.data };
     typeStats = t.data;
     if (!viewMonth || !navMonthsFor(p.data).includes(viewMonth)) viewMonth = defaultMonth(p.data);
     phase = "ready";
@@ -785,6 +790,22 @@
     changed();
   }
 
+  // Adjust plan changed the plan or the form: reload both quietly.
+  async function refreshAfterAdjust() {
+    await loadMonth({ quiet: true });
+    changed();
+  }
+  function chooseOfferFromAdjust() {
+    formAfterAdjust = true;
+    adjustOpen = false;
+  }
+  function adjustClosed() {
+    if (formAfterAdjust) {
+      formAfterAdjust = false;
+      formDrawerOpen = true;
+    }
+  }
+
   async function copyLink() {
     if (!plan) return;
     const ok = await copyText(formShareLink(plan.month, window.location.origin));
@@ -1092,6 +1113,7 @@
   const summaryParts = $derived.by(() => {
     if (!plan) return [];
     const parts = [`${plural(summary.total, "class", "classes")} a week`, `${summary.open} open`, `${checkSlotCount} to check`, `${plural(summary.instructors, "instructor")} teaching`];
+    if (summary.undecided) parts.push(`${summary.undecided} with the format to decide`);
     if (summary.changed) parts.push(`${plural(summary.changed, "change")} since it started`);
     return parts;
   });
@@ -1278,6 +1300,7 @@
           onCopyLink={copyLink}
           onAssign={enterAssign}
           onShowAnswers={() => onShowAnswers(plan.month)}
+          onAdjust={() => (adjustOpen = true)}
           onRetry={retryReq}
         />
       {/if}
@@ -1633,6 +1656,23 @@
   {today}
   onClose={() => (formDrawerOpen = false)}
   onSaved={handleFormSaved}
+/>
+
+<AdjustPlanDrawer
+  {supabase}
+  open={adjustOpen && !readOnly && !!reqForm}
+  {plan}
+  slots={active}
+  {roster}
+  form={reqForm}
+  slotIds={reqSlotIds}
+  index={answerCount ? index : null}
+  {today}
+  onClose={() => (adjustOpen = false)}
+  onClosed={adjustClosed}
+  onChanged={refreshAfterAdjust}
+  onEdit={openSlot}
+  onChooseOffer={chooseOfferFromAdjust}
 />
 
 <ScheduleDraftOptions

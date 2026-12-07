@@ -12,10 +12,12 @@
   import ConfirmDialog from "../ui/ConfirmDialog.svelte";
   import { CLASS_ROOMS, DOW_FULL, ROOM_SHORT } from "../../../lib/dashboard/spacesAdmin.js";
   import {
+    FORMAT_TO_DECIDE,
     WEEK_ORDER,
     deletePlanSlot,
     describeChange,
     hhmm,
+    isFormatToDecide,
     monthLabel,
     nameKey,
     recommendInstructors,
@@ -118,10 +120,15 @@
 
   const roomFormats = $derived((roster?.formats || []).filter((f) => f.active !== false && f.room === form.room));
   const otherFormats = $derived((roster?.formats || []).filter((f) => f.active !== false && f.room !== form.room));
+  // "Format to decide": a class added before its format was picked. It is
+  // not an unknown format; suggestions wait for a real one.
+  const undecided = $derived(isFormatToDecide(form.class_type));
   const unknownFormat = $derived(
-    !!form.class_type && !(roster?.formats || []).some((f) => f.active !== false && nameKey(f.name) === nameKey(form.class_type)),
+    !!form.class_type && !undecided && !(roster?.formats || []).some((f) => f.active !== false && nameKey(f.name) === nameKey(form.class_type)),
   );
-  const formatLabel = $derived(roster?.formatByName?.get(nameKey(form.class_type))?.name || form.class_type || "this format");
+  const formatLabel = $derived(
+    undecided ? "this format" : roster?.formatByName?.get(nameKey(form.class_type))?.name || form.class_type || "this format",
+  );
   const hasRoster = $derived((roster?.instructors || []).length > 0);
   const hasFormats = $derived((roster?.formats || []).length > 0);
 
@@ -214,6 +221,7 @@
   function askedReason(a) {
     if (!a.person) return "Not on the roster";
     if (a.clash) return `Teaching ${a.clash.class_type} at ${time12(a.clash.start_time)} that day`;
+    if (undecided) return a.roomWarning || "Pick a format to see if they are checked off for it";
     if (!a.eligible) return a.person.status !== "active" ? "Not active on the roster" : `Not checked off for ${formatLabel}`;
     return (a.rec?.reasons || []).filter((r) => !LOAD_REASON.test(r)).join(" · ");
   }
@@ -227,7 +235,7 @@
         {rec.instructor.name}
         <span class="ml-1 font-normal text-ink/60">{rec.load === 0 ? "none yet" : `${rec.load} a week`}</span>
       </p>
-      <p class="mt-0.5 line-clamp-2 text-[12.5px] leading-[1.4] {tone === 'busy' ? 'text-red-800' : 'text-ink/65'}">
+      <p class="mt-0.5 line-clamp-2 text-[12.5px] leading-[1.4] {tone === 'busy' ? 'text-red-800' : rec.roomWarning ? 'text-amber-900' : 'text-ink/65'}">
         {rec.reasons.filter((r) => !/^Teaches \d+ a week in this plan$|^Not on this plan yet$/.test(r)).join(" · ")}
       </p>
     </div>
@@ -320,6 +328,7 @@
                   {#if !form.class_type}
                     <option value="" disabled>Pick a format</option>
                   {/if}
+                  <option value={FORMAT_TO_DECIDE}>{FORMAT_TO_DECIDE}</option>
                   {#if unknownFormat}
                     <option value={form.class_type}>{form.class_type} (not in the formats list)</option>
                   {/if}
@@ -448,7 +457,7 @@
                 <ul class="divide-y divide-ink/[0.07]">
                   {#each shownAsked as a (a.request.id)}
                     {@const selected = currentKeys.has(nameKey(a.name))}
-                    {@const fits = !!a.person && a.eligible && !a.clash}
+                    {@const fits = !!a.person && a.eligible && !a.clash && !a.roomWarning}
                     <li class="flex items-start justify-between gap-3 py-2.5">
                       <div class="min-w-0">
                         <p class="text-sm font-semibold text-ink">
@@ -477,7 +486,9 @@
             </div>
           {/if}
 
-          {#if hasRoster && ready}
+          {#if hasRoster && ready && undecided}
+            <p class="mt-3 text-[13px] leading-5 text-ink/70" data-pick-format-first>Pick a format first. Suggestions follow the format, so they show once one is picked.</p>
+          {:else if hasRoster && ready}
             <div class="mt-4">
               <h5 class="text-[13px] font-semibold text-ink">{askedList.length ? "Also suggested" : "Suggested"} <span class="font-normal text-ink/60">({shownRecommended.length})</span></h5>
               {#if shownRecommended.length}
@@ -561,7 +572,7 @@
   open={confirmingDelete}
   title="Delete this class?"
   message={original
-    ? `${original.class_type} on ${DOW_FULL[original.day_of_week]} at ${time12(original.start_time)} comes off the ${plan ? monthLabel(plan.month) : ""} plan${original.instructor ? `, and ${original.instructor} is no longer down to teach it` : ""}.`
+    ? `${isFormatToDecide(original.class_type) ? "The class" : original.class_type} on ${DOW_FULL[original.day_of_week]} at ${time12(original.start_time)} comes off the ${plan ? monthLabel(plan.month) : ""} plan${original.instructor ? `, and ${original.instructor} is no longer down to teach it` : ""}.`
     : ""}
   confirmLabel="Delete class"
   tone="danger"

@@ -12,7 +12,7 @@
 <script>
   import { Plus, TriangleAlert, User } from "@lucide/svelte";
   import { ROOM_SHORT } from "../../../lib/dashboard/spacesAdmin.js";
-  import { shortFormatName, slotLabel } from "../../../lib/dashboard/scheduleBuilder.js";
+  import { isFormatToDecide, shortFormatName, slotLabel } from "../../../lib/dashboard/scheduleBuilder.js";
 
   let {
     slot = null,
@@ -37,6 +37,7 @@
   const shownName = $derived(proposed ? proposed.instructor || "" : slot?.instructor || "");
   const isOpen = $derived(!!slot && !String(shownName || "").trim());
   const format = $derived(slot ? shortFormatName(slot.class_type, roster) : "");
+  const undecided = $derived(!!slot && isFormatToDecide(slot.class_type));
   const marked = $derived(showChange && !!change && !drop && !proposed);
   const rank = $derived(drop && (drop.state === "top" || drop.state === "asked") ? drop.rank : null);
   const blocked = $derived(drop?.state === "clash");
@@ -105,7 +106,7 @@
     {title}
     onclick={() => (onPick ? onPick(slot) : onOpen(slot))}
   >
-    <span class="line-clamp-2 text-[12px] font-semibold leading-[1.25] text-ink {rank || showCount || extras ? 'pr-4' : ''}">{format}</span>
+    <span class="line-clamp-2 text-[12px] font-semibold leading-[1.25] {undecided ? 'text-ink/65' : 'text-ink'} {rank || showCount || extras ? 'pr-4' : ''}">{format}</span>
     <!-- While assigning, the corner mark's space is kept whether it shows a
          count, a rank or nothing, so rows keep their height on pick up. -->
     <!-- Marks sit at the end of the second line, so the format name keeps the

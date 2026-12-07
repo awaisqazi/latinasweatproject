@@ -4,11 +4,13 @@
     no form              ask instructors (opens the request form drawer)
     form, no answers     copy the link
     form with answers    assign from requests
+  While the plan is a draft and has a form, "Adjust plan" opens the drawer
+  that adds times to the plan and the form in one go.
   Before the class requests update is in the database it shows the calm
   "not switched on yet" note instead.
 -->
 <script>
-  import { Check, Copy, Inbox, Send } from "@lucide/svelte";
+  import { CalendarPlus, Check, Copy, Inbox, Send } from "@lucide/svelte";
   import Button from "../ui/Button.svelte";
   import { monthOnly } from "./scheduleUi.js";
   import { formState, formStatusLine } from "./assignUi.js";
@@ -28,6 +30,7 @@
     onCopyLink = () => {},
     onAssign = () => {},
     onShowAnswers = () => {},
+    onAdjust = () => {},
     onRetry = () => {},
   } = $props();
 
@@ -56,8 +59,10 @@
       </section>
     {/if}
   {:else}
-    <section class="flex flex-col gap-3 rounded-card border border-ink/8 bg-white px-4 py-3 shadow-card md:flex-row md:items-center md:justify-between" aria-label="Request form" data-request-strip={answers ? "answers" : "form"}>
-      <div class="min-w-0">
+    <!-- The buttons sit beside the line when there is room for both and
+         wrap under it when there is not (a narrow window, a long line). -->
+    <section class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-card border border-ink/8 bg-white px-4 py-3 shadow-card" aria-label="Request form" data-request-strip={answers ? "answers" : "form"}>
+      <div class="min-w-0 flex-[1_1_22rem]">
         <p class="text-sm tabular-nums text-ink">
           <span class="font-semibold">Request form:</span>
           {line}
@@ -70,12 +75,19 @@
           <p class="mt-0.5 text-[13px] leading-5 text-ink/70">Send the link to the team chat. Answers show up here as they come in.</p>
         {/if}
       </div>
-      <div class="flex shrink-0 flex-wrap items-center gap-2">
+      <!-- Phones: tighter buttons without icons that grow to share each
+           row, so four of them take two rows, not three. -->
+      <div class="flex shrink-0 flex-wrap items-center gap-2 max-sm:w-full max-sm:[&_button]:min-h-11 max-sm:[&_button]:grow max-sm:[&_button]:px-3 max-sm:[&_button_svg]:hidden">
+        {#snippet adjust()}
+          <span class="contents" data-adjust-plan><Button variant="secondary" icon={CalendarPlus} onclick={onAdjust}>Adjust plan</Button></span>
+        {/snippet}
         {#if offered === 0 && !readOnly}
           <Button variant="dark" onclick={onOpenForm}>Choose classes</Button>
+          {@render adjust()}
         {:else if answers && !readOnly}
           <Button variant="dark" onclick={onAssign}>Assign from requests</Button>
           <Button variant="secondary" icon={Inbox} onclick={onShowAnswers}>See answers</Button>
+          {@render adjust()}
           <Button variant="ghost" onclick={onOpenForm}>Request form</Button>
         {:else if readOnly}
           {#if answers}<Button variant="secondary" icon={Inbox} onclick={onShowAnswers}>See answers</Button>{/if}
@@ -83,6 +95,7 @@
           {#if formNow === "open"}
             <Button variant="dark" icon={copied ? Check : Copy} onclick={onCopyLink}>{copied ? "Link copied" : "Copy link"}</Button>
           {/if}
+          {@render adjust()}
           <Button variant="secondary" onclick={onOpenForm}>Request form</Button>
         {/if}
       </div>

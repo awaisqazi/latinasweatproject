@@ -80,10 +80,11 @@ export function termHint(months) {
  * the selected person).
  *   assign     open slot: assign straight away
  *   replace    someone else teaches it: ask first, naming both
- *   unchecked  not checked off for the format: ask (check off and assign,
- *              assign only, cancel); `replacing` says whether someone is
- *              there now, `canCheckOff` whether checking off is possible
- *              (a roster person and a known format)
+ *   unchecked  not checked off for the format, or for the slot's room: ask
+ *              (check off and assign, assign only, cancel); `replacing`
+ *              says whether someone is there now, `canCheckOff` whether
+ *              checking off is possible (a roster person and a known
+ *              format they are not checked off for yet)
  *   clash      they teach an overlapping class: refuse with the reason
  *   theirs     they already teach it: nothing to do
  * @param {{ slot: object, person: object|null, drop: { state: string, reason: string }|null, roster?: object }} args
@@ -97,7 +98,10 @@ export function dropDecision({ slot, person, drop, roster }) {
   if (state === "clash") return { kind: "clash", from, reason };
   if (state === "unchecked") {
     const format = roster?.formatByName?.get(nameKey(slot?.class_type)) || null;
-    return { kind: "unchecked", from, reason, replacing: !!from, canCheckOff: !!(person?.id && format), format };
+    // Already checked off for the format (the room is what is missing):
+    // checking off again would change nothing.
+    const canCheckOff = !!(person?.id && format && !person.formatIds?.has(format.id));
+    return { kind: "unchecked", from, reason, replacing: !!from, canCheckOff, format };
   }
   return { kind: from ? "replace" : "assign", from, reason };
 }
@@ -292,4 +296,64 @@ export function firstName(name) {
 export function teaches(slot, name) {
   const key = nameKey(name);
   return !!key && splitInstructors(slot?.instructor).some((n) => nameKey(n) === key);
+}
+
+/**
+ * Classes added to the plan while its request form was up: active slots
+ * created after the form, newest first (by the minute; within a minute in
+ * week order), each with whether the form offers
+ * it and how many answers picked it so far.
+ * @param {object[]} slots plan slots (with created_at)
+ * @param {object|null} form the plan's form (with created_at)
+ * @param {Iterable<string>} offeredIds slot ids the form offers
+ * @param {{ bySlot?: Map<string, object[]> }|null} [index] buildRequestIndex()
+ * @returns {Array<{ slot: object, onForm: boolean, picks: number }>}
+ */
+export function addedSinceForm(slots, form, offeredIds = [], index = null) {
+  const since = String(form?.created_at || "");
+  if (!since) return [];
+  const on = new Set(offeredIds || []);
+  const t0 = Date.parse(since);
+  return (slots || [])
+    .filter((s) => s.active !== false && s.created_at && Date.parse(s.created_at) > t0)
+    // Newest first by the minute, so a batch added in one go reads in week order.
+    .sort((a, b) => Math.floor(Date.parse(b.created_at) / 60000) - Math.floor(Date.parse(a.created_at) / 60000) || byWeek(a, b))
+    .map((slot) => ({ slot, onForm: on.has(slot.id), picks: (index?.bySlot?.get(slot.id) || []).length }));
+}
+
+/**
+ * What the form offers against the plan: how many active classes it
+ * offers (in all and per class room) and the active classes it does not
+ * offer, in week order.
+ * @param {object[]} slots plan slots
+ * @param {Iterable<string>} offeredIds
+ * @returns {{ offered: number, byRoom: Record<string, number>, total: number, notOnForm: object[] }}
+ */
+export function formCoverage(slots, offeredIds = []) {
+  const on = new Set(offeredIds || []);
+  const active = (slots || []).filter((s) => s.active !== false).sort(byWeek);
+  const byRoom = {};
+  for (const r of CLASS_ROOMS) byRoom[r] = 0;
+  let offered = 0;
+  const notOnForm = [];
+  for (const s of active) {
+    if (on.has(s.id)) {
+      offered += 1;
+      byRoom[s.room] = (byRoom[s.room] || 0) + 1;
+    } else {
+      notOnForm.push(s);
+    }
+  }
+  return { offered, byRoom, total: active.length, notOnForm };
+}
+
+/**
+ * The confirm text for removing a class added while the form was up.
+ * @param {{ label: string, picks?: number, onForm?: boolean }} args label: "Tue 9:15 AM · La Villita"
+ * @returns {string}
+ */
+export function removeAddedMessage({ label, picks = 0, onForm = true }) {
+  const base = `${label} comes off the plan${onForm ? " and off the request form" : ""}.`;
+  if (!picks) return `${base} No one has picked it yet.`;
+  return `${base} ${picks === 1 ? "1 answer loses" : `${picks} answers lose`} a pick. The rest of ${picks === 1 ? "that answer stays" : "those answers stay"} as sent.`;
 }

@@ -2,7 +2,8 @@
   People rail (Schedule tab, assign from requests): everyone who answered
   the request form, people with nothing first, each with "1 assigned ·
   teaches 3 now" (and their roster weekly max when set) and their ranked
-  picks. Pick someone up by dragging (lg and up), or
+  picks. A pick in a room they are not checked off for says so ("Not
+  checked off for La Villita"). Pick someone up by dragging (lg and up), or
   select them with a click, tap or Enter and then pick a class.
   Names come from the database and the public form: text only.
 -->
@@ -179,7 +180,7 @@
                     <button
                       type="button"
                       class="group flex w-full items-baseline gap-2 rounded px-1 py-[3px] text-left text-[12.5px] leading-4 hover:bg-ink/[0.04]"
-                      aria-label={`Give ${p.name} ${pick.label}, their ${ordinal(pick.rank)} choice. ${pick.state === "taken" ? `Taught by ${pick.by} now.` : pick.state === "theirs" ? "Already theirs." : "Open."}`}
+                      aria-label={`Give ${p.name} ${pick.label}, their ${ordinal(pick.rank)} choice. ${pick.state === "taken" ? `Taught by ${pick.by} now.` : pick.state === "theirs" ? "Already theirs." : "Open."}${pick.roomWarning ? ` ${pick.roomWarning}.` : ""}`}
                       disabled={paused}
                       onclick={() => onPlace(held, pick.slot)}
                     >
@@ -187,6 +188,7 @@
                       <span class="min-w-0 flex-1">
                         <span class="font-medium tabular-nums text-ink">{slotLabel(pick.slot)}</span>
                         <span class="block truncate text-ink/65">{shortFormatName(pick.class_type, roster)}</span>
+                        {#if pick.roomWarning}<span class="block text-amber-900" data-pick-room>{pick.roomWarning}</span>{/if}
                       </span>
                       <span
                         class="shrink-0 text-[12px] {pick.state === 'theirs'

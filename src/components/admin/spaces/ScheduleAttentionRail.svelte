@@ -6,7 +6,7 @@
 -->
 <script>
   import { TriangleAlert } from "@lucide/svelte";
-  import { slotLabel, shortFormatName } from "../../../lib/dashboard/scheduleBuilder.js";
+  import { isFormatToDecide, slotLabel, shortFormatName } from "../../../lib/dashboard/scheduleBuilder.js";
 
   let {
     openSlots = [],
@@ -75,7 +75,7 @@
                     {/each}
                   </ul>
                 {:else}
-                  <p class="mt-1.5 text-[12.5px] leading-5 text-ink/65">No one checked off for this format is free then.</p>
+                  <p class="mt-1.5 text-[12.5px] leading-5 text-ink/65">{isFormatToDecide(slot.class_type) ? "Pick a format first to see who can teach it." : "No one checked off for this format is free then."}</p>
                 {/if}
                 <button
                   type="button"

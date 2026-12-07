@@ -65,6 +65,14 @@ import {
   checkedFormatShortNames,
   splitHistoryRows,
   unlistedFormats,
+  FORMAT_TO_DECIDE,
+  isFormatToDecide,
+  classRoomOf,
+  historyRooms,
+  instructorRooms,
+  loadHistoryRooms,
+  roomWarning,
+  roomsFact,
 } from "../scheduleBuilder.js";
 import { calendarLanes, roomMatchesFilter } from "../spacesAdmin.js";
 
@@ -749,7 +757,9 @@ describe("planSummary", () => {
     eq(s.instructors, 5, "Rosa, Nora, Uma, Olga, Kit");
     eq(s.changed, 2, "p3 and p8");
     eq(s.warningSlots, 4, "p5 p6 p7 p8");
-    eq(s.warnings, 5);
+    // p6 (Yoga Flow in La Villita, Uma only teaches in Gage Park) also says
+    // "Not checked off for La Villita" since the room rule.
+    eq(s.warnings, 6);
   });
 });
 
@@ -772,6 +782,65 @@ describe("slotLabel and planToCsv", () => {
     ok(lines[6].startsWith("Monday,6:30 AM,Gage Park Room"));
     ok(!csv.includes("Saturday"), "inactive slot left out");
     ok(csv.endsWith("\r\n"));
+  });
+});
+
+describe("format to decide", () => {
+  const U = (id, room, dow, time, instructor = null, extra = {}) =>
+    P(id, room, dow, time, FORMAT_TO_DECIDE, instructor, { carried_instructor: null, carried_class_type: null, ...extra });
+  const withNew = [...PLAN, U("u1", LV, 2, "09:15"), U("u2", GP, 6, "16:00", "Rosa Testwell"), U("u3", GP, 0, "16:00", null, { class_type: "  format TO decide " })];
+  it("the constant and its test", () => {
+    eq(FORMAT_TO_DECIDE, "Format to decide");
+    ok(isFormatToDecide("Format to decide"));
+    ok(isFormatToDecide("  format  to DECIDE "));
+    ok(!isFormatToDecide("Yoga Flow"));
+    ok(!isFormatToDecide(""));
+    ok(!isFormatToDecide(null));
+  });
+  it("slotWarnings: not an unknown format, no room or check-off warning", () => {
+    deepEq(slotWarnings(withNew.find((s) => s.id === "u1"), { planSlots: withNew, roster }), []);
+    const w = slotWarnings(withNew.find((s) => s.id === "u2"), { planSlots: withNew, roster });
+    ok(!w.some((x) => ["unknown_format", "room_format", "not_eligible"].includes(x.kind)), JSON.stringify(w));
+    deepEq(slotWarnings(withNew.find((s) => s.id === "u3"), { planSlots: withNew, roster }), []);
+  });
+  it("slotWarnings: a person on it still gets their own checks", () => {
+    const busy = [...withNew, U("u4", LV, 1, "06:00", "Kit Nadie")];
+    deepEq(slotWarnings(busy.find((s) => s.id === "u4"), { planSlots: busy, roster }).map((x) => x.kind), ["unknown_instructor"]);
+  });
+  it("unlistedFormats never lists it", () => {
+    const list = unlistedFormats(withNew, roster);
+    ok(!list.some((u) => isFormatToDecide(u.name)), JSON.stringify(list));
+    deepEq(list, unlistedFormats(PLAN, roster), "same as without the new classes");
+  });
+  it("planSummary counts them as undecided, not as warnings", () => {
+    const open = withNew.filter((s) => s.id !== "u2");
+    const before = planSummary(PLAN, roster);
+    const after = planSummary(open, roster);
+    eq(before.undecided, 0);
+    eq(after.undecided, 2);
+    eq(planSummary(withNew, roster).undecided, 3);
+    eq(after.total, before.total + 2);
+    eq(after.open, before.open + 2);
+    eq(after.warnings, before.warnings);
+    eq(after.warningSlots, before.warningSlots);
+    eq(after.changed, before.changed + 2, "new slots read as changes since the start");
+  });
+  it("formatUsage ignores it", () => {
+    const a = formatUsage(roster, PLAN);
+    const b = formatUsage(roster, withNew);
+    deepEq([...b.entries()], [...a.entries()]);
+  });
+  it("planToCsv: empty Class cell, Notes say so", () => {
+    const csv = planToCsv([U("u1", LV, 2, "09:15"), U("u5", GP, 2, "09:15", null, { notes: "Try a new class" })]);
+    const lines = csv.trim().split("\r\n");
+    eq(lines[1], "Tuesday,9:15 AM,La Villita Room,,,60,Format to decide");
+    eq(lines[2], "Tuesday,9:15 AM,Gage Park Room,,,60,Format to decide. Try a new class");
+  });
+  it("saveFormat refuses the reserved name", async () => {
+    const c = fakeClient();
+    const r = await saveFormat(c, { name: " format to decide ", room: LV });
+    ok(/kept for classes whose format is not picked yet/.test(r.error), r.error);
+    eq(c.calls.length, 0, "nothing sent");
   });
 });
 
@@ -1091,6 +1160,107 @@ describe("calendar lanes", () => {
     deepEq(calendarLanes({ weekStartStr: "2026-11-22", filter: GP }), [GP]);
     deepEq(calendarLanes({ weekStartStr: "2026-11-22", filter: LV }), [LV]);
     deepEq(calendarLanes({ weekStartStr: "2026-11-08", filter: LV }), ["Little Village Room"]);
+  });
+});
+
+/* ------------------------------------------------------------------ *
+ * rooms a person may teach in (same rule as
+ * app_private.class_request_rooms in 20261208130000_class_request_rooms.sql)
+ * ------------------------------------------------------------------ */
+
+describe("room eligibility", () => {
+  const HIST = [
+    // Mara: sculpt checks only; history in the old Little Village Room
+    { instructor: "Mara Prueba", class_type: "Yoga Sculpt", classroom: "Little Village Room", sessions: 3 },
+    // Ivy (nothing checked): an unknown class type, old strength room, odd spacing
+    { instructor: "  ivy   ENSAYO ", class_type: "Old Bootcamp", classroom: " little village room ", sessions: 1 },
+    // Kit is not on the roster: ignored
+    { instructor: "Kit Nadie", class_type: "Yoga Flow", classroom: "Gage Park Room", sessions: 4 },
+    // Rosa (LV checks): a known flow format in an unknown room counts for Gage Park
+    { instructor: "Rosa Testwell", class_type: "yoga  flow", classroom: "Studio B", sessions: 1 },
+    // The Cafe and blanks count for nothing
+    { instructor: "Olga Inventa", class_type: "Community Talk", classroom: "Cafe", sessions: 1 },
+    { instructor: "", class_type: "Yoga Sculpt", classroom: "La Villita Room", sessions: 1 },
+  ];
+  const withHist = buildRoster({ formats: FORMATS, instructors: INSTRUCTORS, links: LINKS, history: HIST });
+  const rooms = (r, name) => r.instructorByName.get(nameKey(name)).rooms;
+
+  it("classRoomOf maps old and new room names, else null", () => {
+    eq(classRoomOf("Little Village Room"), LV);
+    eq(classRoomOf(" la villita "), LV);
+    eq(classRoomOf("GAGE PARK ROOM"), GP);
+    eq(classRoomOf("Cafe"), null);
+    eq(classRoomOf(null), null);
+  });
+  it("historyRooms reads format home rooms and recorded rooms", () => {
+    const m = historyRooms(HIST, withHist.formatByName);
+    deepEq([...m.get("ivy ensayo")], [LV]);
+    deepEq([...m.get("rosa testwell")], [GP]);
+    ok(!m.has("olga inventa") && !m.has(""));
+    deepEq([...m.get("kit nadie")].sort(), [GP]);
+    eq(historyRooms(null).size, 0);
+  });
+  it("check marks alone without history", () => {
+    deepEq(rooms(roster, "Rosa Testwell"), [LV]);
+    deepEq(rooms(roster, "Nora Ficticia"), [GP]);
+    deepEq(rooms(roster, "Ivy Ensayo"), []);
+    eq(roster.historyLoaded, false);
+  });
+  it("check marks plus history, in studio order", () => {
+    eq(withHist.historyLoaded, true);
+    deepEq(rooms(withHist, "Rosa Testwell"), [LV, GP]);
+    deepEq(rooms(withHist, "Mara Prueba"), [LV]);
+    deepEq(rooms(withHist, "Ivy Ensayo"), [LV]);
+    deepEq(rooms(withHist, "Olga Inventa"), [GP]);
+    deepEq(rooms(withHist, "Uma Ejemplo"), [GP], "f-gone is not a format");
+  });
+  it("instructorRooms on its own", () => {
+    const formatById = new Map(FORMATS.map((f) => [f.id, f]));
+    deepEq(instructorRooms({ name: "X", formatIds: new Set(["f-power"]), formatById }), [GP]);
+    deepEq(instructorRooms({ name: "x", taught: new Map([["x", new Set([GP, LV])]]) }), [LV, GP]);
+    deepEq(instructorRooms(), []);
+  });
+  it("roomsFact", () => {
+    eq(roomsFact([LV]), "La Villita");
+    eq(roomsFact([GP]), "Gage Park");
+    eq(roomsFact([GP, LV]), "Both");
+    eq(roomsFact([]), "No room on file");
+    eq(roomsFact(null), "No room on file");
+  });
+  it("roomWarning only when rooms are on file and the room is not one", () => {
+    eq(roomWarning({ rooms: [GP] }, LV), "Not checked off for La Villita");
+    eq(roomWarning({ rooms: [LV] }, GP), "Not checked off for Gage Park");
+    eq(roomWarning({ rooms: [LV] }, LV), null);
+    eq(roomWarning({ rooms: [] }, LV), null, "nothing on file");
+    eq(roomWarning(null, LV), null);
+    eq(roomWarning({ rooms: [GP] }, "Cafe"), null);
+  });
+  it("slotWarnings: room warning for a format in the wrong room, not on top of the format one", () => {
+    deepEq(slotWarnings(byId("p6"), { planSlots: PLAN, roster }).map((w) => w.kind), ["room_format", "room_not_eligible"]);
+    eq(slotWarnings(byId("p6"), { planSlots: PLAN, roster }).find((w) => w.kind === "room_not_eligible").message, "Not checked off for La Villita");
+    // p5: Rosa on Yoga Flow (not checked off): the format warning only
+    ok(!slotWarnings(byId("p5"), { planSlots: PLAN, roster }).some((w) => w.kind === "room_not_eligible"));
+    // with history Rosa may teach in Gage Park: still the format warning only
+    const undecided = { ...byId("p5"), id: "u", class_type: FORMAT_TO_DECIDE, instructor: "Mara Prueba, Nora Ficticia" };
+    deepEq(slotWarnings(undecided, { planSlots: PLAN, roster: withHist }).map((w) => w.message), ["Mara Prueba is not checked off for Gage Park"]);
+  });
+  it("recommendInstructors: a room warning as a reason, scores unchanged", () => {
+    const slot = { ...byId("p6"), instructor: null };
+    const a = recommendInstructors({ slot, planSlots: PLAN, roster });
+    const uma = [...a.recommended, ...a.busy, ...a.others].find((r) => r.instructor.id === "i-uma");
+    eq(uma.roomWarning, "Not checked off for La Villita");
+    eq(uma.reasons[0], "Not checked off for La Villita");
+    const rosa = [...a.recommended, ...a.busy, ...a.others].find((r) => r.instructor.id === "i-rosa");
+    eq(rosa.roomWarning, null);
+    const ivy = [...a.recommended, ...a.busy, ...a.others].find((r) => r.instructor.id === "i-ivy");
+    eq(ivy, undefined, "former, not a candidate");
+  });
+  it("loadHistoryRooms answers rows, or null without failing", async () => {
+    const c = fakeClient({ "rpc:get_instructor_history_rooms": { data: [{ instructor: "a" }], error: null } });
+    deepEq((await loadHistoryRooms(c)).data, [{ instructor: "a" }]);
+    deepEq(c.calls[0], ["rpc", "get_instructor_history_rooms", undefined]);
+    deepEq(await loadHistoryRooms(fakeClient({ "rpc:get_instructor_history_rooms": { data: null, error: { code: "PGRST202" } } })), { data: null, error: null, code: "PGRST202" });
+    deepEq(await loadHistoryRooms(fakeClient({ "rpc:get_instructor_history_rooms": "throw" })), { data: null, error: null, code: null });
   });
 });
 

@@ -55,6 +55,14 @@ export const INSTRUCTOR_COLUMNS =
   "id, name, email, phone, status, weekly_max, notes, created_at, updated_at";
 export const BOOKING_COLUMNS = "id, title, kind, space, starts_at, ends_at, notes";
 
+/**
+ * The class type of a class whose format is not decided yet (class_type
+ * cannot be null). It is never a format in the formats list: the helpers
+ * here do not report it as an unknown format, and the admin shows it as
+ * "Format to decide" with a neutral look until a real format is picked.
+ */
+export const FORMAT_TO_DECIDE = "Format to decide";
+
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
@@ -78,6 +86,15 @@ function hasText(value) {
  */
 export function nameKey(name) {
   return String(name ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+/**
+ * True for the reserved "Format to decide" class type (any case or spacing).
+ * @param {string|null|undefined} name
+ * @returns {boolean}
+ */
+export function isFormatToDecide(name) {
+  return nameKey(name) === nameKey(FORMAT_TO_DECIDE);
 }
 
 /**
@@ -834,19 +851,24 @@ export function uploadToRoster(parsed) {
 
 /**
  * Joins the roster tables into lookups.
- * @param {{ formats?: object[], instructors?: object[], links?: Array<{instructor_id: string, format_id: string}> }} rows
+ * @param {{ formats?: object[], instructors?: object[], links?: Array<{instructor_id: string, format_id: string}>, history?: Array<{instructor: string, class_type: string, classroom: string}>|null }} rows
+ *   history: the rows of get_instructor_history_rooms (loadHistoryRooms), or
+ *   null / left out when they are not loaded.
  * @returns {{
  *   formats: object[],
  *   formatByName: Map<string, object>,
  *   formatById: Map<string, object>,
- *   instructors: Array<object & { formatIds: Set<string>, formatNames: string[] }>,
+ *   instructors: Array<object & { formatIds: Set<string>, formatNames: string[], rooms: string[] }>,
  *   instructorByName: Map<string, object>,
  *   instructorById: Map<string, object>,
+ *   historyLoaded: boolean,
  * }}
  *   formats sorted by sort_order then name; instructors by name. Map keys
- *   are nameKey() values.
+ *   are nameKey() values. Each instructor's rooms are the class rooms they
+ *   may teach in (instructorRooms()); without history only the check marks
+ *   count, and historyLoaded is false.
  */
-export function buildRoster({ formats = [], instructors = [], links = [] } = {}) {
+export function buildRoster({ formats = [], instructors = [], links = [], history = null } = {}) {
   const fmts = [...(formats || [])].sort(
     (a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0) || String(a.name).localeCompare(String(b.name)),
   );
@@ -856,6 +878,7 @@ export function buildRoster({ formats = [], instructors = [], links = [] } = {})
     formatByName.set(nameKey(f.name), f);
     formatById.set(f.id, f);
   }
+  const taught = historyRooms(history, formatByName);
   const idsFor = new Map();
   for (const l of links || []) {
     if (!idsFor.has(l.instructor_id)) idsFor.set(l.instructor_id, new Set());
@@ -865,7 +888,8 @@ export function buildRoster({ formats = [], instructors = [], links = [] } = {})
     .map((row) => {
       const formatIds = new Set([...(idsFor.get(row.id) || [])].filter((id) => formatById.has(id)));
       const formatNames = fmts.filter((f) => formatIds.has(f.id)).map((f) => f.name);
-      return { ...row, formatIds, formatNames };
+      const rooms = instructorRooms({ name: row.name, formatIds, formatById, taught });
+      return { ...row, formatIds, formatNames, rooms };
     })
     .sort((a, b) => String(a.name).localeCompare(String(b.name)));
   const instructorByName = new Map();
@@ -874,7 +898,114 @@ export function buildRoster({ formats = [], instructors = [], links = [] } = {})
     instructorByName.set(nameKey(p.name), p);
     instructorById.set(p.id, p);
   }
-  return { formats: fmts, formatByName, formatById, instructors: list, instructorByName, instructorById };
+  return {
+    formats: fmts,
+    formatByName,
+    formatById,
+    instructors: list,
+    instructorByName,
+    instructorById,
+    historyLoaded: Array.isArray(history),
+  };
+}
+
+/* ------------------------------------------------------------------ *
+ * Rooms a person may teach in
+ *
+ * The same rule as app_private.class_request_rooms in
+ * supabase/migrations/20261208130000_class_request_rooms.sql. A person may
+ * teach in a class room when EITHER
+ *   1. they are checked off for at least one format whose home room is
+ *      that room, OR
+ *   2. history shows a session they taught whose class type is a known
+ *      format with that home room, or whose recorded room is that room
+ *      (the old building's Little Village Room is La Villita).
+ * Names, class types and rooms match through nameKey(). No room at all
+ * means nothing is on file: the public form then offers both rooms.
+ * ------------------------------------------------------------------ */
+
+const HISTORY_ROOM_ALIASES = new Map([
+  ["la villita room", "La Villita Room"],
+  ["la villita", "La Villita Room"],
+  ["little village room", "La Villita Room"],
+  ["little village", "La Villita Room"],
+  ["gage park room", "Gage Park Room"],
+  ["gage park", "Gage Park Room"],
+]);
+
+/**
+ * The class room a recorded classroom stands for ("Little Village Room" ->
+ * "La Villita Room"), or null for anything else (the Cafe, a typo).
+ * @param {string|null|undefined} classroom
+ * @returns {string|null}
+ */
+export function classRoomOf(classroom) {
+  return HISTORY_ROOM_ALIASES.get(nameKey(classroom)) || null;
+}
+
+/**
+ * Rooms each person has taught in, by nameKey of their name, read from
+ * history rows ({ instructor, class_type, classroom }; one name per row, as
+ * get_instructor_history_rooms answers). A row counts for its format's home
+ * room (when the class type is a known format) and for its recorded room.
+ * @param {Array<{instructor: string, class_type: string, classroom: string}>|null|undefined} history
+ * @param {Map<string, object>} formatByName nameKey -> format (buildRoster)
+ * @returns {Map<string, Set<string>>}
+ */
+export function historyRooms(history, formatByName = new Map()) {
+  const out = new Map();
+  for (const row of history || []) {
+    const key = nameKey(row?.instructor);
+    if (!key) continue;
+    const found = [formatByName.get(nameKey(row.class_type))?.room, classRoomOf(row.classroom)].filter((r) => CLASS_ROOMS.includes(r));
+    if (!found.length) continue;
+    if (!out.has(key)) out.set(key, new Set());
+    for (const r of found) out.get(key).add(r);
+  }
+  return out;
+}
+
+/**
+ * The class rooms one person may teach in, in CLASS_ROOMS order ([] when
+ * nothing is on file).
+ * @param {{ name: string, formatIds?: Set<string>, formatById?: Map<string, object>, taught?: Map<string, Set<string>> }} args
+ *   taught: historyRooms()
+ * @returns {string[]}
+ */
+export function instructorRooms({ name, formatIds = new Set(), formatById = new Map(), taught = new Map() } = {}) {
+  const have = new Set(taught.get(nameKey(name)) || []);
+  for (const id of formatIds || []) {
+    const room = formatById.get(id)?.room;
+    if (room) have.add(room);
+  }
+  return CLASS_ROOMS.filter((r) => have.has(r));
+}
+
+/**
+ * The plain "Rooms" fact for the manager: "La Villita", "Gage Park",
+ * "Both", or "No room on file" (check their profile).
+ * @param {string[]|null|undefined} rooms
+ * @returns {string}
+ */
+export function roomsFact(rooms) {
+  const list = CLASS_ROOMS.filter((r) => (rooms || []).includes(r));
+  if (!list.length) return "No room on file";
+  if (list.length === CLASS_ROOMS.length) return "Both";
+  return ROOM_SHORT[list[0]];
+}
+
+/**
+ * "Not checked off for La Villita" when the person has rooms on file and
+ * the class room is not one of them, else null. Nothing on file, a person
+ * not on the roster, or a room that is not a class room: null.
+ * @param {{ rooms?: string[] }|null|undefined} person a roster person (buildRoster)
+ * @param {string} room
+ * @returns {string|null}
+ */
+export function roomWarning(person, room) {
+  const rooms = Array.isArray(person?.rooms) ? person.rooms : [];
+  if (!rooms.length || !CLASS_ROOMS.includes(room) || rooms.includes(room)) return null;
+  return `Not checked off for ${ROOM_SHORT[room]}`;
 }
 
 /**
@@ -966,11 +1097,16 @@ function bookingDatesFor(slot, booking, plan) {
  *   unknown_format     the class type is not in class_formats
  *   unknown_instructor a name not on the instructor list
  *   not_eligible       not checked off for this format
+ *   room_not_eligible  the room is not one they may teach in (they have
+ *                      rooms on file and this is not one: roomWarning()),
+ *                      when not_eligible does not already say so
  *   instructor_inactive paused or former
  *   double_booked      the same person teaches an overlapping class that day
  *   over_weekly_max    more slots in the plan than their weekly_max
  *   booking_clash      a space booking in the plan's month takes this room
  *                      on this weekday at an overlapping time
+ * A class whose format is to decide (FORMAT_TO_DECIDE) gets no format
+ * warning: it is not an unknown format.
  * An open slot (no instructor) only gets format, room and booking warnings.
  * @param {object} slot
  * @param {{ planSlots?: object[], roster?: ReturnType<typeof buildRoster>, bookings?: object[], plan?: {month: string} }} context
@@ -981,7 +1117,7 @@ export function slotWarnings(slot, { planSlots = [], roster, bookings = [], plan
   if (!slot) return out;
 
   const format = roster?.formatByName?.get(nameKey(slot.class_type)) || null;
-  if (roster && hasText(slot.class_type)) {
+  if (roster && hasText(slot.class_type) && !isFormatToDecide(slot.class_type)) {
     if (!format) {
       out.push({ kind: "unknown_format", message: `${slot.class_type.trim()} is not in the class formats list` });
     } else if (format.room !== slot.room) {
@@ -1005,10 +1141,20 @@ export function slotWarnings(slot, { planSlots = [], roster, bookings = [], plan
         message: person.status === "former" ? `${person.name} is a former instructor` : `${person.name} is paused`,
       });
     }
-    if (person && format && !person.formatIds?.has(format.id)) {
+    const formatMissing = !!(person && format && !person.formatIds?.has(format.id));
+    if (formatMissing) {
       out.push({
         kind: "not_eligible",
         message: several ? `${person.name} is not checked off for ${format.name}` : `Not checked off for ${format.name}`,
+      });
+    }
+    // The room only gets its own warning when the format one is not there
+    // already (a format in the wrong room, an unknown or undecided format).
+    const roomNote = person && !formatMissing ? roomWarning(person, slot.room) : null;
+    if (roomNote) {
+      out.push({
+        kind: "room_not_eligible",
+        message: several ? `${person.name} is not checked off for ${roomShort(slot.room)}` : roomNote,
       });
     }
 
@@ -1060,6 +1206,9 @@ export function slotWarnings(slot, { planSlots = [], roster, bookings = [], plan
  * @property {number} score
  * @property {boolean} eligible   checked off for the slot's format
  * @property {object|null} clash  the overlapping plan slot, if any
+ * @property {string|null} roomWarning "Not checked off for La Villita" when
+ *   the slot's room is not one they may teach in (roomWarning()), else null.
+ *   It is also the first reason after a clash. Scores do not change.
  * @property {number} load        their other active slots in the plan
  * @property {boolean} current    already assigned to this slot
  * @property {string[]} reasons
@@ -1153,6 +1302,8 @@ export function recommendInstructors({ slot, planSlots = [], roster, typeStats }
       reasons.push(`At their weekly max of ${max}`);
     }
 
+    const roomNote = roomWarning(person, slot.room);
+    if (roomNote) reasons.unshift(roomNote);
     if (clash) {
       reasons.unshift(`Teaching ${clash.class_type} in ${roomShort(clash.room)} at ${time12(clash.start_time)}`);
     }
@@ -1162,6 +1313,7 @@ export function recommendInstructors({ slot, planSlots = [], roster, typeStats }
       score: Math.round(score * 10) / 10,
       eligible,
       clash,
+      roomWarning: roomNote,
       load: count,
       current: currentKeys.has(key),
       reasons,
@@ -1208,8 +1360,9 @@ export function describeChange(slot) {
  * Counts for a plan's header.
  * @param {object[]} planSlots
  * @param {ReturnType<typeof buildRoster>} [roster]
- * @returns {{ total: number, open: number, byRoom: Record<string, {total: number, open: number}>, warnings: number, warningSlots: number, instructors: number, changed: number }}
- *   warnings counts slotWarnings() over every active slot (no bookings).
+ * @returns {{ total: number, open: number, byRoom: Record<string, {total: number, open: number}>, warnings: number, warningSlots: number, instructors: number, changed: number, undecided: number }}
+ *   warnings counts slotWarnings() over every active slot (no bookings);
+ *   undecided counts classes whose format is to decide.
  */
 export function planSummary(planSlots, roster) {
   const active = (planSlots || []).filter(isActive);
@@ -1219,8 +1372,10 @@ export function planSummary(planSlots, roster) {
   let warnings = 0;
   let warningSlots = 0;
   let changed = 0;
+  let undecided = 0;
   const people = new Set();
   for (const s of active) {
+    if (isFormatToDecide(s.class_type)) undecided += 1;
     if (!byRoom[s.room]) byRoom[s.room] = { total: 0, open: 0 };
     byRoom[s.room].total += 1;
     if (!hasText(s.instructor)) {
@@ -1233,7 +1388,7 @@ export function planSummary(planSlots, roster) {
     if (w) warningSlots += 1;
     if (describeChange(s)) changed += 1;
   }
-  return { total: active.length, open, byRoom, warnings, warningSlots, instructors: people.size, changed };
+  return { total: active.length, open, byRoom, warnings, warningSlots, instructors: people.size, changed, undecided };
 }
 
 /**
@@ -1253,7 +1408,9 @@ function csvCell(value) {
 
 /**
  * The plan's active slots as CSV (Day,Time,Room,Class,Instructor,Minutes,Notes),
- * sorted by room, studio week order and time.
+ * sorted by room, studio week order and time. A class whose format is to
+ * decide has an empty Class cell (so it is never typed in as a class type)
+ * and its Notes start with "Format to decide".
  * @param {object[]} planSlots
  * @returns {string}
  */
@@ -1268,10 +1425,10 @@ export function planToCsv(planSlots) {
         DOW_FULL[Number(s.day_of_week)] || "",
         time12(s.start_time),
         s.room,
-        s.class_type,
+        isFormatToDecide(s.class_type) ? "" : s.class_type,
         s.instructor || "",
         s.duration_minutes || 60,
-        s.notes || "",
+        isFormatToDecide(s.class_type) ? [FORMAT_TO_DECIDE, s.notes].filter(hasText).join(". ") : s.notes || "",
       ]
         .map(csvCell)
         .join(","),
@@ -1383,7 +1540,8 @@ export function formatUsage(roster, planSlots) {
 
 /**
  * Class names on the plan that are not in the formats list at all (active
- * or archived), each with the room most of its slots use:
+ * or archived), each with the room most of its slots use. "Format to
+ * decide" is not a format, so it is never listed here.
  * [{ name, room, count }], by room order then most used.
  * @param {object[]} planSlots
  * @param {ReturnType<typeof buildRoster>} roster
@@ -1391,7 +1549,7 @@ export function formatUsage(roster, planSlots) {
 export function unlistedFormats(planSlots, roster) {
   const groups = new Map();
   for (const s of planSlots || []) {
-    if (!isActive(s) || !hasText(s.class_type)) continue;
+    if (!isActive(s) || !hasText(s.class_type) || isFormatToDecide(s.class_type)) continue;
     const key = nameKey(s.class_type);
     if (roster?.formatByName?.has(key)) continue;
     if (!groups.has(key)) groups.set(key, { name: s.class_type.trim().replace(/\s+/g, " "), rooms: new Map(), count: 0 });
@@ -1542,6 +1700,25 @@ export async function loadTypeStats(supabase, { since = null } = {}) {
     return { data: Array.isArray(data.instructor_types) ? data.instructor_types : [], error: null, code: null };
   } catch {
     return { data: [], error: null, code: null };
+  }
+}
+
+/**
+ * What the room rule reads from history (get_instructor_history_rooms):
+ * [{ instructor, class_type, classroom, sessions }], all time. Never fails:
+ * answers data null when history is unavailable (no access, or the
+ * database has not had 20261208130000_class_request_rooms.sql yet), so
+ * buildRoster() falls back to the check marks alone.
+ * @param {object} supabase
+ * @returns {Promise<{data: object[]|null, error: null, code: string|null}>}
+ */
+export async function loadHistoryRooms(supabase) {
+  try {
+    const { data, error } = await supabase.rpc("get_instructor_history_rooms");
+    if (error || !Array.isArray(data)) return { data: null, error: null, code: error?.code || null };
+    return { data, error: null, code: null };
+  } catch {
+    return { data: null, error: null, code: null };
   }
 }
 
@@ -1816,6 +1993,9 @@ export async function deleteInstructor(supabase, id) {
 export async function saveFormat(supabase, row) {
   const msg = "Could not save this class format. Check your connection and try again.";
   if (!hasText(row?.name)) return { data: null, error: "Add the format's name.", code: null };
+  if (isFormatToDecide(row.name)) {
+    return { data: null, error: `“${FORMAT_TO_DECIDE}” is kept for classes whose format is not picked yet. Use another name.`, code: null };
+  }
   if (!CLASS_ROOMS.includes(row.room)) return { data: null, error: "Pick La Villita or Gage Park.", code: null };
   const payload = {
     name: row.name.trim().replace(/\s+/g, " "),

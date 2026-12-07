@@ -45,8 +45,18 @@ import {
   termOptions,
   termSentence,
   weeklyCap,
+  MAX_BATCH_TIMES,
+  addRequestFormSlots,
+  buildTimeBatch,
+  newTimesMessage,
+  timeAndStudio,
+  droppedRoomLine,
+  formRoomsFor,
+  hiddenRoomLine,
+  picksInRooms,
 } from "../classRequests.js";
-import { buildRoster, nameKey, splitInstructors } from "../scheduleBuilder.js";
+import { FORMAT_TO_DECIDE, buildRoster, nameKey, splitInstructors } from "../scheduleBuilder.js";
+import { dropDecision } from "../../../components/admin/spaces/assignUi.js";
 
 /* ------------------------------------------------------------------ *
  * tiny test harness (same shape as scheduleBuilder.test.mjs)
@@ -327,6 +337,12 @@ describe("recommendWithRequests", () => {
 describe("dropStates", () => {
   const planned = SLOTS.map((s) => (s.id === "s1" ? { ...s, instructor: "Ana Prado" } : s));
   const states = dropStates({ person: roster.instructorByName.get("ana prado"), planSlots: planned, roster, index });
+  it("a class with its format to decide is not an unknown format", () => {
+    const u = { id: "u1", room: LV, day_of_week: 5, start_time: "21:00", duration_minutes: 60, class_type: FORMAT_TO_DECIDE, instructor: null, active: true };
+    const st = dropStates({ person: roster.instructorByName.get("bea lumen"), planSlots: [...planned, u], roster, index }).get("u1");
+    eq(st.state, "fine");
+    ok(!/formats list|checked off/.test(st.reason), st.reason);
+  });
   it("covers every active slot only", () => {
     eq(states.size, 9);
     ok(!states.has("s10"));
@@ -411,6 +427,59 @@ describe("peopleBoard", () => {
 /* ------------------------------------------------------------------ *
  * draft options
  * ------------------------------------------------------------------ */
+
+describe("rooms a person may teach in", () => {
+  // Bea and Dina are La Villita only, Cora and Gil Gage Park only, Ana and
+  // Fia both. Hal is not on the roster.
+  const wrongRoom = slot("w1", 4, "18:00", LV, "Yoga Flow");
+  const undecided = slot("u2", 5, "21:00", GP, FORMAT_TO_DECIDE);
+  const planned = [...SLOTS, wrongRoom, undecided];
+  const st = (name, id) => dropStates({ person: roster.instructorByName.get(nameKey(name)) || { name }, planSlots: planned, roster, index }).get(id);
+  it("dropStates: a format in a room they do not teach in", () => {
+    deepEq({ ...st("Cora Vidal", "w1") }, { state: "unchecked", rank: null, reason: "Not checked off for La Villita" });
+    eq(st("Ana Prado", "w1").state, "fine");
+  });
+  it("dropStates: a class with its format to decide, by room", () => {
+    eq(st("Bea Lumen", "u2").reason, "Not checked off for Gage Park");
+    eq(st("Bea Lumen", "u2").state, "unchecked");
+    eq(st("Gil Torres", "u2").state, "fine");
+    eq(st("Hal Inventado", "u2").state, "fine", "not on the roster: nothing on file");
+  });
+  it("dropStates: format and room both missing say both", () => {
+    eq(st("Bea Lumen", "s5").reason, "Not checked off for Yoga Flow or Gage Park");
+    eq(st("Bea Lumen", "s5").rank, 1);
+  });
+  it("dropStates: nothing on file means no room warning", () => {
+    const blank = buildRoster({ formats: FORMATS, instructors: [...INSTRUCTORS, { id: "p-ivo", name: "Ivo Nuevo", status: "active" }], links: LINKS });
+    const s = dropStates({ person: blank.instructorByName.get("ivo nuevo"), planSlots: planned, roster: blank, index }).get("u2");
+    eq(s.state, "fine");
+  });
+  it("dropDecision cannot check off a format they already have", () => {
+    const cora = roster.instructorByName.get("cora vidal");
+    const d = dropDecision({ slot: wrongRoom, person: cora, drop: st("Cora Vidal", "w1"), roster });
+    eq(d.kind, "unchecked");
+    eq(d.canCheckOff, false);
+    eq(d.reason, "Not checked off for La Villita");
+  });
+  it("recommendWithRequests: askers carry the room warning and sort after those who fit", () => {
+    const r = recommendWithRequests({ slot: SLOTS.find((x) => x.id === "s5"), planSlots: SLOTS, roster, index });
+    const bea = r.asked.find((a) => a.name === "Bea Lumen");
+    eq(bea.roomWarning, "Not checked off for Gage Park");
+    eq(r.asked[r.asked.length - 1].name, "Bea Lumen");
+    eq(r.asked.find((a) => a.name === "Ana Prado").roomWarning, null);
+  });
+  it("peopleBoard: rooms fact and pick warnings", () => {
+    const b = peopleBoard({ planSlots: SLOTS, roster, index });
+    const by = (n) => b.people.find((p) => p.name === n);
+    eq(by("Bea Lumen").rooms, "La Villita");
+    eq(by("Cora Vidal").rooms, "Gage Park");
+    eq(by("Ana Prado").rooms, "Both");
+    eq(by("Hal Inventado").rooms, null);
+    eq(by("Bea Lumen").picks.find((x) => x.slot_id === "s5").roomWarning, "Not checked off for Gage Park");
+    eq(by("Cora Vidal").picks.find((x) => x.slot_id === "s2").roomWarning, null);
+    eq(by("Hal Inventado").picks[0].roomWarning, null);
+  });
+});
 
 describe("draftOptions on the messy case", () => {
   const drafts = draftOptions({ planSlots: SLOTS, roster, index });
@@ -793,6 +862,166 @@ describe("public form helpers", () => {
   });
 });
 
+describe("public form: rooms a person is shown", () => {
+  const offered = [
+    { id: "a", room: LV, day_of_week: 1, start_time: "06:00" },
+    { id: "b", room: GP, day_of_week: 1, start_time: "07:00" },
+    { id: "c", room: LV, day_of_week: 2, start_time: "06:00" },
+  ];
+  const byId = new Map(offered.map((x) => [x.id, x]));
+  it("one room on file: only that room, the other is hidden", () => {
+    const v = formRoomsFor({ rooms: [GP] }, offered);
+    deepEq(v.rooms, [GP]);
+    eq(v.limited, true);
+    deepEq(v.hidden, [LV]);
+    deepEq(v.slots.map((x) => x.id), ["b"]);
+    eq(hiddenRoomLine(v), "You are seeing Gage Park times. To teach in La Villita as well, message the chief of staff.");
+  });
+  it("both rooms, nothing on file, a typed name, no name yet: everything", () => {
+    for (const person of [{ rooms: [GP, LV] }, { rooms: [] }, { id: "x" }, null, { rooms: ["Cafe"] }]) {
+      const v = formRoomsFor(person, offered);
+      eq(v.limited, false);
+      eq(v.slots.length, 3);
+      deepEq(v.hidden, []);
+      eq(hiddenRoomLine(v), "");
+    }
+  });
+  it("one room on file and the form offers nothing in the other: nothing to say", () => {
+    const v = formRoomsFor({ rooms: [LV] }, offered.filter((x) => x.room === LV));
+    eq(v.limited, true);
+    deepEq(v.hidden, []);
+    eq(hiddenRoomLine(v), "");
+  });
+  it("picksInRooms keeps the order and drops the other room", () => {
+    const r = picksInRooms(["c", "b", "a", "gone"], byId, [LV]);
+    deepEq(r.kept, ["c", "a", "gone"]);
+    deepEq(r.dropped.map((x) => x.id), ["b"]);
+    deepEq(picksInRooms(["a", "b"], byId, [LV, GP]).dropped, []);
+  });
+  it("droppedRoomLine says how many and why", () => {
+    eq(droppedRoomLine([]), "");
+    eq(droppedRoomLine([offered[1]]), "1 time you picked before is in Gage Park, so it came off your list.");
+    eq(droppedRoomLine([offered[0], offered[2]]), "2 times you picked before are in La Villita, so they came off your list.");
+    eq(droppedRoomLine([offered[0], offered[1]]), "2 times you picked before are in a room this form does not show you, so they came off your list.");
+  });
+  it("public copy: no em-dashes, no class formats, no names", () => {
+    const lines = [hiddenRoomLine(formRoomsFor({ rooms: [LV] }, offered)), droppedRoomLine([offered[1]]), droppedRoomLine([offered[0], offered[2]])];
+    for (const l of lines) {
+      ok(!/\u2014|\u2013/.test(l), l);
+      ok(!/free class|studio manager|Yoga|Sculpt|Flow/i.test(l), l);
+    }
+  });
+});
+
+describe("adding times while the form is live", () => {
+  const plan = [
+    { id: "x1", room: LV, day_of_week: 1, start_time: "06:00", duration_minutes: 60, class_type: "Yoga Sculpt", instructor: "Ana Prado", active: true },
+    { id: "x2", room: GP, day_of_week: 2, start_time: "09:00", duration_minutes: 60, class_type: FORMAT_TO_DECIDE, instructor: null, active: true },
+    { id: "x3", room: LV, day_of_week: 4, start_time: "09:00", duration_minutes: 60, class_type: "Mat Pilates", instructor: null, active: false },
+  ];
+  const row = (extra = {}) => ({ rooms: [LV], days: [2, 4], start: "09:15", minutes: 60, format: "", ...extra });
+
+  it("timeAndStudio: time and studio only", () => {
+    eq(timeAndStudio({ day_of_week: 2, start_time: "09:15", duration_minutes: 60, room: LV, class_type: "Yoga Sculpt", instructor: "Ana Prado" }), "Tue 9:15 to 10:15 AM, La Villita");
+    eq(timeAndStudio({ day_of_week: 6, start_time: "11:30:00", duration_minutes: 75, room: GP }), "Sat 11:30 AM to 12:45 PM, Gage Park");
+    eq(timeAndStudio(null), "");
+  });
+
+  it("rows to classes: each room x day, week order, decide later by default", () => {
+    const b = buildTimeBatch([row({ rooms: [GP, LV], days: [4, 2] }), row({ rooms: [GP], days: [6], start: "16:00" })], []);
+    deepEq(b.ready.map((x) => `${x.day_of_week} ${x.start_time} ${x.room}`), [
+      `2 09:15 ${LV}`, `2 09:15 ${GP}`, `4 09:15 ${LV}`, `4 09:15 ${GP}`, `6 16:00 ${GP}`,
+    ]);
+    ok(b.ready.every((x) => x.class_type === FORMAT_TO_DECIDE && x.duration_minutes === 60));
+    eq(b.ready[4].row, 1);
+    eq(b.overlapping.length, 0);
+    eq(b.duplicates, 0);
+    ok(!b.overCap);
+  });
+
+  it("a format only with one room", () => {
+    eq(buildTimeBatch([row({ format: "Yoga Sculpt" })]).ready[0].class_type, "Yoga Sculpt");
+    ok(buildTimeBatch([row({ rooms: [LV, GP], format: "Yoga Sculpt" })]).ready.every((x) => x.class_type === FORMAT_TO_DECIDE));
+    eq(buildTimeBatch([row({ format: "  " })]).ready[0].class_type, FORMAT_TO_DECIDE);
+  });
+
+  it("row problems make no classes and say what to fix", () => {
+    const b = buildTimeBatch([row({ rooms: [] }), row({ days: [] }), row({ start: "" }), row({ minutes: 10 }), row({ minutes: "481" }), row({ minutes: 45.5 }), row({ rooms: ["Cafe"] }), row()]);
+    deepEq(b.rowErrors.slice(0, 7), [
+      { rooms: "Pick a room." },
+      { days: "Pick at least one day." },
+      { start: "Pick a start time." },
+      { minutes: "Use 15 to 480 minutes." },
+      { minutes: "Use 15 to 480 minutes." },
+      { minutes: "Use 15 to 480 minutes." },
+      { rooms: "Pick a room." },
+    ]);
+    deepEq(b.rowErrors[7], {});
+    eq(b.ready.length, 2);
+    ok(b.ready.every((x) => x.row === 7));
+  });
+
+  it("exact duplicates collapse to the first", () => {
+    const b = buildTimeBatch([row({ format: "Yoga Sculpt" }), row({ days: [2] }), row({ days: [2], minutes: 60, start: "9:15" })]);
+    eq(b.ready.length, 2);
+    eq(b.duplicates, 2);
+    eq(b.ready[0].class_type, "Yoga Sculpt", "first wins");
+  });
+
+  it("overlaps with the plan are left out with the reason; switched-off classes do not count", () => {
+    const b = buildTimeBatch([row({ rooms: [LV, GP], days: [1, 2, 4], start: "06:30", minutes: 45 }), row({ rooms: [GP], days: [2], start: "09:30" })], plan, { roster });
+    deepEq(b.overlapping.map((x) => [x.key, x.overlap.text]), [
+      [`1|06:30|45|${LV}`, "Overlaps Yoga Sculpt, Mon 6:00 to 7:00 AM"],
+      [`2|09:30|60|${GP}`, "Overlaps a class with its format to decide, Tue 9:00 to 10:00 AM"],
+    ]);
+    eq(b.overlapping[0].overlap.kind, "plan");
+    eq(b.overlapping[0].overlap.slot.id, "x1");
+    eq(b.ready.length, 5, "Mon GP, Tue LV, Tue GP 6:30, Thu LV (x3 is off), Thu GP");
+    ok(b.ready.some((x) => x.day_of_week === 4 && x.room === LV));
+  });
+
+  it("back to back is not an overlap", () => {
+    const b = buildTimeBatch([row({ days: [1], start: "07:00" }), row({ days: [1], start: "05:00" })], plan);
+    eq(b.ready.length, 2);
+    eq(b.overlapping.length, 0);
+  });
+
+  it("new times that overlap each other: the later one is left out", () => {
+    const b = buildTimeBatch([row({ days: [3], start: "18:00", minutes: 60 }), row({ days: [3], start: "18:30", minutes: 45 })], []);
+    eq(b.ready.length, 1);
+    eq(b.ready[0].start_time, "18:00");
+    eq(b.overlapping[0].overlap.kind, "batch");
+    eq(b.overlapping[0].overlap.text, "Overlaps another new time, Wed 6:00 to 7:00 PM");
+  });
+
+  it("the cap", () => {
+    eq(MAX_BATCH_TIMES, 60);
+    const days = [0, 1, 2, 3, 4, 5, 6];
+    const rows = [];
+    for (let h = 6; h < 11; h += 1) rows.push(row({ rooms: [LV, GP], days, start: `${String(h).padStart(2, "0")}:00` }));
+    const b = buildTimeBatch(rows, []);
+    eq(b.ready.length, 70);
+    ok(b.overCap);
+    ok(!buildTimeBatch(rows.slice(0, 4), []).overCap, "56 is fine");
+    ok(buildTimeBatch(rows.slice(0, 1), [], { max: 13 }).overCap, "custom max");
+  });
+
+  it("the chat message: times and studios only, week order", () => {
+    const slots = [
+      { day_of_week: 4, start_time: "09:15", duration_minutes: 60, room: LV, class_type: "Yoga Sculpt", instructor: "Ana Prado" },
+      { day_of_week: 2, start_time: "09:15", duration_minutes: 60, room: LV, class_type: FORMAT_TO_DECIDE, instructor: null },
+    ];
+    const m = newTimesMessage({ month: "2027-01-01", runsThrough: "2027-03-01", slots, link: "https://x.test/scheduleinterest/?m=2027-01" });
+    eq(m, "New times on the January to March 2027 form:\n\nTue 9:15 to 10:15 AM, La Villita\nThu 9:15 to 10:15 AM, La Villita\n\nIf you already sent your answers, open the link again to add these. Sending again replaces your earlier answers.\n\nhttps://x.test/scheduleinterest/?m=2027-01");
+    ok(!/Yoga|Format|Ana/.test(m), "no format, no name");
+    ok(!/\u2014|\u2013/.test(m), "no dashes");
+    const one = newTimesMessage({ month: "2027-01-01", slots: slots.slice(0, 1), link: "L" });
+    ok(one.startsWith("New time on the January 2027 form:\n\nThu 9:15"), one);
+    ok(one.includes("open the link again to add it."), one);
+    eq(newTimesMessage({ month: "2027-01-01", slots: [], link: "L" }), "");
+  });
+});
+
 /* ------------------------------------------------------------------ *
  * data calls against a fake client
  * ------------------------------------------------------------------ */
@@ -925,6 +1154,32 @@ describe("data calls: admin", () => {
     eq(denied.error, "Your account does not have Studio Spaces access.");
     const offline = await assignSlots(fakeClient({ "rpc:assign_plan_slots": "throw" }), "p", [{ slot_id: "a" }]);
     ok(/Check your connection/.test(offline.error));
+  });
+});
+
+describe("data calls: adding to the form", () => {
+  it("addRequestFormSlots sends the plan and unique ids", async () => {
+    const c = fakeClient({ "rpc:add_class_request_form_slots": { data: { ok: true, added: 2, slot_count: 9 }, error: null } });
+    const r = await addRequestFormSlots(c, "p", ["a", "b", "a", null]);
+    deepEq(r, { data: { ok: true, added: 2, slot_count: 9 }, error: null, code: null });
+    deepEq(c.calls[0], ["rpc", "add_class_request_form_slots", { p_plan_id: "p", p_slot_ids: ["a", "b"] }]);
+  });
+  it("nothing to add sends nothing", async () => {
+    const c = fakeClient();
+    const r = await addRequestFormSlots(c, "p", []);
+    eq(r.error, null);
+    eq(r.data.added, 0);
+    eq(c.calls.length, 0);
+  });
+  it("errors read plainly; a database without the update reads as not set up", async () => {
+    const none = await addRequestFormSlots(fakeClient({ "rpc:add_class_request_form_slots": { data: null, error: { code: "P0002", message: "This plan has no request form yet. Create the form first." } } }), "p", ["a"]);
+    eq(none.error, "This plan has no request form yet. Create the form first.");
+    const denied = await addRequestFormSlots(fakeClient({ "rpc:add_class_request_form_slots": { data: null, error: { code: "42501", message: "x" } } }), "p", ["a"]);
+    eq(denied.error, "Your account does not have Studio Spaces access.");
+    const old = await addRequestFormSlots(fakeClient({ "rpc:add_class_request_form_slots": missing("PGRST202") }), "p", ["a"]);
+    ok(isNotSetUp(old.code));
+    const off = await addRequestFormSlots(fakeClient({ "rpc:add_class_request_form_slots": "throw" }), "p", ["a"]);
+    eq(off.error, "Could not put these classes on the form. Check your connection and try again.");
   });
 });
 

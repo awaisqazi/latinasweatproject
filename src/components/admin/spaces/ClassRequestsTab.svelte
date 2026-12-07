@@ -19,8 +19,10 @@
     buildRoster,
     chicagoToday,
     loadPlanSlots,
+    loadHistoryRooms,
     loadRosterRows,
     monthLabel,
+    roomsFact,
     nameKey,
     saveInstructor,
     shortFormatName,
@@ -96,7 +98,7 @@
     const mine = ++seq;
     if (!quiet) phase = "loading";
     loadError = "";
-    const [f, r] = await Promise.all([loadRequestForms(supabase), loadRosterRows(supabase)]);
+    const [f, r, h] = await Promise.all([loadRequestForms(supabase), loadRosterRows(supabase), loadHistoryRooms(supabase)]);
     if (mine !== seq) return;
     if (isNotSetUp(f.code) || r.code === "42P01" || r.code === "PGRST205") {
       phase = "off";
@@ -108,7 +110,8 @@
       return;
     }
     forms = f.data;
-    rosterRows = r.data;
+    // history: what the room rule reads (null before the rooms update).
+    rosterRows = { ...r.data, history: h.data };
     if (!month || !f.data.some((x) => x.month === month)) month = defaultMonth(f.data);
     phase = "ready";
     await loadDetail({ quiet });
@@ -452,13 +455,14 @@
 
           <!-- md and up: a table -->
           <div class="thin-scroll hidden overflow-x-auto md:block">
-            <table class="w-full min-w-[52rem] border-collapse text-sm">
+            <table class="w-full min-w-[58rem] border-collapse text-sm">
               <thead>
                 <tr class="border-y border-ink/8 bg-ink/[0.02] text-left text-[12px] font-semibold text-ink/70">
                   <th scope="col" class="px-5 py-2">Name</th>
                   <th scope="col" class="px-3 py-2 text-right">Teaches now</th>
                   <th scope="col" class="px-3 py-2 text-right">Picked</th>
                   <th scope="col" class="px-3 py-2 text-right">Weekly max</th>
+                  <th scope="col" class="px-3 py-2">Rooms</th>
                   <th scope="col" class="px-3 py-2">Top three</th>
                   <th scope="col" class="px-3 py-2">Note</th>
                   <th scope="col" class="px-3 py-2">Roster</th>
@@ -476,6 +480,7 @@
                     <td class="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-ink/85">{f?.teachesNow ?? 0}</td>
                     <td class="px-3 py-2.5 text-right tabular-nums text-ink/85">{f?.picked ?? pickCount(a)}</td>
                     <td class="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-ink/85">{f?.weeklyMax ?? ""}</td>
+                    <td class="whitespace-nowrap px-3 py-2.5 text-[12.5px] {a.person && !a.person.rooms?.length ? 'text-amber-900' : 'text-ink/75'}" data-answer-rooms>{a.person ? roomsFact(a.person.rooms) : ""}</td>
                     <td class="px-3 py-2.5">
                       <ol class="space-y-0.5 text-[12.5px] leading-4">
                         {#each topThree(a) as t (t.slot.id)}
@@ -514,7 +519,7 @@
                   <div class="min-w-0">
                     <p class="text-sm font-semibold text-ink">{a.name}</p>
                     <p class="text-[12.5px] tabular-nums text-ink/70">
-                      Teaches {f?.teachesNow ?? 0} now · picked {f?.picked ?? pickCount(a)}{f?.weeklyMax ? ` · weekly max ${f.weeklyMax}` : ""}{a.person ? "" : " · Not on the roster"}
+                      Teaches {f?.teachesNow ?? 0} now · picked {f?.picked ?? pickCount(a)}{f?.weeklyMax ? ` · weekly max ${f.weeklyMax}` : ""}{a.person ? ` · Rooms: ${roomsFact(a.person.rooms)}` : " · Not on the roster"}
                     </p>
                     {#if f?.overlapLine}<p class="text-[12.5px] leading-4 text-ink/65">{f.overlapLine}</p>{/if}
                   </div>

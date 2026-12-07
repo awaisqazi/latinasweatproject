@@ -2,7 +2,7 @@
 // the scheduling rules live in src/lib/dashboard/scheduleBuilder.js.
 
 import { CLASS_ROOMS, DOW_FULL, ROOM_SHORT } from "../../../lib/dashboard/spacesAdmin.js";
-import { WEEK_ORDER, hhmm, monthLabel, nameKey } from "../../../lib/dashboard/scheduleBuilder.js";
+import { WEEK_ORDER, hhmm, isFormatToDecide, monthLabel, nameKey } from "../../../lib/dashboard/scheduleBuilder.js";
 import { formatTime12 } from "../../../lib/dashboard/spacesAdmin.js";
 
 // Flat pastel fills for the format key, one per format. Nothing is left
@@ -24,6 +24,10 @@ const TINTS = [
   { fill: "#f3e4f3", swatch: "#e5cde6" }, // orchid
 ];
 
+// "Format to decide" is not a format: a quiet neutral, not one of the
+// format colours, and it never takes a colour from the list.
+export const UNDECIDED_TINT = Object.freeze({ fill: "#f4f3f0", swatch: "#e2e0da" });
+
 // The first class room starts at green, the second at blue.
 function tintStart(room) {
   const i = CLASS_ROOMS.indexOf(room);
@@ -31,8 +35,9 @@ function tintStart(room) {
 }
 
 /**
- * Format key for one room: [{ key, name, count, fill, swatch }], most
- * scheduled first. Every entry has its own colour.
+ * Format key for one room: [{ key, name, count, fill, swatch, undecided }],
+ * most scheduled first. Every format has its own colour; classes whose
+ * format is to decide come last, in UNDECIDED_TINT.
  */
 export function formatKey(slots, room) {
   const counts = new Map();
@@ -43,9 +48,13 @@ export function formatKey(slots, room) {
     counts.get(key).count += 1;
   }
   const start = tintStart(room);
-  return [...counts.values()]
+  const all = [...counts.values()];
+  const undecided = all.filter((f) => isFormatToDecide(f.name));
+  return all
+    .filter((f) => !isFormatToDecide(f.name))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
-    .map((f, i) => ({ ...f, ...TINTS[(start + i) % TINTS.length] }));
+    .map((f, i) => ({ ...f, ...TINTS[(start + i) % TINTS.length], undecided: false }))
+    .concat(undecided.map((f) => ({ ...f, ...UNDECIDED_TINT, undecided: true })));
 }
 
 /** nameKey(format) -> fill colour, from formatKey(). */

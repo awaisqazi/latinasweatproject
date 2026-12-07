@@ -16,6 +16,14 @@
   quiet "For reference: when you teach now" note (day, time, studio) beside
   the pick and order steps.
 
+  Rooms: each roster person comes with the rooms they may teach in
+  (20261208130000_class_request_rooms.sql). Someone with one room on file
+  only sees, counts and picks times in that room, with a quiet line naming
+  the room they are seeing; picks kept from before in the other room come
+  off their list once, with a plain note. Both rooms, nothing on file, or a
+  typed name: every time, with the room switch. "When you teach now" still
+  lists every time they teach, either room.
+
   Props
     client  a supabase-js client. Leave it out to use the site's client; the
             QA harness passes its in-memory stand-in.
@@ -34,8 +42,12 @@
     NOT_SET_UP,
     TIMED_OUT,
     dayAndDate,
+    droppedRoomLine,
     fetchOpenForm,
+    formRoomsFor,
     groupFormSlots,
+    hiddenRoomLine,
+    picksInRooms,
     sameTimeListings,
     slotTimeRange,
     slotsTaughtBy,
@@ -79,6 +91,7 @@
   let sending = $state(false);
   let sendError = $state("");
   let pickNotice = $state("");
+  let roomNotice = $state(""); // picks that came off because of the room rule, said once
   let done = $state(null); // { result, dropped, sent: [ids], at, restored }
   let live = $state("");
   let showErrors = $state(false);
@@ -128,7 +141,10 @@
   // For reference only: the offered times this person teaches today, once
   // they have picked their name from the list. Never picked for them.
   const teachNow = $derived(person ? slotsTaughtBy(slots, person.name).map((id) => slots.find((s) => s.id === id)).filter(Boolean) : []);
-  const groups = $derived(groupFormSlots(slots, { room }));
+  // The times this person may pick (their rooms), and what to say about the rest.
+  const view = $derived(formRoomsFor(person, slots));
+  const roomLine = $derived(hiddenRoomLine(view));
+  const groups = $derived(groupFormSlots(view.slots, { room: view.limited ? "all" : room }));
   const pickSet = $derived(new Set(picks));
   const twins = $derived(sameTimeListings(slots));
   const label = $derived(form ? termLabel(form.month, form.runs_through || null) : "");
@@ -188,6 +204,9 @@
   function studio(s) {
     return ROOM_SHORT[s.room] || s.room;
   }
+  function studioName(r) {
+    return ROOM_SHORT[r] || r;
+  }
   // Two offered classes at the same day, time and studio would read the
   // same; they stay apart by number, never by format.
   function twinText(s) {
@@ -243,7 +262,10 @@
     slots = Array.isArray(data.slots) ? data.slots : [];
     people = Array.isArray(data.people) ? data.people : [];
     if (!keepStep) restore();
-    else picks = picks.filter((id) => slots.some((s) => s.id === id));
+    else {
+      picks = picks.filter((id) => slots.some((s) => s.id === id));
+      applyRooms();
+    }
     phase = "ready";
   }
 
@@ -257,6 +279,8 @@
     typedName = saved.typedName ?? me.typedName ?? "";
     // Records saved by the older form also hold an email; it is ignored.
     picks = (Array.isArray(saved.picks) ? saved.picks : []).filter((id) => offered.has(id));
+    roomNotice = "";
+    applyRooms();
     touched = !!saved.touched && picks.length > 0;
     notes = typeof saved.notes === "string" ? saved.notes : "";
     if (saved.done && Array.isArray(saved.done.sent)) {
@@ -378,7 +402,7 @@
 
   $effect(() => {
     // Re-measure whenever the content under the bar changes.
-    void [step, phase, picks.length, room, notOnList, personId, sendError, pickNotice, form?.message];
+    void [step, phase, picks.length, room, notOnList, personId, sendError, pickNotice, roomNotice, form?.message];
     tick().then(() => {
       updateTop();
       updateBar();
@@ -439,10 +463,21 @@
   // The name list goes away once a name is chosen, so focus moves on to
   // the Next button instead of falling to the page (the phone keyboard
   // goes down).
+  // Picks in a room this person is not shown come off, and the notice says
+  // so once (cleared by the next change to the list).
+  function applyRooms() {
+    const { kept, dropped } = picksInRooms(picks, slotById, view.rooms);
+    if (!dropped.length) return;
+    picks = kept;
+    roomNotice = droppedRoomLine(dropped);
+  }
+
   function choosePerson(p, event) {
     personId = p.id;
     notOnList = false;
     query = "";
+    roomNotice = "";
+    applyRooms();
     const byKeyboard = event?.detail === 0;
     tick().then(() => {
       rootEl?.querySelector(".cr-bar .cr-primary")?.focus({ preventScroll: !byKeyboard });
@@ -450,11 +485,13 @@
   }
   function changePerson() {
     personId = "";
+    roomNotice = "";
     query = "";
     tick().then(() => document.getElementById("cr-find")?.focus());
   }
   function notListed() {
     personId = "";
+    roomNotice = "";
     notOnList = true;
     if (!typedName && query) typedName = query;
     query = "";
@@ -478,6 +515,7 @@
   function toggle(id) {
     touched = true;
     pickNotice = "";
+    roomNotice = "";
     picks = pickSet.has(id) ? picks.filter((x) => x !== id) : [...picks, id];
   }
 
@@ -488,6 +526,7 @@
     [next[i], next[j]] = [next[j], next[i]];
     picks = next;
     touched = true;
+    roomNotice = "";
     const s = slotById.get(next[j]);
     live = s ? `${slotSpoken(s)} is now number ${j + 1}.` : "";
     tick().then(() => {
@@ -502,6 +541,7 @@
     const s = slotById.get(id);
     picks = picks.filter((x) => x !== id);
     touched = true;
+    roomNotice = "";
     live = s ? `Removed ${slotSpoken(s)}.` : "";
     tick().then(() => {
       const nextId = picks[Math.min(i, picks.length - 1)];
@@ -566,8 +606,10 @@
       const again = await fetchOpenForm(sb, form.month);
       if (again.data?.ok) {
         slots = again.data.slots;
+        if (Array.isArray(again.data.people)) people = again.data.people;
         const offered = new Set(slots.map((s) => s.id));
-        sent = sent.filter((id) => offered.has(id));
+        // The server also drops picks outside the person's rooms.
+        sent = picksInRooms(sent.filter((id) => offered.has(id)), slotById, view.rooms).kept;
         picks = sent;
         droppedNames = goneFrom(before);
       }
@@ -608,6 +650,12 @@
       {/if}
     {/each}
   </ul>
+{/snippet}
+
+{#snippet roomNoticeBox()}
+  {#if roomNotice}
+    <p class="mt-4 rounded-xl bg-[#fff6e5] px-4 py-3 text-[15px] leading-relaxed text-[#5c4300]" role="status" data-room-notice>{roomNotice}</p>
+  {/if}
 {/snippet}
 
 {#snippet teachNowFold()}
@@ -881,7 +929,7 @@
             <p id="cr-name-hint" class="mt-5 text-[14px] leading-snug text-[#666]">Sending the form again replaces your earlier answers.</p>
           </div>
           <div class="cr-bar-slot"><div class="cr-bar" class:cr-floating={floating} style="--bar-left:{barLeft}px;--bar-width:{barWidth}px">
-            <span class="cr-bar-text text-[15px] text-[#555]">{slots.length} {slots.length === 1 ? "time" : "times"} to choose from</span>
+            <span class="cr-bar-text text-[15px] text-[#555]">{view.slots.length} {view.slots.length === 1 ? "time" : "times"} to choose from</span>
             <button type="button" class="cr-focus cr-primary ml-auto" onclick={fromStep1}>Next</button>
           </div></div>
         {:else if step === 2}
@@ -889,22 +937,28 @@
             <p class="text-[16px] leading-relaxed text-[#4a4a4a]">
               Tap a time to add or remove it. The order you tap in is your first draft of the ranking.
             </p>
+            {#if roomLine}
+              <p class="mt-3 text-[15px] leading-relaxed text-[#555]" data-room-line>{roomLine}</p>
+            {/if}
             {@render teachNowFold()}
             {#if pickNotice}
               <p class="mt-4 rounded-xl bg-[#fff6e5] px-4 py-3 text-[15px] leading-relaxed text-[#5c4300]" role="alert">{pickNotice}</p>
             {/if}
-            <div class="mt-5 grid grid-cols-3 rounded-xl bg-[#f3eee7] p-1" role="group" aria-label="Show rooms">
-              {#each ROOMS as r (r.value)}
-                <button
-                  type="button"
-                  class="cr-focus min-h-11 rounded-lg px-2 text-[15px] font-semibold transition {room === r.value ? 'bg-white text-off-black shadow-[0_1px_2px_rgb(30_30_30/0.12)]' : 'text-[#5a5a5a] hover:text-off-black'}"
-                  aria-pressed={room === r.value}
-                  onclick={() => (room = r.value)}
-                >
-                  {r.label}
-                </button>
-              {/each}
-            </div>
+            {@render roomNoticeBox()}
+            {#if !view.limited}
+              <div class="mt-5 grid grid-cols-3 rounded-xl bg-[#f3eee7] p-1" role="group" aria-label="Show rooms">
+                {#each ROOMS as r (r.value)}
+                  <button
+                    type="button"
+                    class="cr-focus min-h-11 rounded-lg px-2 text-[15px] font-semibold transition {room === r.value ? 'bg-white text-off-black shadow-[0_1px_2px_rgb(30_30_30/0.12)]' : 'text-[#5a5a5a] hover:text-off-black'}"
+                    aria-pressed={room === r.value}
+                    onclick={() => (room = r.value)}
+                  >
+                    {r.label}
+                  </button>
+                {/each}
+              </div>
+            {/if}
           </div>
 
           <div class="pb-4 pt-2">
@@ -944,7 +998,9 @@
                 </ul>
               </section>
             {:else}
-              <p class="px-5 py-8 text-[16px] text-[#555] sm:px-8">No times in this room on the form.</p>
+              <p class="px-5 py-8 text-[16px] text-[#555] sm:px-8">
+                {view.limited ? `There are no ${view.rooms.map(studioName).join(" or ")} times on this form.` : "No times in this room on the form."}
+              </p>
             {/each}
           </div>
           <div class="cr-bar-slot"><div class="cr-bar" class:cr-floating={floating} style="--bar-left:{barLeft}px;--bar-width:{barWidth}px">
@@ -955,6 +1011,7 @@
         {:else if step === 3}
           <div class="px-5 pt-3 sm:px-8">
             <p class="text-[16px] leading-relaxed text-[#4a4a4a]">Most wanted on top. Use the arrows to move a time up or down, or take it off your list.</p>
+            {@render roomNoticeBox()}
             {@render teachNowFold()}
           </div>
           {#if picks.length}
@@ -1006,6 +1063,7 @@
               <p class="text-[17px] font-semibold leading-relaxed text-off-black" data-term-note>{termText}</p>
             {/if}
             <p class="text-[16px] leading-relaxed text-[#4a4a4a] {termText ? 'mt-2' : ''}">You picked {picks.length} {picks.length === 1 ? "time" : "times"}. Check the order, add a note if you like, then send.</p>
+            {@render roomNoticeBox()}
 
             <h3 class="mt-6 text-[13px] font-semibold uppercase tracking-[0.12em] text-[#7a6553]">Your order</h3>
             <ol class="mt-2 space-y-1.5 text-[16px]">

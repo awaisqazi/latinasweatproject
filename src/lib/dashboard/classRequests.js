@@ -1,8 +1,9 @@
 // Class requests (Studio Spaces): a request form per schedule plan, ranked
 // answers from instructors, and the helpers that assign from them.
 // Server contract: supabase/migrations/20261204120000_class_requests.sql,
-// 20261206120000_class_requests_no_email.sql and
-// 20261207120000_class_request_term.sql
+// 20261206120000_class_requests_no_email.sql,
+// 20261207120000_class_request_term.sql and
+// 20261208120000_class_request_adjust.sql (adding times while a form is live)
 //
 // Model
 //   One request form per plan (class_request_forms.plan_id). It offers some
@@ -25,21 +26,25 @@
 // "not switched on yet" note instead of an error.
 
 import {
+  FORMAT_TO_DECIDE,
   WEEK_ORDER,
   addMonths,
   hhmm,
+  isFormatToDecide,
   instructorLoad,
   minutesOf,
   monthLabel,
   monthStart,
   nameKey,
   recommendInstructors,
+  roomWarning,
+  roomsFact,
   shortDate,
   slotLabel,
   splitInstructors,
   weekdayOf,
 } from "./scheduleBuilder.js";
-import { CLASS_ROOMS, DOW_FULL, ROOM_SHORT, formatTime12 } from "./spacesAdmin.js";
+import { CLASS_ROOMS, DOW_FULL, DOW_LABELS, ROOM_SHORT, formatTime12 } from "./spacesAdmin.js";
 
 /** Code for "the class requests tables or RPCs are not in this database yet". */
 export const NOT_SET_UP = "not_set_up";
@@ -331,9 +336,12 @@ function clashText(o) {
  *   has not answered:           no change, "Has not answered the form"
  * The groups are re-sorted (recommended and busy by score then name).
  * `asked` lists everyone who asked for the slot, any eligibility, best first
- * (eligible without a clash, then rank, then score, then name), each with
- * { request, rank, person, name, eligible, clash, rec }. `unlinked` is the
- * subset with no roster person.
+ * (eligible without a clash or a room warning, then rank, then score, then
+ * name), each with { request, rank, person, name, eligible, clash, rec,
+ * roomWarning }. roomWarning is "Not checked off for La Villita" when the
+ * person has rooms on file and the slot's room is not one of them
+ * (scheduleBuilder.roomWarning), else null. `unlinked` is the subset with
+ * no roster person.
  * @param {{ slot: object, planSlots?: object[], roster: object, typeStats?: object[], index?: ReturnType<typeof buildRequestIndex> }} args
  */
 export function recommendWithRequests({ slot, planSlots = [], roster, typeStats, index } = {}) {
@@ -388,11 +396,12 @@ export function recommendWithRequests({ slot, planSlots = [], roster, typeStats,
       const person = a.person;
       const eligible = !!(person && person.status === "active" && format && person.formatIds?.has(format.id));
       const clash = person ? clashFor(key, slot, planSlots) : null;
-      return { request: a.request, rank: a.rank, person, name: a.answer.name, eligible, clash, rec };
+      const roomNote = person ? roomWarning(person, slot.room) : null;
+      return { request: a.request, rank: a.rank, person, name: a.answer.name, eligible, clash, rec, roomWarning: roomNote };
     })
     .sort(
       (x, y) =>
-        (x.eligible && !x.clash ? 0 : 1) - (y.eligible && !y.clash ? 0 : 1) ||
+        (x.eligible && !x.clash && !x.roomWarning ? 0 : 1) - (y.eligible && !y.clash && !y.roomWarning ? 0 : 1) ||
         x.rank - y.rank ||
         (y.rec?.score ?? -Infinity) - (x.rec?.score ?? -Infinity) ||
         byText(x.name, y.name),
@@ -410,7 +419,11 @@ export function recommendWithRequests({ slot, planSlots = [], roster, typeStats,
  * up: slotId -> { state, rank, reason }. States, first match wins:
  *   theirs     already assigned to them
  *   clash      they teach an overlapping class that day
- *   unchecked  not checked off for the slot's format (or the format is unknown)
+ *   unchecked  not checked off for the slot's format (or the format is
+ *              unknown), or the slot's room is not one they may teach in
+ *              (scheduleBuilder.roomWarning: "Not checked off for La
+ *              Villita"; with the format too, "Not checked off for Yoga
+ *              Flow or Gage Park")
  *   top        their 1st to 3rd choice
  *   asked      their 4th choice or later
  *   fine       did not ask, checked off, no clash
@@ -441,12 +454,21 @@ export function dropStates({ person, planSlots = [], roster, index } = {}) {
       continue;
     }
     const format = roster?.formatByName?.get(nameKey(slot.class_type)) || null;
-    if (!format) {
+    // A class whose format is to decide has nothing to be checked off for:
+    // it reads like any other open class until a format is picked.
+    const undecided = isFormatToDecide(slot.class_type);
+    if (!format && !undecided) {
       out.set(slot.id, { state: "unchecked", rank, reason: `${String(slot.class_type || "").trim()} is not in the class formats list` });
       continue;
     }
-    if (!rosterPerson?.formatIds?.has(format.id)) {
-      out.set(slot.id, { state: "unchecked", rank, reason: `Not checked off for ${format.name}` });
+    const roomNote = roomWarning(rosterPerson, slot.room);
+    if (format && !rosterPerson?.formatIds?.has(format.id)) {
+      const reason = roomNote ? `Not checked off for ${format.name} or ${roomShort(slot.room)}` : `Not checked off for ${format.name}`;
+      out.set(slot.id, { state: "unchecked", rank, reason });
+      continue;
+    }
+    if (roomNote) {
+      out.set(slot.id, { state: "unchecked", rank, reason: roomNote });
       continue;
     }
     if (rank) {
@@ -470,9 +492,13 @@ export function dropStates({ person, planSlots = [], roster, index } = {}) {
  * The People rail: one entry per answer, plus active roster people who
  * have not answered.
  * Each entry: { id, name, request, person, linked, cap, assigned,
- *   assignedSlots, teachesNow, picksTaughtNow, picks: [{ slot_id, slot,
- *   rank, label, class_type, state: "theirs"|"open"|"taken", by }],
- *   status: "nothing"|"some"|"done" }
+ *   assignedSlots, teachesNow, picksTaughtNow, rooms, picks: [{ slot_id,
+ *   slot, rank, label, class_type, state: "theirs"|"open"|"taken", by,
+ *   roomWarning }], status: "nothing"|"some"|"done" }
+ *   rooms       roomsFact() of the roster person ("La Villita", "Gage
+ *               Park", "Both", "No room on file"); null when not linked
+ *   roomWarning on a pick: "Not checked off for La Villita" when its room
+ *               is not one they may teach in, else null
  *   cap         weeklyCap(): the roster weekly_max, null when not set
  *   assigned    classes they hold on the plan now
  *   teachesNow  classes they held when the plan was carried over
@@ -508,6 +534,7 @@ export function peopleBoard({ planSlots = [], roster, index } = {}) {
           class_type: slot.class_type,
           state,
           by: state === "taken" ? String(slot.instructor).trim() : null,
+          roomWarning: a.person ? roomWarning(a.person, slot.room) : null,
         };
       });
     const assigned = held.length;
@@ -523,6 +550,7 @@ export function peopleBoard({ planSlots = [], roster, index } = {}) {
       assignedSlots: held,
       teachesNow: facts.teachesNow,
       picksTaughtNow: facts.picksTaughtNow,
+      rooms: a.person ? roomsFact(a.person.rooms) : null,
       picks,
       status,
     };
@@ -997,6 +1025,81 @@ export function groupFormSlots(slots, { room = "all" } = {}) {
 }
 
 /**
+ * Which offered times the public form shows a person, by the rooms they
+ * may teach in (get_class_request_form people[].rooms, the rule in
+ * 20261208130000_class_request_rooms.sql).
+ *   rooms    the class rooms they may pick in (CLASS_ROOMS order); every
+ *            class room when nothing is on file, for a typed name, or
+ *            before a name is chosen (person null)
+ *   limited  true when at least one class room is not theirs
+ *   hidden   class rooms the form offers times in that they are not shown
+ *   slots    the offered slots in their rooms, in the order given
+ * @param {{ rooms?: string[] }|null} person
+ * @param {object[]} slots
+ * @returns {{ rooms: string[], limited: boolean, hidden: string[], slots: object[] }}
+ */
+export function formRoomsFor(person, slots) {
+  const mine = CLASS_ROOMS.filter((r) => Array.isArray(person?.rooms) && person.rooms.includes(r));
+  const limited = mine.length > 0 && mine.length < CLASS_ROOMS.length;
+  const rooms = limited ? mine : [...CLASS_ROOMS];
+  const list = slots || [];
+  const shown = limited ? list.filter((s) => rooms.includes(s.room)) : [...list];
+  const hidden = limited ? CLASS_ROOMS.filter((r) => !rooms.includes(r) && list.some((s) => s.room === r)) : [];
+  return { rooms, limited, hidden, slots: shown };
+}
+
+/**
+ * The quiet line on the pick step when one room is not shown: "You are
+ * seeing Gage Park times. To teach in La Villita as well, message the chief
+ * of staff." "" when nothing is hidden.
+ * @param {ReturnType<typeof formRoomsFor>} view
+ * @returns {string}
+ */
+export function hiddenRoomLine(view) {
+  if (!view?.limited || !view.hidden?.length) return "";
+  const shown = view.rooms.map(roomShort).join(" and ");
+  const hidden = view.hidden.map(roomShort).join(" and ");
+  return `You are seeing ${shown} times. To teach in ${hidden} as well, message the chief of staff.`;
+}
+
+/**
+ * Picks kept and dropped when the form shows a person fewer rooms (a
+ * restored draft or an earlier answer). Order is kept. Ids not among the
+ * offered slots are left alone (the caller drops those already).
+ * @param {string[]} picks slot ids
+ * @param {Map<string, object>} slotById offered slots
+ * @param {string[]} rooms formRoomsFor().rooms
+ * @returns {{ kept: string[], dropped: object[] }} dropped: the slots
+ */
+export function picksInRooms(picks, slotById, rooms) {
+  const kept = [];
+  const dropped = [];
+  for (const id of picks || []) {
+    const s = slotById?.get(id);
+    if (s && !(rooms || []).includes(s.room)) dropped.push(s);
+    else kept.push(id);
+  }
+  return { kept, dropped };
+}
+
+/**
+ * Says once, plainly, how many picks came off and why: "2 times you
+ * picked before are in La Villita, so they came off your list." "" for
+ * none.
+ * @param {object[]} dropped slots (picksInRooms().dropped)
+ * @returns {string}
+ */
+export function droppedRoomLine(dropped) {
+  const list = dropped || [];
+  if (!list.length) return "";
+  const rooms = [...new Set(list.map((s) => s.room))];
+  const where = rooms.length === 1 && roomShort(rooms[0]) ? `in ${roomShort(rooms[0])}` : "in a room this form does not show you";
+  return list.length === 1
+    ? `1 time you picked before is ${where}, so it came off your list.`
+    : `${list.length} times you picked before are ${where}, so they came off your list.`;
+}
+
+/**
  * "6:00 to 7:00 AM" / "11:30 AM to 12:30 PM" for a slot.
  * @param {object} slot
  * @returns {string}
@@ -1051,6 +1154,145 @@ export function sameTimeListings(slots) {
     ids.forEach((id, i) => out.set(id, { n: i + 1, of: ids.length }));
   }
   return out;
+}
+
+/* ------------------------------------------------------------------ *
+ * Adding times while the form is live ("Adjust plan")
+ * ------------------------------------------------------------------ */
+
+/** Most times one "Add times" batch may create. */
+export const MAX_BATCH_TIMES = 60;
+/** The slot drawer's limits for a class's length, in minutes. */
+export const MIN_MINUTES = 15;
+export const MAX_MINUTES = 480;
+
+/**
+ * "Tue 9:15 to 10:15 AM, La Villita": a time and its studio, nothing else
+ * (no format, no name). Safe for the team chat.
+ * @param {object} slot
+ * @returns {string}
+ */
+export function timeAndStudio(slot) {
+  if (!slot) return "";
+  return `${DOW_LABELS[Number(slot.day_of_week)] || ""} ${slotTimeRange(slot)}, ${roomShort(slot.room)}`;
+}
+
+function overlapText(other, roster) {
+  const when = `${DOW_LABELS[Number(other.day_of_week)] || ""} ${slotTimeRange(other)}`;
+  if (isFormatToDecide(other.class_type)) return `Overlaps a class with its format to decide, ${when}`;
+  const f = roster?.formatByName?.get(nameKey(other.class_type));
+  const name = (f && hasText(f.short_name) ? f.short_name.trim() : f?.name) || String(other.class_type || "").trim() || "a class";
+  return `Overlaps ${name}, ${when}`;
+}
+
+/**
+ * Turns the "Add times" rows into the classes they would create.
+ * A row: { rooms: string[], days: number[], start: "HH:MM", minutes, format }.
+ * Each room x day of a row is one class. format "" (or FORMAT_TO_DECIDE)
+ * means "decide later"; with more than one room the format is always
+ * decided later (a format belongs to one room).
+ *
+ * Rules
+ *   - a row with a problem makes no classes; its problems come back in
+ *     rowErrors[i] ({ rooms?, days?, start?, minutes? }, plain sentences)
+ *   - exact duplicates (same day, start, minutes and room) collapse to the
+ *     first; `duplicates` says how many were dropped
+ *   - a class that overlaps an active plan class in the same room on the
+ *     same day, or an earlier new time in the batch, is left out (the
+ *     database refuses two classes in one room at once): it comes back in
+ *     `overlapping` with the reason
+ *   - `ready` is what would be created, in week order; over `max` sets
+ *     overCap (the batch should not be sent)
+ * @param {Array<{ rooms?: string[], days?: number[], start?: string, minutes?: number|string, format?: string }>} rows
+ * @param {object[]} [planSlots] the plan's slots
+ * @param {{ max?: number, roster?: object }} [options] roster: for short format names in reasons
+ * @returns {{ ready: object[], overlapping: object[], duplicates: number, rowErrors: object[], overCap: boolean, max: number }}
+ *   items: { key, day_of_week, start_time, duration_minutes, room, class_type, row, overlap? }
+ */
+export function buildTimeBatch(rows, planSlots = [], { max = MAX_BATCH_TIMES, roster = null } = {}) {
+  const rowErrors = [];
+  const made = [];
+  (rows || []).forEach((r, i) => {
+    const errs = {};
+    const rooms = CLASS_ROOMS.filter((room) => (r?.rooms || []).includes(room));
+    const days = WEEK_ORDER.filter((d) => (r?.days || []).map(Number).includes(d));
+    const start = hhmm(r?.start);
+    const minutes = Number(r?.minutes);
+    if (!rooms.length) errs.rooms = "Pick a room.";
+    if (!days.length) errs.days = "Pick at least one day.";
+    if (!start) errs.start = "Pick a start time.";
+    if (!Number.isInteger(minutes) || minutes < MIN_MINUTES || minutes > MAX_MINUTES) {
+      errs.minutes = `Use ${MIN_MINUTES} to ${MAX_MINUTES} minutes.`;
+    }
+    rowErrors.push(errs);
+    if (Object.keys(errs).length) return;
+    const format = rooms.length === 1 && hasText(r.format) && !isFormatToDecide(r.format) ? r.format.trim() : FORMAT_TO_DECIDE;
+    for (const room of rooms) {
+      for (const d of days) {
+        made.push({
+          key: `${d}|${start}|${minutes}|${room}`,
+          day_of_week: d,
+          start_time: start,
+          duration_minutes: minutes,
+          room,
+          class_type: format,
+          row: i,
+        });
+      }
+    }
+  });
+
+  const seen = new Set();
+  let duplicates = 0;
+  const unique = [];
+  for (const item of made) {
+    if (seen.has(item.key)) {
+      duplicates += 1;
+      continue;
+    }
+    seen.add(item.key);
+    unique.push(item);
+  }
+  unique.sort((a, b) => compareSlots({ ...a, id: a.key }, { ...b, id: b.key }));
+
+  const existing = (planSlots || []).filter(isActiveSlot);
+  const ready = [];
+  const overlapping = [];
+  for (const item of unique) {
+    const hit = existing.find((s) => s.room === item.room && overlaps(s, item));
+    if (hit) {
+      overlapping.push({ ...item, overlap: { kind: "plan", slot: hit, text: overlapText(hit, roster) } });
+      continue;
+    }
+    const mate = ready.find((s) => s.room === item.room && overlaps(s, item));
+    if (mate) {
+      const when = `${DOW_LABELS[mate.day_of_week]} ${slotTimeRange(mate)}`;
+      overlapping.push({ ...item, overlap: { kind: "batch", slot: mate, text: `Overlaps another new time, ${when}` } });
+      continue;
+    }
+    ready.push(item);
+  }
+  return { ready, overlapping, duplicates, rowErrors, overCap: ready.length > max, max };
+}
+
+/**
+ * The note for the team chat after adding times: the times and studios
+ * only (never a format, never a name), week order.
+ * @param {{ month: string, runsThrough?: string|null, slots: object[], link: string }} args
+ * @returns {string} "" when there are no times
+ */
+export function newTimesMessage({ month, runsThrough = null, slots = [], link = "" } = {}) {
+  const list = [...(slots || [])].sort(compareSlots);
+  if (!list.length) return "";
+  const label = termLabel(month, runsThrough);
+  const one = list.length === 1;
+  const lines = [
+    `${one ? "New time" : "New times"} on the ${label ? `${label} ` : ""}form:`,
+    list.map(timeAndStudio).join("\n"),
+    `If you already sent your answers, open the link again to add ${one ? "it" : "these"}. Sending again replaces your earlier answers.`,
+  ];
+  if (link) lines.push(link);
+  return lines.join("\n\n");
 }
 
 /* ------------------------------------------------------------------ *
@@ -1260,6 +1502,27 @@ export async function assignSlots(supabase, planId, assignments) {
     const { data, error } = await supabase.rpc("assign_plan_slots", { p_plan_id: planId, p_assignments: list });
     if (error) return fail(error, msg);
     return { data: Array.isArray(data) ? data : [], error: null, code: null };
+  });
+}
+
+/**
+ * Puts classes on a plan's request form without touching the rest of the
+ * offer (add_class_request_form_slots). Only active classes of the plan
+ * count. data: { ok, added, slot_count }. A plan without a form answers a
+ * readable error; a database without the update answers code NOT_SET_UP.
+ * @param {object} supabase
+ * @param {string} planId
+ * @param {string[]} slotIds
+ * @returns {Promise<{data: {ok: boolean, added: number, slot_count: number}|null, error: string|null, code: string|null}>}
+ */
+export async function addRequestFormSlots(supabase, planId, slotIds) {
+  const msg = "Could not put these classes on the form. Check your connection and try again.";
+  const ids = [...new Set((slotIds || []).filter(Boolean))];
+  if (!ids.length) return { data: { ok: true, added: 0, slot_count: null }, error: null, code: null };
+  return guard(msg, async () => {
+    const { data, error } = await supabase.rpc("add_class_request_form_slots", { p_plan_id: planId, p_slot_ids: ids });
+    if (error) return fail(error, msg);
+    return { data, error: null, code: null };
   });
 }
 
