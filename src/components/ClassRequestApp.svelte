@@ -650,7 +650,7 @@
           <p class="mt-3 max-w-xl text-[17px] font-semibold leading-relaxed text-off-black lg:text-[18px]" data-term-note>{termText}</p>
         {/if}
         <p class="mt-3 max-w-xl text-[15px] leading-relaxed text-[#555]">
-          Picking a time is a request, not a booking. The studio manager builds the schedule from everyone's answers and confirms with you.
+          Picking a time is a request, not a booking. The chief of staff builds the schedule from everyone's answers and confirms with you.
         </p>
         {#if form?.closes_on}
           <p class="mt-4 text-[15px] font-semibold text-off-black">Please answer by {dayAndDate(form.closes_on)}.</p>
@@ -709,14 +709,14 @@
         <div class="px-5 py-12 sm:px-8 sm:py-16">
           <h2 class="text-2xl font-bold text-off-black">No request form is open right now</h2>
           <p class="mt-3 max-w-md text-[16px] leading-relaxed text-[#4a4a4a]">
-            When the next month's schedule is ready for requests, the studio manager shares the link in the team group chat. Check back then.
+            When the next month's schedule is ready for requests, the chief of staff shares the link in the team group chat. Check back then.
           </p>
         </div>
       {:else if phase === "closed"}
         <div class="px-5 py-12 sm:px-8 sm:py-16">
           <h2 class="text-2xl font-bold text-off-black">The {closedMonth || "request"} form is closed</h2>
           <p class="mt-3 max-w-md text-[16px] leading-relaxed text-[#4a4a4a]">
-            It is not taking answers any more. If something changed for you, message the studio manager directly.
+            It is not taking answers any more. If something changed for you, message the chief of staff directly.
           </p>
         </div>
       {:else if phase === "error"}
@@ -728,7 +728,7 @@
       {:else if phase === "notconfigured"}
         <div class="px-5 py-12 sm:px-8 sm:py-16" role="alert">
           <h2 class="text-2xl font-bold text-off-black">This form is not connected yet</h2>
-          <p class="mt-3 max-w-md text-[16px] leading-relaxed text-[#4a4a4a]">The page cannot reach the studio database. Please message the studio manager.</p>
+          <p class="mt-3 max-w-md text-[16px] leading-relaxed text-[#4a4a4a]">The page cannot reach the studio database. Please message the chief of staff.</p>
         </div>
       {:else if step === "done" && done}
         <!-- Done -->
@@ -750,7 +750,7 @@
             {:else}
               Your answers are in.
             {/if}
-            The studio manager builds the {label} schedule from everyone's answers and confirms with you.
+            The chief of staff builds the {label} schedule from everyone's answers and confirms with you.
           </p>
 
           {#if done.dropped > 0 && !done.restored}
@@ -1022,7 +1022,7 @@
             <button type="button" class="cr-focus cr-link mt-2" onclick={() => goBack(3)}>Change the order</button>
 
             <label for="cr-notes" class="mt-6 block text-[16px] font-semibold text-off-black">
-              Anything the studio manager should know? <span class="font-normal text-[#666]">Optional</span>
+              Anything the chief of staff should know? <span class="font-normal text-[#666]">Optional</span>
             </label>
             <textarea
               id="cr-notes"
