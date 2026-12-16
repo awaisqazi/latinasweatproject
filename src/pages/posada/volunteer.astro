@@ -1,0 +1,1294 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import { posadaEvent } from "@/data/posadaCraftDays.js";
+import {
+    volunteerNight,
+    volunteerShifts,
+    volunteerRequirements,
+    volunteerResponsibilitiesIntro,
+    volunteerResponsibilities,
+    volunteerInstructionsEmail,
+    instructionsEmailLine,
+    volunteerContact,
+    volunteerAgreements,
+    volunteerClosesAt,
+    volunteerConfirmationEmail,
+} from "@/data/posadaVolunteer.js";
+
+// LSP Posadas volunteers: the sign-up for the night of LSP Posadas (the LSP
+// Grand Opening & Community Fundraiser, Saturday, December 19, at Mural
+// Park). noindex and out of the sitemap, but linked from the homepage
+// Posadas band, the /links Posadas card and /posada (event
+// posada_volunteer_click), and shared by link in the community Discord.
+// Questions go to Luz on Discord: her phone number never appears on the
+// site, only in the confirmation email. Every fact, shift and form id comes
+// from src/data/posadaVolunteer.js, which is a copy of the team's Google
+// Form "LSP Posada Volunteer Form" (add nothing that is not in the form).
+//
+// Mechanics mirror /posada: a hidden Google Form POST (no-cors,
+// URLSearchParams, one repeated entry.N per picked shift), a honeypot plus a
+// 3 second minimum, name and email remembered on the device with the SAME
+// keys /posada uses (craft-day volunteers arrive prefilled), shifts that stop
+// being pickable once they have ended, and a closed note after the last
+// shift (Chicago), at build time and in the browser. Every question is
+// required on the Google side, so the page checks every one before sending.
+//
+// Look: the same paper as /posada. The form is a paper form filled in with a
+// red pen: picked hours and the chosen Yes or No get the red pen circle, the
+// agreement boxes get a pen tick.
+
+const nowMs = Date.now();
+const closed = nowMs >= Date.parse(volunteerClosesAt);
+const emailLine = instructionsEmailLine(nowMs);
+
+// The same three hand-drawn pen loops as /posada.
+const RINGS = [
+    "M110 8 C84 1 30 2 12 14 C-2 24 14 41 62 41 C104 41 128 31 122 18 C117 8 88 4 62 5",
+    "M18 9 C44 0 108 2 121 15 C131 28 108 42 62 41 C20 40 0 31 6 19 C10 9 36 5 60 4 C80 3 96 6 104 9",
+    "M76 3 C110 3 130 15 123 27 C116 39 78 43 50 40 C16 37 1 27 7 16 C13 6 44 2 72 4 C98 6 116 12 120 19",
+];
+const ROT = [-0.6, 0.5, -0.3, 0.7, -0.5, 0.4, -0.8];
+// A box drawn by hand, and the pen tick that goes in it.
+const BOX = "M6 7 C15 5 29 6 39 5 C41 15 40 28 40 38 C29 39 17 40 6 39 C5 29 5 17 6 7";
+const TICK = "M9 22 C13 25 16 29 19 34 C25 22 34 11 46 2";
+// One pen line through an hour that is over.
+const STRIKE = "M2 13 C30 10 70 12 128 9";
+
+const yesNo = [
+    {
+        key: "spanish",
+        name: "spanish",
+        legend: "Do you speak Spanish?",
+    },
+    {
+        key: "loteria",
+        name: "loteria",
+        legend: "Are you interested in leading a game of Lotería?",
+    },
+];
+// "Mural Park, 924 W 19th Place" / "Chicago, IL 60608": wraps between the two.
+const placeCut = volunteerNight.place.indexOf(", Chicago");
+const placeName = placeCut > 0 ? volunteerNight.place.slice(0, placeCut) : volunteerNight.place;
+const placeRest = placeCut > 0 ? volunteerNight.place.slice(placeCut + 2) : "";
+const shiftsOver =volunteerShifts.map((s) => nowMs >= Date.parse(s.end));
+---
+
+<Layout
+    title="LSP Posadas Volunteers | The Latina Sweat Project"
+    description="Volunteer at LSP Posadas, the LSP Grand Opening & Community Fundraiser, Saturday, December 19 at Mural Park. Pick one or more one-hour shifts from 5 to 10 pm."
+    robots="noindex, nofollow"
+    socialImage="images/posada/posada-volunteer-og.jpg"
+    socialImageAlt="LSP Posadas volunteers. Sign up for a shift: Saturday, December 19, shifts from 5 to 10 pm at Mural Park."
+    socialImageWidth={1200}
+    socialImageHeight={630}
+    socialImageType="image/jpeg"
+    twitterCard="summary_large_image"
+>
+    <link
+        slot="head"
+        href="https://fonts.googleapis.com/css2?family=Mynerve&display=swap"
+        rel="stylesheet"
+    />
+    <Header />
+    <main class="pc-page font-sans">
+        {/* ============================== HERO ============================== */}
+        <section class="px-4 pb-14 pt-8 sm:px-6 sm:pt-14 lg:pb-20 lg:pt-16">
+            <div
+                class="mx-auto grid max-w-6xl items-center gap-y-12 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-x-20"
+            >
+                <div class="max-w-xl">
+                    <h1 class="pc-hand pc-h1">
+                        <span class="block">LSP Posadas</span>
+                        <span class="block">volunteers</span>
+                    </h1>
+                    <p class="mt-4 text-lg leading-snug sm:mt-6 sm:text-xl">
+                        Volunteer with us at {posadaEvent.name}, the {posadaEvent.kicker}.
+                        Pick the hours that work for you.
+                    </p>
+                    <p class="pv-facts mt-5 text-base leading-relaxed sm:text-[1.0625rem]">
+                        <strong class="block text-lg sm:text-xl">{volunteerNight.dateLabel}</strong>
+                        <span class="block">
+                            <span class="block whitespace-nowrap sm:inline">Set up {volunteerNight.setUp}</span>
+                            <span class="pc-muted hidden sm:inline">·</span>
+                            <span class="block whitespace-nowrap sm:inline">Event {volunteerNight.event}</span>
+                            <span class="pc-muted hidden sm:inline">·</span>
+                            <span class="block whitespace-nowrap sm:inline">Clean up {volunteerNight.cleanUp}</span>
+                        </span>
+                        <span class="mt-1 block">
+                            <a href={volunteerNight.mapUrl} target="_blank" rel="noopener" class="pc-link"
+                                >{placeName},<wbr /> <span class="whitespace-nowrap">{placeRest}</span></a
+                            >
+                        </span>
+                    </p>
+                    <div id="pv-cta" class:list={["mt-7 sm:mt-8", { hidden: closed }]}>
+                        <a href="#signup" class="pc-btn inline-block">Sign up</a>
+                    </div>
+                </div>
+
+                {/* The team's save-the-date, laid on the page whole. */}
+                <figure class="mx-auto w-[82%] max-w-[22rem] sm:w-[60%] lg:w-full lg:max-w-none">
+                    <div class="pc-pinned">
+                        <picture>
+                            <source
+                                type="image/webp"
+                                srcset="/images/posada/lsp-posadas-save-the-date-640.webp 640w, /images/posada/lsp-posadas-save-the-date.webp 1080w"
+                                sizes="(min-width: 1024px) 400px, 82vw"
+                            />
+                            <img
+                                src={`/${posadaEvent.art}`}
+                                alt={posadaEvent.artAlt}
+                                width="1080"
+                                height="1334"
+                                loading="eager"
+                                decoding="async"
+                            />
+                        </picture>
+                    </div>
+                </figure>
+            </div>
+        </section>
+
+        {/* ========================== WHAT TO KNOW ========================== */}
+        <section id="pv-know" class:list={["px-4 pb-14 sm:px-6 sm:pb-20", { hidden: closed }]}>
+            <div class="pv-ruled mx-auto max-w-6xl pt-10 sm:pt-14" style={`--rt:${ROT[2] * 0.5}deg`}>
+                <h2 class="pc-hand pc-h2">What to know</h2>
+                <div class="mt-8 grid gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+                    <div>
+                        <h3 class="pv-h3">Requirements</h3>
+                        <ol class="pv-req mt-4">
+                            {volunteerRequirements.map((r, i) => (
+                                <li>
+                                    <span class="pv-req-n" aria-hidden="true">{i + 1}</span>
+                                    <span class="pv-req-t">
+                                        {r}
+                                        {i === 1 && (
+                                            <span class="block pc-muted" data-email-line>
+                                                {emailLine}
+                                            </span>
+                                        )}
+                                    </span>
+                                </li>
+                            ))}
+                        </ol>
+                    </div>
+                    <div>
+                        <h3 class="pv-h3">Responsibilities</h3>
+                        <p class="mt-3 text-base leading-relaxed sm:text-[1.0625rem]">
+                            {volunteerResponsibilitiesIntro}
+                        </p>
+                        <ul class="pv-list mt-3">
+                            {volunteerResponsibilities.map((r, i) => (
+                                <li style={`--rr:${ROT[i % ROT.length] * 6}deg`}>{r}</li>
+                            ))}
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        {/* ============================ SIGN-UP ============================ */}
+        <section id="signup" class="scroll-mt-24 px-4 pb-16 sm:px-6 sm:pb-24">
+            <div class="mx-auto max-w-6xl">
+                <p
+                    id="pv-closed"
+                    class:list={["max-w-xl pt-2 text-lg leading-relaxed", { hidden: !closed }]}
+                >
+                    Volunteer sign-up for {posadaEvent.name} is closed. Thank you to
+                    everyone who signed up to help.
+                </p>
+
+                <div id="pv-card" class:list={{ hidden: closed }}>
+                    <div class="pv-ruled pt-10 sm:pt-14" style={`--rt:${ROT[3] * 0.5}deg`}>
+                        <h2 class="pc-hand pc-h2">Sign up</h2>
+                        <p class="mt-3 max-w-xl text-base leading-relaxed sm:text-lg">
+                            Every question is needed. Pick as many hours as you like.
+                        </p>
+                    </div>
+
+                    <form id="pv-form" class="pv-form relative mt-8 sm:mt-10" novalidate>
+                        <!-- Honeypot: humans never see or fill it. A bot that
+                             fills every input gets a quiet "success" and
+                             nothing is sent. -->
+                        <div
+                            class="absolute -left-[9999px] top-auto h-px w-px overflow-hidden"
+                            aria-hidden="true"
+                        >
+                            <label for="pv-website">Website</label>
+                            <input id="pv-website" name="website" type="text" tabindex="-1" autocomplete="off" />
+                        </div>
+
+                        {/* ---------- About you ---------- */}
+                        <div class="pv-row pv-row-3">
+                            <div class="pv-field">
+                                <label for="pv-name" class="pc-label">Full name</label>
+                                <p id="pv-name-hint" class="pc-muted mt-0.5 text-sm">First and last</p>
+                                <input
+                                    id="pv-name"
+                                    name="fullName"
+                                    type="text"
+                                    required
+                                    autocomplete="name"
+                                    class="pc-input"
+                                    aria-describedby="pv-name-hint pv-name-err"
+                                />
+                                <p id="pv-name-err" class="pv-err hidden"></p>
+                            </div>
+                            <div class="pv-field">
+                                <label for="pv-email" class="pc-label">Email</label>
+                                <p id="pv-email-hint" class="pc-muted mt-0.5 text-sm">Your confirmation and instructions come here</p>
+                                <input
+                                    id="pv-email"
+                                    name="email"
+                                    type="email"
+                                    required
+                                    autocomplete="email"
+                                    inputmode="email"
+                                    class="pc-input"
+                                    aria-describedby="pv-email-hint pv-email-err"
+                                />
+                                <p id="pv-email-err" class="pv-err hidden"></p>
+                            </div>
+                            <div class="pv-field">
+                                <label for="pv-phone" class="pc-label">Phone number</label>
+                                <p id="pv-phone-hint" class="pc-muted mt-0.5 text-sm">10 digits or more</p>
+                                <input
+                                    id="pv-phone"
+                                    name="phone"
+                                    type="tel"
+                                    required
+                                    autocomplete="tel"
+                                    inputmode="tel"
+                                    class="pc-input"
+                                    aria-describedby="pv-phone-hint pv-phone-err"
+                                />
+                                <p id="pv-phone-err" class="pv-err hidden"></p>
+                            </div>
+                        </div>
+
+                        {/* ---------- Yes or No, circled ---------- */}
+                        <div class="pv-row pv-row-2 mt-10">
+                            {yesNo.map((q, qi) => (
+                                <fieldset
+                                    id={`pv-${q.key}`}
+                                    class="pv-yn"
+                                    aria-describedby={`pv-${q.key}-err`}
+                                >
+                                    <legend class="pc-label">{q.legend}</legend>
+                                    <div class="pv-yn-opts">
+                                        {["Yes", "No"].map((v, vi) => (
+                                            <label class="pv-yn-opt">
+                                                <input
+                                                    type="radio"
+                                                    name={q.name}
+                                                    value={v}
+                                                    class="sr-only"
+                                                    required
+                                                    aria-describedby={`pv-${q.key}-err`}
+                                                />
+                                                <span class="pv-word">
+                                                    {v}
+                                                    <svg
+                                                        class={`pc-ring pc-ring-h pc-v${(qi * 2 + vi) % RINGS.length}`}
+                                                        viewBox="0 0 130 44"
+                                                        preserveAspectRatio="none"
+                                                        aria-hidden="true"
+                                                        focusable="false"
+                                                    >
+                                                        <path d={RINGS[(qi * 2 + vi) % RINGS.length]} pathLength="1" />
+                                                    </svg>
+                                                </span>
+                                            </label>
+                                        ))}
+                                    </div>
+                                    <p id={`pv-${q.key}-err`} class="pv-err hidden"></p>
+                                </fieldset>
+                            ))}
+                        </div>
+
+                        {/* ---------- The shifts: one hand-ruled row ---------- */}
+                        <fieldset id="pv-shifts" class="mt-12" aria-describedby="pv-shifts-hint pv-shifts-err">
+                            <legend class="pc-label">Pick your shift</legend>
+                            <p id="pv-shifts-hint" class="pc-muted mt-0.5 text-sm">
+                                One or more. Each shift is one hour on {volunteerNight.dateLabel}.
+                            </p>
+                            <div class="pv-grid mt-5" style={`--rt:${ROT[0] * 0.4}deg;--rb:${ROT[3] * 0.3}deg`}>
+                                {volunteerShifts.map((s, si) => (
+                                    <label
+                                        class:list={["pv-shift", { "is-over": shiftsOver[si] }]}
+                                        data-end={s.end}
+                                        style={`--r1:${ROT[(si + 1) % ROT.length]}deg;--r2:${ROT[(si + 4) % ROT.length]}deg`}
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            name="shifts"
+                                            value={s.value}
+                                            class="sr-only"
+                                            disabled={shiftsOver[si]}
+                                            aria-describedby="pv-shifts-err"
+                                            data-shift
+                                        />
+                                        <span class="pv-hour">
+                                            {s.label}
+                                            <svg
+                                                class={`pc-ring pc-ring-h pc-v${(si * 2) % RINGS.length}`}
+                                                viewBox="0 0 130 44"
+                                                preserveAspectRatio="none"
+                                                aria-hidden="true"
+                                                focusable="false"
+                                            >
+                                                <path d={RINGS[(si * 2) % RINGS.length]} pathLength="1" />
+                                            </svg>
+                                            <svg
+                                                class="pv-strike"
+                                                viewBox="0 0 130 22"
+                                                preserveAspectRatio="none"
+                                                aria-hidden="true"
+                                                focusable="false"
+                                            >
+                                                <path d={STRIKE} />
+                                            </svg>
+                                        </span>
+                                        <span class="pv-kind">
+                                            <span class="sr-only">, </span>{s.kind}<span class="pv-over-sr sr-only">, this shift is over</span>
+                                        </span>
+                                    </label>
+                                ))}
+                            </div>
+                            <p id="pv-shifts-err" class="pv-err hidden"></p>
+                        </fieldset>
+
+                        {/* ---------- Emergency contact ---------- */}
+                        <div class="pv-row pv-row-2 mt-12">
+                            <div class="pv-field">
+                                <label for="pv-ecname" class="pc-label">Emergency contact name</label>
+                                <input
+                                    id="pv-ecname"
+                                    name="emergencyName"
+                                    type="text"
+                                    required
+                                    autocomplete="off"
+                                    class="pc-input"
+                                    aria-describedby="pv-ecname-err"
+                                />
+                                <p id="pv-ecname-err" class="pv-err hidden"></p>
+                            </div>
+                            <div class="pv-field">
+                                <label for="pv-ecphone" class="pc-label">Emergency contact number</label>
+                                <input
+                                    id="pv-ecphone"
+                                    name="emergencyPhone"
+                                    type="tel"
+                                    required
+                                    autocomplete="off"
+                                    inputmode="tel"
+                                    class="pc-input"
+                                    aria-describedby="pv-ecphone-err"
+                                />
+                                <p id="pv-ecphone-err" class="pv-err hidden"></p>
+                            </div>
+                        </div>
+
+                        {/* ---------- The two agreements, ticked in pen ---------- */}
+                        <div class="mt-12 max-w-3xl space-y-8">
+                            {volunteerAgreements.map((a, ai) => (
+                                <div class="pv-agree" id={`pv-${a.key}`}>
+                                    <p id={`pv-${a.key}-text`} class="text-base leading-relaxed sm:text-[1.0625rem]">
+                                        {a.statement}
+                                    </p>
+                                    <label class="pv-check">
+                                        <input
+                                            type="checkbox"
+                                            name={a.key}
+                                            value={a.value}
+                                            class="sr-only"
+                                            required
+                                            aria-describedby={`pv-${a.key}-text pv-${a.key}-err`}
+                                        />
+                                        <span class="pv-box" aria-hidden="true">
+                                            <svg class="pv-box-line" viewBox="0 0 46 44" focusable="false">
+                                                <path d={BOX} />
+                                            </svg>
+                                            <svg class={`pv-tick pc-v${ai + 1}`} viewBox="0 0 50 40" focusable="false">
+                                                <path d={TICK} pathLength="1" />
+                                            </svg>
+                                        </span>
+                                        <span class="pv-check-t">{a.value}</span>
+                                    </label>
+                                    <p id={`pv-${a.key}-err`} class="pv-err hidden"></p>
+                                </div>
+                            ))}
+                        </div>
+
+                        {/* ---------- Send ---------- */}
+                        <div class="mt-12">
+                            <p id="pv-error" role="alert" class="pc-error mb-4 hidden"></p>
+                            <button id="pv-submit" type="submit" class="pc-btn w-full sm:w-auto sm:min-w-[14rem]">
+                                Sign me up
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                {/* ---------- Success: replaces the form ---------- */}
+                <div id="pv-success" class="hidden max-w-2xl pt-4" tabindex="-1">
+                    <div class="pv-ruled pt-10 sm:pt-14" style={`--rt:${ROT[3] * 0.5}deg`}>
+                        <h2 class="pc-hand pc-h2">
+                            You're signed up, <span id="pv-first">friend</span>.
+                        </h2>
+                    </div>
+                    <p class="mt-4 text-lg leading-relaxed">
+                        Thank you for volunteering at {posadaEvent.name}.
+                        <span id="pv-success-lead">Your shifts on {volunteerNight.dateLabel}:</span>
+                    </p>
+                    <ul id="pv-success-shifts" class="pv-done mt-4"></ul>
+                    <p class="mt-6 text-base leading-relaxed sm:text-[1.0625rem]">
+                        At
+                        <a href={volunteerNight.mapUrl} target="_blank" rel="noopener" class="pc-link"
+                            >{placeName},<wbr /> <span class="whitespace-nowrap">{placeRest}</span></a
+                        >.
+                    </p>
+                    {
+                        volunteerConfirmationEmail && (
+                            <p class="mt-3 text-base leading-relaxed sm:text-[1.0625rem]">
+                                A confirmation email with your shift and calendar links is on its way to
+                                <strong id="pv-success-email">your inbox</strong>.
+                            </p>
+                        )
+                    }
+                    <p class="mt-3 text-base leading-relaxed sm:text-[1.0625rem]" data-email-line>
+                        {emailLine}
+                    </p>
+                    <p class="mt-3 text-base leading-relaxed sm:text-[1.0625rem]">
+                        Questions go to {volunteerContact.name} on {volunteerContact.via}.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        {/* ============================ CLOSING ============================ */}
+        <section class="px-4 pb-20 sm:px-6 sm:pb-28">
+            <div class="pv-ruled mx-auto max-w-6xl pt-8" style={`--rt:${ROT[5] * 0.5}deg`}>
+                <p id="pv-close-q" class="mb-3 max-w-xl text-base leading-relaxed">
+                    Questions go to {volunteerContact.name} on {volunteerContact.via}.
+                </p>
+                <p class="text-sm">
+                    <a href="/posada#tickets" class="pc-link">About {posadaEvent.name}</a>
+                </p>
+            </div>
+        </section>
+    </main>
+</Layout>
+
+<style>
+    .pc-page {
+        --pc-paper: #fbf8f2;
+        --pc-ink: #2b2d36;
+        --pc-red: #d8382e;
+        --pc-yellow: #f5e58a;
+        --pc-muted: rgb(43 45 54 / 0.74);
+        background-color: var(--pc-paper);
+        color: var(--pc-ink);
+        overflow-x: clip;
+    }
+    .pc-muted {
+        color: var(--pc-muted);
+    }
+    .pc-page h1,
+    .pc-page h2 {
+        text-wrap: balance;
+    }
+    .pc-page p,
+    .pc-page li {
+        text-wrap: pretty;
+    }
+
+    /* Display hand: a few lines only. */
+    .pc-hand {
+        font-family: "Mynerve", "Rubik", cursive;
+        font-weight: 400;
+        letter-spacing: 0;
+    }
+    .pc-h1 {
+        font-size: clamp(3.1rem, 14vw, 6.25rem);
+        line-height: 0.98;
+    }
+    .pc-h2 {
+        font-size: clamp(2.2rem, 8vw, 3.1rem);
+        line-height: 1.05;
+    }
+
+    .pc-link {
+        color: var(--pc-ink);
+        font-weight: 600;
+        text-decoration: underline;
+        text-decoration-color: rgb(43 45 54 / 0.4);
+        text-decoration-thickness: 1.5px;
+        text-underline-offset: 4px;
+        transition: text-decoration-color 120ms;
+    }
+    .pc-link:hover {
+        text-decoration-color: var(--pc-red);
+    }
+    .pc-link:focus-visible,
+    .pc-btn:focus-visible {
+        outline: 3px solid var(--pc-red);
+        outline-offset: 3px;
+        border-radius: 2px;
+    }
+
+    .pc-btn {
+        background-color: var(--pc-ink);
+        color: var(--pc-paper);
+        border-radius: 6px;
+        padding: 0.9rem 2rem;
+        font-size: 1.0625rem;
+        font-weight: 700;
+        line-height: 1.2;
+        text-align: center;
+        transition: background-color 150ms, transform 150ms;
+    }
+    .pc-btn:hover:not(:disabled) {
+        background-color: #1c1d24;
+    }
+    .pc-btn:active:not(:disabled) {
+        transform: translateY(1px);
+    }
+    .pc-btn:disabled {
+        cursor: not-allowed;
+        opacity: 0.6;
+    }
+
+    /* The save-the-date, laid on the paper at a slight angle (as /posada). */
+    .pc-pinned {
+        transform: rotate(1.8deg);
+        background-color: #fff;
+        box-shadow:
+            0 1px 2px rgb(43 45 54 / 0.16),
+            0 12px 26px -16px rgb(43 45 54 / 0.4);
+    }
+    .pc-pinned img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 1080 / 1334;
+        background-color: #f3f1ec;
+    }
+
+    /* One hand-ruled ink line along the top of a block, ends running past. */
+    .pv-ruled {
+        position: relative;
+    }
+    .pv-ruled::before {
+        content: "";
+        position: absolute;
+        left: -0.5rem;
+        right: -0.75rem;
+        top: 0;
+        height: 3px;
+        background-color: var(--pc-ink);
+        border-radius: 2px;
+        transform: rotate(var(--rt, -0.4deg));
+        pointer-events: none;
+    }
+
+    /* ---------- What to know ---------- */
+    .pv-h3 {
+        font-size: 1.25rem;
+        font-weight: 700;
+        line-height: 1.25;
+    }
+    .pv-req {
+        display: grid;
+        gap: 1.1rem;
+    }
+    .pv-req li {
+        display: grid;
+        grid-template-columns: 2.4rem minmax(0, 1fr);
+        align-items: baseline;
+        font-size: 1.0625rem;
+        line-height: 1.5;
+    }
+    .pv-req-n {
+        font-size: 2rem;
+        font-weight: 800;
+        line-height: 1;
+        letter-spacing: -0.02em;
+        font-variant-numeric: lining-nums;
+    }
+    .pv-req-t .block {
+        margin-top: 0.2rem;
+        font-size: 1rem;
+    }
+    /* Responsibilities: a short red pen stroke for each line. */
+    .pv-list {
+        display: grid;
+        gap: 0.45rem;
+    }
+    .pv-list li {
+        position: relative;
+        padding-left: 1.5rem;
+        font-size: 1rem;
+        line-height: 1.5;
+    }
+    @media (min-width: 640px) {
+        .pv-list li {
+            font-size: 1.0625rem;
+        }
+    }
+    .pv-list li::before {
+        content: "";
+        position: absolute;
+        left: 0.1rem;
+        top: 0.72em;
+        width: 0.8rem;
+        height: 2.5px;
+        border-radius: 2px;
+        background-color: var(--pc-red);
+        transform: rotate(var(--rr, -3deg));
+    }
+
+    /* ---------- Fields ---------- */
+    .pc-label {
+        display: block;
+        font-size: 1rem;
+        font-weight: 700;
+        line-height: 1.35;
+    }
+    .pc-input {
+        display: block;
+        width: 100%;
+        min-height: 2.9rem;
+        margin-top: 0.5rem;
+        padding: 0.7rem 0.9rem;
+        background-color: #fff;
+        border: 1.5px solid rgb(43 45 54 / 0.35);
+        border-radius: 6px;
+        color: var(--pc-ink);
+        font-size: 1rem;
+    }
+    .pc-input:focus {
+        outline: none;
+        border-color: var(--pc-ink);
+        box-shadow: 0 0 0 3px rgb(216 56 46 / 0.22);
+    }
+    .pc-input[aria-invalid="true"] {
+        border-color: var(--pc-red);
+    }
+    .pc-error {
+        color: #b3261e;
+        font-weight: 600;
+        line-height: 1.4;
+    }
+    .pv-err {
+        margin-top: 0.45rem;
+        color: #b3261e;
+        font-size: 0.95rem;
+        font-weight: 600;
+        line-height: 1.4;
+    }
+
+    .pv-row {
+        display: grid;
+        gap: 1.75rem 2.5rem;
+    }
+    @media (min-width: 640px) {
+        .pv-row-2 {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+    @media (min-width: 1024px) {
+        .pv-row-3 {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        /* Labels with hints line up their inputs. */
+        .pv-row-3 .pv-field {
+            display: flex;
+            flex-direction: column;
+        }
+    }
+    fieldset {
+        min-width: 0;
+    }
+    fieldset legend {
+        padding: 0;
+    }
+
+    /* ---------- Yes / No ---------- */
+    .pv-yn-opts {
+        display: flex;
+        gap: 0.5rem 2.25rem;
+        margin-top: 0.5rem;
+        padding-left: 0.15rem;
+    }
+    .pv-yn-opt {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 4.25rem;
+        min-height: 3rem;
+        cursor: pointer;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+    }
+    .pv-word {
+        position: relative;
+        display: inline-block;
+        font-size: 1.125rem;
+        color: rgb(43 45 54 / 0.82);
+        transition: color 120ms;
+    }
+    .pv-yn-opt:hover .pv-word {
+        color: var(--pc-ink);
+    }
+    .pv-yn-opt:has(input:checked) .pv-word {
+        font-weight: 700;
+        color: var(--pc-ink);
+    }
+    .pv-yn-opt:has(input:focus-visible),
+    .pv-shift:has(input:focus-visible) {
+        outline: 2px dashed var(--pc-ink);
+        outline-offset: -2px;
+        border-radius: 6px;
+    }
+
+    /* ---------- The red pen circle (as /posada) ---------- */
+    .pc-v0 {
+        transform: rotate(-2.5deg);
+    }
+    .pc-v1 {
+        transform: rotate(1.8deg);
+    }
+    .pc-v2 {
+        transform: rotate(-0.8deg);
+    }
+    .pc-ring {
+        position: absolute;
+        overflow: visible;
+        pointer-events: none;
+    }
+    .pc-ring-h {
+        inset: -0.62em -0.8em -0.58em -0.78em;
+        width: calc(100% + 1.58em);
+        height: calc(100% + 1.2em);
+    }
+    .pc-ring path {
+        fill: none;
+        stroke: var(--pc-red);
+        stroke-width: 2.1;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-dasharray: 1;
+        stroke-dashoffset: 1;
+        opacity: 0;
+        transition: stroke-dashoffset 420ms cubic-bezier(0.3, 0.6, 0.4, 1);
+    }
+    label:has(input:checked) .pc-ring path {
+        stroke-dashoffset: 0;
+        opacity: 1;
+    }
+
+    /* ---------- The shift row: the calendar grid from the post ---------- */
+    .pv-grid {
+        position: relative;
+    }
+    .pv-grid::before,
+    .pv-grid::after,
+    .pv-shift::before {
+        content: "";
+        position: absolute;
+        background-color: var(--pc-ink);
+        border-radius: 2px;
+        pointer-events: none;
+    }
+    .pv-grid::before {
+        left: -0.5rem;
+        right: -0.75rem;
+        top: 0;
+        height: 3px;
+        transform: rotate(var(--rt));
+    }
+    .pv-grid::after {
+        left: -0.5rem;
+        right: -0.75rem;
+        bottom: 0;
+        height: 3px;
+        transform: rotate(var(--rb));
+    }
+    /* Phone: one ruled row per hour, the hour on the left, what it is on the right. */
+    .pv-shift {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        min-height: 3.6rem;
+        padding: 0.35rem 0.5rem 0.35rem 1.1rem;
+        cursor: pointer;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+    }
+    .pv-shift + .pv-shift::before {
+        left: -0.25rem;
+        right: -0.25rem;
+        top: 0;
+        height: 2.5px;
+        transform: rotate(var(--r1));
+    }
+    .pv-hour {
+        position: relative;
+        justify-self: start;
+        display: inline-block;
+        font-size: 1.125rem;
+        font-weight: 500;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+        color: rgb(43 45 54 / 0.86);
+        transition: color 120ms;
+    }
+    .pv-kind {
+        font-size: 1rem;
+        color: var(--pc-muted);
+        white-space: nowrap;
+    }
+    .pv-shift:hover .pv-hour {
+        color: var(--pc-ink);
+    }
+    .pv-shift:has(input:checked) .pv-hour {
+        font-weight: 700;
+        color: var(--pc-ink);
+    }
+    .pv-shift:has(input:checked) .pv-kind {
+        color: var(--pc-ink);
+    }
+    /* An hour that is over: one pen line through it, not pickable. */
+    .pv-strike {
+        position: absolute;
+        left: -0.3em;
+        top: 50%;
+        width: calc(100% + 0.6em);
+        height: 0.7em;
+        transform: translateY(-50%);
+        overflow: visible;
+        pointer-events: none;
+        display: none;
+    }
+    .pv-strike path {
+        fill: none;
+        stroke: var(--pc-ink);
+        stroke-width: 2;
+        stroke-linecap: round;
+    }
+    .pv-shift.is-over {
+        cursor: default;
+    }
+    .pv-shift.is-over .pv-hour,
+    .pv-shift.is-over .pv-kind {
+        color: rgb(43 45 54 / 0.45);
+    }
+    .pv-shift.is-over .pv-strike {
+        display: block;
+    }
+    .pv-shift:not(.is-over) .pv-over-sr {
+        display: none;
+    }
+
+    /* Wider: the five hours side by side, ruled like the calendar week. */
+    @media (min-width: 768px) {
+        .pv-grid {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+        }
+        .pv-shift {
+            grid-template-columns: none;
+            justify-items: center;
+            align-content: center;
+            gap: 0.55rem;
+            min-height: 7rem;
+            padding: 1rem 0.5rem;
+            text-align: center;
+        }
+        .pv-hour {
+            justify-self: center;
+        }
+        .pv-shift + .pv-shift::before {
+            left: 0;
+            right: auto;
+            top: -0.9rem;
+            bottom: -0.9rem;
+            width: 3px;
+            height: auto;
+            transform: rotate(var(--r2));
+        }
+    }
+
+    /* ---------- Agreements: a hand-drawn box, ticked in red pen ---------- */
+    .pv-check {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.85rem;
+        min-height: 3rem;
+        margin-top: 0.6rem;
+        padding: 0.2rem 0.6rem 0.2rem 0.2rem;
+        cursor: pointer;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+    }
+    .pv-check:has(input:focus-visible) {
+        outline: 2px dashed var(--pc-ink);
+        outline-offset: 2px;
+        border-radius: 6px;
+    }
+    .pv-box {
+        position: relative;
+        flex: none;
+        width: 2rem;
+        height: 2rem;
+    }
+    .pv-box-line {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+    }
+    .pv-box-line path {
+        fill: none;
+        stroke: var(--pc-ink);
+        stroke-width: 2.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+    .pv-check:has(input[aria-invalid="true"]) .pv-box-line path {
+        stroke: var(--pc-red);
+    }
+    .pv-tick {
+        position: absolute;
+        left: 0.1rem;
+        bottom: 0.15rem;
+        width: 2.35rem;
+        height: 1.9rem;
+        overflow: visible;
+        pointer-events: none;
+    }
+    .pv-tick path {
+        fill: none;
+        stroke: var(--pc-red);
+        stroke-width: 3.4;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-dasharray: 1;
+        stroke-dashoffset: 1;
+        opacity: 0;
+        transition: stroke-dashoffset 300ms cubic-bezier(0.3, 0.6, 0.4, 1);
+    }
+    .pv-check:has(input:checked) .pv-tick path {
+        stroke-dashoffset: 0;
+        opacity: 1;
+    }
+    .pv-check-t {
+        font-size: 1.0625rem;
+        font-weight: 600;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .pc-ring path,
+        .pv-tick path {
+            transition: none;
+        }
+    }
+
+    #pv-success:focus {
+        outline: none;
+    }
+</style>
+
+<style is:global>
+    /* Lines the script writes into the success list. */
+    .pc-page .pv-done {
+        display: grid;
+        gap: 0.35rem;
+        font-size: 1.0625rem;
+        line-height: 1.5;
+    }
+    .pc-page .pv-done li strong {
+        font-weight: 700;
+    }
+</style>
+
+<script>
+    import {
+        volunteerShifts,
+        volunteerForm,
+        volunteerClosesAt,
+        instructionsEmailLine,
+        volunteerContact,
+    } from "@/data/posadaVolunteer.js";
+
+    // Same keys as /posada, so craft-day volunteers arrive prefilled.
+    const NAME_STORAGE_KEY = "lsp_posada_name";
+    const EMAIL_STORAGE_KEY = "lsp_posada_email";
+    const HONEYPOT_FIELD = "website";
+    const MIN_SUBMIT_MS = 3000;
+    const loadedAt = Date.now();
+
+    // Dev only: ?now=ISO pretends it is that moment (stripped from the
+    // production build).
+    let nowOffset = 0;
+    if (import.meta.env.DEV) {
+        const t = Date.parse(new URLSearchParams(window.location.search).get("now") || "");
+        if (Number.isFinite(t)) nowOffset = t - Date.now();
+    }
+    const now = () => Date.now() + nowOffset;
+
+    const $ = <T extends HTMLElement>(id: string) =>
+        document.getElementById(id) as T;
+    const form = $<HTMLFormElement>("pv-form");
+    const card = $("pv-card");
+    const success = $("pv-success");
+    const formError = $("pv-error");
+    const submitBtn = $<HTMLButtonElement>("pv-submit");
+    const nameInput = $<HTMLInputElement>("pv-name");
+    const emailInput = $<HTMLInputElement>("pv-email");
+    const phoneInput = $<HTMLInputElement>("pv-phone");
+    const ecNameInput = $<HTMLInputElement>("pv-ecname");
+    const ecPhoneInput = $<HTMLInputElement>("pv-ecphone");
+    const shiftInputs = Array.from(
+        form.querySelectorAll<HTMLInputElement>("input[data-shift]"),
+    );
+
+    try {
+        nameInput.value = window.localStorage.getItem(NAME_STORAGE_KEY) || "";
+        emailInput.value = window.localStorage.getItem(EMAIL_STORAGE_KEY) || "";
+    } catch {
+        // localStorage unavailable (private mode): nothing to prefill.
+    }
+
+    // ---------- Time: shifts that are over, the closed note, the email line ----------
+    let isClosed = false;
+    function applyTime(t: number) {
+        document
+            .querySelectorAll<HTMLElement>("[data-email-line]")
+            .forEach((el) => (el.textContent = instructionsEmailLine(t)));
+        shiftInputs.forEach((input) => {
+            const label = input.closest<HTMLElement>(".pv-shift");
+            const endMs = Date.parse(label?.dataset.end || "");
+            const over = Number.isFinite(endMs) && t >= endMs;
+            label?.classList.toggle("is-over", over);
+            input.disabled = over;
+            if (over) input.checked = false;
+        });
+        isClosed = t >= Date.parse(volunteerClosesAt);
+        if (isClosed) {
+            card.classList.add("hidden");
+            success.classList.add("hidden");
+        } else if (success.classList.contains("hidden")) {
+            card.classList.remove("hidden");
+        }
+        $("pv-closed").classList.toggle("hidden", !isClosed);
+        $("pv-know").classList.toggle("hidden", isClosed);
+        $("pv-cta").classList.toggle("hidden", isClosed);
+    }
+    applyTime(now());
+
+    // ---------- Validation: every question, strictly ----------
+    type Problem = { key: string; message: string };
+    const digits = (s: string) => s.replace(/\D/g, "").length;
+    const checked = (name: string) =>
+        form.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`)?.value || "";
+
+    function read() {
+        const data = new FormData(form);
+        return {
+            fullName: String(data.get("fullName") || "").trim().replace(/\s+/g, " "),
+            email: String(data.get("email") || "").trim(),
+            phone: String(data.get("phone") || "").trim(),
+            spanish: checked("spanish"),
+            loteria: checked("loteria"),
+            shifts: shiftInputs.filter((i) => i.checked && !i.disabled).map((i) => i.value),
+            emergencyName: String(data.get("emergencyName") || "").trim().replace(/\s+/g, " "),
+            emergencyPhone: String(data.get("emergencyPhone") || "").trim(),
+            instructions: checked("instructions"),
+            shiftOnly: checked("shiftOnly"),
+            honeypot: String(data.get(HONEYPOT_FIELD) || "").trim(),
+        };
+    }
+
+    function validate(v: ReturnType<typeof read>): Problem[] {
+        const p: Problem[] = [];
+        if (!v.fullName) p.push({ key: "name", message: "Please add your first and last name." });
+        if (!v.email) p.push({ key: "email", message: "Please add your email." });
+        else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email))
+            p.push({ key: "email", message: "Please check your email. It should look like name@example.com." });
+        if (digits(v.phone) < 10)
+            p.push({ key: "phone", message: "Please add a phone number with at least 10 digits." });
+        if (!v.spanish) p.push({ key: "spanish", message: "Please choose Yes or No." });
+        if (!v.loteria) p.push({ key: "loteria", message: "Please choose Yes or No." });
+        if (!v.shifts.length) p.push({ key: "shifts", message: "Please pick at least one shift." });
+        if (!v.emergencyName)
+            p.push({ key: "ecname", message: "Please add an emergency contact name." });
+        if (digits(v.emergencyPhone) < 10)
+            p.push({ key: "ecphone", message: "Please add an emergency contact number with at least 10 digits." });
+        if (!v.instructions)
+            p.push({ key: "instructions", message: "Please tick the box to agree." });
+        if (!v.shiftOnly) p.push({ key: "shiftOnly", message: "Please tick the box to agree." });
+        return p;
+    }
+
+    const FIELD_KEYS = ["name", "email", "phone", "spanish", "loteria", "shifts", "ecname", "ecphone", "instructions", "shiftOnly"];
+    // The inputs that carry aria-invalid for each question.
+    function inputsFor(key: string): HTMLInputElement[] {
+        const box = document.getElementById(`pv-${key}`);
+        if (!box) return [];
+        if (box instanceof HTMLInputElement) return [box];
+        return Array.from(box.querySelectorAll<HTMLInputElement>("input:not(:disabled)"));
+    }
+    function showProblems(problems: Problem[]) {
+        FIELD_KEYS.forEach((key) => {
+            const err = document.getElementById(`pv-${key}-err`);
+            const problem = problems.find((p) => p.key === key);
+            if (err) {
+                err.textContent = problem ? problem.message : "";
+                err.classList.toggle("hidden", !problem);
+            }
+            inputsFor(key).forEach((i) =>
+                problem ? i.setAttribute("aria-invalid", "true") : i.removeAttribute("aria-invalid"),
+            );
+        });
+    }
+
+    // After a first try, errors clear (or update) as people fix things.
+    let tried = false;
+    const recheck = () => {
+        if (!tried) return;
+        const problems = validate(read());
+        showProblems(problems);
+        if (!problems.length) formError.classList.add("hidden");
+    };
+    form.addEventListener("input", recheck);
+    form.addEventListener("change", recheck);
+
+    function showFormError(message: string) {
+        formError.textContent = message;
+        formError.classList.remove("hidden");
+    }
+
+    function showSuccess(fullName: string, shifts: string[], email: string) {
+        $("pv-first").textContent = fullName.split(/\s+/)[0] || "friend";
+        // The address, breakable only after the @ (long ones wrapped mid-word).
+        const emailEl = document.getElementById("pv-success-email");
+        if (emailEl && email.includes("@")) {
+            const at = email.indexOf("@") + 1;
+            emailEl.replaceChildren(email.slice(0, at), document.createElement("wbr"), email.slice(at));
+        }
+        const list = $("pv-success-shifts");
+        list.replaceChildren();
+        volunteerShifts
+            .filter((s) => shifts.includes(s.value))
+            .forEach((s) => {
+                const li = document.createElement("li");
+                const b = document.createElement("strong");
+                b.textContent = s.label;
+                li.append(b, ` · ${s.kind}`);
+                list.append(li);
+            });
+        $("pv-success-lead").classList.toggle("hidden", !list.children.length);
+        card.classList.add("hidden");
+        $("pv-cta").classList.add("hidden");
+        // The success note carries the contact line itself.
+        $("pv-close-q").classList.add("hidden");
+        success.classList.remove("hidden");
+        success.scrollIntoView({ behavior: "smooth", block: "start" });
+        success.focus({ preventScroll: true });
+    }
+
+    let sending = false;
+    async function submit() {
+        if (sending) return;
+        formError.classList.add("hidden");
+
+        // A page left open for hours: re-check the clock first.
+        applyTime(now());
+        if (isClosed) return;
+
+        const v = read();
+        if (v.honeypot || Date.now() - loadedAt < MIN_SUBMIT_MS) {
+            // Looks automated: pretend it worked, send nothing.
+            showSuccess("", [], "");
+            return;
+        }
+
+        tried = true;
+        const problems = validate(v);
+        showProblems(problems);
+        if (problems.length) {
+            showFormError(
+                problems.length === 1
+                    ? "One answer needs a fix. It's marked above."
+                    : `${problems.length} answers need a fix. They're marked above.`,
+            );
+            const first = inputsFor(problems[0].key)[0];
+            if (first) {
+                first.focus({ preventScroll: true });
+                (first.closest("fieldset, .pv-field, .pv-agree") || first).scrollIntoView({
+                    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+                    block: "center",
+                });
+            }
+            return;
+        }
+
+        const ids = volunteerForm.entryIds;
+        sending = true;
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Sending...";
+
+        // Every question is required on the Google side: all of them go.
+        const params = new URLSearchParams();
+        params.append(ids.fullName, v.fullName);
+        params.append(ids.email, v.email);
+        params.append("emailAddress", v.email);
+        params.append(ids.phone, v.phone);
+        params.append(ids.spanish, v.spanish);
+        params.append(ids.loteria, v.loteria);
+        volunteerShifts
+            .filter((s) => v.shifts.includes(s.value))
+            .forEach((s) => params.append(ids.shifts, s.value));
+        params.append(ids.emergencyName, v.emergencyName);
+        params.append(ids.emergencyPhone, v.emergencyPhone);
+        params.append(ids.instructions, v.instructions);
+        params.append(ids.shiftOnly, v.shiftOnly);
+
+        try {
+            // no-cors: Google sends no CORS headers on formResponse, so the
+            // response is opaque. A resolved fetch means it reached Google.
+            await fetch(volunteerForm.actionUrl, {
+                method: "POST",
+                mode: "no-cors",
+                headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                body: params.toString(),
+            });
+            try {
+                window.localStorage.setItem(NAME_STORAGE_KEY, v.fullName);
+                window.localStorage.setItem(EMAIL_STORAGE_KEY, v.email);
+            } catch {
+                // ignore
+            }
+            showSuccess(v.fullName, v.shifts, v.email);
+        } catch (e) {
+            console.error("LSP Posadas volunteer submit failed:", e);
+            showFormError(
+                `We couldn't send your sign-up. Your answers are still here: check your connection and try again, or reach out to ${volunteerContact.name} on ${volunteerContact.via}.`,
+            );
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Sign me up";
+        } finally {
+            sending = false;
+        }
+    }
+
+    form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        submit();
+    });
+</script>

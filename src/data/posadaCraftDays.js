@@ -235,4 +235,15 @@ export const posadaPlacementCopy = {
   december: "December",
   decemberEs: "diciembre",
   bubble: "Posadas",
+  // Volunteers for the night itself (/posada/volunteer; added Dec 16 2026).
+  // Facts from src/data/posadaVolunteer.js (the team's volunteer form).
+  // Shown in both phases until volunteerClosesAt (Dec 19, 10 pm).
+  volunteerTitle: "Volunteer on the night",
+  volunteerTitleEs: "Voluntariado esa noche",
+  volunteerLine:
+    "One-hour shifts from 5 to 10 pm on Saturday, December 19: set up, the event, clean up.",
+  volunteerLineEs:
+    "Turnos de una hora de 5 a 10 pm el sábado 19 de diciembre: montaje, el evento y limpieza.",
+  volunteerCta: "Sign up for a shift",
+  volunteerCtaEs: "Elige tu turno",
 };

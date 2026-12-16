@@ -24,6 +24,8 @@ export default defineConfig({
           '/instructorportal',
           '/operations', '/checklist', '/manual/', '/opsmanual',
           '/shiftchecklist', '/shifttasks',
+          // LSP Posadas volunteers: unlisted (noindex), shared by link.
+          '/posada/volunteer', '/posadavolunteer', '/posada-volunteer',
         ];
         return !excluded.some((path) => page.includes(path));
       },
@@ -39,6 +41,11 @@ export default defineConfig({
     // Aliases for the Posada Craft Days volunteer sign-up
     '/posadas': '/posada',
     '/craftdays': '/posada',
+    // LSP Posadas volunteers (unlisted, Dec 2026); other cases in 404.astro.
+    '/posadavolunteer': '/posada/volunteer',
+    '/posadavolunteers': '/posada/volunteer',
+    '/posada-volunteer': '/posada/volunteer',
+    '/posada-volunteers': '/posada/volunteer',
     // Holiday Gift Drive (to Dec 13 2026); other cases in 404.astro.
     '/gift-drive': '/giftdrive',
     '/holidaygiftdrive': '/giftdrive',

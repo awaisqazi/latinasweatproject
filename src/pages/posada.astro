@@ -10,6 +10,7 @@ import {
     craftRaffle,
     craftContactEmail,
 } from "@/data/posadaCraftDays.js";
+import { volunteerClosesAt, volunteerNight } from "@/data/posadaVolunteer.js";
 
 // Posada Craft Days: the volunteer sign-up for the evenings before LSP
 // Posadas (the LSP Grand Opening & Community Fundraiser, Saturday,
@@ -25,6 +26,10 @@ import {
 // state. The confirmation email with a calendar invite per day is sent by
 // the Apps Script in marketing/posada-craft-days/.
 //
+// The hero, the "done" state and #tickets also link to /posada/volunteer
+// (volunteers for the night itself; posada_volunteer_click), until
+// volunteerClosesAt in src/data/posadaVolunteer.js.
+//
 // Look: the team's save-the-date graphic is the identity. Warm white paper,
 // charcoal ink, one pen red, one sticky-note yellow. Mynerve (a dry pen
 // hand) for a few display lines only; Rubik for anything read precisely.
@@ -34,6 +39,10 @@ import {
 const nowMs = Date.now();
 const daysOpen = craftDays.filter((d) => nowMs < Date.parse(d.end));
 const raffleOpen = nowMs < Date.parse(craftRaffle.endsAt);
+// Volunteers for the night itself (/posada/volunteer): the links go after
+// the last shift (build time here, in the browser below).
+const volunteerOpen = nowMs < Date.parse(volunteerClosesAt);
+const volunteerHref = "/posada/volunteer";
 
 // Calendar links for December 19, 6 to 9 pm.
 const icsHref = `/${posadaEvent.calendarFile}`;
@@ -109,6 +118,15 @@ const ROT = [-0.6, 0.5, -0.3, 0.7, -0.5, 0.4, -0.8];
                             Pick your hours
                         </a>
                         <a href="#tickets" class="pc-link text-base">Tickets for December 19</a>
+                        {volunteerOpen && (
+                            <a
+                                href={volunteerHref}
+                                class="pc-link text-base"
+                                data-pv-until={volunteerClosesAt}
+                                data-conversion-event="posada_volunteer_click"
+                                data-conversion-context="posada_page"
+                            >Volunteer on December 19</a>
+                        )}
                     </div>
                 </div>
 
@@ -238,11 +256,23 @@ const ROT = [-0.6, 0.5, -0.3, 0.7, -0.5, 0.4, -0.8];
                             </div>
                         </fieldset>
 
-                        <p id="pc-over" class="hidden mt-10 max-w-xl text-lg leading-relaxed">
-                            Posada Craft Days are done. Thank you to everyone
-                            who crafted with us. See you at {posadaEvent.name},
-                            {posadaEvent.dateLabel}.
-                        </p>
+                        <div id="pc-over" class="hidden mt-10 max-w-xl">
+                            <p class="text-lg leading-relaxed">
+                                Posada Craft Days are done. Thank you to everyone
+                                who crafted with us. See you at {posadaEvent.name},
+                                {posadaEvent.dateLabel}.
+                            </p>
+                            {volunteerOpen && (
+                                <p class="mt-4 text-base leading-relaxed" data-pv-until={volunteerClosesAt}>
+                                    <a
+                                        href={volunteerHref}
+                                        class="pc-link"
+                                        data-conversion-event="posada_volunteer_click"
+                                        data-conversion-context="posada_page"
+                                    >Volunteer on December 19</a><span class="pc-muted">: one-hour shifts from {volunteerNight.shiftsSpan}.</span>
+                                </p>
+                            )}
+                        </div>
 
                         {/* ---------- About you ---------- */}
                         <div id="pc-fields" class="mt-12 grid gap-x-14 gap-y-7 lg:mt-14 lg:grid-cols-2">
@@ -355,6 +385,16 @@ const ROT = [-0.6, 0.5, -0.3, 0.7, -0.5, 0.4, -0.8];
                         <span class="pc-muted"> · </span>
                         <a href={gcalHref} target="_blank" rel="noopener" class="pc-link">Google Calendar</a>
                     </p>
+                    {volunteerOpen && (
+                        <p class="mt-3 text-base leading-relaxed" data-pv-until={volunteerClosesAt}>
+                            <a
+                                href={volunteerHref}
+                                class="pc-link"
+                                data-conversion-event="posada_volunteer_click"
+                                data-conversion-context="posada_page"
+                            >Volunteer on December 19</a><span class="pc-muted">: one-hour shifts from {volunteerNight.shiftsSpan}.</span>
+                        </p>
+                    )}
                     <p class="pc-muted mt-6 text-sm">
                         Questions go to
                         <a href={`mailto:${craftContactEmail}`} class="pc-link [overflow-wrap:anywhere]">{craftContactEmail}</a>.
@@ -465,6 +505,11 @@ const ROT = [-0.6, 0.5, -0.3, 0.7, -0.5, 0.4, -0.8];
         display: flex;
         flex-direction: column;
         gap: 1.75rem;
+    }
+    /* Once every craft day is over the script hides the intro; the flex rule
+       above would otherwise beat the plain utility class. */
+    .pc-intro.hidden {
+        display: none;
     }
     @media (min-width: 768px) {
         .pc-intro {
@@ -902,6 +947,11 @@ const ROT = [-0.6, 0.5, -0.3, 0.7, -0.5, 0.4, -0.8];
     } catch {
         // localStorage unavailable (private mode): nothing to prefill.
     }
+
+    // The volunteer links for December 19 go once the last shift is over.
+    document.querySelectorAll<HTMLElement>("[data-pv-until]").forEach((el) => {
+        if (nowMs >= Date.parse(el.dataset.pvUntil || "")) el.remove();
+    });
 
     // The raffle note and the day marks go once the raffle is over.
     if (nowMs >= Date.parse(craftRaffle.endsAt)) {

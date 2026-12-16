@@ -144,6 +144,23 @@ import Header from "../components/Header.astro";
     ) {
         window.location.replace("/posada" + window.location.hash);
     } else if (
+        // LSP Posadas volunteers (unlisted, Dec 2026): any case, plus
+        // spoken variants. The lowercase /posadavolunteer(s) and
+        // /posada-volunteer(s) are also redirects in astro.config.mjs.
+        // Exact matches only, never on /posada/volunteer itself.
+        [
+            "/posada/volunteer",
+            "/posada/volunteers",
+            "/posadavolunteer",
+            "/posadavolunteers",
+            "/posada-volunteer",
+            "/posada-volunteers",
+            "/volunteerposada",
+        ].includes(bare) &&
+        window.location.pathname.replace(/\/+$/, "") !== "/posada/volunteer"
+    ) {
+        window.location.replace("/posada/volunteer" + window.location.hash);
+    } else if (
         // Holiday Gift Drive (to Dec 13 2026): any case, plus flyer and
         // spoken variants. /gift-drive and /holidaygiftdrive (lowercase) are
         // also redirects in astro.config.mjs. Exact matches only, never on

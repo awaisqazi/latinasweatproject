@@ -1,0 +1,18 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Latina Sweat Project//LSP Posadas Volunteers//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:posada-volunteer-2026-12-19-2000-2100@latinasweatproject.com
+DTSTAMP:20261216T220000Z
+DTSTART:20261220T020000Z
+DTEND:20261220T030000Z
+SUMMARY:LSP Posadas volunteer shift
+LOCATION:Mural Park\, 924 W 19th Place\, Chicago\, IL 60608
+DESCRIPTION:LSP Posadas volunteer shift at Mural Park. 8 to 9 pm: during th
+ e event. Questions: Luz on Discord.
+URL:https://latinasweatproject.com/posada/volunteer
+STATUS:CONFIRMED
+END:VEVENT
+END:VCALENDAR

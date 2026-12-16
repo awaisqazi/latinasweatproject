@@ -18,6 +18,9 @@
 // craft day ends, then "save-the-date", then gone after
 // posadaPlacementsUntil. Toggle: showPosadaHomeBand in
 // src/data/posadaCraftDays.js. Never name what is being crafted.
+// Under the craft days (date order), the volunteer block for the night
+// itself (/posada/volunteer, posada_volunteer_click): in both phases, gone
+// after volunteerClosesAt (src/data/posadaVolunteer.js; data-pc-until).
 import PosadaCalendarStrip from "@/components/PosadaCalendarStrip.astro";
 import {
   posadaEvent,
@@ -30,6 +33,7 @@ import {
   showPosadaHomeBand,
   nextCraftDay,
 } from "@/data/posadaCraftDays";
+import { volunteerClosesAt } from "@/data/posadaVolunteer";
 import { showGivingHomeBand, givingPlacementPhase } from "@/data/givingTuesday";
 import { showGiftDriveHomeBand, giftDrivePhase } from "@/data/giftDrive";
 
@@ -48,6 +52,8 @@ const next = nextCraftDay(nowMs);
 const base = import.meta.env.BASE_URL;
 const pageUrl = `${base}posada`;
 const icsHref = `${base}${posadaEvent.calendarFile}`;
+// Volunteers for the night: both phases, until the last shift ends.
+const volunteerOpen = nowMs < Date.parse(volunteerClosesAt);
 ---
 
 {show && (
@@ -116,6 +122,21 @@ const icsHref = `${base}${posadaEvent.calendarFile}`;
             >{pc.cta}</a>
           </div>
         </div>
+
+        {volunteerOpen && (
+          <div class="pcb-vol" data-pc-until={volunteerClosesAt}>
+            <h3 class="pcb-hand pcb-h3">{pc.volunteerTitle}</h3>
+            <p class="pcb-craft-intro">{pc.volunteerLine}</p>
+            <div class="pcb-cta">
+              <a
+                href={`${base}posada/volunteer`}
+                class="pcb-btn pcb-btn-line"
+                data-conversion-event="posada_volunteer_click"
+                data-conversion-context="home_posada_band"
+              >{pc.volunteerCta}</a>
+            </div>
+          </div>
+        )}
       </div>
 
       <a
@@ -214,6 +235,10 @@ const icsHref = `${base}${posadaEvent.calendarFile}`;
     max-width: 34rem;
   }
   .pcb-craft { margin-top: 2rem; }
+  /* Volunteers for the night: after the craft days (date order); alone
+     under the calendar row once they are over. */
+  .pcb-vol { margin-top: 2rem; }
+  .pcb-craft:not([hidden]) + .pcb-vol { margin-top: 3rem; }
   .pcb-h3 {
     font-size: clamp(2.1rem, 9vw, 2.75rem);
     line-height: 1;
