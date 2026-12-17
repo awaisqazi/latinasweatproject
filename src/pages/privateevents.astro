@@ -1,0 +1,986 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import {
+    privateEventsCopy as copy,
+    privateEventsPlace as place,
+    privateEventsPhotos as photos,
+    privateEventsContactEmail as contactEmail,
+    formatOptions,
+    foodOptions,
+    heardOptions,
+} from "@/data/privateEvents.js";
+
+// Private and corporate events interest form (Dec 2026). Unlisted: noindex,
+// out of the sitemap, the nav and every other page; reached from the QR on
+// the printed LSP Posadas flyer, so phones first. Every fact, option and form
+// id lives in src/data/privateEvents.js.
+//
+// Mechanics mirror /posada/volunteer: a hidden Google Form POST (no-cors,
+// URLSearchParams, one string per entry), a honeypot plus a 3 second minimum,
+// name and email remembered on the device, inline errors, a success state.
+//
+// Look: subtraction. Natural Sand ground, one ink, Rubik 400 and 600,
+// sentence case; the two photos of the room do the visual work. No captions,
+// no text on the photos.
+
+const srcset = (base: string) => `${base}-1100.webp 1100w, ${base}-2000.webp 2000w`;
+const placeParts = place.line.split(" · ");
+---
+
+<Layout
+    title={copy.pageTitle}
+    description={copy.intro}
+    robots="noindex, nofollow"
+    socialImage="images/privateevents/privateevents-og.jpg"
+    socialImageAlt="Host your event at LSP. Private and corporate events at Mural Park, Pilsen, with a photo of the event space under string lights."
+    socialImageWidth={1200}
+    socialImageHeight={630}
+    socialImageType="image/jpeg"
+    twitterCard="summary_large_image"
+>
+    <Header />
+    <main class="pe-page font-sans">
+        {/* ============================== TOP ============================== */}
+        <section class="px-5 pt-8 sm:px-8 sm:pt-14 lg:pt-20">
+            <div class="pe-top mx-auto max-w-6xl">
+                <h1 class="pe-h1">{copy.title}</h1>
+                <div class="pe-top-text">
+                    <p class="pe-intro">{copy.intro}</p>
+                    <p class="pe-place">
+                        <a href={place.mapUrl} target="_blank" rel="noopener" class="pe-link">
+                            {placeParts.map((part, i) => (
+                                <>
+                                    <span class="whitespace-nowrap">{part}{i < placeParts.length - 1 && <>&nbsp;·</>}</span>
+                                    {i < placeParts.length - 1 && " "}
+                                </>
+                            ))}
+                        </a>
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        {/* The room, wide. Full bleed on phones. */}
+        <figure class="pe-wide mx-auto mt-10 max-w-6xl sm:mt-14 sm:px-8 lg:mt-16 xl:px-0">
+            <picture>
+                <source type="image/webp" srcset={srcset(photos.wide.base)} sizes="(min-width: 1152px) 1152px, 100vw" />
+                <img
+                    src={`${photos.wide.base}-1100.jpg`}
+                    srcset={`${photos.wide.base}-1100.jpg 1100w, ${photos.wide.base}-2000.jpg 2000w`}
+                    sizes="(min-width: 1152px) 1152px, 100vw"
+                    alt={photos.wide.alt}
+                    width={photos.wide.w}
+                    height={photos.wide.h}
+                    loading="eager"
+                    decoding="async"
+                    fetchpriority="high"
+                />
+            </picture>
+        </figure>
+
+        {/* ============================== FORM ============================== */}
+        <section id="details" class="scroll-mt-28 px-5 pb-20 pt-14 sm:px-8 sm:pb-28 sm:pt-20 lg:pt-24">
+            <div class="pe-grid mx-auto max-w-6xl">
+                <div class="pe-col">
+                    <div id="pe-card">
+                        <h2 class="pe-h2">{copy.formHeading}</h2>
+
+                        <form id="pe-form" class="relative mt-8 sm:mt-10" novalidate>
+                            <!-- Honeypot: humans never see or fill it. A bot that
+                                 fills every input gets a quiet "success" and
+                                 nothing is sent. -->
+                            <div class="absolute -left-[9999px] top-auto h-px w-px overflow-hidden" aria-hidden="true">
+                                <label for="pe-website">Website</label>
+                                <input id="pe-website" name="website" type="text" tabindex="-1" autocomplete="off" />
+                            </div>
+
+                            {/* ---------- About you ---------- */}
+                            <h3 class="pe-h3">About you</h3>
+                            <div class="pe-fields mt-5">
+                                <div class="pe-field">
+                                    <label for="pe-name" class="pe-label">Name</label>
+                                    <input id="pe-name" name="name" type="text" required autocomplete="name" class="pe-input" aria-describedby="pe-name-err" />
+                                    <p id="pe-name-err" class="pe-err" hidden></p>
+                                </div>
+                                <div class="pe-field">
+                                    <label for="pe-email" class="pe-label">Email</label>
+                                    <input
+                                        id="pe-email"
+                                        name="email"
+                                        type="email"
+                                        required
+                                        autocomplete="email"
+                                        inputmode="email"
+                                        autocapitalize="off"
+                                        autocorrect="off"
+                                        spellcheck="false"
+                                        class="pe-input"
+                                        aria-describedby="pe-email-err"
+                                    />
+                                    <p id="pe-email-err" class="pe-err" hidden></p>
+                                </div>
+                                <div class="pe-field">
+                                    <label for="pe-phone" class="pe-label">Phone <span class="pe-opt">(optional)</span></label>
+                                    <input id="pe-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" class="pe-input" />
+                                </div>
+                                <div class="pe-field">
+                                    <label for="pe-org" class="pe-label">Company or organization <span class="pe-opt">(optional)</span></label>
+                                    <input id="pe-org" name="organization" type="text" autocomplete="organization" class="pe-input" />
+                                </div>
+                            </div>
+
+                            {/* Phones: the second photo sits between the two halves. */}
+                            <figure class="pe-long pe-long-inline">
+                                <picture>
+                                    <source type="image/webp" srcset={srcset(photos.long.base)} sizes="100vw" />
+                                    <img
+                                        src={`${photos.long.base}-1100.jpg`}
+                                        alt={photos.long.alt}
+                                        width={photos.long.w}
+                                        height={photos.long.h}
+                                        loading="lazy"
+                                        decoding="async"
+                                    />
+                                </picture>
+                            </figure>
+
+                            {/* ---------- About your event ---------- */}
+                            <h3 class="pe-h3 pe-h3-event">About your event</h3>
+                            <div class="pe-fields mt-5">
+                                <div class="pe-field">
+                                    <label for="pe-type" class="pe-label">What type of event?</label>
+                                    <p id="pe-type-hint" class="pe-hint">Birthday, team offsite, baby shower, workshop</p>
+                                    <input
+                                        id="pe-type"
+                                        name="eventType"
+                                        type="text"
+                                        required
+                                        autocomplete="off"
+                                        class="pe-input"
+                                        aria-describedby="pe-type-hint pe-type-err"
+                                    />
+                                    <p id="pe-type-err" class="pe-err" hidden></p>
+                                </div>
+
+                                <div class="pe-field" id="pe-date-box">
+                                    <label for="pe-date" class="pe-label">Date of event</label>
+                                    <input id="pe-date" name="eventDate" type="date" class="pe-input pe-date" aria-describedby="pe-date-err" />
+                                    <label class="pe-choice pe-choice-solo mt-3">
+                                        <input id="pe-nodate" type="checkbox" name="noDate" class="sr-only" aria-describedby="pe-date-err" />
+                                        <span class="pe-mark pe-mark-box" aria-hidden="true"></span>
+                                        <span>I don't have a date yet</span>
+                                    </label>
+                                    <p id="pe-date-err" class="pe-err" hidden></p>
+                                </div>
+
+                                <div class="pe-field">
+                                    <label for="pe-guests" class="pe-label">Guest count</label>
+                                    <input
+                                        id="pe-guests"
+                                        name="guestCount"
+                                        type="text"
+                                        inputmode="numeric"
+                                        required
+                                        autocomplete="off"
+                                        placeholder="About 60"
+                                        class="pe-input pe-input-short"
+                                        aria-describedby="pe-guests-err"
+                                    />
+                                    <p id="pe-guests-err" class="pe-err" hidden></p>
+                                </div>
+
+                                <div class="pe-field">
+                                    <label for="pe-time" class="pe-label">Time, including setup and cleanup <span class="pe-opt">(optional)</span></label>
+                                    <input id="pe-time" name="eventTime" type="text" autocomplete="off" placeholder="4 pm to 10 pm" class="pe-input" />
+                                </div>
+
+                                <fieldset id="pe-format" class="pe-field" aria-describedby="pe-format-err">
+                                    <legend class="pe-label">Cocktail or seated event?</legend>
+                                    <div class="pe-options pe-options-2">
+                                        {formatOptions.map((o) => (
+                                            <label class="pe-choice">
+                                                <input type="radio" name="format" value={o} class="sr-only" required />
+                                                <span class="pe-mark pe-mark-dot" aria-hidden="true"></span>
+                                                <span>{o}</span>
+                                            </label>
+                                        ))}
+                                    </div>
+                                    <p id="pe-format-err" class="pe-err" hidden></p>
+                                </fieldset>
+
+                                <fieldset id="pe-food" class="pe-field" aria-describedby="pe-food-hint pe-food-err">
+                                    <legend class="pe-label">Food or alcohol?</legend>
+                                    <p id="pe-food-hint" class="pe-hint">Pick all that apply.</p>
+                                    <div class="pe-options pe-options-2">
+                                        {foodOptions.map((o) => (
+                                            <label class="pe-choice">
+                                                <input type="checkbox" name="food" value={o} class="sr-only" />
+                                                <span class="pe-mark pe-mark-box" aria-hidden="true"></span>
+                                                <span>{o}</span>
+                                            </label>
+                                        ))}
+                                    </div>
+                                    <p id="pe-food-err" class="pe-err" hidden></p>
+                                </fieldset>
+
+                                <div class="pe-field">
+                                    <label for="pe-notes" class="pe-label">Anything else we should know <span class="pe-opt">(optional)</span></label>
+                                    <textarea id="pe-notes" name="notes" rows="4" class="pe-input pe-textarea"></textarea>
+                                </div>
+
+                                <fieldset id="pe-heard" class="pe-field">
+                                    <legend class="pe-label">How did you hear about us? <span class="pe-opt">(optional)</span></legend>
+                                    <div class="pe-options">
+                                        {heardOptions.map((o) => (
+                                            <label class="pe-choice">
+                                                <input type="radio" name="heard" value={o} class="sr-only" />
+                                                <span class="pe-mark pe-mark-dot" aria-hidden="true"></span>
+                                                <span>{o}</span>
+                                            </label>
+                                        ))}
+                                    </div>
+                                    <div id="pe-other-box" class="mt-3" hidden>
+                                        <label for="pe-other" class="sr-only">Where did you hear about us?</label>
+                                        <input id="pe-other" name="heardOther" type="text" autocomplete="off" placeholder="Where?" class="pe-input" />
+                                    </div>
+                                </fieldset>
+                            </div>
+
+                            {/* ---------- Send ---------- */}
+                            <div class="mt-12">
+                                <p id="pe-error" role="alert" class="pe-form-err mb-4" hidden></p>
+                                <button id="pe-submit" type="submit" class="pe-btn">{copy.submit}</button>
+                                <p class="pe-small mt-6">
+                                    Questions? Email <a href={`mailto:${contactEmail}`} class="pe-link">collab@<wbr />latinasweatproject.com</a>.
+                                </p>
+                            </div>
+                        </form>
+                    </div>
+
+                    {/* ---------- Success: replaces the form ---------- */}
+                    <div id="pe-success" hidden tabindex="-1">
+                        <h2 class="pe-h2" id="pe-thanks">Thank you.</h2>
+                        <p class="pe-body mt-5">
+                            We have your event details and will follow up by email<span id="pe-success-at"> at <strong id="pe-success-email"></strong></span>.
+                        </p>
+                        <p class="pe-body mt-3">
+                            Questions? Email <a href={`mailto:${contactEmail}`} class="pe-link">collab@<wbr />latinasweatproject.com</a>.
+                        </p>
+                        <button id="pe-again" type="button" class="pe-quiet mt-8">Send another event</button>
+                    </div>
+                </div>
+
+                {/* Desktop: the second photo beside the form. */}
+                <figure class="pe-long pe-long-side">
+                    <picture>
+                        <source type="image/webp" srcset={srcset(photos.long.base)} sizes="(min-width: 1152px) 512px, 42vw" />
+                        <img
+                            src={`${photos.long.base}-1100.jpg`}
+                            alt={photos.long.alt}
+                            width={photos.long.w}
+                            height={photos.long.h}
+                            loading="lazy"
+                            decoding="async"
+                        />
+                    </picture>
+                </figure>
+            </div>
+        </section>
+    </main>
+</Layout>
+
+<style>
+    .pe-page {
+        --pe-ground: #f5ede3;
+        --pe-ink: #1e1e1e;
+        --pe-muted: rgb(30 30 30 / 0.7);
+        --pe-line: rgb(30 30 30 / 0.32);
+        --pe-err: #a1261b;
+        background-color: var(--pe-ground);
+        color: var(--pe-ink);
+        font-weight: 400;
+    }
+    .pe-page h1,
+    .pe-page h2 {
+        text-wrap: balance;
+    }
+    .pe-page p {
+        text-wrap: pretty;
+    }
+
+    /* ---------- Top ---------- */
+    .pe-h1 {
+        font-size: clamp(2.75rem, 11.5vw, 5.75rem);
+        font-weight: 600;
+        line-height: 1.02;
+        letter-spacing: -0.025em;
+    }
+    .pe-top-text {
+        margin-top: 1.5rem;
+        max-width: 36rem;
+    }
+    .pe-intro {
+        font-size: 1.125rem;
+        line-height: 1.55;
+    }
+    .pe-place {
+        margin-top: 1.25rem;
+        font-size: 1rem;
+        line-height: 1.6;
+    }
+    @media (min-width: 640px) {
+        .pe-intro {
+            font-size: 1.25rem;
+        }
+        .pe-place {
+            font-size: 1.0625rem;
+        }
+    }
+    @media (min-width: 1024px) {
+        .pe-top {
+            display: grid;
+            grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+            column-gap: 4rem;
+            align-items: end;
+        }
+        .pe-top-text {
+            margin-top: 0;
+            padding-bottom: 0.6rem;
+        }
+    }
+
+    .pe-link {
+        color: var(--pe-ink);
+        text-decoration: underline;
+        text-decoration-color: var(--pe-line);
+        text-decoration-thickness: 1.5px;
+        text-underline-offset: 4px;
+        transition: text-decoration-color 120ms;
+    }
+    .pe-link:hover {
+        text-decoration-color: var(--pe-ink);
+    }
+    .pe-link:focus-visible,
+    .pe-btn:focus-visible,
+    .pe-quiet:focus-visible {
+        outline: 3px solid var(--pe-ink);
+        outline-offset: 3px;
+        border-radius: 2px;
+    }
+
+    /* ---------- Photos: plain rectangles, nothing on them ---------- */
+    .pe-wide img,
+    .pe-long img {
+        display: block;
+        width: 100%;
+        height: auto;
+        background-color: #3a2a1c;
+    }
+    .pe-wide img {
+        aspect-ratio: 2000 / 1333;
+    }
+    .pe-long img {
+        aspect-ratio: 2000 / 1740;
+    }
+    .pe-long-inline {
+        margin: 3rem -1.25rem;
+    }
+    .pe-long-side {
+        display: none;
+    }
+    @media (min-width: 640px) {
+        .pe-long-inline {
+            margin: 3.5rem 0;
+        }
+    }
+    @media (min-width: 1024px) {
+        .pe-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 35rem) minmax(0, 1fr);
+            column-gap: 5rem;
+            align-items: start;
+        }
+        .pe-long-inline {
+            display: none;
+        }
+        .pe-long-side {
+            display: block;
+            margin-top: 0.4rem;
+        }
+        .pe-h3-event {
+            margin-top: 4rem;
+        }
+    }
+    @media (min-width: 640px) and (max-width: 1023px) {
+        .pe-col {
+            max-width: 35rem;
+        }
+    }
+
+    /* ---------- Form ---------- */
+    .pe-h2 {
+        font-size: clamp(2rem, 7.5vw, 2.75rem);
+        font-weight: 600;
+        line-height: 1.08;
+        letter-spacing: -0.02em;
+    }
+    .pe-h3 {
+        font-size: 1.25rem;
+        font-weight: 600;
+        line-height: 1.3;
+    }
+    .pe-fields {
+        display: grid;
+        gap: 1.75rem;
+    }
+    .pe-label {
+        display: block;
+        font-size: 1.0625rem;
+        font-weight: 600;
+        line-height: 1.35;
+    }
+    .pe-opt,
+    .pe-hint {
+        color: var(--pe-muted);
+        font-weight: 400;
+    }
+    .pe-hint {
+        margin-top: 0.2rem;
+        font-size: 1rem;
+    }
+    fieldset {
+        min-width: 0;
+        border: 0;
+        margin: 0;
+        padding: 0;
+    }
+    fieldset legend {
+        padding: 0;
+    }
+
+    .pe-input {
+        display: block;
+        width: 100%;
+        min-height: 3.25rem;
+        margin-top: 0.55rem;
+        padding: 0.75rem 0.95rem;
+        background-color: #fff;
+        border: 1.5px solid var(--pe-line);
+        border-radius: 4px;
+        color: var(--pe-ink);
+        font: inherit;
+        font-size: 1.0625rem;
+        line-height: 1.4;
+        appearance: none;
+        -webkit-appearance: none;
+    }
+    .pe-input::placeholder {
+        color: rgb(30 30 30 / 0.45);
+    }
+    .pe-input:focus {
+        outline: 2px solid var(--pe-ink);
+        outline-offset: 1px;
+        border-color: var(--pe-ink);
+    }
+    .pe-input[aria-invalid="true"] {
+        border-color: var(--pe-err);
+    }
+    .pe-input-short {
+        max-width: 12rem;
+    }
+    .pe-textarea {
+        min-height: 7.5rem;
+        resize: vertical;
+    }
+    /* iOS draws an empty date input with no height and centred text. */
+    .pe-date {
+        text-align: left;
+        max-width: 18rem;
+    }
+    .pe-date::-webkit-date-and-time-value {
+        text-align: left;
+    }
+    .pe-date:disabled {
+        background-color: rgb(255 255 255 / 0.45);
+        color: var(--pe-muted);
+        border-style: dashed;
+    }
+
+    /* Choices: real radios and checkboxes underneath, a large row to tap. */
+    .pe-options {
+        display: grid;
+        gap: 0.6rem;
+        margin-top: 0.75rem;
+    }
+    @media (min-width: 480px) {
+        .pe-options-2 {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+    .pe-choice {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 0.8rem;
+        min-height: 3.25rem;
+        padding: 0.7rem 0.95rem;
+        background-color: #fff;
+        border: 1.5px solid var(--pe-line);
+        border-radius: 4px;
+        font-size: 1.0625rem;
+        line-height: 1.3;
+        cursor: pointer;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        transition: border-color 120ms;
+    }
+    .pe-choice-solo {
+        display: inline-flex;
+        padding-right: 1.25rem;
+    }
+    .pe-choice:hover {
+        border-color: rgb(30 30 30 / 0.6);
+    }
+    .pe-choice:has(input:checked) {
+        border-color: var(--pe-ink);
+        box-shadow: inset 0 0 0 1px var(--pe-ink);
+    }
+    .pe-choice:has(input:focus-visible) {
+        outline: 3px solid var(--pe-ink);
+        outline-offset: 2px;
+    }
+    .pe-choice:has(input[aria-invalid="true"]) {
+        border-color: var(--pe-err);
+    }
+    .pe-mark {
+        position: relative;
+        flex: none;
+        width: 1.25rem;
+        height: 1.25rem;
+        border: 1.5px solid var(--pe-ink);
+        background-color: #fff;
+    }
+    .pe-mark-dot {
+        border-radius: 50%;
+    }
+    .pe-mark-box {
+        border-radius: 3px;
+    }
+    .pe-choice:has(input:checked) .pe-mark-dot::after {
+        content: "";
+        position: absolute;
+        inset: 3px;
+        border-radius: 50%;
+        background-color: var(--pe-ink);
+    }
+    .pe-choice:has(input:checked) .pe-mark-box {
+        background-color: var(--pe-ink);
+    }
+    .pe-choice:has(input:checked) .pe-mark-box::after {
+        content: "";
+        position: absolute;
+        left: 5px;
+        top: 1px;
+        width: 6px;
+        height: 11px;
+        border: solid #fff;
+        border-width: 0 2px 2px 0;
+        transform: rotate(45deg);
+    }
+
+    .pe-err {
+        margin-top: 0.5rem;
+        color: var(--pe-err);
+        font-size: 1rem;
+        font-weight: 600;
+        line-height: 1.4;
+    }
+    .pe-form-err {
+        color: var(--pe-err);
+        font-weight: 600;
+        line-height: 1.4;
+    }
+
+    .pe-btn {
+        display: block;
+        width: 100%;
+        min-height: 3.5rem;
+        padding: 0.95rem 2rem;
+        background-color: var(--pe-ink);
+        color: var(--pe-ground);
+        border-radius: 4px;
+        font-size: 1.125rem;
+        font-weight: 600;
+        line-height: 1.2;
+        text-align: center;
+        transition: background-color 150ms;
+    }
+    @media (min-width: 640px) {
+        .pe-btn {
+            width: auto;
+            min-width: 18rem;
+        }
+    }
+    .pe-btn:hover:not(:disabled) {
+        background-color: #000;
+    }
+    .pe-btn:disabled {
+        cursor: progress;
+        opacity: 0.7;
+    }
+    .pe-small {
+        font-size: 1rem;
+        line-height: 1.5;
+        color: var(--pe-muted);
+    }
+    .pe-small .pe-link {
+        color: var(--pe-ink);
+    }
+    .pe-body {
+        font-size: 1.125rem;
+        line-height: 1.55;
+    }
+    .pe-body strong {
+        font-weight: 600;
+    }
+    .pe-quiet {
+        min-height: 2.75rem;
+        padding: 0.5rem 0;
+        font-size: 1.0625rem;
+        text-decoration: underline;
+        text-decoration-color: var(--pe-line);
+        text-decoration-thickness: 1.5px;
+        text-underline-offset: 4px;
+    }
+    .pe-quiet:hover {
+        text-decoration-color: var(--pe-ink);
+    }
+    #pe-success:focus {
+        outline: none;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .pe-choice,
+        .pe-link {
+            transition: none;
+        }
+    }
+</style>
+
+<script>
+    import {
+        privateEventsForm,
+        noDateValue,
+        foodExclusive,
+        privateEventsContactEmail,
+    } from "@/data/privateEvents.js";
+
+    const NAME_STORAGE_KEY = "lsp_privateevents_name";
+    const EMAIL_STORAGE_KEY = "lsp_privateevents_email";
+    const HONEYPOT_FIELD = "website";
+    const MIN_SUBMIT_MS = 3000;
+    const loadedAt = Date.now();
+
+    const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+    const form = $<HTMLFormElement>("pe-form");
+    const card = $("pe-card");
+    const success = $("pe-success");
+    const formError = $("pe-error");
+    const submitBtn = $<HTMLButtonElement>("pe-submit");
+    const submitLabel = submitBtn.textContent || "";
+    const nameInput = $<HTMLInputElement>("pe-name");
+    const emailInput = $<HTMLInputElement>("pe-email");
+    const dateInput = $<HTMLInputElement>("pe-date");
+    const noDateInput = $<HTMLInputElement>("pe-nodate");
+    const otherBox = $("pe-other-box");
+    const otherInput = $<HTMLInputElement>("pe-other");
+    const foodInputs = Array.from(form.querySelectorAll<HTMLInputElement>('input[name="food"]'));
+
+    try {
+        nameInput.value = window.localStorage.getItem(NAME_STORAGE_KEY) || "";
+        emailInput.value = window.localStorage.getItem(EMAIL_STORAGE_KEY) || "";
+    } catch {
+        // localStorage unavailable (private mode): nothing to prefill.
+    }
+
+    // ---------- Date: today or later, or "no date yet" ----------
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const todayIso = () => {
+        const t = new Date();
+        return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`;
+    };
+    dateInput.min = todayIso();
+    function syncNoDate() {
+        dateInput.disabled = noDateInput.checked;
+        if (noDateInput.checked) dateInput.value = "";
+    }
+    noDateInput.addEventListener("change", syncNoDate);
+    syncNoDate();
+    // "2027-03-06" -> "Saturday, March 6, 2027"
+    function formatDate(iso: string) {
+        const [y, m, d] = iso.split("-").map(Number);
+        return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", {
+            weekday: "long",
+            month: "long",
+            day: "numeric",
+            year: "numeric",
+            timeZone: "UTC",
+        });
+    }
+
+    // ---------- Food or alcohol: "Neither" and "Not sure yet" stand alone ----------
+    foodInputs.forEach((input) =>
+        input.addEventListener("change", () => {
+            if (!input.checked) return;
+            const exclusive = foodExclusive.includes(input.value);
+            foodInputs.forEach((other) => {
+                if (other === input) return;
+                if (exclusive || foodExclusive.includes(other.value)) other.checked = false;
+            });
+        }),
+    );
+
+    // ---------- How did you hear: "Other" opens a text box ----------
+    function syncOther() {
+        const isOther = checked("heard") === "Other";
+        otherBox.hidden = !isOther;
+    }
+    form.querySelectorAll<HTMLInputElement>('input[name="heard"]').forEach((i) =>
+        i.addEventListener("change", () => {
+            syncOther();
+            if (i.value === "Other" && i.checked) otherInput.focus();
+        }),
+    );
+
+    // ---------- Reading and checking ----------
+    type Problem = { key: string; message: string };
+    function checked(name: string) {
+        return form.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`)?.value || "";
+    }
+    const clean = (s: FormDataEntryValue | null) => String(s || "").trim().replace(/\s+/g, " ");
+
+    function read() {
+        const data = new FormData(form);
+        const heard = checked("heard");
+        const other = clean(data.get("heardOther"));
+        return {
+            name: clean(data.get("name")),
+            email: String(data.get("email") || "").trim(),
+            phone: clean(data.get("phone")),
+            organization: clean(data.get("organization")),
+            eventType: clean(data.get("eventType")),
+            date: dateInput.value,
+            noDate: noDateInput.checked,
+            guestCount: clean(data.get("guestCount")),
+            eventTime: clean(data.get("eventTime")),
+            format: checked("format"),
+            food: foodInputs.filter((i) => i.checked).map((i) => i.value),
+            notes: String(data.get("notes") || "").trim(),
+            heard,
+            heardText: heard === "Other" ? (other ? `Other: ${other}` : "Other") : heard,
+            honeypot: String(data.get(HONEYPOT_FIELD) || "").trim(),
+        };
+    }
+
+    function validate(v: ReturnType<typeof read>): Problem[] {
+        const p: Problem[] = [];
+        if (!v.name) p.push({ key: "name", message: "Please add your name." });
+        if (!v.email) p.push({ key: "email", message: "Please add your email." });
+        else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email))
+            p.push({ key: "email", message: "Please check your email. It should look like name@example.com." });
+        if (!v.eventType) p.push({ key: "type", message: "Please tell us what kind of event it is." });
+        if (!v.noDate && !v.date)
+            p.push({ key: "date", message: "Please pick a date, or tick \"I don't have a date yet\"." });
+        else if (!v.noDate && v.date < todayIso())
+            p.push({ key: "date", message: "Please pick a date from today on." });
+        if (!v.guestCount) p.push({ key: "guests", message: "Please add about how many guests." });
+        if (!v.format) p.push({ key: "format", message: "Please choose one." });
+        if (!v.food.length) p.push({ key: "food", message: "Please choose at least one." });
+        return p;
+    }
+
+    const FIELD_KEYS = ["name", "email", "type", "date", "guests", "format", "food"];
+    function inputsFor(key: string): HTMLInputElement[] {
+        if (key === "date") return [dateInput.disabled ? noDateInput : dateInput];
+        const el = document.getElementById(`pe-${key}`);
+        if (!el) return [];
+        if (el instanceof HTMLInputElement) return [el];
+        return Array.from(el.querySelectorAll<HTMLInputElement>("input"));
+    }
+    function showProblems(problems: Problem[]) {
+        FIELD_KEYS.forEach((key) => {
+            const err = document.getElementById(`pe-${key}-err`);
+            const problem = problems.find((p) => p.key === key);
+            if (err) {
+                err.textContent = problem ? problem.message : "";
+                err.hidden = !problem;
+            }
+            const targets = key === "date" ? [dateInput, noDateInput] : inputsFor(key);
+            targets.forEach((i) =>
+                problem ? i.setAttribute("aria-invalid", "true") : i.removeAttribute("aria-invalid"),
+            );
+        });
+    }
+
+    // After a first try, errors clear (or update) as people fix things.
+    let tried = false;
+    const recheck = () => {
+        if (!tried) return;
+        const problems = validate(read());
+        showProblems(problems);
+        if (!problems.length) formError.hidden = true;
+    };
+    form.addEventListener("input", recheck);
+    form.addEventListener("change", recheck);
+
+    function showFormError(message: string) {
+        formError.textContent = message;
+        formError.hidden = false;
+    }
+
+    function showSuccess(name: string, email: string) {
+        const first = name.split(/\s+/)[0] || "";
+        $("pe-thanks").textContent = first ? `Thank you, ${first}.` : "Thank you.";
+        // The address, breakable only after the @ so long ones wrap cleanly.
+        const at = $("pe-success-at");
+        const emailEl = $("pe-success-email");
+        if (email.includes("@")) {
+            const cut = email.indexOf("@") + 1;
+            emailEl.replaceChildren(email.slice(0, cut), document.createElement("wbr"), email.slice(cut));
+            at.hidden = false;
+        } else {
+            at.hidden = true;
+        }
+        card.hidden = true;
+        success.hidden = false;
+        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        $("details").scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+        success.focus({ preventScroll: true });
+    }
+
+    // "Send another event": the event half clears, who you are stays.
+    $("pe-again").addEventListener("click", () => {
+        const keep = {
+            name: nameInput.value,
+            email: emailInput.value,
+            phone: $<HTMLInputElement>("pe-phone").value,
+            org: $<HTMLInputElement>("pe-org").value,
+        };
+        form.reset();
+        nameInput.value = keep.name;
+        emailInput.value = keep.email;
+        $<HTMLInputElement>("pe-phone").value = keep.phone;
+        $<HTMLInputElement>("pe-org").value = keep.org;
+        syncNoDate();
+        syncOther();
+        tried = false;
+        showProblems([]);
+        formError.hidden = true;
+        submitBtn.disabled = false;
+        submitBtn.textContent = submitLabel;
+        success.hidden = true;
+        card.hidden = false;
+        $("details").scrollIntoView({ block: "start" });
+        $<HTMLInputElement>("pe-type").focus({ preventScroll: true });
+    });
+
+    let sending = false;
+    async function submit() {
+        if (sending) return;
+        formError.hidden = true;
+
+        const v = read();
+        if (v.honeypot || Date.now() - loadedAt < MIN_SUBMIT_MS) {
+            // Looks automated: pretend it worked, send nothing.
+            showSuccess("", "");
+            return;
+        }
+
+        tried = true;
+        const problems = validate(v);
+        showProblems(problems);
+        if (problems.length) {
+            showFormError(
+                problems.length === 1
+                    ? "One answer needs a fix. It's marked above."
+                    : `${problems.length} answers need a fix. They're marked above.`,
+            );
+            const first = inputsFor(problems[0].key)[0];
+            if (first) {
+                first.focus({ preventScroll: true });
+                (first.closest("fieldset, .pe-field") || first).scrollIntoView({
+                    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+                    block: "center",
+                });
+            }
+            return;
+        }
+
+        const e = privateEventsForm.entries;
+        const params = new URLSearchParams();
+        params.append(e.name, v.name);
+        params.append(e.email, v.email);
+        params.append(e.phone, v.phone);
+        params.append(e.organization, v.organization);
+        params.append(e.eventType, v.eventType);
+        params.append(e.eventDate, v.noDate ? noDateValue : formatDate(v.date));
+        params.append(e.guestCount, v.guestCount);
+        params.append(e.eventTime, v.eventTime);
+        params.append(e.format, v.format);
+        params.append(e.foodAlcohol, v.food.join(", "));
+        params.append(e.notes, v.notes);
+        params.append(e.heardFrom, v.heardText);
+
+        sending = true;
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Sending...";
+
+        try {
+            if (privateEventsForm.action.startsWith("REPLACE_")) {
+                // Placeholder mode: the Google Form ids are not in
+                // src/data/privateEvents.js yet, so NOTHING is sent. The
+                // success state still shows so the page can be reviewed.
+                console.warn(
+                    "privateevents: form action is still a placeholder; nothing was sent.",
+                    Object.fromEntries(params),
+                );
+            } else {
+                // no-cors: Google sends no CORS headers on formResponse, so the
+                // response is opaque. A resolved fetch means it reached Google.
+                await fetch(privateEventsForm.action, {
+                    method: "POST",
+                    mode: "no-cors",
+                    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                    body: params.toString(),
+                });
+            }
+            try {
+                window.localStorage.setItem(NAME_STORAGE_KEY, v.name);
+                window.localStorage.setItem(EMAIL_STORAGE_KEY, v.email);
+            } catch {
+                // ignore
+            }
+            // Non-personal parameters only: never name, email, phone or free text.
+            (window as any).trackConversion?.("private_event_interest_submit", {
+                format: v.format,
+                has_date: !v.noDate,
+                heard_from: v.heard || "not_given",
+            });
+            showSuccess(v.name, v.email);
+        } catch (err) {
+            console.error("privateevents submit failed:", err);
+            showFormError(
+                `We couldn't send your details. Your answers are still here: check your connection and try again, or email ${privateEventsContactEmail}.`,
+            );
+            submitBtn.disabled = false;
+            submitBtn.textContent = submitLabel;
+        } finally {
+            sending = false;
+        }
+    }
+
+    form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        submit();
+    });
+</script>

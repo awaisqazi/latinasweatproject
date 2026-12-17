@@ -26,6 +26,11 @@ export default defineConfig({
           '/shiftchecklist', '/shifttasks',
           // LSP Posadas volunteers: unlisted (noindex), shared by link.
           '/posada/volunteer', '/posadavolunteer', '/posada-volunteer',
+          // Private and corporate events interest form: unlisted (noindex),
+          // reached from the QR on the LSP Posadas flyer. Aliases are
+          // redirect-only pages.
+          '/privateevent', '/private-events', '/corporateevents', '/corporate-events',
+          '/eventinterest', '/spacerental', '/space-rental', '/rental', '/rentals', '/hostyourevent',
         ];
         return !excluded.some((path) => page.includes(path));
       },
@@ -46,6 +51,18 @@ export default defineConfig({
     '/posadavolunteers': '/posada/volunteer',
     '/posada-volunteer': '/posada/volunteer',
     '/posada-volunteers': '/posada/volunteer',
+    // Private and corporate events interest form (unlisted, Dec 2026);
+    // other cases in 404.astro.
+    '/private-events': '/privateevents',
+    '/privateevent': '/privateevents',
+    '/corporateevents': '/privateevents',
+    '/corporate-events': '/privateevents',
+    '/eventinterest': '/privateevents',
+    '/spacerental': '/privateevents',
+    '/space-rental': '/privateevents',
+    '/rental': '/privateevents',
+    '/rentals': '/privateevents',
+    '/hostyourevent': '/privateevents',
     // Holiday Gift Drive (to Dec 13 2026); other cases in 404.astro.
     '/gift-drive': '/giftdrive',
     '/holidaygiftdrive': '/giftdrive',

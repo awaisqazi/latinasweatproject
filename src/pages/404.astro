@@ -208,6 +208,27 @@ import Header from "../components/Header.astro";
         window.location.pathname.replace(/\/+$/, "") !== "/instructors"
     ) {
         window.location.replace("/instructors/" + window.location.hash);
+    } else if (
+        // Private and corporate events interest form (unlisted, Dec 2026; the
+        // QR on the LSP Posadas flyer): any case, plus spoken variants. The
+        // lowercase forms are also redirects in astro.config.mjs. Exact
+        // matches only, never on /privateevents itself.
+        [
+            "/privateevents",
+            "/private-events",
+            "/privateevent",
+            "/corporateevents",
+            "/corporate-events",
+            "/eventinterest",
+            "/spacerental",
+            "/space-rental",
+            "/rental",
+            "/rentals",
+            "/hostyourevent",
+        ].includes(bare) &&
+        window.location.pathname.replace(/\/+$/, "") !== "/privateevents"
+    ) {
+        window.location.replace("/privateevents" + window.location.hash);
     } else if (path === "/water" || path === "/water/") {
         window.location.replace(
             "https://www.zeffy.com/en-US/ticketing/lsp-cooler-water-bottles",

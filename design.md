@@ -1302,6 +1302,42 @@ Two codeless phone tools for the coordinators, leads and volunteers who run shif
 
 ---
 
+## Private and corporate events interest form (`/privateevents`, Dec 17, 2026)
+
+Asked for by the LSP team for the LSP Posadas (Dec 19, 2026) flyer: a printed QR sits at the event and stays up afterwards, so people scan it on a phone, standing in a party, and tell LSP about an event they might hold in the event space at Mural Park. Phones first, fast, and it should read as a real venue's inquiry page.
+
+- **Route** `/privateevents` (`src/pages/privateevents.astro`), `robots="noindex, nofollow"`, out of the sitemap (filter in `astro.config.mjs`), the nav, the footer, `/links`, `/events` and the homepage. Title "Private and corporate events | The Latina Sweat Project", meta description = the intro.
+- **Aliases:** `astro.config.mjs` `redirects` for `/private-events`, `/privateevent`, `/corporateevents`, `/corporate-events`, `/eventinterest`, `/spacerental`, `/space-rental`, `/rental`, `/rentals`, `/hostyourevent`; `404.astro` sends any case of those and of `/privateevents` (trailing slash ok, hash kept, exact matches only, never on `/privateevents` itself) to `/privateevents`. `/corporate-collaborations` is a different, older page; leave it alone.
+- **QR:** `node scripts/render-privateevents-qr.mjs` writes `marketing/private-events/qr/privateevents-qr.svg`, `privateevents-qr-2000.png` and `privateevents-qr-2000-transparent.png`: a STATIC code straight to `https://latinasweatproject.com/privateevents` (no redirect service, no query string), #111111 on white, quiet zone 4, error correction M. Decoded back with OpenCV `QRCodeDetector` (full size, transparent composited on white, and at 300 px). The URL is printed: never rename or retire the route while flyers are up.
+- **Single source of truth:** `src/data/privateEvents.js`: `privateEventsCopy` (title, intro, form heading, submit label, page title, share-card lines), `privateEventsPlace` (Mural Park · 924 W 19th Place, 4th floor · Chicago, IL 60608 and the map link), `privateEventsPhotos` (paths, sizes, alt), `privateEventsForm` (action + entry map), `noDateValue`, `formatOptions`, `foodOptions`, `foodExclusive`, `heardOptions`.
+- **Form contract:** a hidden Google Form, posted like `/posada/volunteer`: `fetch(action, { method: "POST", mode: "no-cors" })` with `URLSearchParams`, honeypot field `website`, 3 s minimum (both "succeed" quietly and send nothing), name and email remembered on the device (`lsp_privateevents_name`, `lsp_privateevents_email`). Every Google question is a plain short-answer or paragraph TEXT question, so the page sends ONE string per entry, all twelve every time (blank when optional and empty):
+
+```txt
+POST https://docs.google.com/forms/d/e/1FAIpQLSdF7uKTCjmSPQUTgrjHfZTiYcuOHX2VMl0KIm8Ap7VB2HiUXg/formResponse
+name          entry.1901621594  "First Last"                     required
+email         entry.1264845667  "name@example.com"               required, checked
+phone         entry.1398745935  "<their phone>" or ""            optional
+organization  entry.596890496  "Company" or ""                  optional
+eventType     entry.312046209  "Team offsite"                   required
+eventDate     entry.848945792  "Saturday, March 6, 2027" | "No date yet"   one of the two required (native date, min today)
+guestCount    entry.893631843  "about 60"                       required (text, inputmode numeric; never type=number)
+eventTime     entry.887792834  "4 pm to 10 pm" or ""            optional
+format        entry.1410536504  "Cocktail" | "Seated" | "A mix of both" | "Not sure yet"   required
+foodAlcohol   entry.644642369  "Food, Alcohol" | "Neither" | "Not sure yet"   required, joined with ", "
+notes         entry.1438590349  free text or ""                  optional
+heardFrom     entry.204948482  "LSP Posadas" | "Instagram" | "A friend or family member" | "I take classes at LSP" | "Other: <text>" | "Other" | ""   optional
+```
+
+  **Google Form (live since Dec 17, 2026):** "Private & Corporate Events Interest Form" in Collab@ (Chrome `/u/3/`), edit id `142B8CqQkEthds5D9N8N95xuYpiw84CeTp35TzX9FhOA`, twelve text questions, none required form-side (the page validates), email collection "Do not collect", responders "Anyone with the link". Response sheet `1Pm3vUhxloo8jNxou6o1Tpt4d_mR5xhWaom7IaMC47ZM` (tab "Form Responses 1"). Renaming a question is safe. Deleting or recreating one changes its id; making one required, or turning on sign-in, email collection or "Send responders a copy", makes Google drop the page's anonymous POST while the page still shows success. After any structural edit re-read the ids from the public `viewform` page (`FB_PUBLIC_LOAD_DATA_`). Tested end to end from the page on Dec 17 (all twelve columns, accents intact). The data file also keeps a guard: while `action` starts with `REPLACE_` the page sends nothing and logs the payload.
+- **Validation:** inline messages under each field, `aria-invalid` on the inputs, a summary line above the button, focus (and scroll) to the first problem; after a first try errors update as people type. "Neither" and "Not sure yet" clear the other food choices and the reverse. "Other" opens a short text box. Success replaces the form: "Thank you, {first name}." / "We have your event details and will follow up by email at {email}." (a `<wbr>` after the @) / "Questions? Email collab@latinasweatproject.com." and a quiet "Send another event" (clears the event answers, keeps name, email, phone, organization).
+- **Analytics:** `private_event_interest_submit` on a sent submission with `format`, `has_date` (true/false) and `heard_from` (the option, "Other" without its text, or `not_given`). Never name, email, phone or free text.
+- **Copy rules:** English only, no em-dashes, never "free", no individual's phone number (questions go to collab@). Invent nothing: no pricing, capacity, square footage, amenities, what is included, response times, availability or rules (the space guidelines are still being written). Mural Park is a long-term residency: never "permanent", "ours", "for good" or the like. No photo captions, no naming of anyone or any group pictured.
+- **Look (subtraction):** Natural Sand #f5ede3 ground, one ink #1e1e1e (muted ink at 70 percent for "(optional)" and hints), errors #a1261b; Rubik 400 and 600 only, sentence case, no eyebrows, chips, accent bars, cards, gradients or shadows. Fields are white with a 1.5 px ink-at-32-percent border, 4 px radius, 17 px type (iOS never zooms), 52 px tall; choices are the same white rows with a drawn radio dot or check box over a real (visually hidden) `radio`/`checkbox`, a 3 px ink focus ring, checked = ink border. One solid ink button, full width on phones. The two room photos are the identity and carry no text: top = h1 + intro + place line (two columns from 1024 px: h1 left, text right, bottom aligned), then the wide photo (full bleed on phones, the 1152 px container from 640 px); then the form column (35rem) with the long photo beside it from 1024 px, and between "About you" and "About your event" under 1024 px. No sticky (Layout clips overflow-x on html and body).
+- **Photos:** `node scripts/build-privateevents-photos.mjs [~/Downloads]` from the two Fujifilm originals: `DSCF0434.JPG` (landscape, tables under string lights) to `public/images/privateevents/privateevents-room-wide-{1100,2000}.{jpg,webp}` uncropped; `DSCF0430.JPG` (portrait after EXIF rotation) to `privateevents-room-long-*`, keeping only the top 58 percent: the bottom of that frame is a glass reflection of award plaques with people's names, which must never be published (re-check before loosening `KEEP_TOP`). No grading.
+- **Share card** `public/images/privateevents/privateevents-og.jpg` (1200x630) from `node scripts/render-privateevents-og.mjs` (sharp SVG; Rubik 600/500 from `~/Library/Fonts`): the wide photo's beams and string lights as a band across the top, ending above every head; sand below with the X mark whole on the left and "Host your event / at LSP" plus "Private and corporate events · Mural Park, Pilsen"; the script measures the type and fails unless it sits inside the centre 630 px square. Checked at full size, 300 px wide and as the centre-square crop.
+
+---
+
 ## 🧠 14. Project Memory & Change Record Rules
 
 Treat `design.md` as the durable memory for the website's design system, structure, third-party integrations, and routing conventions.
@@ -1312,6 +1348,8 @@ Treat `design.md` as the durable memory for the website's design system, structu
 4. **Use `404.astro` for Case-Insensitive Public Links**: New public pages and campaign links must be considered for `src/pages/404.astro` routing so mixed-case URLs like `/Feedback`, `/FEEDBACK`, or flyer variants still land correctly.
 5. **Event Changes Must Update the Map**: When events are added, removed, expired, or reordered, update the event listings, homepage carousel, relevant route/link surfaces, and this handbook's current section/event notes together.
 6. **Keep This File Current Over Perfect**: A concise but accurate update is better than leaving undocumented drift.
+
+**Private and corporate events interest form (added Dec 17, 2026):** `/privateevents`, unlisted (noindex, out of the sitemap, linked from nowhere on the site); reached from the static QR on the LSP Posadas flyer and kept up afterwards, so no end date. Aliases in `astro.config.mjs` and `404.astro`. Contract in its own section above.
 
 **Cyber Monday Mega Sale (added Nov 29, 2026):** Mon Nov 30 to Fri Dec 4; `/cybermonday` and a site-wide header band above the Giving Tuesday band; gone after Dec 4 (11:59 pm Central). Not on `/events`, the nav, the footer or `/links`.
 
