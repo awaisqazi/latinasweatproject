@@ -159,6 +159,99 @@ export const craftForm = {
 
 export const craftContactEmail = "collab@latinasweatproject.com";
 
+// ------------------------------------------ "The dates we circled in 2026" --
+// The year section of /posada (added Dec 17 2026). Source: the LSP Posadas
+// invitation newsletter the owner sent on Dec 16 2026
+// (marketing/posada-invite-newsletter/copy.json): names, text and links are
+// that issue's words, alt text is its alt minus the leading
+// "<Month> <day>, circled: <Name>. ". Never link /givingtuesday from here.
+// Photos: the newsletter's exact crops (faces checked there), exported by
+// scripts/build-posada-year-photos.mjs to public/images/posada/year/<key>-*;
+// `w`/`h` are the size of <key>-1280.* (graduation's source is 1024 wide).
+// A moment with `figure` instead of a photo shows that figure in handwriting.
+export const posadaYearHeading = "The dates we circled in 2026";
+export const posadaYearIntro =
+  "2026 was a big year for all of us. We celebrated our teacher training graduates, held our first Sweat Fest, said goodbye to Morgan Street Studio and opened the doors at Mural Park.";
+export const posadaYear2026 = [
+  {
+    key: "graduation",
+    month: "August",
+    day: 7,
+    name: "Graduation",
+    text: "We honored our 2025 and 2026 yoga teacher training cohorts on one candlelit Friday. That brings us to 100 certifications delivered.",
+    link: "See the night",
+    path: "/graduation",
+    photo: { w: 1024, h: 412 },
+    alt: "The 2025 and 2026 yoga teacher training cohorts pose in two rows in the studio, holding their framed certificates and smiling.",
+  },
+  {
+    key: "sweatfest",
+    month: "August",
+    day: 22,
+    name: "Sweat Fest",
+    text: "Our first Sweat Fest: a sunrise 5K, classes all day on two stages, and the Pachanga at night, at 18th and Peoria in Pilsen.",
+    link: "See the day in photos",
+    path: "/sweatfest",
+    photo: { w: 1280, h: 594 },
+    alt: "A smiling group, most in matching grey Sweat Fest shirts, stands behind the welcome table and its Sweat Fest banner, on a sunny street in Pilsen.",
+  },
+  {
+    key: "gala",
+    month: "September",
+    day: 25,
+    name: "Annual Gala",
+    text: "We gathered at the Museum of Contemporary Art Chicago for our Annual Gala. The same day, ABC7's Windy City Weekend featured LSP.",
+    link: "See the night",
+    path: "/gala",
+    photo: { w: 1280, h: 624 },
+    alt: "Guests seated at dinner at the Museum of Contemporary Art Chicago, facing a speaker at the MCA Chicago podium under golden lanterns.",
+  },
+  {
+    key: "ddlm",
+    month: "October",
+    day: 31,
+    name: "Día de los Muertos",
+    text: "Two days at La Villita Park, October 31 and November 1. Thank you for remembering with us.",
+    link: "See the photos",
+    path: "/diadelosmuertos",
+    photo: { w: 1280, h: 853 },
+    alt: "Five catrinas in flower crowns and face paint stand in the tent at La Villita Park, with the ofrendas, marigolds and papel picado behind them.",
+  },
+  {
+    key: "muralpark",
+    month: "November",
+    day: 15,
+    name: "Mural Park",
+    text: "After pop-up classes across Pilsen and Back of the Yards in October, we cut the ribbon at Mural Park on November 15. Doors opened the next morning, with two studios and classes every day. Thank you to every Move Crew volunteer who helped get the space ready.",
+    link: "See the ribbon cutting",
+    path: "/ribboncutting",
+    photo: { w: 1280, h: 675 },
+    alt: "Seven people smile behind a large LSP X sign in the timber-beamed loft at Mural Park on the night of the ribbon cutting.",
+  },
+  {
+    key: "innovation",
+    month: "November",
+    day: 17,
+    name: "Chicago Innovation Awards",
+    text: "We won a Chicago Neighborhood Award at the 2026 Chicago Innovation Awards, for our 200 Hour Yoga Teacher Training. This win belongs to all of us.",
+    link: null,
+    path: null,
+    photo: { w: 1280, h: 931 },
+    alt: "Seven people smile on stage with the award, beside the blue Chicago Innovation Awards podium.",
+  },
+  {
+    key: "givingtuesday",
+    month: "December",
+    day: 1,
+    name: "LSP Giving Tuesday",
+    text: "Together we raised $15,365 in 335 gifts, more than our $15,000 goal. Thank you.",
+    link: null,
+    path: null,
+    photo: null,
+    figure: "$15,365",
+  },
+];
+
 // ------------------------------------------- homepage + /links placements --
 // Added Nov 19 2026. The homepage band (PosadaHomeBand.astro, right after the
 // Giving Tuesday band) and the /links card + story bubble
@@ -229,6 +322,9 @@ export const posadaPlacementCopy = {
   ctaEs: "Elige tus horas",
   calendar: "Add December 19 to your calendar",
   calendarEs: "Agenda el 19 de diciembre",
+  // Text link to the /posada event page, beside the calendar link (Dec 17 2026).
+  about: "About the evening",
+  aboutEs: "Sobre la noche",
   dayEs: "Sáb",
   november: "November",
   novemberEs: "noviembre",

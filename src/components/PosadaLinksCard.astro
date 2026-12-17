@@ -103,6 +103,15 @@ const volunteerOpen = nowMs < Date.parse(volunteerClosesAt);
         <span class="lang-en">{pc.calendar}</span>
         <span class="lang-es hidden">{pc.calendarEs}</span>
       </a>
+      <a
+        href={pageUrl}
+        class="pcl-cal pcl-about"
+        data-conversion-event="posada_page_click"
+        data-conversion-context="links_posada_card"
+      >
+        <span class="lang-en">{pc.about}</span>
+        <span class="lang-es hidden">{pc.aboutEs}</span>
+      </a>
 
       <div class="pcl-strip">
         <PosadaCalendarStrip bilingual size="card" />
@@ -312,6 +321,9 @@ const volunteerOpen = nowMs < Date.parse(volunteerClosesAt);
     text-decoration-thickness: 1.5px;
     text-underline-offset: 4px;
   }
+  /* "About the evening": its own line under the calendar link (a phone card
+     has no room for both on one line). */
+  .pcl-about { display: block; width: fit-content; margin-top: 0.55rem; }
   .pcl-btn:focus-visible,
   .pcl-cal:focus-visible {
     outline: 3px solid var(--red);
