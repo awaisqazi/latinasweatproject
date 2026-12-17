@@ -62,6 +62,8 @@
   let isRefreshing = false;
   let invitingUser = false;
   let savingUserId = "";
+  let resendingUserId = "";
+  let resendResult = { userId: "", tone: "", message: "" };
   let errorMessage = "";
   let successMessage = "";
   let lastRefreshKey = refreshKey;
@@ -292,7 +294,7 @@
     successMessage = "";
 
     try {
-      await callUserManagementFunction({
+      const result = await callUserManagementFunction({
         method: "POST",
         body: {
           action: "invite",
@@ -303,7 +305,11 @@
         },
       });
 
-      successMessage = `Invite sent to ${inviteForm.email.trim()}.`;
+      if (result.emailSent === false) {
+        errorMessage = `${inviteForm.email.trim()} was added, but the invite email did not send (${result.emailError || "unknown error"}). Open Manage and use Resend invite.`;
+      } else {
+        successMessage = `Invite sent to ${inviteForm.email.trim()}.`;
+      }
       inviteForm = getEmptyInviteForm();
       inviteModules = ["marketing"];
       await loadUsers();
@@ -311,6 +317,34 @@
       errorMessage = error?.message || "The invite could not be sent right now.";
     } finally {
       invitingUser = false;
+    }
+  }
+
+  async function resendInvite(user) {
+    if (!user || resendingUserId) return;
+
+    resendingUserId = user.id;
+    resendResult = { userId: "", tone: "", message: "" };
+
+    try {
+      await callUserManagementFunction({
+        method: "POST",
+        body: { action: "resendInvite", user_id: user.id },
+      });
+      resendResult = {
+        userId: user.id,
+        tone: "success",
+        message: `A fresh invite with login steps is on its way to ${user.email}.`,
+      };
+      await loadUsers();
+    } catch (error) {
+      resendResult = {
+        userId: user.id,
+        tone: "error",
+        message: error?.message || "The invite could not be re-sent right now.",
+      };
+    } finally {
+      resendingUserId = "";
     }
   }
 
@@ -610,6 +644,29 @@
             <span>Last sign-in {formatShortDateTime(selectedUser.last_sign_in_at)}</span>
           </p>
         </div>
+
+        {#if selectedUser.account_status === "invited" || selectedUser.account_status === "pending"}
+          <div class="rounded-control border border-ink/8 px-4 py-3 text-sm">
+            <p class="font-semibold text-ink">Has not set up a login yet</p>
+            <p class="mt-1 text-ink/60">
+              Sends a new invite email with a 7-day link and step by step login instructions.
+            </p>
+            <div class="mt-3">
+              <Button
+                size="sm"
+                icon={MailPlus}
+                loading={resendingUserId === selectedUser.id}
+                disabled={Boolean(resendingUserId) || Boolean(savingUserId)}
+                onclick={() => resendInvite(selectedUser)}
+              >
+                {resendingUserId === selectedUser.id ? "Sending" : "Resend invite"}
+              </Button>
+            </div>
+            {#if resendResult.userId === selectedUser.id && resendResult.message}
+              <Banner tone={resendResult.tone} message={resendResult.message} class="mt-3" />
+            {/if}
+          </div>
+        {/if}
 
         <Field label="Full name" id={`access-name-${selectedUser.id}`}>
           <input
