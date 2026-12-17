@@ -1,0 +1,328 @@
+---
+// Site-wide LSP Posadas band (added Dec 17 2026; the event is Sat Dec 19,
+// 6 to 9 pm at Mural Park). Rendered by Header.astro as the FIRST thing
+// inside the fixed #header-wrapper; Header's own script lifts the wrapper by
+// the height of the bands on scroll (bandIds), so the band scrolls away and
+// the nav settles at the top. Built on CyberMondayHeaderBand.astro.
+//
+// One line, one link to /posada, one stable accessible name. The identity is
+// the team's save-the-date turned over: charcoal ink ground (#2b2d36) with
+// the paper (#fbf8f2) as the words (12.9:1). "LSP Posadas" in Mynerve (the
+// pen hand, loaded as a `text=` subset of just those letters), the rest in
+// Rubik, and the 19 as a Rubik 800 numeral inside one pen loop (RING_A from
+// PosadaCalendarStrip.astro). The page's pen red (#d8382e) is about 3:1 on
+// the ink, so the loop takes a lighter tint of it (#f47b71, 5.2:1).
+//   until the day     "LSP Posadas  Saturday, December (19) · 6 to 9 pm at Mural Park"   About the evening ->
+//   on Dec 19         "LSP Posadas  Tonight · 6 to 9 pm at Mural Park"
+//   after the end     nothing (not rendered at build time; a stale build
+//                     removes it before paint).
+// From 1280 px the kicker follows the name. Phones (under 640 px):
+// "LSP Posadas  Sat, Dec (19) · 6 to 9 pm" and the arrow alone.
+//
+// The state is computed at build time and corrected by the inline script
+// before first paint. Words and dates come from posadaHeaderBandCopy and
+// posadaEvent in src/data/posadaCraftDays.js (the script reads them from
+// data attributes).
+//
+// Toggle: showPosadaHeaderBand in src/data/posadaCraftDays.js. Header.astro
+// skips it while the studio outage banner is on, on /posada (and
+// /posada/volunteer) and on tool pages (see POSADA_BAND_SKIP there).
+//
+// Dev only: ?now=<ISO> pretends it is that moment. The attribute that enables
+// it is only rendered by the dev server, and the script also requires a
+// localhost host.
+import {
+  posadaEvent,
+  posadaHeaderBandCopy as hb,
+  showPosadaHeaderBand,
+} from "@/data/posadaCraftDays";
+
+const nowMs = Date.now();
+const show = showPosadaHeaderBand && nowMs < Date.parse(posadaEvent.end);
+const chicagoDay = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Chicago",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+}).format(new Date(nowMs));
+const tonight = chicagoDay === posadaEvent.dateISO;
+const base = import.meta.env.BASE_URL;
+const href = `${base}posada`;
+const devNow = import.meta.env.DEV;
+// The pen loop around the 19 (the same path as PosadaCalendarStrip's RING_A).
+const RING_A = "M110 8 C84 1 30 2 12 14 C-2 24 14 41 62 41 C104 41 128 31 122 18 C117 8 88 4 62 5";
+// Mynerve subset: only the letters of the name.
+const fontText = encodeURIComponent([...new Set(hb.name)].join(""));
+---
+
+{show && (
+  <link rel="stylesheet" href={`https://fonts.googleapis.com/css2?family=Mynerve&text=${fontText}&display=swap`} />
+)}
+
+{show && (
+  <div
+    id="pc-header-band"
+    class="pchb"
+    data-day={posadaEvent.dateISO}
+    data-ends={posadaEvent.end}
+    data-tonight={tonight ? "" : undefined}
+    data-dev-now={devNow ? "" : undefined}
+  >
+    <a
+      href={href}
+      class="pchb-link"
+      aria-label={hb.ariaLabel}
+      data-conversion-event="posada_page_click"
+      data-conversion-context="header_posada_band"
+    >
+      <span class="pchb-inner" aria-hidden="true">
+        <span class="pchb-line">
+          <span class="pchb-name">{hb.name}</span><span class="pchb-kicker">{hb.kicker}</span><span
+            class="pchb-when"
+            ><span class="pchb-date"
+              ><span class="pchb-long">{hb.dateLong}</span><span class="pchb-short">{hb.dateShort}</span>
+              <span class="pchb-day"
+                >{hb.day}<svg class="pchb-ring" viewBox="0 0 130 44" preserveAspectRatio="none" focusable="false"
+                  ><path d={RING_A} /></svg
+                ></span
+              ></span
+            ><span class="pchb-tonight">{hb.tonight}</span><span class="pchb-time"
+              ><span class="pchb-dot">·</span>{hb.time}<span class="pchb-long">{` ${hb.place}`}</span></span
+            ></span
+          >
+        </span>
+        <span class="pchb-go">
+          <span class="pchb-long">{hb.go}</span>
+          <svg class="pchb-arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2.5 8h10.5M9 4l4 4-4 4" />
+          </svg>
+        </span>
+      </span>
+    </a>
+  </div>
+)}
+
+{show && (
+  <script is:inline>
+    (function () {
+      var band = document.getElementById("pc-header-band");
+      if (!band) return;
+      var day = band.getAttribute("data-day");
+      var ends = Date.parse(band.getAttribute("data-ends"));
+
+      var offset = 0;
+      if (band.hasAttribute("data-dev-now") && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
+        var fake = Date.parse(new URLSearchParams(location.search).get("now") || "");
+        if (isFinite(fake)) offset = fake - Date.now();
+      }
+      function chicagoDay(t) {
+        try {
+          return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t));
+        } catch (e) {
+          return "";
+        }
+      }
+      var timer = 0;
+      function render() {
+        var t = Date.now() + offset;
+        if (!(t < ends)) {
+          band.remove();
+          return;
+        }
+        band.toggleAttribute("data-tonight", chicagoDay(t) === day);
+        // Re-check on the next minute (the wording changes at midnight, the
+        // band goes at the end of the evening).
+        clearTimeout(timer);
+        timer = setTimeout(render, 60000 - (t % 60000) + 50);
+      }
+      render();
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden && band.isConnected) render();
+      });
+    })();
+  </script>
+)}
+
+<style>
+  /* The save-the-date turned over: ink ground, paper words (12.9:1). */
+  .pchb {
+    --ink: #2b2d36;
+    --paper: #fbf8f2;
+    /* The pen red lifted for the ink ground (5.2:1; #d8382e is 3:1). */
+    --pen: #f47b71;
+    background: var(--ink);
+    color: var(--paper);
+    font-family: "Rubik", system-ui, sans-serif;
+  }
+  .pchb-link {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+    outline: none;
+  }
+  .pchb-link:focus-visible {
+    box-shadow: inset 0 0 0 2px currentColor;
+  }
+  .pchb-inner {
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    max-width: 80rem; /* max-w-7xl, the header's own grid */
+    min-height: 44px;
+    padding: 0 1rem;
+    font-size: 14px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  @media (min-width: 640px) {
+    .pchb-inner {
+      padding: 0 1.5rem;
+      font-size: 15px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .pchb-inner {
+      min-height: 40px;
+      padding: 0 2rem;
+    }
+  }
+  .pchb-line {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+  /* The pen hand, for the name only. */
+  .pchb-name {
+    font-family: "Mynerve", "Rubik", cursive;
+    font-weight: 400;
+    font-size: 1.3em;
+    line-height: 1;
+    margin-right: 0.85em;
+  }
+  .pchb-kicker {
+    display: none;
+    margin-right: 1.4em;
+    color: rgb(251 248 242 / 0.78);
+  }
+  /* .pchb-time stays inline inside, so the space before "at" holds. */
+  .pchb-when,
+  .pchb-date {
+    display: inline-flex;
+    align-items: center;
+  }
+  .pchb-date {
+    gap: 0.3em;
+  }
+  /* The 19 inside one pen loop: the loop stretches to the numeral's box
+     (preserveAspectRatio none, stroke not scaled) and stays inside the
+     band's height. */
+  .pchb-day {
+    position: relative;
+    display: inline-block;
+    padding: 0 0.62em;
+    font-weight: 800;
+    font-variant-numeric: lining-nums;
+  }
+  .pchb-ring {
+    position: absolute;
+    left: -0.02em;
+    right: -0.02em;
+    top: 50%;
+    height: 1.9em;
+    width: calc(100% + 0.04em);
+    transform: translateY(-50%) rotate(-3deg);
+    overflow: visible;
+    pointer-events: none;
+  }
+  .pchb-ring path {
+    fill: none;
+    stroke: var(--pen);
+    stroke-width: 1.7px;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .pchb-dot {
+    margin: 0 0.5em 0 0.45em;
+  }
+  .pchb-tonight {
+    display: none;
+    font-weight: 700;
+  }
+  .pchb[data-tonight] .pchb-date {
+    display: none;
+  }
+  .pchb[data-tonight] .pchb-tonight {
+    display: inline;
+  }
+  .pchb-go {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    font-weight: 500;
+  }
+  .pchb-arrow {
+    width: 1em;
+    height: 1em;
+    transition: transform 240ms ease;
+  }
+  .pchb-link:hover .pchb-arrow,
+  .pchb-link:focus-visible .pchb-arrow {
+    transform: translateX(3px);
+  }
+  .pchb-link:hover .pchb-go {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+  }
+  .pchb-short {
+    display: none;
+  }
+  @media (min-width: 1280px) {
+    .pchb-kicker {
+      display: inline;
+    }
+  }
+  /* Phones: the short date, no place, the arrow alone. */
+  @media (max-width: 639px) {
+    .pchb-long {
+      display: none;
+    }
+    .pchb-short {
+      display: inline;
+    }
+    .pchb-inner {
+      gap: 0.75rem;
+    }
+    .pchb-name {
+      margin-right: 0.65em;
+    }
+    .pchb-dot {
+      margin: 0 0.4em 0 0.35em;
+    }
+  }
+  /* 640 to 767 px: the long date and place fill the line, so the arrow
+     stands alone at the right (the link's name says "About the evening"). */
+  @media (min-width: 640px) and (max-width: 767px) {
+    .pchb-go .pchb-long {
+      display: none;
+    }
+  }
+  @media (max-width: 379px) {
+    .pchb-inner {
+      padding: 0 0.75rem;
+      font-size: 13px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pchb-arrow {
+      transition: none;
+    }
+    .pchb-link:hover .pchb-arrow,
+    .pchb-link:focus-visible .pchb-arrow {
+      transform: none;
+    }
+  }
+</style>

@@ -286,6 +286,47 @@ export function nextCraftDay(now = Date.now()) {
   return craftDays.find((d) => t < Date.parse(d.end)) ?? null;
 }
 
+// ------------------------------------- site-wide band, /events, carousel --
+// Added Dec 17 2026 (the owner asked for the event on every surface):
+//   - PosadaHeaderBand.astro: the site-wide band above the nav (Header.astro
+//     skips it on /posada, tool pages and while the outage banner is on).
+//     On until posadaEvent.end (Dec 19, 9 pm), "Tonight" on the day itself.
+//     Toggle: showPosadaHeaderBand.
+//   - /events: PosadaHomeBand.astro as the top featured section
+//     (#lsp-posadas), and PosadaCarouselCard.astro as the first card of the
+//     homepage "Events at LSP" carousel. Both share showPosadaHomeBand and
+//     posadaPlacementsUntil with the homepage band.
+export const showPosadaHeaderBand = true;
+
+// "Saturday, December 19" -> its pieces, so no date is typed twice.
+const [posadaWeekday, posadaMonthDay] = posadaEvent.dateLabel.split(", ");
+const [posadaMonth, posadaDay] = posadaMonthDay.split(" ");
+
+// "Sat, Dec 19"
+export const posadaDateShort = `${posadaWeekday.slice(0, 3)}, ${posadaMonth.slice(0, 3)} ${posadaDay}`;
+
+export const posadaHeaderBandCopy = {
+  name: posadaEvent.name,
+  kicker: posadaEvent.kicker,
+  dateLong: `${posadaWeekday}, ${posadaMonth}`, // then the circled day
+  dateShort: `${posadaWeekday.slice(0, 3)}, ${posadaMonth.slice(0, 3)}`,
+  day: posadaDay,
+  tonight: "Tonight",
+  time: posadaEvent.timeLabel,
+  place: `at ${posadaEvent.venue}`,
+  go: "About the evening",
+  ariaLabel: `${posadaEvent.name}, ${posadaWeekday} ${posadaMonth} ${posadaDay}, ${posadaEvent.timeLabel} at ${posadaEvent.venue}. About the evening`,
+};
+
+// The homepage "Events at LSP" carousel card.
+export const posadaCarouselCopy = {
+  dateLine: `${posadaDateShort} · ${posadaEvent.timeLabel}`,
+  line: `${posadaEvent.kicker} at ${posadaEvent.venue}: music, food, Lotería, raffles and celebration.`,
+  ticket: "Get your ticket",
+  imageAlt: `${posadaEvent.name}, LSP Grand Opening and Community Fundraiser, ${posadaEvent.dateLabel}, ${posadaEvent.timeLabel} at ${posadaEvent.venue}`,
+  image: "images/posada/lsp-posadas-og.jpg",
+};
+
 // Spanish for the /links toggle (keyed like craftDays). Proper names stay:
 // LSP Posadas, Posada Craft Days, Community Grand Opening, Mural Park.
 export const craftDaysEs = {

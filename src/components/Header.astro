@@ -4,6 +4,8 @@ import { statusBanner } from "@/data/studioStatus.js";
 import { isPopUpSeriesActive } from "@/data/popUpWeeks";
 import GivingTuesdayHeaderBand from "@/components/GivingTuesdayHeaderBand.astro";
 import CyberMondayHeaderBand from "@/components/CyberMondayHeaderBand.astro";
+import PosadaHeaderBand from "@/components/PosadaHeaderBand.astro";
+import { showPosadaHeaderBand } from "@/data/posadaCraftDays";
 
 const base = import.meta.env.BASE_URL;
 
@@ -56,6 +58,31 @@ const showCyberBand =
     (p) => pathNoBase === p || pathNoBase.startsWith(p + "/"),
   );
 
+// LSP Posadas band (PosadaHeaderBand.astro, to Sat Dec 19 2026, 9 pm), the
+// first band. Never while the studio outage banner is on; not on the event
+// page (/posada, which covers /posada/volunteer) or on tool / kiosk / staff
+// surfaces. Prefix match.
+const POSADA_BAND_SKIP = [
+  "/posada",
+  "/checkin",
+  "/photobooth",
+  "/waiver",
+  "/inventory",
+  "/shifts",
+  "/subs",
+  "/scheduleinterest", // instructor class requests
+  "/eventsrequest", // staff event and scheduling requests
+  "/reimbursement", // staff receipts
+  "/forms", // staff code of conduct and NDA
+  "/qa-class-requests", // QA harness
+];
+const showPosadaBand =
+  showPosadaHeaderBand &&
+  !statusBanner.active &&
+  !POSADA_BAND_SKIP.some(
+    (p) => pathNoBase === p || pathNoBase.startsWith(p + "/"),
+  );
+
 const bannerHref = statusBanner.href.startsWith("/")
   ? base.replace(/\/$/, "") + statusBanner.href
   : statusBanner.href;
@@ -66,6 +93,8 @@ const bannerHref = statusBanner.href.startsWith("/")
     flow and move as one unit. A script at the end of this component keeps
     #header-spacer's height synced to the wrapper's total height. */}
 <div id="header-wrapper" class="fixed top-0 left-0 right-0 z-50">
+
+    {showPosadaBand && <PosadaHeaderBand />}
 
     {showCyberBand && <CyberMondayHeaderBand />}
 
@@ -406,13 +435,13 @@ const bannerHref = statusBanner.href.startsWith("/")
       }
     }
 
-    // The campaign bands (Cyber Monday, then Giving Tuesday) scroll away with
+    // The campaign bands (LSP Posadas, Cyber Monday, Giving Tuesday) scroll away with
     // the page: the wrapper rises by up to the sum of the heights of the
     // bands still present, so the nav settles at the top once they are out
     // of view (the spacer keeps the full height, so content starts below
     // everything). Direct scroll tracking, not an animation. A band that
     // removes itself (stale build, end of campaign) simply stops counting.
-    var bandIds = ["cm-header-band", "gt-header-band"];
+    var bandIds = ["pc-header-band", "cm-header-band", "gt-header-band"];
     if (bandIds.some(function (id) { return document.getElementById(id); })) {
       var lift = function () {
         var h = 0;

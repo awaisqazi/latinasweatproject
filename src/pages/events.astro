@@ -7,6 +7,7 @@ import SweatFestArtwork from "@/components/SweatFestArtwork.astro";
 import PopUpWeekBand from "@/components/PopUpWeekBand.astro";
 import FinishLineBand from "@/components/FinishLineBand.astro";
 import DdlmPicado from "@/components/DdlmPicado.astro";
+import PosadaHomeBand from "@/components/PosadaHomeBand.astro";
 // Monday Miles is hidden for now (flag in src/data/transition.js).
 import { showMondayMiles } from "@/data/transition";
 import { ddlmEvent, ddlmWeekend } from "@/data/fallEvents";
@@ -25,7 +26,11 @@ import {
   sweatFestCheckerUri,
 } from "@/data/sweatFest";
 // Section order (light/dark cadence): light page header (carrying the Pop
-// Up Week 1 strip, Oct 5 to 11 2026, until the week is past) -> Día de los
+// Up Week 1 strip, Oct 5 to 11 2026, until the week is past) -> LSP Posadas
+// featured section (#lsp-posadas, Dec 17 to 19 2026: PosadaHomeBand on its
+// warm white paper, its hand-ruled ink seam against the light header; gone
+// after posadaPlacementsUntil, toggle showPosadaHomeBand in
+// src/data/posadaCraftDays.js) -> Día de los
 // Muertos weekend recap (#fall-events, white, static since Nov 2 2026) -> The
 // Collective Finish Line featured section (#finishline, Oct 5 – 14 2026,
 // paper ground whose torn-paper top edge is the seam against the light
@@ -81,6 +86,10 @@ const featuredSlugs = [
   // 31, 2026); the slugs stay excluded so the island never resurfaces them.
   "ytt-trio-community-classes",
   "ytt-26-trio-community-classes",
+  // LSP Posadas (Dec 19 2026) is the featured section at the top.
+  "lsp-posadas",
+  "posadas",
+  "una-posada-un-hogar",
 ];
 ---
 
@@ -110,6 +119,13 @@ const featuredSlugs = [
       </div>
     </section>
     {/* END: Page Header Section */}
+
+    {/* START: LSP Posadas (Sat Dec 19 2026), the homepage band reused as the
+        top featured section. A direct sibling of the header section so its
+        ruled seam reads the light header above. Renders nothing after
+        posadaPlacementsUntil and removes itself in the browser then. */}
+    <PosadaHomeBand context="events_posada_band" id="lsp-posadas" />
+    {/* END: LSP Posadas */}
 
     {/* START: Día de los Muertos weekend recap (static, Nov 2 2026), in the
         slot of the time-gated fall events promo. White ground, a thin papel
@@ -848,6 +864,11 @@ const featuredSlugs = [
 </Layout>
 
 <style>
+  /* LSP Posadas: the anchor lands clear of the fixed header, like the
+     sections' scroll-mt-28. */
+  :global(#lsp-posadas) {
+    scroll-margin-top: 7rem;
+  }
   /* The Collective Finish Line featured section (design.md Option J). */
   .fl-ev {
     background: #f0f0ec;

@@ -1,5 +1,7 @@
 // Browser side of the LSP Posadas / Posada Craft Days placements on the
-// homepage (PosadaHomeBand.astro) and /links (PosadaLinksCard.astro).
+// homepage (PosadaHomeBand.astro and the events carousel card,
+// PosadaCarouselCard.astro), /events (PosadaHomeBand.astro, #lsp-posadas) and
+// /links (PosadaLinksCard.astro).
 //
 //   - removes anything with data-pc-until once that instant has passed
 //     (the end of Sat Dec 19, Chicago), and the raffle note

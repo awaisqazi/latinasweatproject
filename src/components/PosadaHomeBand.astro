@@ -37,6 +37,15 @@ import { volunteerClosesAt } from "@/data/posadaVolunteer";
 import { showGivingHomeBand, givingPlacementPhase } from "@/data/givingTuesday";
 import { showGiftDriveHomeBand, giftDrivePhase } from "@/data/giftDrive";
 
+// Props (Dec 17 2026, for the /events featured section): `context` is the
+// data-conversion-context of every link (the art link adds "_art"); `id` is
+// the root's anchor. The homepage passes neither.
+interface Props {
+  context?: string;
+  id?: string;
+}
+const { context = "home_posada_band", id = "posadas" } = Astro.props;
+
 const nowMs = Date.now();
 const ph = posadaPlacementPhase(nowMs);
 const show = showPosadaHomeBand && ph !== "off";
@@ -58,7 +67,7 @@ const volunteerOpen = nowMs < Date.parse(volunteerClosesAt);
 
 {show && (
   <section
-    id="posadas"
+    id={id}
     class="pcb"
     aria-label={`${posadaEvent.name} and Posada Craft Days`}
     data-pc-place
@@ -80,20 +89,20 @@ const volunteerOpen = nowMs < Date.parse(volunteerClosesAt);
             rel="noopener"
             class="pcb-btn"
             data-conversion-event="posada_ticket_click"
-            data-conversion-context="home_posada_band"
+            data-conversion-context={context}
           >{pc.ticket}</a>
           <a
             href={icsHref}
             class="pcb-link pcb-cal"
             download
             data-conversion-event="posada_calendar_click"
-            data-conversion-context="home_posada_band"
+            data-conversion-context={context}
           >{pc.calendar}</a>
           <a
             href={pageUrl}
             class="pcb-link pcb-cal"
             data-conversion-event="posada_page_click"
-            data-conversion-context="home_posada_band"
+            data-conversion-context={context}
           >{pc.about}</a>
         </div>
 
@@ -124,7 +133,7 @@ const volunteerOpen = nowMs < Date.parse(volunteerClosesAt);
               href={`${pageUrl}#signup`}
               class="pcb-btn pcb-btn-line"
               data-conversion-event="posada_page_click"
-              data-conversion-context="home_posada_band"
+              data-conversion-context={context}
             >{pc.cta}</a>
           </div>
         </div>
@@ -138,7 +147,7 @@ const volunteerOpen = nowMs < Date.parse(volunteerClosesAt);
                 href={`${base}posada/volunteer`}
                 class="pcb-btn pcb-btn-line"
                 data-conversion-event="posada_volunteer_click"
-                data-conversion-context="home_posada_band"
+                data-conversion-context={context}
               >{pc.volunteerCta}</a>
             </div>
           </div>
@@ -151,7 +160,7 @@ const volunteerOpen = nowMs < Date.parse(volunteerClosesAt);
         tabindex="-1"
         aria-hidden="true"
         data-conversion-event="posada_page_click"
-        data-conversion-context="home_posada_band_art"
+        data-conversion-context={`${context}_art`}
       >
         <span class="pcb-pinned">
           <picture>

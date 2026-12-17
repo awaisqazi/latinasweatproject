@@ -107,6 +107,7 @@ import NewHomeSection from "@/components/NewHomeSection.astro";
 // Giving Tuesday (to Dec 1) and LSP Posadas (Dec 19), Nov 19 2026.
 import GivingTuesdayHomeBand from "@/components/GivingTuesdayHomeBand.astro";
 import PosadaHomeBand from "@/components/PosadaHomeBand.astro";
+import PosadaCarouselCard from "@/components/PosadaCarouselCard.astro";
 // Holiday Gift Drive (to Dec 13), Nov 27 2026.
 import GiftDriveHomeBand from "@/components/GiftDriveHomeBand.astro";
 // First-visit ribbon cutting moment (flag showRibbonIntro, src/data/studioOpening.js).
@@ -1094,6 +1095,13 @@ const ddlmRecapPhoto = `${base}images/ddlm/recap/placements/home-108-1200.webp`;
 
           <div id="events-carousel" class="flex gap-5 overflow-x-auto snap-x snap-mandatory scrollbar-hide pb-4 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8" role="list">
 
+          {/* LSP Posadas card (Sat Dec 19 2026) leads the carousel until the
+              end of the day (posadaPlacementsUntil). One root element, a
+              DIRECT child of #events-carousel; data-pc-until lets the dots
+              script skip it once over. Shares showPosadaHomeBand with the
+              homepage band. */}
+          <PosadaCarouselCard />
+
           {/* Pop Up week card (current week only; one card per active week,
               windowed by popUpWeekWindow so the browser flips it Mon to Mon
               with no rebuild). Pop-ups are the class
@@ -1477,7 +1485,7 @@ const ddlmRecapPhoto = `${base}images/ddlm/recap/placements/home-108-1200.webp`;
         if (!carousel) return;
 
         // Skip a campaign card that the page auto-hides once its series is
-        // past (data-finishline-end) or that is outside its Pop Up week
+        // past (data-finishline-end, data-pc-until for LSP Posadas) or that is outside its Pop Up week
         // window (data-popup-show-after / -hide-after, the same rule as
         // PopUpWeekClient), so the dots match the visible cards whichever
         // script runs first.
@@ -1487,6 +1495,7 @@ const ddlmRecapPhoto = `${base}images/ddlm/recap/placements/home-108-1200.webp`;
         };
         const cards = Array.from(carousel.children).filter((card) => {
           if (passed(card.getAttribute('data-finishline-end'))) return false;
+          if (passed(card.getAttribute('data-pc-until'))) return false;
           const showAfter = card.getAttribute('data-popup-show-after');
           const hideAfter = card.getAttribute('data-popup-hide-after');
           if (showAfter && !passed(showAfter)) return false;
