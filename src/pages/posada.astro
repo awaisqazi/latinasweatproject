@@ -13,6 +13,7 @@ import {
     posadaYearHeading,
     posadaYearIntro,
     posadaYear2026,
+    posadaPlacementCopy,
 } from "@/data/posadaCraftDays.js";
 import { volunteerClosesAt, volunteerNight } from "@/data/posadaVolunteer.js";
 
@@ -21,9 +22,10 @@ import { volunteerClosesAt, volunteerNight } from "@/data/posadaVolunteer.js";
 // Park. Top to bottom: the event (ticket button, Zeffy), the evening, what
 // we're raising toward, the dates we circled in 2026 (posadaYear2026), which
 // ends on "One more date to circle." and leads straight into #tickets (the
-// circled 19 and the ticket button), then "Help us get ready": the Posada
-// Craft Days sign-up (#signup, kept working until the last craft day ends)
-// and the night-of volunteer link; that section goes once both are over.
+// circled 19 and the ticket button), then "Help us get ready" (#signup): the
+// two volunteer asks as two calendar days in date order (Posada Craft Days,
+// then the night itself at /posada/volunteer), each leaving when its window
+// closes, then the craft sign-up form; the section goes once both are over.
 // Public and indexable;
 // linked from the homepage band and /links, not from nav. Every date, slot,
 // place and form id comes from src/data/posadaCraftDays.js.
@@ -35,7 +37,7 @@ import { volunteerClosesAt, volunteerNight } from "@/data/posadaVolunteer.js";
 // state. The confirmation email with a calendar invite per day is sent by
 // the Apps Script in marketing/posada-craft-days/.
 //
-// The hero, the "done" state and #tickets also link to /posada/volunteer
+// The hero, #tickets and the #signup night-of cell link to /posada/volunteer
 // (volunteers for the night itself; posada_volunteer_click), until
 // volunteerClosesAt in src/data/posadaVolunteer.js.
 //
@@ -72,11 +74,12 @@ const craftHeroText =
         ? "Craft day tonight: pick your hours"
         : "Next craft day: pick your hours";
 
-// "Thursday, December 17" / "A and B" / "A, B and C": the craft days still open.
-const listDays = (names) =>
-    names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-const leadDays = listDays(daysOpen.map((d) => d.long));
-const leadPick = daysOpen.length === 1 ? "Pick an hour." : "Pick a day, pick an hour.";
+// The two asks at the top of #signup, as two calendar days: the next craft
+// day still open (rewritten in the browser) and the night itself.
+const leadDay = daysOpen[0];
+const [nightWeekday, nightMonthDay] = volunteerNight.dateLabel.split(", ");
+const nightMonth = nightMonthDay.split(" ")[0].slice(0, 3);
+const nightDayNum = nightMonthDay.split(" ")[1];
 
 // Calendar links for December 19, 6 to 9 pm.
 const icsHref = `/${posadaEvent.calendarFile}`;
@@ -426,27 +429,72 @@ const UNDERLINE = "M6 17 C60 11 130 8 200 9 C240 10 272 12 294 7";
                     hidden={craftOver && !volunteerOpen}
                 >
                     <h2 class="pc-hand pc-h2">Help us get ready</h2>
-                    <div id="pc-lead-copy" class:list={[{ hidden: craftOver }]}>
-                        <p class="mt-4 text-lg leading-snug sm:text-xl">
-                            Posada Craft Days: come craft with us.
-                            <span id="pc-lead-pick">{leadPick}</span>
-                        </p>
-                        <p class="pc-muted mt-3 text-base leading-relaxed sm:text-[1.0625rem]">
-                            <span id="pc-lead-days">{leadDays}</span>, {craftHours}. One-hour
-                            shifts, so come for one or stay for all four. At
-                            <a
-                                href={craftDaysPlace.mapUrl}
-                                target="_blank"
-                                rel="noopener"
-                                class="pc-link"
-                                >{craftDaysPlace.name}, {craftDaysPlace.street},
-                                {craftDaysPlace.floor}</a
-                            >.
-                        </p>
-                    </div>
                 </div>
 
-                <div id="pc-card" class="mt-10 sm:mt-12">
+                {/* The two volunteer asks, in date order, as two days on the
+                    calendar: same anatomy, same button. Each cell leaves the
+                    row when its window closes; a lone cell becomes one ruled
+                    calendar row (date | name, line, button). */}
+                <ul class="pc-asks mt-8 sm:mt-10" style={`--rt:${ROT[4]}deg;--rb:${ROT[1]}deg`}>
+                    {leadDay && (
+                        <li id="pc-ask-craft" class="pc-ask" style={`--r1:${ROT[2]}deg;--r2:${ROT[5]}deg;--r3:${ROT[0] * 0.5}deg`}>
+                            <div class="pc-ask-head">
+                                <p class="pc-wd" id="pc-ask-wd">{leadDay.weekday}</p>
+                                <p class="pc-date">
+                                    <span class="pc-mon" id="pc-ask-mon">{leadDay.monthShort}</span>
+                                    <span class="pc-num" id="pc-ask-num">{leadDay.dayNum}</span>
+                                </p>
+                            </div>
+                            <h3 class="pc-hand pc-ask-name">Posada Craft Days</h3>
+                            <div class="pc-ask-body">
+                                <p class="text-base leading-relaxed sm:text-[1.0625rem]">
+                                    Come craft with us, {craftHours}. One-hour shifts, so
+                                    come for one or stay for all four. At
+                                    <a
+                                        href={craftDaysPlace.mapUrl}
+                                        target="_blank"
+                                        rel="noopener"
+                                        class="pc-link"
+                                        >{craftDaysPlace.name}, {craftDaysPlace.street},
+                                        {craftDaysPlace.floor}</a
+                                    >.
+                                </p>
+                                <a href="#pc-card" class="pc-btn pc-ask-btn">{posadaPlacementCopy.cta}</a>
+                            </div>
+                        </li>
+                    )}
+                    {volunteerOpen && (
+                        <li
+                            id="pc-ask-night"
+                            class="pc-ask"
+                            data-pv-until={volunteerClosesAt}
+                            style={`--r1:${ROT[6]}deg;--r2:${ROT[3]}deg;--r3:${ROT[1] * 0.5}deg`}
+                        >
+                            <div class="pc-ask-head">
+                                <p class="pc-wd">{nightWeekday}</p>
+                                <p class="pc-date">
+                                    <span class="pc-mon">{nightMonth}</span>
+                                    <span class="pc-num">{nightDayNum}</span>
+                                </p>
+                            </div>
+                            <h3 class="pc-hand pc-ask-name">{posadaPlacementCopy.volunteerTitle}</h3>
+                            <div class="pc-ask-body">
+                                <p class="text-base leading-relaxed sm:text-[1.0625rem]">
+                                    One-hour shifts from {volunteerNight.shiftsSpan}: set up,
+                                    the event, clean up.
+                                </p>
+                                <a
+                                    href={volunteerHref}
+                                    class="pc-btn pc-ask-btn"
+                                    data-conversion-event="posada_volunteer_click"
+                                    data-conversion-context="posada_page"
+                                >{posadaPlacementCopy.volunteerCta}</a>
+                            </div>
+                        </li>
+                    )}
+                </ul>
+
+                <div id="pc-card" class="mt-12 scroll-mt-28 sm:mt-14">
                     <div id="pc-intro" class:list={["pc-intro", { hidden: craftOver }]}>
                         <div class="max-w-xl">
                             <h3 class="pc-hand pc-h3">Pick your hours</h3>
@@ -548,20 +596,10 @@ const UNDERLINE = "M6 17 C60 11 130 8 200 9 C240 10 272 12 294 7";
                         </fieldset>
 
                         <div id="pc-over" class:list={["max-w-xl", { hidden: !craftOver }]}>
-                            <p class="text-lg leading-relaxed">
+                            <p class="pc-muted text-lg leading-relaxed">
                                 Posada Craft Days are done. Thank you to everyone
                                 who crafted with us.
                             </p>
-                            {volunteerOpen && (
-                                <p class="mt-4 text-base leading-relaxed" data-pv-until={volunteerClosesAt}>
-                                    <a
-                                        href={volunteerHref}
-                                        class="pc-link"
-                                        data-conversion-event="posada_volunteer_click"
-                                        data-conversion-context="posada_page"
-                                    >Volunteer on December 19</a><span class="pc-muted">: one-hour shifts from {volunteerNight.shiftsSpan}.</span>
-                                </p>
-                            )}
                         </div>
 
                         {/* ---------- About you ---------- */}
@@ -1468,9 +1506,231 @@ const UNDERLINE = "M6 17 C60 11 130 8 200 9 C240 10 272 12 294 7";
         line-height: 1.4;
     }
 
+    /* ---------- The two asks: two days on one hand-ruled calendar row ---------- */
+    .pc-asks {
+        position: relative;
+        display: grid;
+    }
+    /* Both cells gone (a stale page): no empty ruled row. */
+    .pc-asks:not(:has(> .pc-ask)) {
+        display: none;
+    }
+    .pc-asks::before,
+    .pc-asks::after,
+    .pc-ask + .pc-ask::before,
+    .pc-ask-head::after,
+    .pc-ask-name::after {
+        content: "";
+        position: absolute;
+        background-color: var(--pc-ink);
+        border-radius: 2px;
+        pointer-events: none;
+    }
+    .pc-asks::before {
+        left: -0.5rem;
+        right: -0.75rem;
+        top: 0;
+        height: 3px;
+        transform: rotate(var(--rt));
+    }
+    .pc-asks::after {
+        left: -0.75rem;
+        right: -0.5rem;
+        bottom: 0;
+        height: 3px;
+        transform: rotate(var(--rb));
+    }
+    /* Phone (and a lone cell at any width): the date on the left, the name
+       beside it on a ruled row, the line and the button under it. */
+    .pc-ask {
+        position: relative;
+        display: grid;
+        grid-template-columns: 6.6rem minmax(0, 1fr);
+        grid-template-areas:
+            "head name"
+            "body body";
+    }
+    .pc-ask + .pc-ask::before {
+        left: -0.5rem;
+        right: -0.75rem;
+        top: 0;
+        height: 3px;
+        transform: rotate(var(--r1));
+    }
+    .pc-ask-head {
+        grid-area: head;
+        position: relative;
+        padding: 0.9rem 0.6rem 0.9rem 0;
+    }
+    .pc-ask-head .pc-num {
+        font-size: 2.35rem;
+    }
+    .pc-ask-head::after {
+        top: -0.3rem;
+        bottom: -0.3rem;
+        right: 0;
+        width: 3px;
+        transform: rotate(var(--r2));
+    }
+    .pc-ask-name {
+        grid-area: name;
+        position: relative;
+        align-self: stretch;
+        display: flex;
+        align-items: center;
+        padding: 0.8rem 0 0.8rem 1rem;
+        font-size: clamp(1.6rem, 6.4vw, 2.2rem);
+        line-height: 1.08;
+    }
+    .pc-ask-name::after {
+        left: calc(-6.6rem - 0.5rem);
+        right: -0.75rem;
+        bottom: 0;
+        height: 3px;
+        transform: rotate(var(--r3));
+    }
+    .pc-ask-body {
+        grid-area: body;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 1.25rem;
+        padding: 1.1rem 0 1.75rem;
+        max-width: 34rem;
+    }
+    /* Same size for both buttons, so neither ask outranks the other. */
+    .pc-ask-btn {
+        display: inline-block;
+        min-width: 14rem;
+    }
+    @media (max-width: 359px) {
+        .pc-ask {
+            grid-template-columns: 5.9rem minmax(0, 1fr);
+        }
+        .pc-ask-name::after {
+            left: calc(-5.9rem - 0.5rem);
+        }
+    }
+    @media (min-width: 640px) {
+        .pc-ask {
+            grid-template-columns: 8rem minmax(0, 1fr);
+        }
+        .pc-ask-name {
+            padding-left: 1.5rem;
+        }
+        .pc-ask-name::after {
+            left: calc(-8rem - 0.5rem);
+        }
+        .pc-ask-body {
+            padding-left: calc(8rem + 1.5rem);
+            max-width: none;
+        }
+        .pc-ask-body p {
+            max-width: 34rem;
+        }
+    }
+    /* From 768 px: two cells side by side, one vertical rule between, each
+       a calendar day (head, ruled line, name, line, button on one baseline). */
+    @media (min-width: 768px) {
+        .pc-asks {
+            grid-auto-flow: column;
+            grid-auto-columns: minmax(0, 1fr);
+        }
+        .pc-ask:not(:only-child) {
+            display: flex;
+            flex-direction: column;
+        }
+        .pc-ask + .pc-ask::before {
+            left: 0;
+            right: auto;
+            top: -0.4rem;
+            bottom: -0.4rem;
+            width: 3px;
+            height: auto;
+            transform: rotate(var(--r1));
+        }
+        .pc-ask:not(:only-child) .pc-ask-head {
+            padding: 1.1rem 1.5rem 1rem;
+        }
+        .pc-ask:not(:only-child) .pc-ask-head::after {
+            top: auto;
+            bottom: 0;
+            left: -0.25rem;
+            right: -0.25rem;
+            width: auto;
+            height: 3px;
+            transform: rotate(var(--r2));
+        }
+        .pc-ask:not(:only-child) .pc-ask-name {
+            display: block;
+            padding: 1.4rem 1.5rem 0;
+            font-size: 2.2rem;
+        }
+        .pc-ask:not(:only-child) .pc-ask-name::after {
+            display: none;
+        }
+        .pc-ask:not(:only-child) .pc-ask-body {
+            flex: 1;
+            padding: 0.75rem 1.5rem 1.75rem;
+        }
+        .pc-ask:not(:only-child) .pc-ask-btn {
+            margin-top: auto;
+        }
+        .pc-ask-head .pc-num {
+            font-size: 3rem;
+        }
+        /* Alone (craft days done): one ruled calendar row, the date column
+           ruled down its whole height, name, line and button beside it. */
+        .pc-asks:has(> .pc-ask:only-child) {
+            max-width: 46rem;
+        }
+        .pc-ask:only-child {
+            grid-template-columns: 9.5rem minmax(0, 1fr);
+            grid-template-areas:
+                "head name"
+                "head body";
+            grid-template-rows: auto 1fr;
+        }
+        .pc-ask:only-child .pc-ask-head {
+            padding: 1.25rem 1rem 1.5rem 0;
+        }
+        .pc-ask:only-child .pc-ask-head::after {
+            top: -0.4rem;
+            bottom: -0.4rem;
+        }
+        .pc-ask:only-child .pc-ask-name {
+            display: block;
+            padding: 1.25rem 0 0 2rem;
+            font-size: 2.2rem;
+        }
+        .pc-ask:only-child .pc-ask-name::after {
+            display: none;
+        }
+        .pc-ask:only-child .pc-ask-body {
+            padding: 0.75rem 0 1.75rem 2rem;
+        }
+    }
+    @media (min-width: 1024px) {
+        .pc-ask:not(:only-child) .pc-ask-head,
+        .pc-ask:not(:only-child) .pc-ask-name {
+            padding-left: 2rem;
+            padding-right: 2rem;
+        }
+        .pc-ask:not(:only-child) .pc-ask-body {
+            padding: 0.75rem 2rem 2rem;
+        }
+        .pc-ask:not(:only-child) .pc-ask-name,
+        .pc-ask:only-child .pc-ask-name {
+            font-size: 2.4rem;
+        }
+        .pc-ask-head .pc-num {
+            font-size: 3.4rem;
+        }
+    }
+
     /* No lead-in (craft days and volunteering both over; the section is
        hidden then, this only keeps a stale state tidy). */
-    #pc-lead[hidden] + #pc-card {
+    #pc-lead[hidden] ~ #pc-card {
         margin-top: 0;
     }
 
@@ -1614,9 +1874,9 @@ const UNDERLINE = "M6 17 C60 11 130 8 200 9 C240 10 272 12 294 7";
         $("pc-over").classList.remove("hidden");
         document.getElementById("pc-cta")?.classList.add("hidden");
         submitBtn.disabled = true;
-        // The lead-in: only "Help us get ready" over the done note, and
-        // nothing once volunteering for the night has closed too.
-        document.getElementById("pc-lead-copy")?.classList.add("hidden");
+        // The craft cell leaves the row; the night-of cell stays on its own
+        // over the done note, and nothing once that has closed too.
+        document.getElementById("pc-ask-craft")?.remove();
         const lead = document.getElementById("pc-lead");
         const helpOver = nowMs >= Date.parse(volunteerClosesAt);
         if (lead) lead.hidden = helpOver;
@@ -1625,16 +1885,17 @@ const UNDERLINE = "M6 17 C60 11 130 8 200 9 C240 10 272 12 294 7";
         const signupSection = document.getElementById("signup");
         if (signupSection && helpOver) signupSection.hidden = true;
     } else {
-        // The days still open, and "tonight" in the hero on a craft day.
-        const names = openDays.map((g) => g.dataset.dayLong || "");
-        const list =
-            names.length < 2
-                ? names.join("")
-                : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-        const daysEl = document.getElementById("pc-lead-days");
-        if (daysEl) daysEl.textContent = list;
-        const pickEl = document.getElementById("pc-lead-pick");
-        if (pickEl) pickEl.textContent = names.length === 1 ? "Pick an hour." : "Pick a day, pick an hour.";
+        // The craft cell shows the next day still open (copied from that
+        // day's head in the picker), and "tonight" in the hero on a craft day.
+        const head = openDays[0];
+        const copy = (id: string, sel: string) => {
+            const el = document.getElementById(id);
+            const src = head.querySelector(sel);
+            if (el && src) el.textContent = src.textContent;
+        };
+        copy("pc-ask-wd", ".pc-wd");
+        copy("pc-ask-mon", ".pc-mon");
+        copy("pc-ask-num", ".pc-num");
         const heroLink = document.getElementById("pc-cta-link");
         if (heroLink)
             heroLink.textContent =
