@@ -9,6 +9,7 @@ import FinishLineBand from "@/components/FinishLineBand.astro";
 import DdlmPicado from "@/components/DdlmPicado.astro";
 import PosadaHomeBand from "@/components/PosadaHomeBand.astro";
 import PorAmorEventsSection from "@/components/PorAmorEventsSection.astro";
+import BootcampHomeBand from "@/components/BootcampHomeBand.astro";
 // Monday Miles is hidden for now (flag in src/data/transition.js).
 import { showMondayMiles } from "@/data/transition";
 import { ddlmEvent, ddlmWeekend } from "@/data/fallEvents";
@@ -95,6 +96,10 @@ const featuredSlugs = [
   // featured section after LSP Posadas.
   "por-amor-a-mi-pueblo",
   "poramor",
+  // LSP Bootcamp (Jan 11 to 31 2027) has its own featured section after
+  // Por Amor.
+  "21-day-bootcamp",
+  "bootcamp",
 ];
 ---
 
@@ -138,6 +143,15 @@ const featuredSlugs = [
         after submissionsCloseAt and removes itself in the browser then. */}
     <PorAmorEventsSection />
     {/* END: Por Amor A Mi Pueblo */}
+
+    {/* START: LSP Bootcamp · 21 Day Self Care Challenge (Jan 11 to 31
+        2027), the homepage band reused as a featured section, after Por Amor
+        (date order). Light panel, forest green, amber tape (colours from
+        bootcampTheme in src/data/bootcamp.js). Renders nothing after the
+        end and removes itself in the browser then (toggle
+        showBootcampHomeBand in src/data/bootcamp.js). */}
+    <BootcampHomeBand context="events_bootcamp_section" id="lsp-bootcamp" />
+    {/* END: LSP Bootcamp */}
 
     {/* START: Día de los Muertos weekend recap (static, Nov 2 2026), in the
         slot of the time-gated fall events promo. White ground, a thin papel

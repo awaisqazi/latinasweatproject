@@ -13,6 +13,10 @@
 //   2c. LSP Posadas + Posada Craft Days [L paper] (PosadaHomeBand, to Dec 19
 //      2026, then gone; save-the-date RIGHT; its ruled seam shows whenever
 //      the section above is light, i.e. unless Giving Tuesday is right above)
+//   2d. LSP Bootcamp · 21 Day Self Care Challenge [L light panel #EEE9EA]
+//      (BootcampHomeBand, Dec 18 2026 to Jan 31 2027, then gone; forest
+//      green class-format panel RIGHT, a text panel outside the media
+//      zig-zag)
 //   3. Annual Gala 2026 recap [D]
 //   4. Relive the summer [L]
 //   5. ABC7 Windy City Weekend [D]
@@ -110,6 +114,9 @@ import PosadaHomeBand from "@/components/PosadaHomeBand.astro";
 import PosadaCarouselCard from "@/components/PosadaCarouselCard.astro";
 // Por Amor A Mi Pueblo call for submissions (to Jan 8 2027), Dec 17 2026.
 import PorAmorCarouselCard from "@/components/PorAmorCarouselCard.astro";
+// LSP Bootcamp · 21 Day Self Care Challenge (Jan 11 to 31 2027), Dec 18 2026.
+import BootcampHomeBand from "@/components/BootcampHomeBand.astro";
+import BootcampCarouselCard from "@/components/BootcampCarouselCard.astro";
 // Holiday Gift Drive (to Dec 13), Nov 27 2026.
 import GiftDriveHomeBand from "@/components/GiftDriveHomeBand.astro";
 // First-visit ribbon cutting moment (flag showRibbonIntro, src/data/studioOpening.js).
@@ -285,7 +292,11 @@ const ddlmRecapPhoto = `${base}images/ddlm/recap/placements/home-108-1200.webp`;
         showGiftDriveHomeBand in src/data/giftDrive.js). */}
     <GiftDriveHomeBand />
     <PosadaHomeBand />
-    {/* END: Giving Tuesday + Holiday Gift Drive + LSP Posadas */}
+    {/* LSP Bootcamp · 21 Day Self Care Challenge [L light panel] (Jan 11 to
+        31 2027), after LSP Posadas (date order). Gone after Jan 31 (toggle showBootcampHomeBand in
+        src/data/bootcamp.js). */}
+    <BootcampHomeBand />
+    {/* END: Giving Tuesday + Holiday Gift Drive + LSP Posadas + LSP Bootcamp */}
 
     {/* START: Annual Gala 2026 recap spotlight (post-gala, Sep 26 2026).
         Same slot, same theme as the pre-gala marquee so the documented
@@ -1111,6 +1122,13 @@ const ddlmRecapPhoto = `${base}images/ddlm/recap/placements/home-108-1200.webp`;
               has passed. Toggle showPorAmorCarouselCard. */}
           <PorAmorCarouselCard />
 
+          {/* LSP Bootcamp card (Jan 11 to 31 2027), right after Por Amor
+              (date order). One root element, a DIRECT child of
+              #events-carousel; data-bc-until lets the dots script skip it and
+              bootcampPlacement.js remove it once the bootcamp is over.
+              Toggle showBootcampCarouselCard. */}
+          <BootcampCarouselCard />
+
           {/* Pop Up week card (current week only; one card per active week,
               windowed by popUpWeekWindow so the browser flips it Mon to Mon
               with no rebuild). Pop-ups are the class
@@ -1488,6 +1506,8 @@ const ddlmRecapPhoto = `${base}images/ddlm/recap/placements/home-108-1200.webp`;
       <script>
         import { initPorAmorPlacements } from "@/lib/porAmorPlacement.js";
         initPorAmorPlacements();
+        import { initBootcampPlacements } from "@/lib/bootcampPlacement.js";
+        initBootcampPlacements();
       </script>
     </section>
     {/* END: Events Section */}
@@ -1513,6 +1533,7 @@ const ddlmRecapPhoto = `${base}images/ddlm/recap/placements/home-108-1200.webp`;
           if (passed(card.getAttribute('data-finishline-end'))) return false;
           if (passed(card.getAttribute('data-pc-until'))) return false;
           if (passed(card.getAttribute('data-pa-until'))) return false;
+          if (passed(card.getAttribute('data-bc-until'))) return false;
           const showAfter = card.getAttribute('data-popup-show-after');
           const hideAfter = card.getAttribute('data-popup-hide-after');
           if (showAfter && !passed(showAfter)) return false;

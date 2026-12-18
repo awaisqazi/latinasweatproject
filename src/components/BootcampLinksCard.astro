@@ -1,0 +1,169 @@
+---
+// /links card for LSP Bootcamp, the 21 Day Self Care Challenge (Jan 11 to
+// 31, 2027; added Dec 18, 2026), after the Por Amor A Mi Pueblo card (date
+// order). In the /bootcamp identity (the owner's Canva design, colours from
+// bootcampTheme): warm white card, a green date bar, the green overline,
+// "LSP BOOTCAMP" in Archivo 800 italic caps on the amber tape, one forest
+// green button. Every visible string has an EN/ES pair (src/data/bootcamp.js,
+// bootcampPlacementCopy); the name and its overline stay as they are.
+//
+// Time: not rendered after bootcamp.endsAt; data-bc-until removes it from a
+// stale build (src/lib/bootcampPlacement.js). Toggle: showBootcampLinksCard.
+import {
+  bootcamp,
+  bootcampPlacementCopy as pc,
+  bootcampPlacementsOn,
+  showBootcampLinksCard,
+  bootcampThemeStyle,
+  bootcampFontsHref,
+} from "@/data/bootcamp";
+
+const show = showBootcampLinksCard && bootcampPlacementsOn(Date.now());
+const pageUrl = `${import.meta.env.BASE_URL}${bootcamp.pagePath}`;
+---
+
+{show && (
+  <div
+    id="bootcamp-card"
+    class="bcl relative mb-8 scroll-mt-24 overflow-hidden rounded-2xl"
+    style={`animation: links-slide-up 0.5s ease backwards; animation-delay: 70ms;${bootcampThemeStyle}`}
+    data-bc-until={bootcamp.endsAt}
+  >
+    <link rel="stylesheet" href={bootcampFontsHref} />
+    <div class="bcl-in">
+      <p class="bcl-kicker">
+        <span class="lang-en">{pc.linksKicker}</span>
+        <span class="lang-es hidden">{pc.linksKickerEs}</span>
+      </p>
+      <p class="bcl-over">{bootcamp.subtitle}</p>
+      <h2 class="bcl-h"><span class="bcl-tape">{bootcamp.name}</span></h2>
+      <p class="bcl-line">
+        <span class="lang-en">{pc.linksLine}</span>
+        <span class="lang-es hidden">{pc.linksLineEs}</span>
+      </p>
+      <p class="bcl-buy">
+        <span class="lang-en">{pc.linksBuyIn}</span>
+        <span class="lang-es hidden">{pc.linksBuyInEs}</span>
+      </p>
+      <a
+        href={pageUrl}
+        class="bcl-btn"
+        data-conversion-event="bootcamp_page_click"
+        data-conversion-context="links_bootcamp_card"
+      >
+        <span>
+          <span class="lang-en">{pc.cta}</span>
+          <span class="lang-es hidden">{pc.ctaEs}</span>
+        </span>
+        <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
+        </svg>
+      </a>
+    </div>
+  </div>
+)}
+
+<script>
+  import { initBootcampPlacements } from "@/lib/bootcampPlacement.js";
+  initBootcampPlacements();
+</script>
+
+<style>
+  .bcl {
+    background: var(--bc-white);
+    color: var(--bc-ink);
+    font-family: "Montserrat", "Rubik", system-ui, sans-serif;
+    font-weight: 500;
+  }
+  :global(.lang-active-en) .bcl .lang-es,
+  :global(.lang-active-es) .bcl .lang-en { display: none !important; }
+  :global(.lang-active-es) .bcl .lang-es { display: inline; }
+  .bcl-in { padding: 1.35rem 1.1rem 1.15rem; }
+  @media (min-width: 640px) {
+    .bcl-in { padding: 1.6rem 1.4rem 1.35rem; }
+  }
+  .bcl-kicker {
+    display: inline-block;
+    background: var(--bc-green);
+    color: #fff;
+    border-radius: 7px;
+    padding: 0.35rem 0.7rem 0.3rem;
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .bcl-over {
+    margin-top: 0.85rem;
+    color: var(--bc-green);
+    font-family: "Archivo", "Montserrat", sans-serif;
+    font-style: italic;
+    font-weight: 800;
+    text-transform: uppercase;
+    font-size: 0.95rem;
+    letter-spacing: 0.02em;
+  }
+  .bcl-h {
+    margin-top: 0.35rem;
+    font-family: "Archivo", "Montserrat", sans-serif;
+    font-style: italic;
+    font-weight: 800;
+    text-transform: uppercase;
+    font-size: 1.95rem;
+    line-height: 1;
+    letter-spacing: -0.01em;
+  }
+  .bcl-tape {
+    position: relative;
+    word-spacing: 0.12em;
+    z-index: 0;
+    display: inline-block;
+    white-space: nowrap;
+    padding: 0.06em 0.42em 0.02em 0.3em;
+  }
+  .bcl-tape::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--bc-amber);
+    transform: skewX(-14deg);
+  }
+  .bcl-line {
+    margin-top: 0.9rem;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  .bcl-buy {
+    margin-top: 0.55rem;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    font-weight: 700;
+    text-wrap: pretty;
+  }
+  .bcl-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 48px;
+    margin-top: 1rem;
+    border-radius: 10px;
+    padding: 0 1rem;
+    background: var(--bc-green);
+    color: #fff;
+    font-size: 0.9rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    transition: background-color 150ms, color 150ms;
+  }
+  .bcl-btn:hover {
+    background: var(--bc-amber);
+    color: var(--bc-ink);
+  }
+  .bcl-btn:focus-visible {
+    outline: 3px solid var(--bc-amber);
+    outline-offset: 3px;
+  }
+</style>

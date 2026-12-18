@@ -1,0 +1,255 @@
+---
+// Site-wide LSP Bootcamp band (added Dec 18 2026; LSP Bootcamp, the 21 Day
+// Self Care Challenge, runs Mon Jan 11 to Sun Jan 31, 2027). Rendered by
+// Header.astro inside the fixed #header-wrapper, after the LSP Posadas band
+// (date order); Header's own script lifts the wrapper by the height of the
+// bands on scroll (bandIds), so the band scrolls away and the nav settles at
+// the top. Built on PosadaHeaderBand.astro.
+//
+// One line, one link to /bootcamp, one stable accessible name. The /bootcamp
+// identity (the owner's Canva design; colours from bootcampTheme in
+// src/data/bootcamp.js): a forest green strip with white words (13.9:1),
+// "LSP BOOTCAMP" in Archivo 800 italic caps on a small slanted amber tape
+// (ink on amber 10.4:1), from 1280 px the overline "21 Day Self Care
+// Challenge", the rest in Rubik. Full latin Archivo face, not a `text=`
+// subset (a subset would shadow the full face for the other placements).
+//   before Jan 11   "LSP BOOTCAMP  Jan 11 to 31 · $250 buy-in"     See the schedule ->
+//   Jan 11 to 31    "LSP BOOTCAMP  On now through Sunday, Jan 31"  See the schedule ->
+//   after the end   nothing (not rendered at build time; a stale build
+//                   removes it before paint).
+// Phones (under 640 px): "Jan 11 to 31" / "On now" and the arrow alone.
+//
+// The phase is computed at build time and corrected by the inline script
+// before first paint. Toggle: showBootcampHeaderBand in src/data/bootcamp.js.
+// Header.astro skips it while the studio outage banner is on, on /bootcamp
+// and on tool pages (see BOOTCAMP_BAND_SKIP there).
+//
+// Dev only: ?now=<ISO> pretends it is that moment (attribute rendered only by
+// the dev server, and the script also requires a localhost host).
+import {
+  bootcamp,
+  bootcampBandCopy,
+  bootcampBandAria,
+  bootcampPhase,
+  showBootcampHeaderBand,
+  bootcampThemeStyle,
+} from "@/data/bootcamp";
+
+const nowMs = Date.now();
+const phase = bootcampPhase(nowMs);
+const show = showBootcampHeaderBand && phase !== "after";
+const before = bootcampBandCopy(Date.parse(bootcamp.startsAt) - 1);
+const on = bootcampBandCopy(Date.parse(bootcamp.startsAt));
+const base = import.meta.env.BASE_URL;
+const href = `${base}${bootcamp.pagePath}`;
+const devNow = import.meta.env.DEV;
+const NAME = bootcamp.name;
+---
+
+{show && (
+  <link rel="stylesheet" href={`https://fonts.googleapis.com/css2?family=Archivo:ital,wght@1,800&display=swap`} />
+)}
+
+{show && (
+  <div
+    id="bc-header-band"
+    class="bchb"
+    style={bootcampThemeStyle}
+    data-phase={phase}
+    data-starts={bootcamp.startsAt}
+    data-ends={bootcamp.endsAt}
+    data-dev-now={devNow ? "" : undefined}
+  >
+    <a
+      href={href}
+      class="bchb-link"
+      aria-label={bootcampBandAria}
+      data-conversion-event="bootcamp_page_click"
+      data-conversion-context="header_bootcamp_band"
+    >
+      <span class="bchb-inner" aria-hidden="true">
+        <span class="bchb-line">
+          <span class="bchb-name">{NAME}</span><span class="bchb-sub">{bootcamp.subtitle}</span>
+          <span class="bchb-when" data-show="before"><span class="bchb-long">{before.long}</span><span class="bchb-short">{before.short}</span></span>
+          <span class="bchb-when" data-show="on"><span class="bchb-long">{on.long}</span><span class="bchb-short">{on.short}</span></span>
+        </span>
+        <span class="bchb-go">
+          <span class="bchb-long">See the schedule</span>
+          <svg class="bchb-arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2.5 8h10.5M9 4l4 4-4 4" />
+          </svg>
+        </span>
+      </span>
+    </a>
+  </div>
+)}
+
+{show && (
+  <script is:inline>
+    (function () {
+      var band = document.getElementById("bc-header-band");
+      if (!band) return;
+      var starts = Date.parse(band.getAttribute("data-starts"));
+      var ends = Date.parse(band.getAttribute("data-ends"));
+      var offset = 0;
+      if (band.hasAttribute("data-dev-now") && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
+        var fake = Date.parse(new URLSearchParams(location.search).get("now") || "");
+        if (isFinite(fake)) offset = fake - Date.now();
+      }
+      var timer = 0;
+      function render() {
+        var t = Date.now() + offset;
+        if (!(t <= ends)) {
+          band.remove();
+          return;
+        }
+        band.setAttribute("data-phase", t < starts ? "before" : "on");
+        clearTimeout(timer);
+        timer = setTimeout(render, 60000 - (t % 60000) + 50);
+      }
+      render();
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden && band.isConnected) render();
+      });
+    })();
+  </script>
+)}
+
+<style>
+  /* Forest green strip, white words, the name on a small amber tape. */
+  .bchb {
+    background: var(--bc-green);
+    color: #fff;
+    font-family: "Rubik", system-ui, sans-serif;
+  }
+  .bchb-link {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+    outline: none;
+  }
+  .bchb-link:focus-visible {
+    box-shadow: inset 0 0 0 2px currentColor;
+  }
+  .bchb-inner {
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    max-width: 80rem;
+    min-height: 44px;
+    padding: 0 1rem;
+    font-size: 14px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  @media (min-width: 640px) {
+    .bchb-inner {
+      padding: 0 1.5rem;
+      font-size: 15px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .bchb-inner {
+      min-height: 40px;
+      padding: 0 2rem;
+    }
+  }
+  .bchb-line {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+  .bchb-name {
+    position: relative;
+    word-spacing: 0.12em;
+    z-index: 0;
+    padding: 0.1em 0.5em 0.06em 0.36em;
+    color: var(--bc-ink);
+    font-family: "Archivo", "Rubik", sans-serif;
+    font-style: italic;
+    font-weight: 800;
+    text-transform: uppercase;
+    font-size: 1.08em;
+    margin-right: 0.85em;
+  }
+  .bchb-name::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--bc-amber);
+    transform: skewX(-14deg);
+  }
+  .bchb-sub {
+    display: none;
+    margin-right: 1.2em;
+    font-weight: 500;
+    color: rgb(255 255 255 / 0.85);
+  }
+  @media (min-width: 1280px) {
+    .bchb-sub { display: inline; }
+  }
+  .bchb-when {
+    display: none;
+    font-weight: 500;
+  }
+  .bchb[data-phase="before"] .bchb-when[data-show="before"],
+  .bchb[data-phase="on"] .bchb-when[data-show="on"] {
+    display: inline;
+  }
+  .bchb-go {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    font-weight: 600;
+  }
+  .bchb-arrow {
+    width: 1em;
+    height: 1em;
+    transition: transform 240ms ease;
+  }
+  .bchb-link:hover .bchb-arrow,
+  .bchb-link:focus-visible .bchb-arrow {
+    transform: translateX(3px);
+  }
+  .bchb-link:hover .bchb-go {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+  }
+  .bchb-short {
+    display: none;
+  }
+  @media (max-width: 639px) {
+    .bchb-long {
+      display: none;
+    }
+    .bchb-short {
+      display: inline;
+    }
+    .bchb-inner {
+      gap: 0.75rem;
+    }
+    .bchb-name {
+      margin-right: 0.6em;
+    }
+  }
+  @media (max-width: 379px) {
+    .bchb-inner {
+      padding: 0 0.75rem;
+      font-size: 13px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bchb-arrow {
+      transition: none;
+    }
+    .bchb-link:hover .bchb-arrow,
+    .bchb-link:focus-visible .bchb-arrow {
+      transform: none;
+    }
+  }
+</style>

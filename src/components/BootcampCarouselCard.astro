@@ -1,0 +1,168 @@
+---
+// LSP Bootcamp card for the homepage "Events at LSP" carousel (added Dec
+// 18 2026), after the Por Amor A Mi Pueblo card (date order: Dec 19, the
+// Jan 2 deadline, then Jan 11 to 31). One root element (a div) that stays a
+// DIRECT child of #events-carousel: the dots count the carousel's children.
+// Same anatomy as its siblings (1200x630 share card, date line, title, one
+// sentence, action) in the /bootcamp identity (the owner's Canva design):
+// warm white, the green overline, "LSP BOOTCAMP" in Archivo 800 italic caps
+// on the amber tape, one forest green button. Colours from bootcampTheme.
+//
+// Time: not rendered after bootcamp.endsAt. No <script> here (it would land
+// inside the carousel and add a dot): index.astro runs
+// initBootcampPlacements() (src/lib/bootcampPlacement.js), which removes
+// anything with data-bc-until once that instant has passed, and the
+// carousel's dots script skips the card then too. Toggle:
+// showBootcampCarouselCard in src/data/bootcamp.js.
+import {
+  bootcamp,
+  bootcampCard,
+  bootcampPlacementCopy as pc,
+  bootcampPlacementsOn,
+  showBootcampCarouselCard,
+  bootcampThemeStyle,
+  bootcampFontsHref,
+} from "@/data/bootcamp";
+
+const show = showBootcampCarouselCard && bootcampPlacementsOn(Date.now());
+const base = import.meta.env.BASE_URL;
+const pageUrl = `${base}${bootcamp.pagePath}`;
+---
+
+{show && (
+  <div
+    class="bccc group flex-shrink-0 w-[300px] sm:w-[340px] lg:w-[390px] snap-start"
+    data-bc-until={bootcamp.endsAt}
+    style={bootcampThemeStyle}
+  >
+    <link rel="stylesheet" href={bootcampFontsHref} />
+    <div class="bccc-card relative flex h-full flex-col overflow-hidden rounded-2xl shadow-xl shadow-off-black/15 transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl">
+      <a
+        href={pageUrl}
+        class="block"
+        tabindex="-1"
+        data-conversion-event="bootcamp_page_click"
+        data-conversion-context="home_events_carousel_bootcamp"
+      >
+        <div class="relative aspect-[1200/630] overflow-hidden">
+          <img
+            src={`${base}images/bootcamp/bootcamp-og.jpg`}
+            width="1200"
+            height="630"
+            alt={bootcampCard.imageAlt}
+            class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+            loading="lazy"
+            decoding="async"
+          />
+        </div>
+      </a>
+      <div class="flex flex-1 flex-col p-5">
+        <p class="bccc-date">{pc.dateLine}</p>
+        <p class="bccc-over mt-2">{bootcamp.subtitle}</p>
+        <h3 class="bccc-title mt-1">
+          <a
+            href={pageUrl}
+            class="bccc-title-link"
+            data-conversion-event="bootcamp_page_click"
+            data-conversion-context="home_events_carousel_bootcamp"
+          ><span class="bccc-tape">{bootcamp.name}</span></a>
+        </h3>
+        <p class="bccc-line mt-3 flex-1 text-sm leading-relaxed">{pc.carouselLine}</p>
+        <div class="mt-4">
+          <a
+            href={pageUrl}
+            class="bccc-btn"
+            data-conversion-event="bootcamp_page_click"
+            data-conversion-context="home_events_carousel_bootcamp"
+          >{pc.cta}</a>
+        </div>
+      </div>
+    </div>
+  </div>
+)}
+
+<style>
+  .bccc-card {
+    background: var(--bc-white);
+    color: var(--bc-ink);
+    font-family: "Montserrat", "Rubik", system-ui, sans-serif;
+    font-weight: 500;
+  }
+  .bccc-over {
+    color: var(--bc-green);
+    font-family: "Archivo", "Montserrat", sans-serif;
+    font-style: italic;
+    font-weight: 800;
+    text-transform: uppercase;
+    font-size: 0.85rem;
+    letter-spacing: 0.02em;
+  }
+  .bccc-date {
+    color: var(--bc-green);
+    font-size: 0.8rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .bccc-title {
+    font-family: "Archivo", "Montserrat", sans-serif;
+    font-style: italic;
+    font-weight: 800;
+    text-transform: uppercase;
+    font-size: 1.45rem;
+    line-height: 1.1;
+  }
+  .bccc-title-link {
+    color: inherit;
+    text-decoration: none;
+  }
+  .bccc-tape {
+    position: relative;
+    word-spacing: 0.12em;
+    z-index: 0;
+    display: inline-block;
+    padding: 0.06em 0.42em 0.02em 0.3em;
+    margin-left: 0.1em;
+  }
+  .bccc-tape::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--bc-amber);
+    transform: skewX(-14deg);
+  }
+  .bccc-title-link:hover .bccc-tape {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+  .bccc-line {
+    text-wrap: pretty;
+  }
+  .bccc-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    border-radius: 10px;
+    padding: 0 1.3rem;
+    background: var(--bc-green);
+    color: #fff;
+    font-size: 0.875rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    transition: background-color 150ms, color 150ms;
+  }
+  .bccc-btn:hover {
+    background: var(--bc-amber);
+    color: var(--bc-ink);
+  }
+  .bccc-btn:focus-visible,
+  .bccc-title-link:focus-visible {
+    outline: 3px solid var(--bc-green);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+</style>

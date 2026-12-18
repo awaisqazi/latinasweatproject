@@ -23,6 +23,7 @@ import OpeningLinksCard from "@/components/OpeningLinksCard.astro";
 import GivingTuesdayLinksCard from "@/components/GivingTuesdayLinksCard.astro";
 import PosadaLinksCard from "@/components/PosadaLinksCard.astro";
 import PorAmorLinksCard from "@/components/PorAmorLinksCard.astro";
+import BootcampLinksCard from "@/components/BootcampLinksCard.astro";
 import GiftDriveLinksCard from "@/components/GiftDriveLinksCard.astro";
 import {
   giftDrive,
@@ -654,6 +655,9 @@ const getLinkConversionProvider = (url = "") => {
       {/* Por Amor A Mi Pueblo call for submissions (to Jan 8 2027), after the
           Posadas card (date order); bilingual, steps back by itself. */}
       <PorAmorLinksCard />
+      {/* LSP Bootcamp (Jan 11 to 31 2027), after Por Amor (date order);
+          bilingual, steps back by itself after Jan 31. */}
+      <BootcampLinksCard />
 
       {/* The ribbon cutting (Nov 16 2026): the lead card while ribbonActive, in
           the campaign's own look (marketing/ribbon-cutting/CONTENT-PLAN.md):

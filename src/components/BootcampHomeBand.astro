@@ -1,0 +1,269 @@
+---
+// Homepage band for LSP Bootcamp, the 21 Day Self Care Challenge (Mon Jan 11
+// to Sun Jan 31, 2027; added Dec 18 2026), after the LSP Posadas band (date
+// order). Also the /events featured section (pass `context` and `id`). LIGHT
+// in the cadence: the /bootcamp identity from the owner's Canva design, on
+// its light panel colour (so it reads apart from the cream sections around
+// it): the green overline between rules, "LSP BOOTCAMP" in Archivo 800 italic
+// caps on the amber tape, a forest green date bar, one green button. The
+// design's green workshops-style panel RIGHT carries the class format (a text
+// panel, not a photo, so it sits outside the media zig-zag). Colours come
+// from bootcampTheme (src/data/bootcamp.js) as CSS custom properties.
+//
+// Time: not rendered after bootcamp.endsAt; data-bc-until lets
+// src/lib/bootcampPlacement.js remove it from a stale build. Toggle:
+// showBootcampHomeBand in src/data/bootcamp.js (homepage and /events).
+import {
+  bootcamp,
+  bootcampFormat,
+  bootcampWorkshops,
+  bootcampWorkshopTime,
+  bootcampPlacementCopy as pc,
+  bootcampPlacementsOn,
+  showBootcampHomeBand,
+  bootcampThemeStyle,
+  bootcampFontsHref,
+} from "@/data/bootcamp";
+
+interface Props {
+  context?: string;
+  id?: string;
+}
+const { context = "home_bootcamp_band", id = "bootcamp" } = Astro.props;
+
+const show = showBootcampHomeBand && bootcampPlacementsOn(Date.now());
+const pageUrl = `${import.meta.env.BASE_URL}${bootcamp.pagePath}`;
+const wsDates = bootcampWorkshops.map((w) => w.label.replace("Jan ", "")).join(", ");
+---
+
+{show && (
+  <section id={id} class="bcb" aria-labelledby={`${id}-h`} data-bc-until={bootcamp.endsAt} style={bootcampThemeStyle}>
+    <link rel="stylesheet" href={bootcampFontsHref} />
+    <div class="bcb-in">
+      <div class="bcb-copy">
+        <p class="bcb-over">{bootcamp.subtitle}</p>
+        <h2 id={`${id}-h`} class="bcb-h">
+          <a href={pageUrl} data-conversion-event="bootcamp_page_click" data-conversion-context={context}>
+            <span class="bcb-tape">{bootcamp.name}</span>
+          </a>
+        </h2>
+        <p class="bcb-bar">{pc.kicker}</p>
+        <p class="bcb-line">{pc.line}</p>
+        <a
+          href={pageUrl}
+          class="bcb-btn"
+          data-conversion-event="bootcamp_page_click"
+          data-conversion-context={context}
+        >{pc.cta}</a>
+      </div>
+      <div class="bcb-panel">
+        <p class="bcb-panel-h">Class format</p>
+        <dl>
+          {bootcampFormat.map((f) => (
+            <div class="bcb-row">
+              <dt>{f.days}</dt>
+              <dd><strong>{f.time}</strong>{" "}{f.text}</dd>
+            </div>
+          ))}
+          <div class="bcb-row">
+            <dt>Tuesday workshops</dt>
+            <dd><strong>{bootcampWorkshopTime}</strong>{" "}Jan {wsDates}</dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+  </section>
+)}
+
+<script>
+  import { initBootcampPlacements } from "@/lib/bootcampPlacement.js";
+  initBootcampPlacements();
+</script>
+
+<style>
+  .bcb {
+    background: var(--bc-panel);
+    color: var(--bc-ink);
+    font-family: "Montserrat", "Rubik", system-ui, sans-serif;
+    font-weight: 500;
+    padding: 4rem 1rem;
+    scroll-margin-top: 7rem;
+  }
+  @media (min-width: 640px) {
+    .bcb { padding: 5rem 1.5rem; }
+  }
+  @media (min-width: 1024px) {
+    .bcb { padding: 6.5rem 2rem; }
+  }
+  .bcb-in {
+    max-width: 72rem;
+    margin: 0 auto;
+    display: grid;
+    gap: 2.5rem;
+  }
+  @media (min-width: 1024px) {
+    .bcb-in {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
+      column-gap: 4.5rem;
+      align-items: center;
+    }
+  }
+  /* The overline between two short green rules. */
+  .bcb-over {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    color: var(--bc-green);
+    font-family: "Archivo", "Montserrat", sans-serif;
+    font-style: italic;
+    font-weight: 800;
+    text-transform: uppercase;
+    font-size: clamp(0.9rem, 3.9vw, 1.15rem);
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  .bcb-over::before,
+  .bcb-over::after {
+    content: "";
+    width: 1.75rem;
+    height: 2px;
+    background: var(--bc-green);
+  }
+  /* "LSP BOOTCAMP" on its tape is about 9em wide: one line, always inside
+     the column (phones: the full width; 1024+: the left column). */
+  .bcb-h {
+    margin-top: 0.7rem;
+    font-size: clamp(1.9rem, 8.8vw, 4rem);
+    line-height: 1;
+  }
+  @media (min-width: 1024px) {
+    .bcb-h { font-size: min(3.5rem, 4.6vw); }
+  }
+  .bcb-h a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .bcb-tape {
+    position: relative;
+    word-spacing: 0.12em;
+    z-index: 0;
+    display: inline-block;
+    white-space: nowrap;
+    padding: 0.08em 0.45em 0.04em 0.32em;
+    font-family: "Archivo", "Montserrat", sans-serif;
+    font-style: italic;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+  .bcb-tape::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--bc-amber);
+    transform: skewX(-14deg);
+  }
+  .bcb-h a:hover .bcb-tape {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 6px;
+  }
+  .bcb-bar {
+    margin-top: 1.25rem;
+    display: inline-block;
+    background: var(--bc-green);
+    color: #fff;
+    border-radius: 10px;
+    padding: 0.5rem 0.95rem 0.45rem;
+    font-weight: 800;
+    font-size: 0.9rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .bcb-line {
+    margin-top: 1.2rem;
+    max-width: 34rem;
+    font-size: 1.1rem;
+    line-height: 1.55;
+    text-wrap: pretty;
+  }
+  .bcb-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 3.25rem;
+    margin-top: 1.6rem;
+    padding: 0 1.6rem;
+    border-radius: 12px;
+    background: var(--bc-green);
+    color: #fff;
+    font-weight: 800;
+    font-size: 1rem;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    transition: background-color 150ms, color 150ms;
+  }
+  .bcb-btn:hover {
+    background: var(--bc-amber);
+    color: var(--bc-ink);
+  }
+  .bcb-btn:focus-visible,
+  .bcb-h a:focus-visible {
+    outline: 3px solid var(--bc-green);
+    outline-offset: 3px;
+  }
+  .bcb-panel {
+    background: var(--bc-green);
+    color: #fff;
+    border-radius: 18px;
+    padding: 1.5rem 1.25rem 1.4rem;
+  }
+  @media (min-width: 640px) {
+    .bcb-panel { padding: 2rem 2rem 1.8rem; }
+  }
+  .bcb-panel-h {
+    display: inline-block;
+    position: relative;
+    z-index: 0;
+    color: var(--bc-ink);
+    font-family: "Archivo", "Montserrat", sans-serif;
+    font-style: italic;
+    font-weight: 800;
+    text-transform: uppercase;
+    font-size: 1.45rem;
+    line-height: 1.1;
+    padding: 0.08em 0.45em 0.04em 0.32em;
+  }
+  .bcb-panel-h::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--bc-amber);
+    transform: skewX(-14deg);
+  }
+  .bcb-panel dl { margin-top: 1rem; }
+  .bcb-row {
+    display: grid;
+    grid-template-columns: 9rem minmax(0, 1fr);
+    gap: 1rem;
+    padding: 0.8rem 0;
+    border-top: 1px solid rgb(255 255 255 / 0.22);
+    font-size: 1rem;
+    line-height: 1.45;
+  }
+  .bcb-row:first-child { border-top: 0; }
+  .bcb-row dt {
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .bcb-row dd { margin: 0; text-wrap: pretty; }
+  .bcb-row strong { font-weight: 800; }
+  @media (max-width: 479px) {
+    .bcb-row { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bcb-btn { transition: none; }
+  }
+</style>

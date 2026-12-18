@@ -1,297 +1,771 @@
 ---
+// /bootcamp: LSP Bootcamp, the 21 Day Self Care Challenge, Monday, January 11
+// to Sunday, January 31, 2027 (added Dec 18, 2026; replaces the Dec 2025 Gala
+// Bootcamp page that used to live at this route). Every fact and string comes
+// from src/data/bootcamp.js; the address from craftDaysPlace.
+//
+// Identity (design.md "LSP Bootcamp"): the owner's Canva design. Warm white
+// page, light boxed panels, forest green bars and blocks with white type,
+// amber slanted tapes behind heavy italic caps headings (Archivo 800 italic),
+// cool grey weekday cells, amber Sunday cells, teal only for underlines.
+// Colours live only in bootcampTheme (src/data/bootcamp.js), set here as CSS
+// custom properties on <main>. No photos: the design's instructor headshot
+// strip is left out on purpose (instructors are not confirmed; never guess
+// identities).
+//
+// Phases (build time, corrected in the browser by bootcampPlacement.js):
+// before / on show the buy buttons and the matching line; after hides the
+// buy buttons and shows the thank-you line. Dev only: ?now=<ISO> on localhost.
 import Layout from "@/layouts/Layout.astro";
 import Header from "@/components/Header.astro";
+import {
+  bootcamp,
+  bootcampWeeks,
+  bootcampFormat,
+  bootcampWorkshops,
+  bootcampWorkshopTime,
+  bootcampBuyIn,
+  bootcampCopy as c,
+  bootcampCard,
+  bootcampPhase,
+  bootcampThemeStyle,
+  bootcampFontsHref,
+} from "@/data/bootcamp";
+import { craftDaysPlace } from "@/data/posadaCraftDays.js";
+
+const phase = bootcampPhase(Date.now());
+const place = craftDaysPlace;
 const base = import.meta.env.BASE_URL;
-
-const instructors = [
-    { name: "Jay", image: "jay.png" },
-    { name: "Brenda", image: "brenda.png" },
-    { name: "Eli", image: "eli.png" },
-    { name: "Margarita", image: "margarita.png" },
-];
-
-const schedule = [
-    {
-        date: "Monday Dec 1",
-        classes: [
-            { time: "6am", instructor: "Jay" },
-            { time: "7am", instructor: "Brenda" },
-        ],
-        focus: "UPPER BODY",
-    },
-    {
-        date: "Tuesday Dec 2",
-        classes: [
-            { time: "6am", instructor: "Eli" },
-            { time: "7am", instructor: "Brenda" },
-        ],
-        focus: "LOWER BODY",
-    },
-    {
-        date: "Wednesday Dec 3",
-        classes: [
-            { time: "6am", instructor: "Jay" },
-            { time: "7am", instructor: "Brenda" },
-        ],
-        focus: "FULL BODY",
-    },
-    {
-        date: "Thursday Dec 4",
-        classes: [
-            { time: "6am", instructor: "Eli" },
-            { time: "7am", instructor: "Brenda" },
-        ],
-        focus: "UPPER BODY",
-    },
-    {
-        date: "Friday Dec 5",
-        classes: [
-            { time: "6am", instructor: "Jay" },
-            { time: "7am", instructor: "Brenda" },
-        ],
-        focus: "LOWER BODY",
-    },
-    {
-        date: "Saturday Dec 6",
-        classes: [
-            { time: "8am", instructor: "Eli" },
-            { time: "9:15am", instructor: "Ashley" },
-        ],
-        focus: "FULL BODY",
-    },
-    {
-        date: "Sunday Dec 7",
-        classes: [
-            { time: "8am", instructor: "Jay" },
-            { time: "9:15am", instructor: "Margarita" },
-        ],
-        focus: "UPPER BODY",
-    },
-    {
-        date: "Monday Dec 8",
-        classes: [
-            { time: "6am", instructor: "Jay" },
-            { time: "7am", instructor: "Margarita" },
-        ],
-        focus: "LOWER BODY",
-    },
-    {
-        date: "Tuesday Dec 9",
-        classes: [
-            { time: "6am", instructor: "Eli" },
-            { time: "7am", instructor: "Margarita" },
-        ],
-        focus: "FULL BODY",
-    },
-    {
-        date: "Wednesday Dec 10",
-        classes: [
-            { time: "6am", instructor: "Jay" },
-            { time: "7am", instructor: "Margarita" },
-        ],
-        focus: "UPPER BODY",
-    },
-    {
-        date: "Thursday Dec 11",
-        classes: [
-            { time: "6am", instructor: "Eli" },
-            { time: "7am", instructor: "Margarita" },
-        ],
-        focus: "LOWER BODY",
-    },
-];
+// The pass name, set bold where people are told what to pick on the buy page.
+const [howA, howB] = bootcampBuyIn.howTo.split(`“${bootcamp.passName}”`);
 ---
 
-<Layout title="Gala Bootcamp | The Latina Sweat Project">
-    <Header />
-    <main class="bg-off-black text-white">
-        {/* Hero Section */}
-        <section class="relative overflow-hidden py-20 sm:py-32">
-            <div class="absolute inset-0 z-0 opacity-20">
-                <img
-                    src="https://images.pexels.com/photos/841130/pexels-photo-841130.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2"
-                    alt="Background"
-                    class="h-full w-full object-cover"
-                />
+<Layout
+  title={bootcamp.pageTitle}
+  description={bootcamp.description}
+  socialImage="images/bootcamp/bootcamp-og.jpg"
+  socialImageAlt={bootcampCard.imageAlt}
+  socialImageWidth={1200}
+  socialImageHeight={630}
+  socialImageType="image/jpeg"
+  twitterCard="summary_large_image"
+>
+  <link slot="head" href={bootcampFontsHref} rel="stylesheet" />
+  <Header />
+  <main class="bc" data-bc-phase={phase} style={bootcampThemeStyle}>
+    {/* ============================== HERO ============================== */}
+    <section class="bc-hero">
+      <div class="bc-wrap">
+        <div class="bc-lockup">
+          <img class="bc-mark" src={`${base}images/bootcamp/lsp-x-mark.png`} width="282" height="240" alt="The Latina Sweat Project" />
+          <p class="bc-over">{bootcamp.subtitle}</p>
+          <h1 class="bc-h1"><span class="bc-tape">{bootcamp.name}</span></h1>
+        </div>
+        <p class="bc-datebar">{bootcamp.dateBar}<span class="bc-sr">, 2027</span></p>
+
+        <div class="bc-intro">
+          <div>
+            <p class="bc-phase">
+              <span data-show="before">{c.before}</span>
+              <span data-show="on">{c.on}</span>
+              <span data-show="after">{c.after}</span>
+            </p>
+            <p class="bc-lead">{c.lead}</p>
+          </div>
+          <div>
+            <p class="bc-promise bc-buy">{c.promise}</p>
+            <div class="bc-actions">
+              <a
+                href={bootcamp.buyUrl}
+                class="bc-btn bc-buy"
+                target="_blank"
+                rel="noopener"
+                data-conversion-event="membership_purchase_start"
+                data-conversion-context="bootcamp_hero"
+              >{c.cta}</a>
+              <a href="#schedule" class="bc-textlink">{c.seeSchedule}</a>
             </div>
-            <div
-                class="relative z-10 mx-auto max-w-7xl px-4 text-center sm:px-6 lg:px-8"
-            >
-                <h1
-                    class="font-sans text-5xl font-extrabold tracking-tight text-accent-gold sm:text-7xl drop-shadow-lg"
-                >
-                    GALA BOOTCAMP
-                </h1>
-                <p
-                    class="mt-6 font-sans text-2xl font-bold text-white sm:text-3xl"
-                >
-                    Dec 1-11 <span class="mx-2 text-vibrant-pink">|</span> 6am &
-                    7am
-                </p>
-                <div
-                    class="mt-10 flex flex-col items-center justify-center gap-6"
-                >
-                    <a
-                        href="https://www.zeffy.com/en-US/ticketing/gala-bootcamp"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="rounded-full bg-vibrant-pink px-8 py-4 text-xl font-bold text-white shadow-lg transition hover:scale-105 hover:bg-accent-gold focus:outline-none focus:ring-2 focus:ring-vibrant-pink focus:ring-offset-2 focus:ring-offset-off-black"
-                    >
-                        $100 to Participate
-                    </a>
-                    <div
-                        class="max-w-md rounded-xl bg-white/10 p-6 backdrop-blur-sm border border-white/20 text-left"
-                    >
-                        <p
-                            class="text-lg font-bold text-white uppercase tracking-wide mb-3 text-center"
-                        >
-                            How to Join
-                        </p>
-                        <div class="text-sm text-gray-200 space-y-3">
-                            <p>
-                                <span class="font-bold text-accent-gold"
-                                    >Step 1:</span
-                                > Purchase the $100 buy-in above.
-                            </p>
-                            <p>
-                                <span class="font-bold text-accent-gold"
-                                    >Step 2:</span
-                                > Head to the <a
-                                    href={`${base}schedule`}
-                                    class="text-white underline hover:text-vibrant-pink font-bold"
-                                    >Schedule page</a
-                                > and sign up for the bootcamp classes for free!
-                            </p>
-                        </div>
-                    </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    {/* ============================ SCHEDULE ============================ */}
+    <section id="schedule" class="bc-sched" aria-labelledby="bc-sched-h">
+      <div class="bc-wrap">
+        <h2 id="bc-sched-h" class="bc-h2"><span class="bc-tape">The schedule</span></h2>
+        <p class="bc-sub">{bootcamp.rangeLong}. Three weeks, Monday to Sunday.</p>
+
+        <div class="bc-weeks">
+          {bootcampWeeks.map((w) => (
+            <div class="bc-week" role="group" aria-label={`${w.label}, ${w.range}`}>
+              <div class="bc-weeklabel">
+                <span class="bc-weekn">{w.label}</span>
+                <span class="bc-weekr">{w.range}</span>
+              </div>
+              <ol class="bc-days">
+                {w.days.map((d) => (
+                  <li class:list={["bc-day", d.recovery && "bc-day-sun"]}>
+                    <span class="bc-dow">
+                      <span class="bc-dow-name">{d.dow}</span>
+                      <span class="bc-dow-date">{d.label}</span>
+                    </span>
+                    <span class="bc-what">
+                      <span class="bc-kind">{d.kind}</span>
+                      {d.note && <span class="bc-note">{d.note}</span>}
+                    </span>
+                    <span class="bc-time">{d.time}</span>
+                    {d.workshop && (
+                      <span class="bc-ws">
+                        <span class="bc-ws-k">Workshop</span>
+                        <span class="bc-ws-t">{bootcampWorkshopTime}</span>
+                        <span class="bc-ws-title">{d.workshop.title}</span>
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ))}
+        </div>
+
+        <div class="bc-panels">
+          <div class="bc-panel bc-panel-light">
+            <h2 class="bc-h3"><span class="bc-tape">Class format</span></h2>
+            <dl class="bc-format">
+              {bootcampFormat.map((f) => (
+                <div class="bc-format-row">
+                  <dt>{f.days}</dt>
+                  <dd><strong>{f.time}</strong>{" "}{f.text}</dd>
                 </div>
+              ))}
+            </dl>
+          </div>
+          <div class="bc-panel bc-panel-green">
+            <h2 class="bc-h3"><span class="bc-tape">Tuesday workshops</span></h2>
+            <p class="bc-ws-time">{bootcampWorkshopTime}</p>
+            <ul class="bc-ws-list">
+              {bootcampWorkshops.map((w) => (
+                <li>
+                  <span class="bc-pill">{w.label}</span>
+                  <span>{w.title}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    {/* ============================= BUY-IN ============================= */}
+    <section id="buy-in" class="bc-buyin" aria-labelledby="bc-buyin-h">
+      <div class="bc-wrap">
+        <div class="bc-buyin-box">
+          <h2 id="bc-buyin-h" class="bc-sr">The buy-in</h2>
+          <div class="bc-outcomes">
+            {bootcampBuyIn.outcomes.map((o) => (
+              <div class="bc-outcome">
+                <h3 class="bc-h4"><span class="bc-tape">{o.title}</span></h3>
+                {o.sub && <p class="bc-outcome-sub">{o.sub}</p>}
+                <p class="bc-outcome-text">{o.text}</p>
+              </div>
+            ))}
+          </div>
+          <div class="bc-buyin-foot">
+            <div class="bc-buyin-notes">
+              <p>{bootcampBuyIn.members}</p>
+              <p class="bc-buy">{howA}<strong>“{bootcamp.passName}”</strong>{howB}</p>
             </div>
-        </section>
+            <a
+              href={bootcamp.buyUrl}
+              class="bc-btn bc-buy"
+              target="_blank"
+              rel="noopener"
+              data-conversion-event="membership_purchase_start"
+              data-conversion-context="bootcamp_buyin"
+            >{c.cta}</a>
+          </div>
+        </div>
 
-        {/* Details Section */}
-        <section class="bg-zinc-900 py-16">
-            <div class="mx-auto max-w-4xl px-4 text-center sm:px-6 lg:px-8">
-                <h2
-                    class="font-sans text-3xl font-bold text-vibrant-pink sm:text-4xl"
-                >
-                    The Challenge
-                </h2>
-                <div class="mt-10 grid gap-8 sm:grid-cols-2">
-                    <div
-                        class="rounded-2xl bg-off-black p-8 shadow-xl border border-zinc-800"
-                    >
-                        <p class="text-4xl font-bold text-accent-gold">
-                            15 Classes
-                        </p>
-                        <p class="mt-2 text-xl font-medium text-white">
-                            GALA ENTRY
-                        </p>
-                        <p class="mt-4 text-gray-400">
-                            Complete 15 classes during the bootcamp to earn your
-                            ticket to the gala.
-                        </p>
-                    </div>
-                    <div
-                        class="rounded-2xl bg-off-black p-8 shadow-xl border border-zinc-800 relative overflow-hidden"
-                    >
-                        <div
-                            class="absolute top-0 right-0 bg-vibrant-pink text-white text-xs font-bold px-3 py-1 rounded-bl-lg"
-                        >
-                            ULTIMATE GOAL
-                        </div>
-                        <p class="text-4xl font-bold text-accent-gold">
-                            22 Classes
-                        </p>
-                        <p class="mt-2 text-xl font-medium text-white">
-                            MONEY BACK + GALA ENTRY
-                        </p>
-                        <p class="mt-4 text-gray-400">
-                            Complete all 22 classes to get your $100 buy-in back
-                            AND a gala ticket!
-                        </p>
-                    </div>
-                </div>
-                <p class="mt-12 text-lg text-gray-400">
-                    <span class="text-white font-bold">Important:</span> You must
-                    purchase the buy-in to participate in the challenge. Once registered,
-                    head to the schedule to book your bootcamp classes for free!
-                </p>
-            </div>
-        </section>
-
-        {/* Instructors Section */}
-        <section class="py-16 bg-off-black">
-            <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                <h2
-                    class="text-center font-sans text-3xl font-bold text-white sm:text-4xl mb-12"
-                >
-                    Meet Your Instructors
-                </h2>
-                <div class="grid grid-cols-2 gap-6 sm:grid-cols-4">
-                    {
-                        instructors.map((instructor) => (
-                            <div class="group relative overflow-hidden rounded-xl bg-zinc-900">
-                                <div class="aspect-[3/4] w-full overflow-hidden">
-                                    <img
-                                        src={`${base}images/bootcamp/${instructor.image}`}
-                                        alt={instructor.name}
-                                        class="h-full w-full object-cover transition duration-300 group-hover:scale-110"
-                                    />
-                                </div>
-                                <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 to-transparent p-4">
-                                    <p class="text-center text-xl font-bold text-white">
-                                        {instructor.name}
-                                    </p>
-                                </div>
-                            </div>
-                        ))
-                    }
-                </div>
-            </div>
-        </section>
-
-        {/* Schedule Section */}
-        <section class="py-16 bg-zinc-900">
-            <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-                <h2
-                    class="text-center font-sans text-3xl font-bold text-vibrant-pink sm:text-4xl mb-12"
-                >
-                    Bootcamp Schedule
-                </h2>
-
-                <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                    {
-                        schedule.map((day) => (
-                            <div class="rounded-xl bg-off-black p-6 shadow-lg border border-zinc-800 hover:border-vibrant-pink/50 transition duration-300">
-                                <div class="flex items-center justify-between mb-4">
-                                    <h3 class="text-lg font-bold text-white">
-                                        {day.date}
-                                    </h3>
-                                </div>
-
-                                <div class="space-y-3 mb-4">
-                                    {day.classes.map((cls) => (
-                                        <div class="flex items-center justify-between text-gray-300">
-                                            <span class="font-mono text-accent-gold">
-                                                {cls.time}
-                                            </span>
-                                            <span class="font-medium">
-                                                {cls.instructor}
-                                            </span>
-                                        </div>
-                                    ))}
-                                </div>
-
-                                <div class="pt-4 border-t border-zinc-800">
-                                    <span class="inline-block rounded-full bg-vibrant-pink/20 px-3 py-1 text-xs font-bold text-vibrant-pink tracking-wider">
-                                        {day.focus}
-                                    </span>
-                                </div>
-                            </div>
-                        ))
-                    }
-                </div>
-            </div>
-        </section>
-    </main>
+        <div class="bc-where">
+          <div>
+            <p class="bc-where-k">Where</p>
+            <p class="bc-where-v">
+              {place.name}<br />
+              {place.street}, {place.floor}<br />
+              {place.cityLine}
+            </p>
+            <a href={place.mapUrl} class="bc-textlink" target="_blank" rel="noopener">Open in Maps</a>
+          </div>
+          <div>
+            <p class="bc-where-k">Questions</p>
+            <p class="bc-where-v">
+              Email <a href={`mailto:${bootcamp.contactEmail}`} class="bc-inline">{bootcamp.contactEmail}</a>
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
 </Layout>
+
+<script>
+  import { initBootcampPlacements } from "@/lib/bootcampPlacement.js";
+  initBootcampPlacements();
+</script>
+
+<style>
+  .bc {
+    background: var(--bc-white);
+    color: var(--bc-ink);
+    font-family: "Montserrat", "Rubik", system-ui, sans-serif;
+    font-weight: 500;
+    overflow-x: clip;
+  }
+  .bc-wrap {
+    max-width: 76rem;
+    margin: 0 auto;
+    padding: 0 1rem;
+  }
+  @media (min-width: 640px) {
+    .bc-wrap { padding: 0 1.5rem; }
+  }
+  @media (min-width: 1024px) {
+    .bc-wrap { padding: 0 2rem; }
+  }
+  .bc-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  /* The tape: a slanted amber parallelogram behind heavy italic caps. The
+     slant lives on a pseudo-element so the letters are never distorted. */
+  .bc-tape {
+    position: relative;
+    word-spacing: 0.12em;
+    z-index: 0;
+    display: inline-block;
+    padding: 0.08em 0.45em 0.04em 0.32em;
+    font-family: "Archivo", "Montserrat", sans-serif;
+    font-style: italic;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--bc-ink);
+  }
+  .bc-tape::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--bc-amber);
+    transform: skewX(-14deg);
+  }
+
+  /* ---------------------------------------------------------------- hero */
+  .bc-hero {
+    padding: 2.5rem 0 3rem;
+  }
+  @media (min-width: 1024px) {
+    .bc-hero { padding: 3.5rem 0 4rem; }
+  }
+  .bc-lockup {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .bc-mark {
+    width: 3.5rem;
+    height: auto;
+  }
+  @media (min-width: 1024px) {
+    .bc-mark { width: 4.25rem; }
+  }
+  /* The overline: bold italic green caps between two thin green rules. */
+  .bc-over {
+    margin-top: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    width: 100%;
+    max-width: 46rem;
+    color: var(--bc-green);
+    font-family: "Archivo", "Montserrat", sans-serif;
+    font-style: italic;
+    font-weight: 800;
+    text-transform: uppercase;
+    font-size: clamp(1rem, 4.4vw, 1.75rem);
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  .bc-over::before,
+  .bc-over::after {
+    content: "";
+    flex: 1;
+    min-width: 1rem;
+    height: 2px;
+    background: var(--bc-green);
+  }
+  /* "LSP BOOTCAMP" with its tape is about 9em wide: sized to stay on one
+     line inside the column at every width. */
+  .bc-h1 {
+    margin-top: 0.6rem;
+    font-size: clamp(1.9rem, 9vw, 7rem);
+    line-height: 1.02;
+  }
+  @media (min-width: 1024px) {
+    .bc-h1 { font-size: min(7rem, 8.4vw); }
+  }
+  .bc-h1 .bc-tape { white-space: nowrap; }
+  .bc-datebar {
+    margin-top: 1.75rem;
+    background: var(--bc-green);
+    color: #fff;
+    border-radius: 14px;
+    padding: 0.7rem 1rem 0.65rem;
+    text-align: center;
+    font-weight: 800;
+    font-size: clamp(1.35rem, 6vw, 2.4rem);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .bc-intro {
+    margin-top: 2rem;
+    display: grid;
+    gap: 1.25rem;
+  }
+  @media (min-width: 1024px) {
+    .bc-intro {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      column-gap: 4rem;
+      align-items: start;
+      margin-top: 2.5rem;
+    }
+  }
+  .bc-phase {
+    font-weight: 800;
+    font-size: 0.95rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--bc-green);
+  }
+  .bc-phase [data-show] { display: none; }
+  .bc[data-bc-phase="before"] .bc-phase [data-show="before"],
+  .bc[data-bc-phase="on"] .bc-phase [data-show="on"],
+  .bc[data-bc-phase="after"] .bc-phase [data-show="after"] { display: inline; }
+  .bc[data-bc-phase="after"] .bc-phase { text-transform: none; letter-spacing: 0; font-size: 1.05rem; }
+  .bc[data-bc-phase="after"] .bc-buy { display: none !important; }
+  .bc-lead {
+    margin-top: 0.7rem;
+    font-size: 1.125rem;
+    line-height: 1.55;
+    text-wrap: pretty;
+  }
+  .bc-promise {
+    font-size: 1.125rem;
+    line-height: 1.55;
+    font-weight: 700;
+    text-wrap: pretty;
+  }
+  @media (min-width: 1024px) {
+    .bc-promise { margin-top: 1.95rem; }
+  }
+  .bc-actions {
+    margin-top: 1.4rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 1.6rem;
+  }
+  .bc-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 3.25rem;
+    padding: 0 1.6rem;
+    border-radius: 12px;
+    background: var(--bc-green);
+    color: #fff;
+    font-weight: 800;
+    font-size: 1.05rem;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    transition: background-color 150ms, color 150ms;
+  }
+  .bc-btn:hover {
+    background: var(--bc-amber);
+    color: var(--bc-ink);
+  }
+  .bc-textlink {
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 5px;
+    text-decoration-color: var(--bc-teal);
+  }
+  .bc-textlink:hover { text-decoration-color: var(--bc-green); }
+  .bc-btn:focus-visible,
+  .bc-textlink:focus-visible,
+  .bc-inline:focus-visible {
+    outline: 3px solid var(--bc-green);
+    outline-offset: 3px;
+  }
+
+  /* ------------------------------------------------------------ schedule */
+  .bc-sched {
+    padding: 1rem 0 4rem;
+    scroll-margin-top: 6rem;
+  }
+  @media (min-width: 1024px) {
+    .bc-sched { padding: 1.5rem 0 5rem; }
+  }
+  .bc-h2 {
+    font-size: clamp(1.85rem, 6vw, 2.6rem);
+    line-height: 1.1;
+  }
+  .bc-sub {
+    margin-top: 0.85rem;
+    font-size: 1.05rem;
+    line-height: 1.5;
+  }
+  .bc-weeks {
+    margin-top: 2rem;
+    display: grid;
+    gap: 1.5rem;
+  }
+  /* The design's week block: "WEEK 1" in white bold caps, the dates in
+     smaller white caps beneath it. */
+  .bc-weeklabel {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.1rem;
+    background: var(--bc-green);
+    color: #fff;
+    border-radius: 12px 12px 0 0;
+    padding: 0.8rem 1rem 0.75rem;
+  }
+  .bc-weekn {
+    font-weight: 800;
+    font-size: 1.45rem;
+    line-height: 1.1;
+    text-transform: uppercase;
+    letter-spacing: 0.01em;
+  }
+  .bc-weekr {
+    font-weight: 600;
+    font-size: 0.9rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .bc-days {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: var(--bc-cell);
+    border-radius: 0 0 12px 12px;
+    overflow: hidden;
+  }
+  /* Phones and tablets: each week is a list, one row per day. */
+  .bc-day {
+    display: grid;
+    grid-template-columns: 4.6rem minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
+    align-items: baseline;
+    padding: 0.8rem 1rem;
+    border-top: 1px solid var(--bc-white);
+  }
+  .bc-day:first-child { border-top: 0; }
+  .bc-day-sun { background: var(--bc-amber); }
+  .bc-dow {
+    display: flex;
+    flex-direction: column;
+  }
+  .bc-dow-name {
+    font-weight: 800;
+    text-transform: uppercase;
+    font-size: 1rem;
+    line-height: 1.15;
+  }
+  .bc-dow-date {
+    font-size: 0.9rem;
+    line-height: 1.3;
+  }
+  .bc-what {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .bc-kind { font-size: 1rem; font-weight: 600; }
+  .bc-note {
+    font-size: 0.875rem;
+    line-height: 1.35;
+    text-wrap: pretty;
+  }
+  .bc-time {
+    font-weight: 800;
+    font-size: 1.05rem;
+    white-space: nowrap;
+    text-align: right;
+  }
+  .bc-ws {
+    grid-column: 2 / -1;
+    margin-top: 0.55rem;
+    padding-top: 0.5rem;
+    border-top: 1px dashed rgb(16 51 29 / 0.45);
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.5rem;
+    font-size: 0.9rem;
+    line-height: 1.35;
+  }
+  .bc-ws-k { font-weight: 800; text-transform: uppercase; letter-spacing: 0.03em; }
+  .bc-ws-t { font-weight: 700; }
+  .bc-ws-title { flex-basis: 100%; }
+
+  /* Desktop: the design's three-week grid. A green week block, six cool
+     grey day cells and the amber Sunday, one row per week. */
+  @media (min-width: 1024px) {
+    .bc-weeks { gap: 0.75rem; }
+    .bc-week {
+      display: grid;
+      grid-template-columns: 10.5rem minmax(0, 1fr);
+      gap: 0.5rem;
+    }
+    .bc-weeklabel {
+      justify-content: center;
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+    }
+    .bc-weekn { font-size: 1.85rem; line-height: 1.05; }
+    .bc-days {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      background: transparent;
+      gap: 0.5rem;
+      border-radius: 0;
+      overflow: visible;
+    }
+    .bc-day {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      text-align: center;
+      background: var(--bc-cell);
+      border: 0;
+      border-radius: 12px;
+      padding: 0.85rem 0.5rem 0.9rem;
+      min-height: 9.5rem;
+    }
+    .bc-day-sun { background: var(--bc-amber); }
+    .bc-dow { align-items: center; }
+    .bc-dow-name { font-size: 1.15rem; }
+    .bc-what { align-items: center; margin-top: 0.55rem; }
+    .bc-kind { font-size: 0.95rem; }
+    .bc-note { font-size: 0.75rem; margin-top: 0.1rem; }
+    .bc-time { text-align: center; font-size: 1.1rem; margin-top: 0.15rem; }
+    .bc-ws {
+      margin-top: auto;
+      padding-top: 0.5rem;
+      width: 100%;
+      flex-direction: column;
+      align-items: center;
+      font-size: 0.75rem;
+    }
+    .bc-ws-title { display: none; }
+    .bc-day:has(.bc-ws) .bc-time { margin-bottom: 0.5rem; }
+  }
+  @media (min-width: 1280px) {
+    .bc-day { padding: 1rem 0.6rem; }
+    .bc-kind { font-size: 1rem; }
+    .bc-note { font-size: 0.78rem; }
+  }
+
+  /* ------------------------------------------------- format + workshops */
+  .bc-panels {
+    margin-top: 2.5rem;
+    display: grid;
+    gap: 1.25rem;
+  }
+  @media (min-width: 900px) {
+    .bc-panels {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.5rem;
+    }
+  }
+  .bc-panel {
+    border-radius: 18px;
+    padding: 1.6rem 1.25rem 1.7rem;
+  }
+  @media (min-width: 640px) {
+    .bc-panel { padding: 2rem 2rem 2.1rem; }
+  }
+  .bc-panel-light { background: var(--bc-panel); }
+  .bc-panel-green { background: var(--bc-green); color: #fff; }
+  .bc-h3 {
+    font-size: clamp(1.45rem, 5vw, 1.85rem);
+    line-height: 1.1;
+  }
+  .bc-format { margin-top: 1.25rem; }
+  .bc-format-row {
+    display: grid;
+    grid-template-columns: 9.5rem minmax(0, 1fr);
+    gap: 1rem;
+    padding: 0.8rem 0;
+    border-top: 1px solid rgb(18 18 18 / 0.14);
+    font-size: 1rem;
+    line-height: 1.45;
+  }
+  .bc-format-row:first-child { border-top: 0; }
+  .bc-format-row dt {
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .bc-format-row dd { margin: 0; text-wrap: pretty; }
+  .bc-format-row strong { font-weight: 800; }
+  @media (max-width: 479px) {
+    .bc-format-row { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
+  }
+  .bc-ws-time {
+    margin-top: 0.9rem;
+    font-weight: 800;
+    font-size: 1.35rem;
+    letter-spacing: 0.02em;
+    padding-bottom: 0.8rem;
+    border-bottom: 2px solid rgb(255 255 255 / 0.85);
+  }
+  .bc-ws-list {
+    list-style: none;
+    margin: 1rem 0 0;
+    padding: 0;
+    display: grid;
+    gap: 0.75rem;
+  }
+  .bc-ws-list li {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: 1rem;
+    align-items: center;
+    font-size: 1.05rem;
+    line-height: 1.35;
+  }
+  .bc-pill {
+    display: inline-flex;
+    justify-content: center;
+    background: #fff;
+    color: var(--bc-green);
+    border-radius: 999px;
+    padding: 0.3rem 0.6rem;
+    font-weight: 800;
+    font-size: 0.9rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  /* -------------------------------------------------------------- buy-in */
+  .bc-buyin {
+    padding: 0 0 4.5rem;
+    scroll-margin-top: 6rem;
+  }
+  @media (min-width: 1024px) {
+    .bc-buyin { padding: 0 0 6rem; }
+  }
+  .bc-buyin-box {
+    background: var(--bc-panel);
+    border-radius: 18px;
+    padding: 1.75rem 1.25rem;
+  }
+  @media (min-width: 640px) {
+    .bc-buyin-box { padding: 2.5rem 2.25rem; }
+  }
+  @media (min-width: 1024px) {
+    .bc-buyin-box { padding: 3rem; }
+  }
+  .bc-outcomes {
+    display: grid;
+    gap: 2rem;
+  }
+  @media (min-width: 768px) {
+    .bc-outcomes {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 2.5rem;
+    }
+  }
+  .bc-h4 {
+    font-size: clamp(1.3rem, 5.2vw, 1.75rem);
+    line-height: 1.15;
+  }
+  .bc-outcome-sub {
+    margin-top: 0.85rem;
+    font-family: "Archivo", "Montserrat", sans-serif;
+    font-style: italic;
+    font-weight: 800;
+    text-transform: uppercase;
+    font-size: 1.15rem;
+    line-height: 1.25;
+  }
+  .bc-outcome-text {
+    margin-top: 0.85rem;
+    font-size: 1.1rem;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  .bc-outcome-sub + .bc-outcome-text { margin-top: 0.35rem; }
+  .bc-buyin-foot {
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid rgb(18 18 18 / 0.14);
+    display: grid;
+    gap: 1.25rem;
+    align-items: center;
+  }
+  @media (min-width: 768px) {
+    .bc-buyin-foot { grid-template-columns: minmax(0, 1fr) auto; gap: 2.5rem; }
+  }
+  .bc-buyin-notes p {
+    font-size: 1rem;
+    line-height: 1.55;
+    text-wrap: pretty;
+  }
+  .bc-buyin-notes p + p { margin-top: 0.5rem; }
+  .bc-buyin-notes strong { font-weight: 700; }
+  .bc-where {
+    margin-top: 2.5rem;
+    display: grid;
+    gap: 1.75rem;
+  }
+  @media (min-width: 768px) {
+    .bc-where { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.5rem; padding: 0 0.25rem; }
+  }
+  .bc-where-k {
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-size: 0.9rem;
+    color: var(--bc-green);
+  }
+  .bc-where-v {
+    margin: 0.4rem 0 0.6rem;
+    font-size: 1.05rem;
+    line-height: 1.5;
+  }
+  .bc-inline {
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 4px;
+    text-decoration-color: var(--bc-teal);
+    overflow-wrap: anywhere;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bc-btn { transition: none; }
+  }
+</style>
