@@ -4,7 +4,7 @@
 //
 // Layout: the LSP X mark (scripts/mark_x_only.png, whole and unaltered) hangs on the left; the
 // title "Por Amor / A Mi Pueblo" is set like wall vinyl in the centre, with a white wall label
-// under it ("Latina artist showcase", "Call for submissions", "Submit by January 2, 2027"),
+// under it ("Latina artist showcase", "Call for submissions", "Submit by January 8, 2027"),
 // the block centred on the card with open wall to the right. Every word sits inside the centre 630 px square so
 // a square crop keeps it whole: the script measures the rendered type and fails otherwise.
 //

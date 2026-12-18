@@ -10,8 +10,11 @@
 // any word suggesting no cost, delivery, installation or insurance details.
 //
 // Copy rules (owner): English first, no em-dashes, sentence case, no phone
-// numbers, no weekday on December 19, January 7 or January 11 (the form's
-// weekdays are wrong).
+// numbers, no weekday on December 19 or January 12.
+//
+// Dates changed by the owner on Dec 18, 2026: deadline January 2 to January 8,
+// notification January 7 to January 12, and the January 11 readiness meeting
+// is off. The Google Form may still show the old dates.
 //
 // Times are Central (Chicago). December to February is standard time, UTC-6.
 
@@ -23,7 +26,7 @@ export const porAmor = {
   pagePath: "poramor",
   pageTitle: "Por Amor A Mi Pueblo: call for submissions | The Latina Sweat Project",
   description:
-    "All Latina Chicago artists are welcome to apply for Latina Sweat Project's first showcase of 2027, Por Amor A Mi Pueblo, on Saturday, February 13, 2027. Submit by January 2, 2027.",
+    "All Latina Chicago artists are welcome to apply for Latina Sweat Project's first showcase of 2027, Por Amor A Mi Pueblo, on Saturday, February 13, 2027. Submit by January 8, 2027.",
   // The showcase itself. The time is not set yet ("to be announced").
   showcaseDateLabel: "Saturday, February 13, 2027",
   showcaseTimeLabel: "Time to be announced",
@@ -33,10 +36,10 @@ export const porAmor = {
   city: "Chicago, IL 60608",
   mapUrl: "https://maps.google.com/?q=924+W+19th+Pl,+Chicago,+IL+60608",
   // Deadline.
-  deadlineLabel: "Saturday, January 2, 2027, 11:59 pm Central",
-  deadlineShort: "January 2, 2027",
-  deadlineDayLabel: "Saturday, January 2, 2027",
-  notifyLabel: "January 7, 2027",
+  deadlineLabel: "Friday, January 8, 2027, 11:59 pm Central",
+  deadlineShort: "January 8, 2027",
+  deadlineDayLabel: "Friday, January 8, 2027",
+  notifyLabel: "January 12, 2027",
   questionsEmail: "Jocelyn.Vega@Proton.me",
   questionsMailto: "mailto:jocelyn.vega@proton.me",
   curatorLine: "Curated by Jocelyn Vega with the Latina Sweat Project. Catalog by LOUD.",
@@ -44,7 +47,7 @@ export const porAmor = {
 
 // After this instant the form gives way to the closed note and every
 // placement removes itself (build time and in the browser).
-export const submissionsCloseAt = "2027-01-02T23:59:59-06:00";
+export const submissionsCloseAt = "2027-01-08T23:59:59-06:00";
 
 // The one Q&A still ahead. Shown only until it ends.
 export const porAmorQa = {
@@ -57,12 +60,11 @@ export const porAmorQa = {
 // Key dates, in order. `qa` is dropped once porAmorQa.endsAt has passed.
 export const porAmorDates = [
   { key: "qa", date: porAmorQa.dateLabel, text: `Q&A, in person at ${porAmorQa.place}.`, until: porAmorQa.endsAt },
-  { key: "deadline", date: "Saturday, January 2, 2027, 11:59 pm", text: "Submission deadline." },
-  { key: "notify", date: "January 7, 2027", text: "If accepted, artists will be notified by email by this date." },
+  { key: "deadline", date: "Friday, January 8, 2027, 11:59 pm", text: "Submission deadline." },
+  { key: "notify", date: "January 12, 2027", text: "If accepted, artists will be notified by email by this date." },
 ];
 export const porAmorAcceptedHeading = "If you are accepted";
 export const porAmorAcceptedDates = [
-  { key: "readiness", date: "January 11, 2027, 6 to 7 pm", text: "Mandatory Showcase Readiness Meeting." },
   { key: "setup", date: "End of January", text: "In-person mandatory showcase preparation set-up. The date will be announced at the end of January." },
   { key: "showcase", date: "Saturday, February 13, 2027", text: "The showcase, at Latina Sweat Project. Time to be announced." },
 ];
@@ -121,10 +123,10 @@ export const porAmorCopy = {
   fallbackLink: "Google Form version",
   questionsLine: "Questions? Email {email}.",
   closedNote:
-    "Submissions closed on January 2, 2027. If accepted, artists will be notified by email by January 7, 2027.",
+    "Submissions closed on January 8, 2027. If accepted, artists will be notified by email by January 12, 2027.",
   // Thank-you screen. {first} and {email} are filled in by the page.
   thanks: "Thank you for your submission, {first}.",
-  thanksNotify: "If accepted, artists will be notified by email by January 7, 2027.",
+  thanksNotify: "If accepted, artists will be notified by email by January 12, 2027.",
   thanksFurther: porAmorFurther,
   thanksConfirmation: "We sent a confirmation to {email}.",
 };
@@ -133,9 +135,9 @@ export const porAmorCopy = {
 export const porAmorCard = {
   title: "Por Amor A Mi Pueblo",
   what: "Latina artist showcase",
-  line: "Call for submissions · Submit by January 2, 2027",
+  line: "Call for submissions · Submit by January 8, 2027",
   imageAlt:
-    "Por Amor A Mi Pueblo, Latina artist showcase. Call for submissions, submit by January 2, 2027. Set as a gallery wall label in deep red on warm white, with the Latina Sweat Project X mark.",
+    "Por Amor A Mi Pueblo, Latina artist showcase. Call for submissions, submit by January 8, 2027. Set as a gallery wall label in deep red on warm white, with the Latina Sweat Project X mark.",
 };
 
 // The form. Labels mirror the curator's Google Form question for question.
@@ -217,14 +219,14 @@ export const porAmorPlacementCopy = {
   kickerEs: "Exhibición de artistas latinas · Convocatoria",
   line: "All Latina Chicago artists are welcome to apply. Emerging artists are especially encouraged.",
   lineEs: "Todas las artistas latinas de Chicago están invitadas a participar. Animamos en especial a las artistas emergentes.",
-  deadline: "Submit by January 2, 2027",
-  deadlineEs: "Envía tu obra antes del 2 de enero de 2027",
+  deadline: "Submit by January 8, 2027",
+  deadlineEs: "Envía tu obra antes del 8 de enero de 2027",
   showcase: "Showcase Saturday, February 13, 2027",
   showcaseEs: "Exhibición el sábado 13 de febrero de 2027",
   cta: "Start your submission",
   ctaEs: "Empieza tu solicitud",
   // Homepage carousel card.
-  dateLine: "Submit by Jan 2, 2027",
+  dateLine: "Submit by Jan 8, 2027",
   carouselLine: "Latina artist showcase on Saturday, February 13, 2027. Call for submissions.",
 };
 
