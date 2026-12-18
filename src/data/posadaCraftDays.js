@@ -16,6 +16,12 @@
 //      6 to 9 pm, Mural Park; music, food, Loteria, festive activities,
 //      raffles; raising $10,000 toward a permanent home for LSP in 2027; free
 //      tickets on Zeffy with a $10 suggested donation.
+//   4. The team's Canva signage deck "LSP Posada Signage" and their Excel
+//      tracker (Dec 18 2026): the run of show, food and drinks, installations,
+//      day-of purchases and the confirmed raffle prizes (posadaRunOfShow and
+//      the exports after it). Held back on purpose (owner's call): any
+//      alcohol, budget or donor details, prize dollar values, unconfirmed or
+//      requested prizes, tamale flavors, Mariachi.
 // Do not add details that are not in one of those sources.
 //
 // All dates are 2026 and Central Standard Time (UTC-6).
@@ -252,6 +258,101 @@ export const posadaYear2026 = [
   },
 ];
 
+// ----------------------------------------------- the night itself (Dec 18) --
+// Source: the team's signage deck "LSP Posada Signage" and their tracker,
+// read Dec 18 2026. Shown on /posada after #evening (#program, #onthenight),
+// hidden after posadaEvent.end. In time order.
+export const posadaRunOfShow = [
+  { from: "6:00", to: "6:45 pm", what: "DJ ALX CRTZ" },
+  { from: "6:45", to: "7:15 pm", what: "Trumpet Papi performance" },
+  { from: "7:15", to: "7:30 pm", what: "LSP remarks and community ribbon cutting" },
+  { from: "7:30", to: "8:30 pm", what: "Banda El Pueblo" },
+  { from: "8:30", to: "9:00 pm", what: "DJ ALX CRTZ" },
+];
+
+export const posadaFood = [
+  "Charcuterie",
+  "Fruit",
+  "Tacos La Guaracha",
+  "Tamales",
+  "Ponche",
+  "Hot chocolate",
+  "Coffee",
+];
+
+export const posadaInstallations = [
+  "Piñata making",
+  "Luchador mask making",
+  "Lotería",
+  "360 photo booth",
+  "Mexican Made new collection shopping",
+  "Bears game projection",
+];
+
+// Paid on the night, each on its own Zeffy page; guests show their
+// confirmation to a volunteer. A link shows only when `url` is set; the
+// prices show either way. TO ADD A LINK: paste the Zeffy URL into that
+// item's `url` (one line each).
+export const posadaDayOf = {
+  food: {
+    title: "Food and drink tickets",
+    price: "$2 a ticket",
+    items: [
+      { name: "Tamales", tickets: 1 },
+      { name: "Water", tickets: 1 },
+      { name: "Soda", tickets: 1 },
+      { name: "Ponche", tickets: 3 },
+    ],
+    cta: "Buy food and drink tickets",
+    url: "https://www.zeffy.com/en-US/ticketing/lsp-posadas-food-and-drinks",
+  },
+  tacos: {
+    title: "Tacos La Guaracha special",
+    price: "$12",
+    line: "3 tacos and a drink",
+    instagram: { handle: "@tacoslaguaracha", url: "https://www.instagram.com/tacoslaguaracha/" },
+    cta: "Buy the taco special",
+    url: "https://www.zeffy.com/en-US/ticketing/lsp-posadas-taco-special",
+  },
+  raffle: {
+    title: "Raffle",
+    cta: "Buy raffle tickets",
+    url: "https://www.zeffy.com/en-US/ticketing/lsp-posadas-raffle",
+    // No prize values on purpose (the two sources disagree).
+    tiers: [
+      {
+        name: "Everyday Favorites",
+        color: "Blue tickets",
+        prices: ["1 for $5", "3 for $10", "7 for $20", "12 for $30"],
+        prizes: [
+          "For the Coffee Lover: gift cards to La Malinche, Back of the Yards Coffee and The Stockyard Coffeehouse",
+          "A Lotería Deluxe set",
+          "A floral arrangement from L'amour Flowerss",
+          "A Shuffleboard Club Chicago gift card",
+          "An LSP private class: a private sculpt or mat Pilates class at Mural Park, to claim by March 2027",
+        ],
+      },
+      {
+        name: "Chicago Experience",
+        color: "Yellow tickets",
+        prices: ["1 for $10", "3 for $25", "7 for $45", "12 for $55"],
+        prizes: [
+          "A Costco gift card",
+          "Skydeck Chicago admission",
+          "A private atole-making class with Chef Obdulia of Casa Lara Alimentos, for you and up to 10 friends, hosted at LSP",
+          "An LSP 6-month membership",
+        ],
+      },
+    ],
+  },
+  activations: {
+    title: "Activations",
+    line: "Piñata making, luchador mask making and Lotería, by donation.",
+    cta: "Give for an activation",
+    url: "https://www.zeffy.com/en-US/donation-form/lsp-posadas-activations",
+  },
+};
+
 // ------------------------------------------- homepage + /links placements --
 // Added Nov 19 2026. The homepage band (PosadaHomeBand.astro, right after the
 // Giving Tuesday band) and the /links card + story bubble
@@ -321,7 +422,7 @@ export const posadaHeaderBandCopy = {
 // The homepage "Events at LSP" carousel card.
 export const posadaCarouselCopy = {
   dateLine: `${posadaDateShort} · ${posadaEvent.timeLabel}`,
-  line: `${posadaEvent.kicker} at ${posadaEvent.venue}: music, food, Lotería, raffles and celebration.`,
+  line: `${posadaEvent.kicker} at ${posadaEvent.venue}: live music, tamales and tacos, piñata making, Lotería and raffles.`,
   ticket: "Get your ticket",
   imageAlt: `${posadaEvent.name}, LSP Grand Opening and Community Fundraiser, ${posadaEvent.dateLabel}, ${posadaEvent.timeLabel} at ${posadaEvent.venue}`,
   image: "images/posada/lsp-posadas-og.jpg",
@@ -338,9 +439,9 @@ export const craftDaysEs = {
 };
 export const posadaPlacementCopy = {
   event:
-    "LSP Grand Opening & Community Fundraiser. Saturday, December 19, 6 to 9 pm at Mural Park: music, food, Lotería, raffles and celebration.",
+    "LSP Grand Opening & Community Fundraiser. Saturday, December 19, 6 to 9 pm at Mural Park: live music, tamales and tacos, piñata making, Lotería and raffles.",
   eventEs:
-    "LSP Grand Opening & Community Fundraiser. Sábado 19 de diciembre, de 6 a 9 pm, en Mural Park: música, comida, Lotería, rifas y celebración.",
+    "LSP Grand Opening & Community Fundraiser. Sábado 19 de diciembre, de 6 a 9 pm, en Mural Park: música en vivo, tamales y tacos, taller de piñatas, Lotería y rifas.",
   goal: "We're raising $10,000 toward a permanent home for Latina Sweat Project in 2027. Free tickets, $10 suggested donation.",
   goalEs:
     "Estamos recaudando $10,000 para un hogar permanente para Latina Sweat Project en 2027. Boletos gratis, donación sugerida de $10.",

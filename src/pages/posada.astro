@@ -14,12 +14,19 @@ import {
     posadaYearIntro,
     posadaYear2026,
     posadaPlacementCopy,
+    posadaRunOfShow,
+    posadaFood,
+    posadaInstallations,
+    posadaDayOf,
 } from "@/data/posadaCraftDays.js";
 import { volunteerClosesAt, volunteerNight } from "@/data/posadaVolunteer.js";
 
 // /posada is the LSP Posadas event page (since Dec 17 2026): the LSP Grand
 // Opening & Community Fundraiser, Saturday, December 19, 6 to 9 pm at Mural
-// Park. Top to bottom: the event (ticket button, Zeffy), the evening, what
+// Park. Top to bottom: the event (ticket button, Zeffy), the evening, the
+// program (#program: run of show, food, things to do) and what is paid on
+// the night (#onthenight: posadaDayOf, raffle tiers; both added Dec 18 from
+// the team's signage, both gone after posadaEvent.end), what
 // we're raising toward, the dates we circled in 2026 (posadaYear2026), which
 // ends on "One more date to circle." and leads straight into #tickets (the
 // circled 19 and the ticket button), then "Help us get ready" (#signup): the
@@ -91,7 +98,7 @@ const gcalHref =
         text: `${posadaEvent.name}: ${posadaEvent.kicker}`,
         dates: `${utc(posadaEvent.start)}/${utc(posadaEvent.end)}`,
         location: posadaEvent.calendarLocation,
-        details: `Music, food, Lotería, raffles and celebration. Free tickets, $10 suggested donation: ${posadaEvent.ticketUrl}`,
+        details: `Live music, tamales and tacos, piñata making, Lotería and raffles. Free tickets, $10 suggested donation: ${posadaEvent.ticketUrl}`,
     }).toString();
 
 // The evening, one word per calendar cell.
@@ -112,7 +119,7 @@ const UNDERLINE = "M6 17 C60 11 130 8 200 9 C240 10 272 12 294 7";
 
 <Layout
     title="LSP Posadas | The Latina Sweat Project"
-    description="LSP Posadas, the LSP Grand Opening & Community Fundraiser: Saturday, December 19, 6 to 9 pm at Mural Park. Music, food, Lotería, festive activities and raffles. Free tickets, $10 suggested donation."
+    description="LSP Posadas, the LSP Grand Opening & Community Fundraiser: Saturday, December 19, 6 to 9 pm at Mural Park. Live music from Banda El Pueblo and Trumpet Papi, tamales and tacos, piñata making, Lotería and raffles. Free tickets, $10 suggested donation."
     socialImage="images/posada/lsp-posadas-og.jpg"
     socialImageAlt="LSP Posadas, handwritten on warm paper. LSP Grand Opening & Community Fundraiser. Saturday, December 19, 6 to 9 pm, Mural Park, with the 19 circled in red pen, the LSP X mark and the watercolor strip from the save-the-date."
     socialImageWidth={1200}
@@ -238,6 +245,156 @@ const UNDERLINE = "M6 17 C60 11 130 8 200 9 C240 10 272 12 294 7";
                         </li>
                     ))}
                 </ul>
+            </div>
+        </section>
+
+        {/* ===================== THE PROGRAM (team plan, Dec 18) =====================
+            Run of show, food and drinks, things to do. All from
+            src/data/posadaCraftDays.js; gone after posadaEvent.end. */}
+        <section id="program" class="scroll-mt-24 px-4 pb-16 sm:px-6 sm:pb-24" data-pe-live hidden={eventOver}>
+            <div class="mx-auto max-w-6xl">
+                <h2 class="pc-hand pc-h2">The program</h2>
+                <ol class="pc-sched mt-8 sm:mt-10" style={`--rt:${ROT[1]}deg;--rb:${ROT[4]}deg`}>
+                    {posadaRunOfShow.map((r, i) => (
+                        <li class="pc-slot" style={`--r1:${ROT[(i + 2) % ROT.length]}deg;--r2:${ROT[(i + 5) % ROT.length]}deg`}>
+                            <p class="pc-slot-time">
+                                <span class="pc-slot-from">{r.from}</span>
+                                <span class="pc-slot-to">to {r.to}</span>
+                            </p>
+                            <p class="pc-slot-what">{r.what}</p>
+                        </li>
+                    ))}
+                </ol>
+
+                <div class="pc-lists mt-14 sm:mt-16">
+                    <div>
+                        <h3 class="pc-hand pc-h3">Food and drinks</h3>
+                        <ul class="pc-ruled mt-5" style={`--rl:${ROT[3]}deg`}>
+                            {posadaFood.map((f) => <li>{f}</li>)}
+                        </ul>
+                    </div>
+                    <div>
+                        <h3 class="pc-hand pc-h3">Things to do</h3>
+                        <ul class="pc-ruled mt-5" style={`--rl:${ROT[0]}deg`}>
+                            {posadaInstallations.map((f) => <li>{f}</li>)}
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        {/* ===================== PAID ON THE NIGHT (Dec 18) =====================
+            posadaDayOf: a button shows only when that item's url is set. */}
+        <section id="onthenight" class="scroll-mt-24 px-4 pb-16 sm:px-6 sm:pb-24" data-pe-live hidden={eventOver}>
+            <div class="mx-auto max-w-6xl">
+                <div class="max-w-2xl">
+                    <h2 class="pc-hand pc-h2">On the night</h2>
+                    <p class="mt-5 text-lg leading-relaxed">
+                        Food and drink tickets, the taco special, raffle tickets and the
+                        activations are paid for on the night. If you pay online, show
+                        your confirmation to a volunteer.
+                    </p>
+                </div>
+
+                <ul class="pc-ledger mt-8 sm:mt-10" style={`--rt:${ROT[5]}deg;--rb:${ROT[2]}deg`}>
+                    <li class="pc-led" style={`--r1:${ROT[0]}deg;--r2:${ROT[3]}deg`}>
+                        <h3 class="pc-hand pc-led-name">{posadaDayOf.food.title}</h3>
+                        <div class="pc-led-body">
+                            <p class="pc-led-price">{posadaDayOf.food.price}</p>
+                            <ul class="pc-menu mt-3">
+                                {posadaDayOf.food.items.map((it) => (
+                                    <li>
+                                        <span>{it.name}</span>
+                                        <span class="pc-menu-n">{it.tickets} {it.tickets === 1 ? "ticket" : "tickets"}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                            {posadaDayOf.food.url && (
+                                <a
+                                    href={posadaDayOf.food.url}
+                                    target="_blank"
+                                    rel="noopener"
+                                    class="pc-btn pc-led-btn"
+                                    data-conversion-event="posada_dayof_click"
+                                    data-conversion-context="posada_page_food"
+                                >{posadaDayOf.food.cta}</a>
+                            )}
+                        </div>
+                    </li>
+                    <li class="pc-led" style={`--r1:${ROT[4]}deg;--r2:${ROT[1]}deg`}>
+                        <h3 class="pc-hand pc-led-name">{posadaDayOf.tacos.title}</h3>
+                        <div class="pc-led-body">
+                            <p class="pc-led-price">{posadaDayOf.tacos.price}</p>
+                            <p class="mt-2 text-base leading-relaxed sm:text-[1.0625rem]">
+                                {posadaDayOf.tacos.line}, from Tacos La Guaracha
+                                (<a
+                                    href={posadaDayOf.tacos.instagram.url}
+                                    target="_blank"
+                                    rel="noopener"
+                                    class="pc-link"
+                                >{posadaDayOf.tacos.instagram.handle}</a>).
+                            </p>
+                            {posadaDayOf.tacos.url && (
+                                <a
+                                    href={posadaDayOf.tacos.url}
+                                    target="_blank"
+                                    rel="noopener"
+                                    class="pc-btn pc-led-btn"
+                                    data-conversion-event="posada_dayof_click"
+                                    data-conversion-context="posada_page_tacos"
+                                >{posadaDayOf.tacos.cta}</a>
+                            )}
+                        </div>
+                    </li>
+                    <li class="pc-led" style={`--r1:${ROT[6]}deg;--r2:${ROT[2]}deg`}>
+                        <h3 class="pc-hand pc-led-name">{posadaDayOf.activations.title}</h3>
+                        <div class="pc-led-body">
+                            <p class="text-base leading-relaxed sm:text-[1.0625rem]">{posadaDayOf.activations.line}</p>
+                            {posadaDayOf.activations.url && (
+                                <a
+                                    href={posadaDayOf.activations.url}
+                                    target="_blank"
+                                    rel="noopener"
+                                    class="pc-btn pc-led-btn"
+                                    data-conversion-event="posada_dayof_click"
+                                    data-conversion-context="posada_page_activations"
+                                >{posadaDayOf.activations.cta}</a>
+                            )}
+                        </div>
+                    </li>
+                </ul>
+
+                <div id="raffle" class="mt-14 scroll-mt-24 sm:mt-16">
+                    <h3 class="pc-hand pc-h3">{posadaDayOf.raffle.title}</h3>
+                    <ul class="pc-tiers mt-6 sm:mt-8" style={`--rt:${ROT[2]}deg;--rb:${ROT[6]}deg`}>
+                        {posadaDayOf.raffle.tiers.map((t, i) => (
+                            <li class="pc-tier" style={`--r1:${ROT[(i + 3) % ROT.length]}deg`}>
+                                <h4 class="pc-tier-name">{t.name}</h4>
+                                <p class="pc-muted mt-1 text-base font-semibold">{t.color}</p>
+                                <p class="pc-tier-prices mt-3">
+                                    {t.prices.map((p, j) => (
+                                        <>
+                                            <span class="whitespace-nowrap">{p}{j < t.prices.length - 1 && <span class="pc-muted">{"\u00a0·"}</span>}</span>{j < t.prices.length - 1 && " "}
+                                        </>
+                                    ))}
+                                </p>
+                                <ul class="pc-prizes mt-5">
+                                    {t.prizes.map((p) => <li>{p}</li>)}
+                                </ul>
+                            </li>
+                        ))}
+                    </ul>
+                    {posadaDayOf.raffle.url && (
+                        <a
+                            href={posadaDayOf.raffle.url}
+                            target="_blank"
+                            rel="noopener"
+                            class="pc-btn mt-8 inline-block"
+                            data-conversion-event="posada_dayof_click"
+                            data-conversion-context="posada_page_raffle"
+                        >{posadaDayOf.raffle.cta}</a>
+                    )}
+                </div>
             </div>
         </section>
 
@@ -378,7 +535,8 @@ const UNDERLINE = "M6 17 C60 11 130 8 200 9 C240 10 272 12 294 7";
                     <h2 class="pc-hand pc-h2">{posadaEvent.name}</h2>
                     <p class="mt-3 text-lg leading-relaxed">
                         {posadaEvent.kicker}. {posadaEvent.dateLabel}, {posadaEvent.timeLabel}
-                        at {posadaEvent.venue}: music, food, Lotería, raffles and celebration.
+                        at {posadaEvent.venue}: live music, tamales and tacos, piñata making,
+                        Lotería and raffles.
                     </p>
                     <p class="pc-muted mt-3 text-base leading-relaxed">
                         We're raising $10,000 toward a permanent home for Latina Sweat
@@ -856,6 +1014,267 @@ const UNDERLINE = "M6 17 C60 11 130 8 200 9 C240 10 272 12 294 7";
             bottom: -0.4rem;
             width: 3px;
             transform: rotate(var(--r2));
+        }
+    }
+
+    /* ---------- The program and "On the night" (Dec 18): the same
+       hand-ruled lines as the calendar rows, no boxes. ---------- */
+    .pc-sched,
+    .pc-ledger,
+    .pc-tiers {
+        position: relative;
+        max-width: 56rem;
+    }
+    .pc-sched::after,
+    .pc-slot::before,
+    .pc-slot-time::after,
+    .pc-ledger::after,
+    .pc-led::before,
+    .pc-led-name::after,
+    .pc-tiers::before,
+    .pc-tiers::after,
+    .pc-tier + .pc-tier::before,
+    .pc-ruled li::after,
+    .pc-menu li::after,
+    .pc-prizes li::before {
+        content: "";
+        position: absolute;
+        background-color: var(--pc-ink);
+        border-radius: 2px;
+        pointer-events: none;
+    }
+    .pc-sched::after,
+    .pc-ledger::after,
+    .pc-tiers::after {
+        left: -0.75rem;
+        right: -0.5rem;
+        bottom: 0;
+        height: 3px;
+        transform: rotate(var(--rb));
+    }
+    .pc-slot::before,
+    .pc-led::before,
+    .pc-tiers::before {
+        left: -0.5rem;
+        right: -0.75rem;
+        top: 0;
+        height: 3px;
+        transform: rotate(var(--r1, var(--rt)));
+    }
+    .pc-tiers::before {
+        transform: rotate(var(--rt));
+    }
+    /* Run of show: time | what, one ruled row each, like the shift picker. */
+    .pc-slot {
+        position: relative;
+        display: grid;
+        grid-template-columns: 7rem minmax(0, 1fr);
+    }
+    .pc-slot-time {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 0.9rem 0.75rem 0.9rem 0;
+    }
+    .pc-slot-time::after {
+        top: -0.3rem;
+        bottom: -0.3rem;
+        right: 0;
+        width: 3px;
+        transform: rotate(var(--r2));
+    }
+    .pc-slot-from {
+        font-size: 2rem;
+        font-weight: 800;
+        line-height: 1;
+        letter-spacing: -0.02em;
+        font-variant-numeric: lining-nums tabular-nums;
+    }
+    .pc-slot-to {
+        margin-top: 0.3rem;
+        font-size: 0.95rem;
+        font-weight: 600;
+        color: var(--pc-muted);
+        white-space: nowrap;
+    }
+    .pc-slot-what {
+        display: flex;
+        align-items: center;
+        padding: 0.9rem 0 0.9rem 1rem;
+        font-size: 1.2rem;
+        font-weight: 700;
+        line-height: 1.25;
+    }
+    /* Food and drinks, things to do: notebook lines. */
+    .pc-lists {
+        display: grid;
+        gap: 3rem;
+        max-width: 56rem;
+    }
+    .pc-ruled li {
+        position: relative;
+        padding: 0.7rem 0;
+        font-size: 1.125rem;
+        font-weight: 500;
+        line-height: 1.35;
+    }
+    .pc-ruled li::after,
+    .pc-menu li::after {
+        left: -0.25rem;
+        right: -0.25rem;
+        bottom: 0;
+        height: 2px;
+        opacity: 0.45;
+        transform: rotate(var(--rl, 0.3deg));
+    }
+    .pc-ruled li:nth-child(even)::after,
+    .pc-menu li:nth-child(even)::after {
+        transform: rotate(calc(var(--rl, 0.3deg) * -1));
+    }
+    /* On the night: a ledger, the name then the price and the button. */
+    .pc-led {
+        position: relative;
+        display: grid;
+    }
+    .pc-led-name {
+        position: relative;
+        padding: 1.15rem 0 0.25rem;
+        font-size: clamp(1.6rem, 6.4vw, 2.1rem);
+        line-height: 1.08;
+    }
+    .pc-led-name::after {
+        display: none;
+    }
+    .pc-led-body {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 0.5rem 0 1.6rem;
+    }
+    .pc-led-price {
+        font-size: 1.75rem;
+        font-weight: 800;
+        line-height: 1.1;
+        font-variant-numeric: lining-nums;
+    }
+    .pc-led-btn {
+        display: inline-block;
+        margin-top: 1.25rem;
+        min-width: 14rem;
+    }
+    .pc-menu {
+        width: 100%;
+        max-width: 22rem;
+    }
+    .pc-menu li {
+        position: relative;
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.5rem 0;
+        font-size: 1.0625rem;
+    }
+    .pc-menu-n {
+        font-weight: 700;
+        white-space: nowrap;
+    }
+    /* The raffle: two tiers on one ruled row (stacked on phones). */
+    .pc-tiers {
+        display: grid;
+    }
+    .pc-tier {
+        position: relative;
+        padding: 1.4rem 0 1.75rem;
+    }
+    .pc-tier + .pc-tier::before {
+        left: -0.5rem;
+        right: -0.75rem;
+        top: 0;
+        height: 3px;
+        transform: rotate(var(--r1));
+    }
+    .pc-tier-name {
+        font-size: 1.5rem;
+        font-weight: 800;
+        line-height: 1.15;
+    }
+    .pc-tier-prices {
+        font-size: 1.125rem;
+        font-weight: 700;
+        line-height: 1.6;
+    }
+    .pc-prizes li {
+        position: relative;
+        padding-left: 1.25rem;
+        font-size: 1rem;
+        line-height: 1.5;
+    }
+    .pc-prizes li + li {
+        margin-top: 0.6rem;
+    }
+    /* A short red pen stroke per prize, as on /posada/volunteer. */
+    .pc-prizes li::before {
+        left: 0;
+        top: 0.72em;
+        width: 0.6rem;
+        height: 2.5px;
+        background-color: var(--pc-red);
+        transform: rotate(-8deg);
+    }
+    @media (min-width: 640px) {
+        .pc-slot {
+            grid-template-columns: 9rem minmax(0, 1fr);
+        }
+        .pc-slot-from {
+            font-size: 2.5rem;
+        }
+        .pc-slot-what {
+            padding-left: 1.5rem;
+            font-size: 1.4rem;
+        }
+        .pc-prizes li {
+            font-size: 1.0625rem;
+        }
+    }
+    @media (min-width: 768px) {
+        .pc-lists {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 4rem;
+        }
+        .pc-led {
+            grid-template-columns: 17rem minmax(0, 1fr);
+        }
+        .pc-led-name {
+            padding: 1.4rem 1.5rem 1.6rem 0;
+        }
+        .pc-led-name::after {
+            display: block;
+            top: -0.4rem;
+            bottom: -0.4rem;
+            right: 0;
+            width: 3px;
+            transform: rotate(var(--r2));
+        }
+        .pc-led-body {
+            padding: 1.4rem 0 1.6rem 2rem;
+        }
+        .pc-tiers {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .pc-tier {
+            padding: 1.5rem 2rem 2rem;
+        }
+        .pc-tier:first-child {
+            padding-left: 0;
+        }
+        .pc-tier + .pc-tier::before {
+            left: 0;
+            right: auto;
+            top: -0.4rem;
+            bottom: -0.4rem;
+            width: 3px;
+            height: auto;
         }
     }
 
