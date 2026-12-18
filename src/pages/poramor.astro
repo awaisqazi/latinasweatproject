@@ -29,6 +29,11 @@ import {
 // museum convention). "Your work" is a small wall: each picked image hangs
 // as a plain rectangle and its label fills in live as people type.
 //
+// Steps (Dec 18, 2026): the form shows one of four steps at a time under a
+// picture rail, with a read-back of the whole wall before sending. That layer
+// is progressive: without it the four parts show at once and still send.
+// Contract and motion rules: design.md, the /poramor section.
+//
 // Time: the Q&A line goes at porAmorQa.endsAt and the form gives way to the
 // closed note at submissionsCloseAt, at build time and in the browser.
 // Local testing only: ?now=<ISO> on localhost / 127.0.0.1.
@@ -39,6 +44,9 @@ const keyDates = porAmorDates.filter((d) => !d.until || nowMs < Date.parse(d.unt
 const [catalogBefore, catalogAfter] = copy.catalog.split("{link}");
 const [qBefore, qAfter] = copy.questionsLine.split("{email}");
 const pieces = [1, 2];
+// The four steps of the form (Dec 18, 2026). Without the script all four
+// show at once, as one long form, and it still sends.
+const stepNames = ["You", "Your words", "Your work", "Review and send"];
 ---
 
 <Layout
@@ -182,7 +190,8 @@ const pieces = [1, 2];
                 <div class="pa-row pa-form-head">
                     <h2 id="pa-form-h" class="pa-h2 pa-h2-big">{copy.formHeading}</h2>
                     <div class="pa-text" id="pa-form-intro" data-pa-open hidden={closed}>
-                        <p>{copy.formIntro}</p>
+                        <p data-intro="plain">{copy.formIntro}</p>
+                        <p data-intro="stepped" hidden>Four steps, one at a time. Everything is required unless it says optional.</p>
                         <p class="pa-muted pa-small">{copy.draftNote}</p>
                     </div>
                     {/* Closed: the form gives way to this note; the rest of the page stays. */}
@@ -190,6 +199,36 @@ const pieces = [1, 2];
                 </div>
 
                 <div id="pa-form-wrap" data-pa-open hidden={closed}>
+                    {/* The picture rail: progress through the four steps. Shown
+                        only once the script has started; pinned under the site
+                        header by the script (position: sticky cannot work here,
+                        Layout clips overflow-x on html and body). */}
+                    <div class="pa-rail-slot" id="pa-rail-slot" hidden>
+                        <nav class="pa-rail" id="pa-rail" aria-label="Submission steps">
+                            <div class="pa-rail-in">
+                                <div class="pa-rail-line" aria-hidden="true"><span class="pa-rail-fill" id="pa-rail-fill"></span></div>
+                                <ol class="pa-rail-steps">
+                                    {stepNames.map((s, i) => (
+                                        <li>
+                                            <button type="button" class="pa-rail-link" data-go={i + 1} disabled={i > 0}>
+                                                {s}
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ol>
+                                <p class="pa-rail-phone" aria-hidden="true">
+                                    <span class="pa-rail-count" id="pa-rail-count">Step 1 of 4</span>
+                                    <span id="pa-rail-name">{stepNames[0]}</span>
+                                </p>
+                            </div>
+                        </nav>
+                    </div>
+                    <p id="pa-live" class="pa-sr" aria-live="polite"></p>
+                    <div id="pa-restored" class="pa-row pa-restored" hidden>
+                        <span aria-hidden="true"></span>
+                        <p class="pa-text pa-small" id="pa-restored-text"></p>
+                    </div>
+
                     <form id="pa-form" novalidate>
                         {/* Honeypot: people never see or fill it. */}
                         <div class="pa-hp" aria-hidden="true">
@@ -198,9 +237,10 @@ const pieces = [1, 2];
                         </div>
 
                         <div id="pa-parts">
-                            {/* ---------- About you ---------- */}
+                            {/* ---------- Step 1: About you ---------- */}
+                            <section class="pa-step" data-step="1" aria-labelledby="pa-step1-h" data-current>
                             <div class="pa-row pa-part">
-                                <h3 class="pa-part-h"><span class="pa-part-n">1</span>{f.parts.you}</h3>
+                                <h3 class="pa-part-h" id="pa-step1-h" tabindex="-1"><span class="pa-part-n">1</span>{f.parts.you}</h3>
                                 <div class="pa-fields">
                                     <div class="pa-field">
                                         <label for="pa-name" class="pa-label">{f.name}</label>
@@ -252,7 +292,10 @@ const pieces = [1, 2];
                                                     data-slot="headshot"
                                                 />
                                                 <img class="pa-spot-img" alt="" hidden data-img="headshot" />
-                                                <span class="pa-spot-empty" data-empty="headshot">Choose a photo</span>
+                                                <span class="pa-spot-empty" data-empty="headshot">
+                                                    <span>Choose a photo</span>
+                                                    <span class="pa-spot-drop">or drop it here</span>
+                                                </span>
                                             </label>
                                             <div class="pa-hs-meta">
                                                 <p id="pa-headshot-hint" class="pa-hint">JPEG or PNG, up to {maxImageLabel}.</p>
@@ -267,10 +310,12 @@ const pieces = [1, 2];
                                     </div>
                                 </div>
                             </div>
+                            </section>
 
-                            {/* ---------- Your words ---------- */}
+                            {/* ---------- Step 2: Your words ---------- */}
+                            <section class="pa-step" data-step="2" aria-labelledby="pa-step2-h">
                             <div class="pa-row pa-part">
-                                <h3 class="pa-part-h"><span class="pa-part-n">2</span>{f.parts.words}</h3>
+                                <h3 class="pa-part-h" id="pa-step2-h" tabindex="-1"><span class="pa-part-n">2</span>{f.parts.words}</h3>
                                 <div class="pa-fields">
                                     <div class="pa-field">
                                         <label for="pa-bio" class="pa-label">{f.bio}</label>
@@ -287,11 +332,13 @@ const pieces = [1, 2];
                                     </div>
                                 </div>
                             </div>
+                            </section>
 
-                            {/* ---------- Your work: the wall ---------- */}
+                            {/* ---------- Step 3: Your work, the wall ---------- */}
+                            <section class="pa-step" data-step="3" aria-labelledby="pa-step3-h">
                             <div class="pa-part pa-work">
                                 <div class="pa-row">
-                                    <h3 class="pa-part-h"><span class="pa-part-n">3</span>{f.parts.work}</h3>
+                                    <h3 class="pa-part-h" id="pa-step3-h" tabindex="-1"><span class="pa-part-n">3</span>{f.parts.work}</h3>
                                     <p class="pa-text pa-work-intro">
                                         One or two pieces. As you fill in each one, its wall label fills in too.
                                     </p>
@@ -327,6 +374,7 @@ const pieces = [1, 2];
                                                             <span class="pa-spot-title">Submission {n} image</span>
                                                             <span class="pa-spot-sub">JPEG or PNG, high resolution, up to {maxImageLabel}</span>
                                                             <span class="pa-spot-act">Choose an image</span>
+                                                            <span class="pa-spot-drop">or drop it here</span>
                                                         </span>
                                                     </label>
                                                 </div>
@@ -388,10 +436,40 @@ const pieces = [1, 2];
                                     ))}
                                 </div>
                             </div>
+                            </section>
 
-                            {/* ---------- Before you send ---------- */}
-                            <div class="pa-row pa-part">
-                                <h3 class="pa-part-h"><span class="pa-part-n">4</span>{f.parts.send}</h3>
+                            {/* ---------- Step 4: Review and send ---------- */}
+                            <section class="pa-step" data-step="4" aria-labelledby="pa-step4-h">
+                            {/* The read-back: their wall as it will be sent. Filled by the script. */}
+                            <div id="pa-review" class="pa-review" hidden>
+                                <div class="pa-row pa-part">
+                                    <h3 class="pa-part-h" id="pa-step4-h" tabindex="-1"><span class="pa-part-n">4</span>{stepNames[3]}</h3>
+                                    <p class="pa-text pa-step-intro">Check everything once more. You can still change any of it.</p>
+                                </div>
+                                <div class="pa-row pa-rv">
+                                    <div class="pa-rv-head">
+                                        <h4 class="pa-rv-h">{f.parts.you}</h4>
+                                        <button type="button" class="pa-quiet" data-edit="1" aria-label={`Edit ${f.parts.you.toLowerCase()}`}>Edit</button>
+                                    </div>
+                                    <div class="pa-rv-body" data-rv="you"></div>
+                                </div>
+                                <div class="pa-row pa-rv">
+                                    <div class="pa-rv-head">
+                                        <h4 class="pa-rv-h">{f.parts.words}</h4>
+                                        <button type="button" class="pa-quiet" data-edit="2" aria-label={`Edit ${f.parts.words.toLowerCase()}`}>Edit</button>
+                                    </div>
+                                    <div class="pa-rv-body" data-rv="words"></div>
+                                </div>
+                                <div class="pa-row pa-rv">
+                                    <div class="pa-rv-head">
+                                        <h4 class="pa-rv-h">{f.parts.work}</h4>
+                                        <button type="button" class="pa-quiet" data-edit="3" aria-label={`Edit ${f.parts.work.toLowerCase()}`}>Edit</button>
+                                    </div>
+                                    <div class="pa-rv-body" data-rv="work"></div>
+                                </div>
+                            </div>
+                            <div class="pa-row pa-part pa-before">
+                                <h3 class="pa-part-h pa-before-h" id="pa-before-h"><span class="pa-part-n">4</span>{f.parts.send}</h3>
                                 <div class="pa-fields">
                                     <fieldset id="pa-catalog" class="pa-field" aria-describedby="pa-catalog-err">
                                         <legend class="pa-label">
@@ -428,20 +506,45 @@ const pieces = [1, 2];
                                     </div>
                                 </div>
                             </div>
+                            </section>
                         </div>
 
-                        {/* ---------- Send ---------- */}
+                        {/* ---------- Step buttons and send ---------- */}
                         <div class="pa-row pa-send">
                             <span aria-hidden="true"></span>
                             <div class="pa-send-col">
                                 <p id="pa-error" role="alert" class="pa-form-err" hidden></p>
-                                <button id="pa-submit" type="submit" class="pa-btn pa-btn-send">{copy.sendLabel}</button>
+                                <div class="pa-nav" id="pa-nav">
+                                    <button id="pa-next" type="button" class="pa-btn pa-btn-send" hidden>Next: your words</button>
+                                    <button id="pa-submit" type="submit" class="pa-btn pa-btn-send">{copy.sendLabel}</button>
+                                    <button id="pa-back" type="button" class="pa-back" hidden>Back</button>
+                                </div>
+                                <p id="pa-saved" class="pa-saved" hidden>Saved on this device</p>
 
                                 <div id="pa-progress" hidden>
+                                    {/* One bar, weighted by bytes. fetch() cannot report upload
+                                        progress (and upload listeners would force a preflight),
+                                        so inside each request the bar creeps toward that file's
+                                        end and snaps forward when the answer comes back. */}
+                                    <p class="pa-bar-now" aria-hidden="true">
+                                        <span id="pa-bar-label">Uploading your headshot</span>
+                                        <span id="pa-bar-pct" class="pa-bar-pct">0%</span>
+                                    </p>
+                                    <div
+                                        class="pa-bar"
+                                        id="pa-bar"
+                                        role="progressbar"
+                                        aria-label="Sending your submission"
+                                        aria-valuemin="0"
+                                        aria-valuemax="100"
+                                        aria-valuenow="0"
+                                    >
+                                        <span class="pa-bar-fill" id="pa-bar-fill"></span>
+                                    </div>
                                     <ol class="pa-steps" id="pa-steps" aria-live="polite">
-                                        <li data-step="headshot"><span class="pa-step-mark" aria-hidden="true"></span><span>Uploading your headshot</span><span class="pa-step-state pa-sr"></span></li>
-                                        <li data-step="art1"><span class="pa-step-mark" aria-hidden="true"></span><span>Uploading submission 1</span><span class="pa-step-state pa-sr"></span></li>
-                                        <li data-step="art2"><span class="pa-step-mark" aria-hidden="true"></span><span>Uploading submission 2</span><span class="pa-step-state pa-sr"></span></li>
+                                        <li data-step="headshot"><span class="pa-step-mark" aria-hidden="true"></span><span>Uploading your headshot</span><span class="pa-step-size" data-step-size="headshot"></span><span class="pa-step-state pa-sr"></span></li>
+                                        <li data-step="art1"><span class="pa-step-mark" aria-hidden="true"></span><span>Uploading submission 1</span><span class="pa-step-size" data-step-size="art1"></span><span class="pa-step-state pa-sr"></span></li>
+                                        <li data-step="art2"><span class="pa-step-mark" aria-hidden="true"></span><span>Uploading submission 2</span><span class="pa-step-size" data-step-size="art2"></span><span class="pa-step-state pa-sr"></span></li>
                                         <li data-step="submit"><span class="pa-step-mark" aria-hidden="true"></span><span>Sending your submission</span><span class="pa-step-state pa-sr"></span></li>
                                     </ol>
                                     <p id="pa-keepopen" class="pa-muted pa-small pa-keepopen">{copy.keepOpen}</p>
@@ -1259,7 +1362,7 @@ const pieces = [1, 2];
         column-gap: 0.9rem;
     }
     .pa-art-meta .pa-quiet {
-        min-height: 2.5rem;
+        min-height: 2.75rem;
     }
     .pa-piece-fields {
         margin-top: 2rem;
@@ -1482,11 +1585,486 @@ const pieces = [1, 2];
     #pa-parts[inert] {
         opacity: 0.55;
     }
+
+    /* ================= Motion: the hero composes itself =================
+       Pure CSS, so nothing depends on the script; off under reduced motion. */
+    @keyframes pa-rise {
+        from {
+            opacity: 0;
+            transform: translateY(14px);
+        }
+        to {
+            opacity: 1;
+            transform: none;
+        }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+        .pa-hero .pa-kicker,
+        .pa-hero .pa-h1 span,
+        .pa-hero .pa-hero-placard,
+        .pa-hero .pa-hero-btn,
+        .pa-hero .pa-hero-closed,
+        .pa-hero .pa-curated {
+            animation: pa-rise 720ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+        }
+        .pa-hero .pa-h1 span:first-child {
+            animation-delay: 90ms;
+        }
+        .pa-hero .pa-h1 span:last-child {
+            animation-delay: 180ms;
+        }
+        .pa-hero .pa-hero-placard {
+            animation-delay: 320ms;
+        }
+        .pa-hero .pa-hero-btn,
+        .pa-hero .pa-hero-closed {
+            animation-delay: 420ms;
+        }
+        .pa-hero .pa-curated {
+            animation-delay: 520ms;
+        }
+        /* The information sections: a quiet reveal as they come into view.
+           The script adds .pa-reveal only once it is watching. */
+        .pa-reveal .pa-sec > .pa-wrap {
+            transition:
+                opacity 650ms ease-out,
+                transform 650ms cubic-bezier(0.2, 0.7, 0.2, 1);
+        }
+        .pa-reveal .pa-sec:not([data-in]) > .pa-wrap {
+            opacity: 0;
+            transform: translateY(18px);
+        }
+    }
+
+    /* ================= Steps (only once the script has started) ================= */
+    [data-stepped] .pa-step:not([data-current]) {
+        display: none;
+    }
+    [data-stepped] .pa-part-n {
+        display: none;
+    }
+    [data-stepped] .pa-step > .pa-part:first-child,
+    [data-stepped] .pa-review > .pa-part:first-child {
+        margin-top: 2.5rem;
+    }
+    @media (min-width: 900px) {
+        [data-stepped] .pa-step > .pa-part:first-child,
+        [data-stepped] .pa-review > .pa-part:first-child {
+            margin-top: 3.25rem;
+        }
+    }
+    [data-stepped] .pa-send {
+        margin-top: 3.25rem;
+    }
+    .pa-part-h:focus {
+        outline: none;
+    }
+    .pa-step-intro {
+        align-self: end;
+    }
+    #pa-form-h {
+        scroll-margin-top: 7rem;
+    }
+
+    /* The picture rail. */
+    .pa-rail-slot {
+        margin-top: 3rem;
+    }
+    @media (min-width: 900px) {
+        .pa-rail-slot {
+            margin-top: 4rem;
+        }
+    }
+    .pa-rail {
+        background-color: var(--wall);
+    }
+    .pa-rail.is-pinned {
+        position: fixed;
+        left: 0;
+        right: 0;
+        z-index: 30;
+        padding: 0.75rem 0 0.5rem;
+    }
+    .pa-rail.is-pinned .pa-rail-in {
+        max-width: 72rem;
+        margin: 0 auto;
+        padding: 0 1.25rem;
+    }
+    @media (min-width: 640px) {
+        .pa-rail.is-pinned .pa-rail-in {
+            padding: 0 2rem;
+        }
+    }
+    @media (min-width: 1216px) {
+        .pa-rail.is-pinned .pa-rail-in {
+            padding: 0;
+        }
+    }
+    .pa-rail-line {
+        position: relative;
+        height: 2px;
+        background-color: rgb(154 27 31 / 0.16);
+        overflow: hidden;
+    }
+    .pa-rail-fill {
+        position: absolute;
+        inset: 0;
+        background-color: var(--ink);
+        transform: scaleX(0);
+        transform-origin: left center;
+        transition: transform 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+    .pa-rail-steps {
+        display: none;
+    }
+    .pa-rail-phone {
+        display: flex;
+        align-items: baseline;
+        gap: 0.6rem;
+        min-height: 2.75rem;
+        padding-top: 0.55rem;
+        font-size: 1rem;
+        line-height: 1.35;
+    }
+    .pa-rail-count {
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+    #pa-rail-name {
+        color: var(--muted);
+    }
+    @media (min-width: 640px) {
+        .pa-rail-phone {
+            display: none;
+        }
+        .pa-rail-steps {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+    }
+    .pa-rail-link {
+        display: flex;
+        align-items: center;
+        width: fit-content;
+        max-width: 100%;
+        min-height: 2.75rem;
+        padding: 0.2rem 0.25rem 0 0;
+        color: var(--muted);
+        font-size: 1rem;
+        line-height: 1.3;
+        text-align: left;
+        cursor: pointer;
+        transition: color 150ms;
+    }
+    .pa-rail-link:not(:disabled) {
+        color: var(--ink);
+        text-decoration: underline;
+        text-decoration-color: var(--soft);
+        text-decoration-thickness: 1.5px;
+        text-underline-offset: 4px;
+    }
+    .pa-rail-link:not(:disabled):hover {
+        text-decoration-color: var(--ink);
+    }
+    .pa-rail-link:disabled {
+        cursor: default;
+    }
+    .pa-rail-link[aria-current="step"] {
+        color: var(--ink);
+        font-weight: 600;
+    }
+    .pa-rail-link:focus-visible {
+        outline: 3px solid var(--ink);
+        outline-offset: 2px;
+        border-radius: 2px;
+    }
+
+    /* Step buttons. */
+    .pa-nav {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem 1.75rem;
+    }
+    .pa-back {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 2.75rem;
+        padding: 0 0.25rem;
+        color: var(--ink);
+        font-size: 1.0625rem;
+        font-weight: 600;
+        text-decoration: underline;
+        text-decoration-color: var(--soft);
+        text-decoration-thickness: 1.5px;
+        text-underline-offset: 4px;
+        cursor: pointer;
+    }
+    .pa-back:hover {
+        text-decoration-color: var(--ink);
+    }
+    .pa-back:focus-visible {
+        outline: 3px solid var(--ink);
+        outline-offset: 3px;
+        border-radius: 2px;
+    }
+    @media (min-width: 640px) {
+        /* Back sits before the main button from tablet up. */
+        .pa-back {
+            order: -1;
+        }
+    }
+    @media (max-width: 639px) {
+        .pa-back {
+            width: 100%;
+        }
+    }
+    .pa-saved {
+        margin-top: 1rem;
+        color: var(--muted);
+        font-size: 0.9375rem;
+        line-height: 1.4;
+    }
+    .pa-restored {
+        margin-top: 1.75rem;
+    }
+    .pa-restored .pa-text {
+        font-size: 1rem;
+    }
+    .pa-restored a {
+        color: var(--ink);
+        font-weight: 600;
+        text-decoration: underline;
+        text-decoration-color: var(--soft);
+        text-decoration-thickness: 1.5px;
+        text-underline-offset: 4px;
+        cursor: pointer;
+    }
+    .pa-restored a:hover {
+        text-decoration-color: var(--ink);
+    }
+    .pa-restored a:focus-visible {
+        outline: 3px solid var(--ink);
+        outline-offset: 2px;
+    }
+
+    /* Drop an image on its hanging spot (desktop). */
+    .pa-spot-drop {
+        display: none;
+        color: var(--muted);
+        font-size: 0.9375rem;
+    }
+    @media (hover: hover) and (pointer: fine) {
+        .pa-spot-drop {
+            display: block;
+        }
+        .pa-hs-spot .pa-spot-drop {
+            font-size: 0.875rem;
+        }
+    }
+    .pa-spot[data-drag] {
+        background-color: var(--spot-hover);
+        box-shadow: inset 0 0 0 2px var(--ink);
+    }
+    .pa-spot[data-filled][data-drag] {
+        opacity: 0.7;
+    }
+
+    /* ---------- Review: their wall, read back ---------- */
+    .pa-rv {
+        margin-top: 3rem;
+    }
+    @media (min-width: 900px) {
+        .pa-rv {
+            margin-top: 3.5rem;
+        }
+    }
+    .pa-rv-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 1rem;
+    }
+    @media (min-width: 900px) {
+        .pa-rv-head {
+            display: block;
+        }
+        .pa-rv-head .pa-quiet {
+            margin-top: 0.1rem;
+        }
+    }
+    .pa-rv-h {
+        font-size: 1.125rem;
+        font-weight: 600;
+        line-height: 1.3;
+    }
+    .pa-rv-you {
+        display: flex;
+        align-items: flex-end;
+        gap: 1.25rem;
+    }
+    .pa-rv-hs {
+        flex: none;
+        width: 6.5rem;
+        aspect-ratio: 3 / 4;
+        object-fit: cover;
+        background-color: var(--spot);
+    }
+    div.pa-rv-hs {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0.5rem;
+        text-align: center;
+        font-size: 0.875rem;
+        line-height: 1.3;
+    }
+    .pa-rv-you .pa-placard {
+        min-width: 0;
+        flex: 1 1 auto;
+        max-width: 22rem;
+    }
+    .pa-rv-you .pa-placard p {
+        overflow-wrap: anywhere;
+    }
+    /* Phones: the label goes under the headshot, so an email address gets
+       the full width and does not break in the middle of a word. */
+    @media (max-width: 30rem) {
+        .pa-rv-you {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 1rem;
+        }
+        .pa-rv-you .pa-placard {
+            flex: none;
+            width: 100%;
+            max-width: none;
+        }
+    }
+    .pa-rv-words > * + * {
+        margin-top: 1.75rem;
+    }
+    .pa-rv-words h5 {
+        font-weight: 600;
+        font-size: 1rem;
+        line-height: 1.35;
+    }
+    .pa-rv-words p {
+        margin-top: 0.35rem;
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+    }
+    .pa-rv-words .pa-count {
+        margin-top: 0.35rem;
+    }
+    .pa-rv-wall {
+        display: grid;
+        gap: 2.5rem;
+    }
+    @media (min-width: 560px) {
+        .pa-rv-wall {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            column-gap: 2rem;
+        }
+    }
+    .pa-rv-wall .pa-hang {
+        margin-top: 0;
+        height: 15rem;
+    }
+    .pa-rv-wall .pa-art-spot,
+    .pa-rv-wall .pa-art-spot[data-filled] {
+        height: 100%;
+    }
+    .pa-rv-wall .pa-art-spot[data-filled] .pa-art-img {
+        max-height: 100%;
+    }
+    .pa-rv-wall .pa-wl {
+        min-width: 12rem;
+        width: fit-content;
+        max-width: 100%;
+    }
+    .pa-static,
+    .pa-static:hover {
+        cursor: default;
+    }
+    .pa-static:not([data-filled]):hover {
+        background-color: var(--spot);
+    }
+    .pa-before {
+        margin-top: 4rem;
+    }
+    [data-stepped] .pa-before-h {
+        font-size: 1.125rem;
+    }
+
+    /* ---------- Sending: one bar ---------- */
+    .pa-bar-now {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 1rem;
+        font-size: 1.125rem;
+        font-weight: 600;
+        line-height: 1.35;
+    }
+    .pa-bar-pct {
+        font-variant-numeric: tabular-nums;
+        font-weight: 400;
+        color: var(--muted);
+    }
+    .pa-bar {
+        position: relative;
+        margin-top: 0.8rem;
+        height: 4px;
+        background-color: rgb(154 27 31 / 0.16);
+        overflow: hidden;
+    }
+    .pa-bar-fill {
+        position: absolute;
+        inset: 0;
+        background-color: var(--ink);
+        transform: scaleX(0);
+        transform-origin: left center;
+        transition: transform 260ms linear;
+    }
+    .pa-bar-fill[data-snap] {
+        transition-duration: 320ms;
+        transition-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+    #pa-progress .pa-steps {
+        margin-top: 1.5rem;
+        font-size: 1rem;
+        gap: 0.6rem;
+    }
+    .pa-step-size {
+        color: var(--muted);
+        font-weight: 400;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+    .pa-step-size:empty {
+        display: none;
+    }
+    .pa-step-size::before {
+        content: "· ";
+    }
+    .pa-steps li {
+        flex-wrap: wrap;
+        column-gap: 0.5rem;
+    }
+    .pa-steps li .pa-step-mark {
+        margin-right: 0.35rem;
+    }
+
     @media (prefers-reduced-motion: reduce) {
         .pa-link,
         .pa-spot,
-        .pa-btn {
-            transition: none;
+        .pa-btn,
+        .pa-rail-fill,
+        .pa-rail-link,
+        .pa-bar-fill {
+            transition: none !important;
         }
     }
 </style>
@@ -1505,6 +2083,12 @@ const pieces = [1, 2];
     } from "@/data/porAmor.js";
     import { porAmorClock, initPorAmorPlacements } from "@/lib/porAmorPlacement.js";
 
+    // The page script has two layers. The CORE (pickers, wall labels, draft,
+    // validation, sending) works on the plain one-page form exactly as it did
+    // before steps. The STEPS layer (rail, one step at a time, history, review,
+    // motion) is started last, inside a try: if it fails to start, all four
+    // parts stay visible and the core still sends.
+
     type Slot = "headshot" | "art1" | "art2";
     type Piece = { title: string; year: string; medium: string; dimensions: string; price: string };
     type Answer = { ok: boolean; code?: string; message?: string; [k: string]: unknown };
@@ -1518,13 +2102,36 @@ const pieces = [1, 2];
     const success = $("pa-success");
     const formError = $("pa-error");
     const submitBtn = $<HTMLButtonElement>("pa-submit");
+    const nextBtn = $<HTMLButtonElement>("pa-next");
+    const backBtn = $<HTMLButtonElement>("pa-back");
     const progress = $("pa-progress");
     const failedBox = $("pa-failed");
     const failedMsg = $("pa-failed-msg");
     const stillLine = $("pa-still");
+    const savedLine = $("pa-saved");
     const loadedAt = Date.now();
     const local = ["localhost", "127.0.0.1"].includes(window.location.hostname);
     const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const motion = () => !reduceMotion() && typeof Element.prototype.animate === "function";
+    const EASE = "cubic-bezier(0.2, 0.7, 0.2, 1)";
+
+    // Elements this script builds get the page's scoped-style attribute, so
+    // the page's CSS reaches them.
+    const scopeAttrs = Array.from(page.attributes)
+        .map((a) => a.name)
+        .filter((n) => n.startsWith("data-astro-cid"));
+    function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = ""): HTMLElementTagNameMap[K] {
+        const e = document.createElement(tag);
+        scopeAttrs.forEach((n) => e.setAttribute(n, ""));
+        if (cls) e.className = cls;
+        if (text) e.textContent = text;
+        return e;
+    }
+
+    // State shared by both layers.
+    let stepped = false; // the steps layer is running
+    let current = 1; // the step on screen (steps layer only)
+    let phase: "form" | "sending" | "failed" = "form";
 
     // ---------- Time: the Q&A line and the closed state ----------
     initPorAmorPlacements();
@@ -1533,16 +2140,30 @@ const pieces = [1, 2];
     }
     function showClosed(focus = false) {
         page.setAttribute("data-pa-closed", "");
-        document.querySelectorAll<HTMLElement>("[data-pa-open]").forEach((el) => (el.hidden = true));
-        document.querySelectorAll<HTMLElement>("[data-pa-closed-note]").forEach((el) => (el.hidden = false));
+        document.querySelectorAll<HTMLElement>("[data-pa-open]").forEach((e) => (e.hidden = true));
+        document.querySelectorAll<HTMLElement>("[data-pa-closed-note]").forEach((e) => (e.hidden = false));
         success.hidden = true;
         closedBox.hidden = false;
+        hooks.layout();
         if (focus) {
             // The page just got much shorter: jump, don't glide.
             document.getElementById("submit")!.scrollIntoView({ block: "start" });
             closedBox.focus({ preventScroll: true });
         }
     }
+    // The one-page form's buttons: the send button gives way to the progress
+    // while sending or after a failure. The steps layer replaces these hooks.
+    function coreNav() {
+        const busy = phase !== "form";
+        submitBtn.hidden = busy;
+        progress.hidden = !busy;
+        savedLine.hidden = !savedOnce || busy;
+    }
+    const hooks = {
+        layout: () => {},
+        afterPick: (_slot: Slot) => {},
+        nav: coreNav,
+    };
     if (isClosed()) showClosed();
     // A page left open across the deadline closes itself.
     const closeIn = Date.parse(submissionsCloseAt) - porAmorClock();
@@ -1574,23 +2195,45 @@ const pieces = [1, 2];
     const hasSecond = () => piece2.hasAttribute("data-added");
     const clean = (s: string) => s.trim().replace(/\s+/g, " ");
 
+    // An inline message: eases in the first time it appears.
+    function setErr(err: HTMLElement, message: string) {
+        const was = err.hidden;
+        err.textContent = message;
+        err.hidden = !message;
+        if (message && was && motion()) {
+            err.animate(
+                [
+                    { opacity: 0, transform: "translateY(-4px)" },
+                    { opacity: 1, transform: "none" },
+                ],
+                { duration: 220, easing: "ease-out" },
+            );
+        }
+    }
+
     // ---------- Images ----------
     const files: Record<Slot, File | null> = { headshot: null, art1: null, art2: null };
     const urls: Partial<Record<Slot, string>> = {};
+    const SLOTS: Slot[] = ["headshot", "art1", "art2"];
     const slotInput = (slot: Slot) => document.querySelector<HTMLInputElement>(`input[data-slot="${slot}"]`)!;
     const fmtSize = (b: number) =>
         b >= 1024 * 1024 ? `${(b / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`;
 
     function setSlotError(slot: Slot, message: string) {
-        const err = $(`pa-${slot}-err`);
-        err.textContent = message;
-        err.hidden = !message;
+        setErr($(`pa-${slot}-err`), message);
         const input = slotInput(slot);
         if (message) input.setAttribute("aria-invalid", "true");
         else input.removeAttribute("aria-invalid");
     }
 
-    function renderSlot(slot: Slot) {
+    // The artwork "hangs": a short rise and settle as it replaces the empty spot.
+    const HANG: Keyframe[] = [
+        { opacity: 0, transform: "translateY(16px)" },
+        { opacity: 1, transform: "translateY(-3px)", offset: 0.72 },
+        { opacity: 1, transform: "none" },
+    ];
+
+    function renderSlot(slot: Slot, hang = false) {
         const file = files[slot];
         const img = document.querySelector<HTMLImageElement>(`img[data-img="${slot}"]`)!;
         const empty = document.querySelector<HTMLElement>(`[data-empty="${slot}"]`)!;
@@ -1611,6 +2254,14 @@ const pieces = [1, 2];
             document.querySelector<HTMLElement>(`[data-size="${slot}"]`)!.textContent = fmtSize(file.size);
             meta.hidden = false;
             if (slot === "headshot" && pick) pick.hidden = false;
+            if (hang && motion()) {
+                img.style.opacity = "0";
+                const go = () => {
+                    img.style.opacity = "";
+                    img.animate(HANG, { duration: 560, easing: EASE });
+                };
+                (img.decode ? img.decode() : Promise.resolve()).then(go, go);
+            }
         } else {
             img.removeAttribute("src");
             img.hidden = true;
@@ -1626,10 +2277,8 @@ const pieces = [1, 2];
         return m ? m[1].toUpperCase() : "";
     }
 
-    function onPick(slot: Slot, input: HTMLInputElement) {
-        const file = input.files && input.files[0];
-        if (!file) return;
-        input.value = "";
+    // The same checks for the picker and for a drop.
+    function acceptFile(slot: Slot, file: File) {
         if (!imageTypes.includes(file.type)) {
             const kind = extOf(file.name) || "file of a different kind";
             setSlotError(slot, `That's a ${kind}. Please choose a JPEG or PNG image.`);
@@ -1643,18 +2292,62 @@ const pieces = [1, 2];
         // A new file must be uploaded again, even in a retry.
         attempt?.done.delete(slot);
         setSlotError(slot, "");
-        renderSlot(slot);
+        renderSlot(slot, true);
         started();
         recheck();
+        saveDraft();
+        hooks.afterPick(slot);
+    }
+    function onPick(slot: Slot, input: HTMLInputElement) {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        input.value = "";
+        acceptFile(slot, file);
     }
 
-    (["headshot", "art1", "art2"] as Slot[]).forEach((slot) => {
+    SLOTS.forEach((slot) => {
         const input = slotInput(slot);
         input.addEventListener("change", () => onPick(slot, input));
     });
     document.querySelectorAll<HTMLButtonElement>("[data-pick]").forEach((btn) =>
         btn.addEventListener("click", () => slotInput(btn.dataset.pick as Slot).click()),
     );
+
+    // Drag and drop onto a hanging spot (desktop), as well as the picker.
+    const hasFiles = (e: DragEvent) => !!e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files");
+    document.querySelectorAll<HTMLElement>("[data-spot]").forEach((spot) => {
+        const slot = spot.dataset.spot as Slot;
+        const over = (e: DragEvent) => {
+            if (!hasFiles(e) || sending) return;
+            e.preventDefault();
+            e.stopPropagation();
+            e.dataTransfer!.dropEffect = "copy";
+            spot.setAttribute("data-drag", "");
+        };
+        spot.addEventListener("dragenter", over);
+        spot.addEventListener("dragover", over);
+        spot.addEventListener("dragleave", (e) => {
+            if (!spot.contains(e.relatedTarget as Node | null)) spot.removeAttribute("data-drag");
+        });
+        spot.addEventListener("drop", (e) => {
+            if (!hasFiles(e)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            spot.removeAttribute("data-drag");
+            if (sending) return;
+            const file = e.dataTransfer?.files?.[0];
+            if (file) acceptFile(slot, file);
+        });
+    });
+    // A file dropped beside a spot must not open the image in place of the page.
+    window.addEventListener("dragover", (e) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        e.dataTransfer!.dropEffect = "none";
+    });
+    window.addEventListener("drop", (e) => {
+        if (hasFiles(e)) e.preventDefault();
+    });
 
     // ---------- The wall labels, live ----------
     function priceText(p: string) {
@@ -1666,14 +2359,29 @@ const pieces = [1, 2];
         if (!d) return d;
         return /[a-z"”]/i.test(d.replace(/x/gi, "")) ? d : `${d} in.`;
     }
+    let labelsReady = false; // no settle-in for what a restored draft fills
     function setWl(label: HTMLElement, key: string, value: string) {
-        const el = label.querySelector<HTMLElement>(`[data-wl="${key}"]`)!;
+        const e = label.querySelector<HTMLElement>(`[data-wl="${key}"]`)!;
         if (value) {
-            el.textContent = value;
-            el.removeAttribute("data-empty");
+            const wasEmpty = e.hasAttribute("data-empty");
+            e.textContent = value;
+            e.removeAttribute("data-empty");
+            // Each line settles in as it is first filled.
+            if (wasEmpty && labelsReady && motion() && label.offsetParent) {
+                const block = getComputedStyle(e).display !== "inline";
+                e.animate(
+                    block
+                        ? [
+                              { opacity: 0.2, transform: "translateY(5px)" },
+                              { opacity: 1, transform: "none" },
+                          ]
+                        : [{ opacity: 0.2 }, { opacity: 1 }],
+                    { duration: 320, easing: EASE },
+                );
+            }
         } else {
-            el.textContent = el.getAttribute("data-empty-text") || "";
-            el.setAttribute("data-empty", "");
+            e.textContent = e.getAttribute("data-empty-text") || "";
+            e.setAttribute("data-empty", "");
         }
     }
     function renderLabels() {
@@ -1692,16 +2400,19 @@ const pieces = [1, 2];
 
     // ---------- Word counts: a gentle note, never a block ----------
     const countWords = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
+    function countText(key: "bio" | "statement", value: string) {
+        const n = countWords(value);
+        const { min, max } = wordRanges[key];
+        const words = `${n} ${n === 1 ? "word" : "words"}`;
+        if (n === 0) return `0 words. Aim for ${min} to ${max}.`;
+        if (n < min) return `${words}. Aim for ${min} to ${max}.`;
+        if (n > max) return `${words}. The call asks for ${min} to ${max}, so you may want to trim it.`;
+        return `${words}.`;
+    }
     function renderCounts() {
         (["bio", "statement"] as const).forEach((key) => {
-            const n = countWords(field(`pa-${key}`).value);
-            const { min, max } = wordRanges[key];
-            const el = document.querySelector<HTMLElement>(`[data-count="${key}"]`)!;
-            const words = `${n} ${n === 1 ? "word" : "words"}`;
-            if (n === 0) el.textContent = `0 words. Aim for ${min} to ${max}.`;
-            else if (n < min) el.textContent = `${words}. Aim for ${min} to ${max}.`;
-            else if (n > max) el.textContent = `${words}. The call asks for ${min} to ${max}, so you may want to trim it.`;
-            else el.textContent = `${words}.`;
+            const e = document.querySelector<HTMLElement>(`[data-count="${key}"]`)!;
+            e.textContent = countText(key, field(`pa-${key}`).value);
         });
     }
 
@@ -1712,6 +2423,17 @@ const pieces = [1, 2];
             const spot = document.querySelector<HTMLElement>('[data-spot="art2"]')!;
             spot.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "center" });
             slotInput("art2").focus({ preventScroll: true });
+            if (motion()) {
+                piece2
+                    .querySelector<HTMLElement>(".pa-piece-body")
+                    ?.animate(
+                        [
+                            { opacity: 0, transform: "translateY(10px)" },
+                            { opacity: 1, transform: "none" },
+                        ],
+                        { duration: 300, easing: EASE },
+                    );
+            }
         }
     }
     function removeSecond() {
@@ -1724,6 +2446,7 @@ const pieces = [1, 2];
         renderLabels();
         saveDraft();
         recheck();
+        hooks.afterPick("art2");
         $("pa-add-second").focus();
     }
     $("pa-add-second").addEventListener("click", () => {
@@ -1795,25 +2518,25 @@ const pieces = [1, 2];
         return p;
     }
 
-    const ALL_KEYS = [
-        ...textIds,
-        "headshot",
-        "art1",
-        ...pieceKeys.map((k) => `s1-${k}`),
-        "art2",
-        ...pieceKeys.map((k) => `s2-${k}`),
-        "catalog",
-        "confirmOriginal",
-        "confirmPermission",
+    // Which step each answer lives on (DOM order within a step).
+    const STEP_KEYS: string[][] = [
+        ["name", "pronouns", "phone", "email", "headshot"],
+        ["bio", "statement"],
+        ["art1", ...pieceKeys.map((k) => `s1-${k}`), "art2", ...pieceKeys.map((k) => `s2-${k}`)],
+        ["catalog", "confirmOriginal", "confirmPermission"],
     ];
+    const ALL_KEYS = STEP_KEYS.flat();
+    const stepOfKey = (key: string) => STEP_KEYS.findIndex((ks) => ks.includes(key)) + 1;
+
     function targetsFor(key: string): HTMLInputElement[] {
-        const el = document.getElementById(`pa-${key}`);
-        if (!el) return [];
-        if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return [el as HTMLInputElement];
-        return Array.from(el.querySelectorAll<HTMLInputElement>("input"));
+        const e = document.getElementById(`pa-${key}`);
+        if (!e) return [];
+        if (e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement) return [e as HTMLInputElement];
+        return Array.from(e.querySelectorAll<HTMLInputElement>("input"));
     }
-    function showProblems(problems: Problem[]) {
-        ALL_KEYS.forEach((key) => {
+    // Marks the problems among `keys` (default: every answer), clears the rest of `keys`.
+    function showProblems(problems: Problem[], keys: string[] = ALL_KEYS) {
+        keys.forEach((key) => {
             const problem = problems.find((x) => x.key === key);
             if (key === "headshot" || key === "art1" || key === "art2") {
                 const err = $(`pa-${key}-err`);
@@ -1825,10 +2548,7 @@ const pieces = [1, 2];
                 return;
             }
             const err = document.getElementById(`pa-${key}-err`);
-            if (err) {
-                err.textContent = problem ? problem.message : "";
-                err.hidden = !problem;
-            }
+            if (err) setErr(err, problem ? problem.message : "");
             targetsFor(key).forEach((i) =>
                 problem ? i.setAttribute("aria-invalid", "true") : i.removeAttribute("aria-invalid"),
             );
@@ -1839,28 +2559,79 @@ const pieces = [1, 2];
         return targetsFor(key)[0] || null;
     }
 
-    let tried = false;
+    // Steps whose messages are showing (after a first try at moving on or
+    // sending); messages there update as people type.
+    const tried = new Set<number>();
+    const triedKeys = () => STEP_KEYS.filter((_, i) => tried.has(i + 1)).flat();
     function recheck() {
-        if (!tried) return;
+        if (!tried.size) return;
         const problems = validate(read());
-        showProblems(problems);
-        if (!problems.length) formError.hidden = true;
-        else if (!formError.hidden) formError.textContent = summary(problems.length);
+        const keys = triedKeys();
+        showProblems(problems, keys);
+        const here = problems.filter((p) =>
+            stepped ? stepOfKey(p.key) === current && tried.has(current) : keys.includes(p.key),
+        );
+        if (!here.length) formError.hidden = true;
+        else if (!formError.hidden) formError.textContent = summary(here.length);
     }
     const summary = (n: number) =>
         n === 1 ? "One answer needs a fix. It's marked above." : `${n} answers need a fix. They're marked above.`;
 
-    // ---------- Draft: text answers only, on this device ----------
+    // Focus and scroll to one answer (on its own step when steps are running).
+    function focusAnswer(key: string) {
+        const first = firstTarget(key);
+        if (!first) return;
+        const go = () => {
+            first.focus({ preventScroll: true });
+            (first.closest("fieldset, .pa-field, .pa-piece-body, .pa-hang") || first).scrollIntoView({
+                behavior: reduceMotion() ? "auto" : "smooth",
+                block: "center",
+            });
+        };
+        const s = stepOfKey(key);
+        if (stepped && s !== current) steps.goTo(s, { push: true, then: go, keepError: true });
+        else go();
+    }
+
+    // ---------- Draft: text answers and the step, on this device ----------
+    let savedOnce = false;
     function saveDraft() {
+        if (sentOk) return;
         try {
-            const d: Record<string, unknown> = { v: 1, savedAt: Date.now(), second: hasSecond(), catalog: checked("catalog") };
+            const d: Record<string, unknown> = {
+                v: 1,
+                savedAt: Date.now(),
+                second: hasSecond(),
+                catalog: checked("catalog"),
+                step: stepped ? current : 1,
+                // Which images had been picked: they cannot be saved, so a
+                // later visit can say which ones to pick again.
+                images: { headshot: !!files.headshot, art1: !!files.art1, art2: !!files.art2 },
+            };
             textIds.forEach((id) => (d[id] = field(`pa-${id}`).value));
             [1, 2].forEach((n) => pieceKeys.forEach((k) => (d[`s${n}-${k}`] = field(`pa-s${n}-${k}`).value)));
             window.localStorage.setItem(porAmorForm.draftKey, JSON.stringify(d));
+            if (savedOnce || hasAnyAnswer()) showSaved();
         } catch {
             // Private mode or storage full: the form still works.
         }
     }
+    function hasAnyAnswer() {
+        return (
+            textIds.some((id) => field(`pa-${id}`).value.trim()) ||
+            [1, 2].some((n) => pieceKeys.some((k) => field(`pa-s${n}-${k}`).value.trim())) ||
+            !!checked("catalog")
+        );
+    }
+    function showSaved() {
+        const first = !savedOnce;
+        savedOnce = true;
+        if (phase !== "form") return;
+        savedLine.hidden = false;
+        if (first && motion()) savedLine.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400 });
+    }
+    type Draft = Record<string, unknown> & { step?: number; images?: Partial<Record<Slot, boolean>> };
+    let restored: Draft | null = null;
     function restoreDraft() {
         try {
             const raw = window.localStorage.getItem(porAmorForm.draftKey);
@@ -1881,6 +2652,8 @@ const pieces = [1, 2];
                 const r = form.querySelector<HTMLInputElement>(`input[name="catalog"][value="${d.catalog}"]`);
                 if (r) r.checked = true;
             }
+            restored = d;
+            if (hasAnyAnswer()) showSaved();
         } catch {
             // ignore a broken draft
         }
@@ -1987,14 +2760,15 @@ const pieces = [1, 2];
         }
     }
 
-    const steps = $("pa-steps");
-    const stepEl = (s: string) => steps.querySelector<HTMLElement>(`[data-step="${s}"]`)!;
+    const stepList = $("pa-steps");
+    const stepEl = (s: string) => stepList.querySelector<HTMLElement>(`[data-step="${s}"]`)!;
     const stateWords: Record<string, string> = { current: "in progress", done: "done", failed: "did not go through", "": "" };
     function setStep(s: string, state: "current" | "done" | "failed" | "") {
         const li = stepEl(s);
         if (state) li.setAttribute("data-state", state);
         else li.removeAttribute("data-state");
         li.querySelector(".pa-step-state")!.textContent = state ? `, ${stateWords[state]}` : "";
+        if (state === "current") barLabel.textContent = stepNames[s];
     }
     const stepNames: Record<string, string> = {
         headshot: "Uploading your headshot",
@@ -2003,6 +2777,72 @@ const pieces = [1, 2];
         submit: "Sending your submission",
     };
 
+    // ---------- The progress bar, weighted by bytes ----------
+    // fetch() cannot report upload progress and upload listeners would force
+    // a CORS preflight, so: each request owns a slice of the bar sized by its
+    // bytes; while it runs the bar creeps toward the slice's end (slower and
+    // slower, never still) and snaps to the end when the answer is ok. The
+    // last slice (the submit) only reaches 100 when the server says ok.
+    const bar = $("pa-bar");
+    const barFill = $("pa-bar-fill");
+    const barPct = $("pa-bar-pct");
+    const barLabel = $("pa-bar-label");
+    type Seg = { start: number; end: number; bytes: number };
+    let segs: Record<string, Seg> = {};
+    let pct = 0;
+    let creepTimer = 0;
+    function planBar(slots: Slot[]) {
+        // base64 bytes, plus a fixed share for each request's round trip so
+        // even a small headshot visibly moves the bar.
+        const weight = (s: Slot) => Math.ceil((files[s]!.size * 4) / 3) + 250000;
+        const uploads = slots.reduce((a, s) => a + weight(s), 0);
+        const submitW = Math.max(uploads * 0.04, 24000);
+        const total = uploads + submitW;
+        let at = 0;
+        segs = {};
+        slots.forEach((s) => {
+            const w = weight(s);
+            segs[s] = { start: (at / total) * 100, end: ((at + w) / total) * 100, bytes: w };
+            at += w;
+        });
+        segs.submit = { start: (at / total) * 100, end: 100, bytes: submitW };
+        slots.forEach((s) => (document.querySelector<HTMLElement>(`[data-step-size="${s}"]`)!.textContent = fmtSize(files[s]!.size)));
+    }
+    function drawBar(p: number, snap = false) {
+        pct = Math.max(0, Math.min(100, p));
+        barFill.toggleAttribute("data-snap", snap);
+        barFill.style.transform = `scaleX(${pct / 100})`;
+        const shown = Math.floor(pct);
+        barPct.textContent = `${shown}%`;
+        bar.setAttribute("aria-valuenow", String(shown));
+        bar.setAttribute("aria-valuetext", `${barLabel.textContent}, ${shown} percent`);
+    }
+    function creep(key: string) {
+        window.clearInterval(creepTimer);
+        const seg = segs[key];
+        if (!seg) return;
+        if (pct < seg.start) drawBar(seg.start, true);
+        const from = Math.max(pct, seg.start);
+        const t0 = performance.now();
+        // A guess at how long this request takes: about 350 KB a second plus
+        // a second or so for the web app. The curve t/(t+tau) keeps moving.
+        const tau = 1.2 + seg.bytes / 350000;
+        const cap = seg.end === 100 ? 0.97 : 0.94;
+        creepTimer = window.setInterval(() => {
+            const t = (performance.now() - t0) / 1000;
+            const frac = cap * (t / (t + tau));
+            const p = from + (seg.end - from) * frac;
+            if (p > pct) drawBar(Math.min(p, seg.end === 100 ? 99 : seg.end));
+        }, 250);
+    }
+    function settle(key: string, final = false) {
+        window.clearInterval(creepTimer);
+        const seg = segs[key];
+        if (!seg) return;
+        // 100 only on the server's ok for the submit.
+        drawBar(seg.end === 100 && !final ? 99 : seg.end, true);
+    }
+
     let stillTimer = 0;
     function armStill() {
         window.clearTimeout(stillTimer);
@@ -2010,23 +2850,39 @@ const pieces = [1, 2];
         stillTimer = window.setTimeout(() => (stillLine.hidden = false), 20000);
     }
 
+    // Warn before leaving only while a send is in flight.
+    function onBeforeUnload(e: BeforeUnloadEvent) {
+        if (!sending) return;
+        e.preventDefault();
+        e.returnValue = "";
+    }
+
     function beginSending(slots: Slot[]) {
         sending = true;
+        phase = "sending";
+        window.addEventListener("beforeunload", onBeforeUnload);
         parts.setAttribute("inert", "");
-        submitBtn.hidden = true;
         formError.hidden = true;
-        progress.hidden = false;
         failedBox.hidden = true;
         $("pa-keepopen").hidden = false;
         stepEl("art2").hidden = !slots.includes("art2");
-        ["headshot", "art1", "art2", "submit"].forEach((s) =>
-            setStep(s, attempt?.done.has(s as Slot) ? "done" : ""),
-        );
+        planBar(slots);
+        // Resume where it stopped: finished slots are already full.
+        let start = 0;
+        ["headshot", "art1", "art2", "submit"].forEach((s) => {
+            const done = attempt?.done.has(s as Slot);
+            setStep(s, done ? "done" : "");
+            if (done && segs[s]) start = Math.max(start, segs[s].end);
+        });
+        drawBar(start, true);
+        hooks.nav();
         progress.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "center" });
     }
     function endSending() {
         sending = false;
+        window.removeEventListener("beforeunload", onBeforeUnload);
         window.clearTimeout(stillTimer);
+        window.clearInterval(creepTimer);
         stillLine.hidden = true;
         parts.removeAttribute("inert");
     }
@@ -2044,6 +2900,7 @@ const pieces = [1, 2];
     function failed(step: string, ans: Answer) {
         endSending();
         if (ans.code === "closed") {
+            phase = "form";
             progress.hidden = true;
             showClosed(true);
             return;
@@ -2052,8 +2909,7 @@ const pieces = [1, 2];
             // Retrying the same file will not help: back to the form, the
             // picker marked, a new image to choose.
             const slot = step as Slot;
-            progress.hidden = true;
-            submitBtn.hidden = false;
+            phase = "form";
             files[slot] = null;
             attempt?.done.delete(slot);
             renderSlot(slot);
@@ -2064,27 +2920,53 @@ const pieces = [1, 2];
                         ? `That image is too large. Please choose one under ${maxImageLabel}.`
                         : "That image couldn't be read. Please choose a JPEG or PNG image."),
             );
+            hooks.nav();
             formError.textContent = "One image needs to be chosen again. It's marked above.";
             formError.hidden = false;
-            const input = slotInput(slot);
-            input.closest(".pa-field, .pa-piece-body")?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "center" });
-            input.focus({ preventScroll: true });
+            focusAnswer(slot);
             return;
         }
         if (ans.code === "missing_file" && attempt) {
             // The web app is missing an upload: send every image again.
             attempt.done.clear();
         }
+        phase = "failed";
         setStep(step, "failed");
         $("pa-keepopen").hidden = true;
         failedMsg.textContent = failMessage(step, ans);
         failedBox.hidden = false;
+        hooks.nav();
         progress.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "center" });
         $("pa-retry").focus({ preventScroll: true });
     }
 
+    // One piece as it hangs (no inputs): for the review and the thank-you wall.
+    function hangPiece(n: number, sr = false) {
+        const box = el("div", "pa-piece");
+        const hang = el("div", "pa-hang");
+        const slot = `art${n}` as Slot;
+        const spot = el("div", "pa-spot pa-art-spot pa-static");
+        if (urls[slot]) {
+            spot.setAttribute("data-filled", "");
+            const img = el("img", "pa-art-img");
+            img.src = urls[slot]!;
+            img.alt = sr ? `Submission ${n} image` : "";
+            spot.append(img);
+        } else {
+            const empty = el("span", "pa-spot-empty");
+            empty.append(el("span", "pa-spot-title", `Submission ${n} image`), el("span", "pa-spot-sub", "Not chosen yet"));
+            spot.append(empty);
+        }
+        hang.append(spot);
+        const label = document.querySelector<HTMLElement>(`[data-label="${n}"]`)!.cloneNode(true) as HTMLElement;
+        if (sr) label.removeAttribute("aria-hidden");
+        box.append(hang, label);
+        return box;
+    }
+
     function showSuccess(name: string, email: string) {
         sentOk = true;
+        phase = "form";
         const first = name.split(/\s+/)[0] || "";
         $("pa-thanks").textContent = first
             ? porAmorCopy.thanks.replace("{first}", first)
@@ -2101,23 +2983,47 @@ const pieces = [1, 2];
         const done = $("pa-wall-done");
         done.replaceChildren();
         if (first) {
-            document.querySelectorAll<HTMLElement>(".pa-piece").forEach((p) => {
-                if (p.dataset.piece === "2" && !hasSecond()) return;
-                const hang = p.querySelector(".pa-hang")!.cloneNode(true) as HTMLElement;
-                hang.querySelectorAll("input").forEach((i) => i.remove());
-                const label = p.querySelector(".pa-wl")!.cloneNode(true) as HTMLElement;
-                const box = document.createElement("div");
-                box.className = "pa-piece";
-                box.append(hang, label);
-                done.append(box);
-            });
+            done.append(hangPiece(1));
+            if (hasSecond()) done.append(hangPiece(2));
         }
         done.hidden = !done.children.length;
         formWrap.hidden = true;
         $("pa-form-intro").hidden = true;
         success.hidden = false;
-        success.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
+        hooks.layout();
+        // Land on "Your submission" with the thank-you under it, not on a
+        // heading half cut by the site header.
+        $("pa-form-h").scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
         success.focus({ preventScroll: true });
+        assembleWall(done);
+    }
+
+    // The thank-you wall assembles: each piece hangs, its label comes in,
+    // then the thank-you words.
+    function assembleWall(done: HTMLElement) {
+        if (!motion()) return;
+        const words = success.querySelector<HTMLElement>(".pa-row")!;
+        let t = 250;
+        Array.from(done.children).forEach((p) => {
+            const hang = p.querySelector<HTMLElement>(".pa-hang");
+            const label = p.querySelector<HTMLElement>(".pa-wl");
+            hang?.animate(HANG, { duration: 640, delay: t, easing: EASE, fill: "backwards" });
+            label?.animate(
+                [
+                    { opacity: 0, transform: "translateY(6px)" },
+                    { opacity: 1, transform: "none" },
+                ],
+                { duration: 420, delay: t + 380, easing: EASE, fill: "backwards" },
+            );
+            t += 420;
+        });
+        words.animate(
+            [
+                { opacity: 0, transform: "translateY(10px)" },
+                { opacity: 1, transform: "none" },
+            ],
+            { duration: 520, delay: done.children.length ? t + 300 : 80, easing: EASE, fill: "backwards" },
+        );
     }
 
     async function send() {
@@ -2136,23 +3042,23 @@ const pieces = [1, 2];
             return;
         }
 
-        tried = true;
+        // On a step before the last, Enter or a stray submit moves on instead.
+        if (stepped && current < 4) {
+            steps.next();
+            return;
+        }
+
+        [1, 2, 3, 4].forEach((n) => tried.add(n));
         const v = read();
         const problems = validate(v);
         showProblems(problems);
         if (problems.length) {
-            formError.textContent = summary(problems.length);
+            const onStep = stepped ? problems.filter((p) => stepOfKey(p.key) === stepOfKey(problems[0].key)).length : problems.length;
+            formError.textContent = summary(onStep);
             formError.hidden = false;
             progress.hidden = true;
-            submitBtn.hidden = false;
-            const first = firstTarget(problems[0].key);
-            if (first) {
-                first.focus({ preventScroll: true });
-                (first.closest("fieldset, .pa-field, .pa-piece-body") || first).scrollIntoView({
-                    behavior: reduceMotion() ? "auto" : "smooth",
-                    block: "center",
-                });
-            }
+            hooks.nav();
+            focusAnswer(problems[0].key);
             return;
         }
 
@@ -2167,6 +3073,7 @@ const pieces = [1, 2];
             }
             setStep(slot, "current");
             armStill();
+            creep(slot);
             const file = files[slot]!;
             let data = "";
             try {
@@ -2191,11 +3098,13 @@ const pieces = [1, 2];
                 return;
             }
             attempt.done.add(slot);
+            settle(slot);
             setStep(slot, "done");
         }
 
         setStep("submit", "current");
         armStill();
+        creep("submit");
         const ans = await post({
             action: "submit",
             v: porAmorForm.protocolVersion,
@@ -2220,6 +3129,7 @@ const pieces = [1, 2];
             failed("submit", ans);
             return;
         }
+        settle("submit", true);
         setStep("submit", "done");
         endSending();
         clearDraft();
@@ -2227,6 +3137,8 @@ const pieces = [1, 2];
             pieces: v.s2 ? 2 : 1,
             catalog: v.catalog,
         });
+        // A beat on the full bar before the wall replaces the form.
+        if (motion()) await wait(450);
         showSuccess(v.name, v.email);
     }
 
@@ -2236,8 +3148,413 @@ const pieces = [1, 2];
     });
     $("pa-retry").addEventListener("click", () => send());
 
-    // ---------- Start ----------
+    // ---------- Start the core ----------
     restoreDraft();
     renderLabels();
     renderCounts();
+    labelsReady = true;
+
+    // =====================================================================
+    // STEPS LAYER: one step at a time, the picture rail, history, review.
+    // =====================================================================
+    const STEP_NAMES = ["You", "Your words", "Your work", "Review and send"];
+    const NEXT_LABELS = ["Next: your words", "Next: your work", "Next: review and send"];
+    const railSlot = $("pa-rail-slot");
+    const rail = $("pa-rail");
+    const railFill = $("pa-rail-fill");
+    const live = $("pa-live");
+    const restoredBox = $("pa-restored");
+    const stepSection = (n: number) => parts.querySelector<HTMLElement>(`.pa-step[data-step="${n}"]`)!;
+    const headingOf = (n: number) => $(`pa-step${n}-h`);
+    let furthest = 1;
+    let swapToken = 0;
+
+    type GoOpts = { push?: boolean; then?: () => void; instant?: boolean; keepError?: boolean };
+
+    // History: each step we push carries its step and its place in this
+    // visit's trail, so the page's Back button can use the browser's Back
+    // when the entry before is the step before.
+    const trail: number[] = [];
+    let histIdx = 0;
+    function pushStep(n: number) {
+        try {
+            histIdx += 1;
+            trail.length = histIdx;
+            trail[histIdx] = n;
+            history.pushState({ ...(history.state || {}), paStep: n, paIdx: histIdx }, "");
+        } catch {
+            // ignore
+        }
+    }
+
+    const steps = {
+        next() {
+            if (sending || current >= 4) return;
+            const probs = validate(read()).filter((p) => stepOfKey(p.key) === current);
+            if (probs.length) {
+                tried.add(current);
+                recheck();
+                formError.textContent = summary(probs.length);
+                formError.hidden = false;
+                focusAnswer(probs[0].key);
+                return;
+            }
+            formError.hidden = true;
+            steps.goTo(current + 1, { push: true });
+        },
+        goTo(n: number, opts: GoOpts = {}) {
+            if (!stepped || n < 1 || n > 4) return;
+            // Moving forward past a step with problems stops on that step.
+            if (n > current) {
+                const problems = validate(read());
+                for (let s = current; s < n; s++) {
+                    const here = problems.filter((p) => stepOfKey(p.key) === s);
+                    if (here.length) {
+                        tried.add(s);
+                        recheck();
+                        formError.textContent = summary(here.length);
+                        formError.hidden = false;
+                        focusAnswer(here[0].key);
+                        return;
+                    }
+                }
+            }
+            const from = current;
+            const dir = Math.sign(n - from) || 1;
+            current = n;
+            furthest = Math.max(furthest, n);
+            if (!opts.keepError && n !== from) formError.hidden = true;
+            if (n === 4) renderReview();
+            renderRail();
+            hooks.nav();
+            if (opts.push && n !== from) pushStep(n);
+            if (n > from) (window as any).trackConversion?.("por_amor_step", { step: n });
+            live.textContent = `Step ${n} of 4: ${STEP_NAMES[n - 1]}`;
+            saveDraft();
+            swap(from, n, dir, opts);
+        },
+    };
+
+    // Direction-aware slide and fade: out 100 ms, in 200 ms.
+    function swap(from: number, to: number, dir: number, opts: GoOpts) {
+        const token = ++swapToken;
+        const a = stepSection(from);
+        const b = stepSection(to);
+        let shown = false;
+        const show = () => {
+            if (token !== swapToken || shown) return;
+            shown = true;
+            parts.querySelectorAll<HTMLElement>(".pa-step").forEach((s) => s.toggleAttribute("data-current", s === b));
+            scrollToStep();
+            if (opts.then) opts.then();
+            else headingOf(to).focus({ preventScroll: true });
+            if (motion() && from !== to) {
+                b.animate(
+                    [
+                        { opacity: 0, transform: `translateX(${dir * 28}px)` },
+                        { opacity: 1, transform: "none" },
+                    ],
+                    { duration: 200, easing: EASE },
+                );
+            }
+        };
+        if (motion() && from !== to && !opts.instant) {
+            const out = a.animate(
+                [
+                    { opacity: 1, transform: "none" },
+                    { opacity: 0, transform: `translateX(${-dir * 20}px)` },
+                ],
+                { duration: 100, easing: "ease-in", fill: "forwards" },
+            );
+            const done = () => {
+                show();
+                out.cancel();
+            };
+            out.finished.then(done, done);
+            // Animations can stall (a hidden tab): never wait on one.
+            window.setTimeout(done, 160);
+        } else {
+            show();
+        }
+    }
+
+    // Bring the rail and the step's heading into view under the site header.
+    function headerBottom() {
+        const h = document.getElementById("header-wrapper");
+        return h ? Math.max(0, h.getBoundingClientRect().bottom) : 0;
+    }
+    function scrollToStep() {
+        const target = () => window.scrollY + railSlot.getBoundingClientRect().top - headerBottom() - 12;
+        const heading = headingOf(current);
+        const hr = heading.getBoundingClientRect();
+        const t = target();
+        if (window.scrollY > t + 2 || hr.bottom > window.innerHeight * 0.7) {
+            window.scrollTo({ top: Math.max(0, t), behavior: "auto" });
+            // The header can lift as the page scrolls (campaign bands): correct once.
+            const t2 = target();
+            if (Math.abs(t2 - window.scrollY) > 2) window.scrollTo({ top: Math.max(0, t2), behavior: "auto" });
+        }
+        layout();
+    }
+
+    function renderRail() {
+        railFill.style.transform = `scaleX(${(furthest - 1) / 4})`;
+        rail.querySelectorAll<HTMLButtonElement>("[data-go]").forEach((b) => {
+            const n = Number(b.dataset.go);
+            b.disabled = n === current || n > furthest || sending;
+            if (n === current) b.setAttribute("aria-current", "step");
+            else b.removeAttribute("aria-current");
+        });
+        $("pa-rail-count").textContent = `Step ${current} of 4`;
+        $("pa-rail-name").textContent = STEP_NAMES[current - 1];
+    }
+
+    function renderNav() {
+        if (!stepped) return;
+        const last = current === 4;
+        const busy = phase !== "form";
+        nextBtn.hidden = last;
+        nextBtn.textContent = NEXT_LABELS[current - 1] || "";
+        submitBtn.hidden = !last || busy;
+        // While the send is on screen (sending or failed), the rail links
+        // are the way back; the progress keeps the space.
+        backBtn.hidden = current === 1 || (busy && last);
+        progress.hidden = !(busy && last);
+        savedLine.hidden = !savedOnce || (busy && last);
+        rail.toggleAttribute("inert", sending);
+        renderRail();
+    }
+
+    // Pin the rail under the site header while the form is on screen.
+    let railH = 0;
+    function layout() {
+        if (!stepped) return;
+        const visible = !formWrap.hidden && !railSlot.hidden;
+        const hb = headerBottom();
+        if (!rail.classList.contains("is-pinned")) railH = rail.offsetHeight;
+        const top = railSlot.getBoundingClientRect().top;
+        const bottom = form.getBoundingClientRect().bottom;
+        const pin = visible && top < hb + 12 && bottom > hb + railH + 140;
+        if (pin) {
+            railSlot.style.height = `${railH}px`;
+            rail.classList.add("is-pinned");
+            rail.style.top = `${hb}px`;
+        } else if (rail.classList.contains("is-pinned")) {
+            rail.classList.remove("is-pinned");
+            rail.style.top = "";
+            railSlot.style.height = "";
+        }
+    }
+    let layoutQueued = false;
+    function queueLayout() {
+        if (layoutQueued) return;
+        layoutQueued = true;
+        requestAnimationFrame(() => {
+            layoutQueued = false;
+            layout();
+        });
+    }
+
+    // ---------- Review: their wall, read back ----------
+    function renderReview() {
+        const v = read();
+        // You: the headshot beside a wall label of their details.
+        const you = parts.querySelector<HTMLElement>('[data-rv="you"]')!;
+        const youRow = el("div", "pa-rv-you");
+        if (urls.headshot) {
+            const img = el("img", "pa-rv-hs");
+            img.src = urls.headshot;
+            img.alt = "Your headshot";
+            youRow.append(img);
+        } else {
+            youRow.append(el("div", "pa-rv-hs", "Headshot not chosen yet"));
+        }
+        const card = el("div", "pa-placard");
+        const lines: [string, string][] = [
+            [v.name || "Name not added yet", "pa-pl-strong"],
+            [v.pronouns, ""],
+            [v.email, ""],
+            [v.phone, ""],
+        ];
+        lines.forEach(([t, c]) => t && card.append(el("p", c, t)));
+        youRow.append(card);
+        you.replaceChildren(youRow);
+
+        // Your words, in full: they are what gets printed.
+        const words = parts.querySelector<HTMLElement>('[data-rv="words"]')!;
+        const w = el("div", "pa-rv-words");
+        (
+            [
+                ["bio", "Artist bio", v.bio],
+                ["statement", "Artist statement", v.statement],
+            ] as const
+        ).forEach(([key, title, text]) => {
+            const block = el("div");
+            block.append(el("h5", "", title), el("p", "", text || "Not added yet."), el("p", "pa-count", countText(key, text)));
+            w.append(block);
+        });
+        words.replaceChildren(w);
+
+        // Your work: the wall.
+        const work = parts.querySelector<HTMLElement>('[data-rv="work"]')!;
+        const wall = el("div", "pa-rv-wall");
+        wall.append(hangPiece(1, true));
+        if (hasSecond()) wall.append(hangPiece(2, true));
+        work.replaceChildren(wall);
+    }
+
+    // ---------- Restored draft: which images to pick again ----------
+    const imageNames: Record<Slot, string> = {
+        headshot: "your headshot",
+        art1: "the image for submission 1",
+        art2: "the image for submission 2",
+    };
+    function renderRestored() {
+        if (!restored) return;
+        const had = restored.images;
+        const need = SLOTS.filter(
+            (s) => !files[s] && (s !== "art2" || hasSecond()) && (had ? had[s] : s !== "art2" || hasSecond()),
+        );
+        const text = $("pa-restored-text");
+        if (!need.length) {
+            restoredBox.hidden = true;
+            return;
+        }
+        text.replaceChildren(
+            "Welcome back. Your answers were saved on this device. Images can't be saved, so please pick ",
+        );
+        need.forEach((s, i) => {
+            if (i > 0) text.append(i === need.length - 1 ? " and " : ", ");
+            const b = el("a", "", imageNames[s]);
+            b.href = `#pa-${s}`;
+            b.addEventListener("click", (e) => {
+                e.preventDefault();
+                focusAnswer(s);
+            });
+            text.append(b);
+        });
+        text.append(" again.");
+        restoredBox.hidden = false;
+    }
+
+    function startSteps() {
+        // Images cannot be in a draft: only restore the step itself.
+        const want = restored && typeof restored.step === "number" ? Math.min(4, Math.max(1, restored.step)) : 1;
+        current = want;
+        furthest = want;
+        parts.querySelectorAll<HTMLElement>(".pa-step").forEach((s) => s.toggleAttribute("data-current", s.dataset.step === String(want)));
+        $("pa-review").hidden = false;
+        railSlot.hidden = false;
+        document.querySelector<HTMLElement>('[data-intro="plain"]')!.hidden = true;
+        document.querySelector<HTMLElement>('[data-intro="stepped"]')!.hidden = false;
+        formWrap.setAttribute("data-stepped", "");
+        stepped = true;
+        if (want === 4) renderReview();
+
+        hooks.layout = layout;
+        hooks.nav = renderNav;
+        hooks.afterPick = () => {
+            renderRestored();
+            if (current === 4) renderReview();
+        };
+        renderNav();
+        renderRestored();
+
+        nextBtn.addEventListener("click", () => steps.next());
+        backBtn.addEventListener("click", () => {
+            if (current <= 1) return;
+            const idx = history.state && typeof history.state.paIdx === "number" ? history.state.paIdx : -1;
+            if (idx > 0 && idx === histIdx && trail[idx] === current && trail[idx - 1] === current - 1) history.back();
+            else steps.goTo(current - 1, { push: true });
+        });
+        rail.querySelectorAll<HTMLButtonElement>("[data-go]").forEach((b) =>
+            b.addEventListener("click", () => steps.goTo(Number(b.dataset.go), { push: true })),
+        );
+        parts.querySelectorAll<HTMLButtonElement>("[data-edit]").forEach((b) =>
+            b.addEventListener("click", () => steps.goTo(Number(b.dataset.edit), { push: true })),
+        );
+
+        // Enter in a one-line field moves on only when the step is valid; it
+        // never submits the form early.
+        form.addEventListener("keydown", (e) => {
+            if (e.key !== "Enter" || e.isComposing) return;
+            const t = e.target as HTMLElement;
+            if (!(t instanceof HTMLInputElement)) return;
+            if (!["text", "email", "tel"].includes(t.type)) return;
+            e.preventDefault();
+            if (current < 4) steps.next();
+        });
+
+        // The browser's Back goes to the previous step.
+        try {
+            if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+            trail[0] = current;
+            history.replaceState({ ...(history.state || {}), paStep: current, paIdx: 0 }, "");
+        } catch {
+            // ignore
+        }
+        window.addEventListener("popstate", (e) => {
+            const s = e.state && typeof e.state.paStep === "number" ? e.state.paStep : 0;
+            if (!s || !success.hidden || formWrap.hidden) return;
+            if (typeof e.state.paIdx === "number") histIdx = e.state.paIdx;
+            if (sending) {
+                // Mid-send: stay on the last step.
+                pushStep(current);
+                return;
+            }
+            // Going back needs no checks; going forward re-checks.
+            if (s !== current) steps.goTo(s);
+        });
+
+        window.addEventListener("scroll", queueLayout, { passive: true });
+        window.addEventListener("resize", queueLayout, { passive: true });
+        layout();
+    }
+
+    // The information sections: a quiet reveal as they come into view.
+    function startReveal() {
+        if (!motion() || !("IntersectionObserver" in window)) return;
+        const secs = Array.from(document.querySelectorAll<HTMLElement>(".pa-sec"));
+        const io = new IntersectionObserver(
+            (entries) =>
+                entries.forEach((en) => {
+                    if (en.isIntersecting) {
+                        en.target.setAttribute("data-in", "");
+                        io.unobserve(en.target);
+                    }
+                }),
+            { rootMargin: "0px 0px -8% 0px", threshold: 0.08 },
+        );
+        // Anything already on screen or scrolled past shows at once.
+        secs.forEach((s) => {
+            if (s.getBoundingClientRect().top < window.innerHeight * 0.92) s.setAttribute("data-in", "");
+            else io.observe(s);
+        });
+        page.classList.add("pa-reveal");
+    }
+
+    try {
+        startReveal();
+    } catch {
+        page.classList.remove("pa-reveal");
+    }
+    if (!isClosed()) {
+        try {
+            startSteps();
+        } catch (err) {
+            // Fall back to the one-page form: every part visible, still sends.
+            console.error("poramor: steps did not start; showing the whole form.", err);
+            stepped = false;
+            formWrap.removeAttribute("data-stepped");
+            railSlot.hidden = true;
+            $("pa-review").hidden = true;
+            nextBtn.hidden = true;
+            backBtn.hidden = true;
+            submitBtn.hidden = false;
+            rail.classList.remove("is-pinned");
+            parts.querySelectorAll<HTMLElement>(".pa-step").forEach((s) => s.setAttribute("data-current", ""));
+            document.querySelector<HTMLElement>('[data-intro="plain"]')!.hidden = false;
+            document.querySelector<HTMLElement>('[data-intro="stepped"]')!.hidden = true;
+        }
+    }
 </script>
