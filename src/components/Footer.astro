@@ -1,6 +1,9 @@
 ---
 // src/components/Footer.astro
 import { isPopUpSeriesActive } from "@/data/popUpWeeks";
+// "Shop (coming soon)" -> /shop, the merch drop teaser; plain "Shop" once
+// shopUrl is set in src/data/merchDrop.js.
+import { shopUrl } from "@/data/merchDrop";
 const base = import.meta.env.BASE_URL;
 // "Pop-Up Classes" -> /popup while the pop-up series is not past (build time).
 const showPopUpNav = isPopUpSeriesActive();
@@ -230,6 +233,12 @@ const showPopUpNav = isPopUpSeriesActive();
                 <a
                   class="link-underline text-base text-slate-400"
                   href={`${base}pricing`}>Pricing</a
+                >
+              </li>
+              <li>
+                <a
+                  class="link-underline text-base text-slate-400"
+                  href={`${base}shop`}>{shopUrl ? "Shop" : "Shop (coming soon)"}</a
                 >
               </li>
               <li>

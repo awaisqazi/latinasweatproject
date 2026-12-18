@@ -1,7 +1,8 @@
 ---
-// Merch photo lightbox, shared by every Sweat Fest merch surface.
+// Merch photo lightbox, shared by every Sweat Fest merch surface and the
+// "Mexican Made." drop teaser (/shop).
 //
-// Markup contract (no props):
+// Markup contract:
 //   <div data-merch-group="X hoodie" data-merch-shots='[{"src","alt","label","cutout"}]'
 //        data-merch-variants='[{"label","front":{…},"back":{…}}]'   (tee only)>
 //     <button data-merch-zoom="2">…</button>      opens shot 2 of that group
@@ -10,11 +11,23 @@
 // One dialog per page; prev/next cycle through the group's shots, arrow keys
 // and swipe work, and closing syncs the card's swatch selection to the last
 // shot viewed so the page matches what the visitor just looked at.
+//
+// Prop `variant` (Dec 18 2026): "sweatfest" (default, the Sweat Fest dark
+// green look, unchanged) or "drop" (the /shop look: studio paper, one ink,
+// sentence case, no shadows). The script is the same for both.
+interface Props {
+  variant?: "sweatfest" | "drop";
+}
+const { variant = "sweatfest" } = Astro.props;
+const drop = variant === "drop";
 ---
 
 <dialog
   data-merch-lightbox
-  class="merch-lightbox m-auto w-[min(96vw,64rem)] rounded-2xl border-[3px] border-[#e2ecac] bg-[#123f36] p-0 text-white backdrop:bg-[#123f36]/85"
+  class={drop
+    ? "merch-lightbox m-auto w-[min(96vw,72rem)] rounded-none border-0 bg-[#F3F1ED] p-0 text-[#2B2422] backdrop:bg-[#2B2422]/90"
+    : "merch-lightbox m-auto w-[min(96vw,64rem)] rounded-2xl border-[3px] border-[#e2ecac] bg-[#123f36] p-0 text-white backdrop:bg-[#123f36]/85"}
+  data-variant={variant}
   aria-label="Merch photo"
 >
   <div class="relative p-3 sm:p-5">
@@ -22,9 +35,11 @@
       type="button"
       data-lb-close
       aria-label="Close"
-      class="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-lg border-2 border-[#e2ecac] bg-[#123f36] text-white transition-colors hover:bg-[#e2ecac] hover:text-[#123f36] sm:right-5 sm:top-5"
+      class={drop
+        ? "absolute right-2 top-2 z-10 flex h-11 w-11 items-center justify-center bg-[#F3F1ED] text-[#2B2422] sm:right-4 sm:top-4"
+        : "absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-lg border-2 border-[#e2ecac] bg-[#123f36] text-white transition-colors hover:bg-[#e2ecac] hover:text-[#123f36] sm:right-5 sm:top-5"}
     >
-      <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3" aria-hidden="true">
+      <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width={drop ? "2" : "3"} aria-hidden="true">
         <path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"></path>
       </svg>
     </button>
@@ -43,7 +58,9 @@
       <figure class="m-0 w-full">
         <div
           data-lb-frame
-          class="merch-lightbox-frame mx-auto flex max-h-[72vh] items-center justify-center overflow-hidden rounded-xl border-2 border-[#e2ecac]"
+          class={drop
+            ? "merch-lightbox-frame mx-auto flex max-h-[78vh] items-center justify-center overflow-hidden"
+            : "merch-lightbox-frame mx-auto flex max-h-[72vh] items-center justify-center overflow-hidden rounded-xl border-2 border-[#e2ecac]"}
         >
           <img
             data-lb-img
@@ -52,17 +69,27 @@
             width="1200"
             height="1500"
             decoding="async"
-            class="block h-auto max-h-[72vh] w-auto max-w-full select-none"
+            class={drop ? "block h-auto max-h-[78vh] w-auto max-w-full select-none" : "block h-auto max-h-[72vh] w-auto max-w-full select-none"}
             draggable="false"
           />
         </div>
-        <figcaption class="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1">
-          <span>
-            <span data-lb-group class="font-slab text-xl uppercase tracking-tight"></span>
-            <span data-lb-label class="ml-2 text-sm font-extrabold text-[#e2ecac]"></span>
-          </span>
-          <span data-lb-count class="text-[11px] font-extrabold uppercase tracking-[0.18em] text-white/60"></span>
-        </figcaption>
+        {drop ? (
+          <figcaption class="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1 font-sans">
+            <span>
+              <span data-lb-group class="text-base sm:text-lg"></span>
+              <span data-lb-label class="ml-2 text-sm text-[#2B2422]/70 sm:text-base"></span>
+            </span>
+            <span data-lb-count class="text-sm tabular-nums text-[#2B2422]/70"></span>
+          </figcaption>
+        ) : (
+          <figcaption class="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1">
+            <span>
+              <span data-lb-group class="font-slab text-xl uppercase tracking-tight"></span>
+              <span data-lb-label class="ml-2 text-sm font-extrabold text-[#e2ecac]"></span>
+            </span>
+            <span data-lb-count class="text-[11px] font-extrabold uppercase tracking-[0.18em] text-white/60"></span>
+          </figcaption>
+        )}
       </figure>
       <button
         type="button"
@@ -84,6 +111,28 @@
   }
   .merch-lightbox-frame.is-cutout {
     background: #f4f7dc;
+  }
+  /* The /shop drop look: photos straight on studio paper, plain ink arrows
+     on paper squares, no border or shadow. */
+  .merch-lightbox[data-variant="drop"] .merch-lightbox-frame,
+  .merch-lightbox[data-variant="drop"] .merch-lightbox-frame.is-cutout {
+    background: transparent;
+  }
+  /* Flat lays (shots marked cutout) settle their studio paper onto the
+     dialog's paper so no edge shows; garment pixels are untouched. */
+  .merch-lightbox[data-variant="drop"] .merch-lightbox-frame.is-cutout img {
+    mix-blend-mode: darken;
+  }
+  .merch-lightbox[data-variant="drop"] .merch-lightbox-nav {
+    border: 0;
+    border-radius: 0;
+    background: rgba(243, 241, 237, 0.92);
+    color: #2b2422;
+    box-shadow: none;
+  }
+  .merch-lightbox[data-variant="drop"] .merch-lightbox-nav:hover {
+    background: #2b2422;
+    color: #f3f1ed;
   }
   .merch-lightbox-nav {
     display: flex;
@@ -123,7 +172,9 @@
 </style>
 
 <script>
-  type Shot = { src: string; alt: string; label?: string; cutout?: boolean };
+  // srcNarrow (optional): a portrait crop shown instead of src on phones, so
+  // a landscape photo opens larger than its thumbnail, not smaller.
+  type Shot = { src: string; srcNarrow?: string; alt: string; label?: string; cutout?: boolean };
 
   (() => {
     const dialog = document.querySelector<HTMLDialogElement>("[data-merch-lightbox]");
@@ -152,7 +203,9 @@
       if (!shots.length) return;
       index = (i + shots.length) % shots.length;
       const shot = shots[index];
-      img.src = shot.src;
+      const narrow = window.matchMedia("(max-width: 639px)").matches;
+      const pick = (s: Shot) => (narrow && s.srcNarrow) || s.src;
+      img.src = pick(shot);
       img.alt = shot.alt;
       frame.classList.toggle("is-cutout", !!shot.cutout);
       labelEl.textContent = shot.label || "";
@@ -163,7 +216,7 @@
       // Warm the neighbours so prev/next feel instant.
       [index + 1, index - 1].forEach((n) => {
         const s = shots[(n + shots.length) % shots.length];
-        if (s) new Image().src = s.src;
+        if (s) new Image().src = pick(s);
       });
     };
 

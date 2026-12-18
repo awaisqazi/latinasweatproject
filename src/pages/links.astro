@@ -24,6 +24,7 @@ import GivingTuesdayLinksCard from "@/components/GivingTuesdayLinksCard.astro";
 import PosadaLinksCard from "@/components/PosadaLinksCard.astro";
 import PorAmorLinksCard from "@/components/PorAmorLinksCard.astro";
 import BootcampLinksCard from "@/components/BootcampLinksCard.astro";
+import MerchDropLinksCard from "@/components/MerchDropLinksCard.astro";
 import GiftDriveLinksCard from "@/components/GiftDriveLinksCard.astro";
 import {
   giftDrive,
@@ -658,6 +659,10 @@ const getLinkConversionProvider = (url = "") => {
       {/* LSP Bootcamp (Jan 11 to 31 2027), after Por Amor (date order);
           bilingual, steps back by itself after Jan 31. */}
       <BootcampLinksCard />
+      {/* "Mexican Made." merch drop teaser (Dec 18 2026, no end date), after
+          the dated campaign cards; bilingual. Toggle showMerchDropLinksCard
+          in src/data/merchDrop.js. */}
+      <MerchDropLinksCard />
 
       {/* The ribbon cutting (Nov 16 2026): the lead card while ribbonActive, in
           the campaign's own look (marketing/ribbon-cutting/CONTENT-PLAN.md):

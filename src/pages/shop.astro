@@ -1,0 +1,513 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import MerchLightbox from "@/components/MerchLightbox.astro";
+import {
+  merchDrop,
+  merchDropCopy as c,
+  merchDropHeroLook as hero,
+  merchDropLookbook,
+  merchDropPieces,
+  merchDropShareCard as og,
+  merchDropStatus,
+} from "@/data/merchDrop";
+
+// /shop: the "Mexican Made." merch drop teaser (Dec 18 2026). The shop is
+// coming soon: no prices, no buy buttons, no sign-up. When shopUrl is set in
+// src/data/merchDrop.js the status turns into a "Shop now" link to it.
+// Every word, photo and color comes from src/data/merchDrop.js, which
+// follows marketing/merch-drop-2026-12/BRIEF.md.
+//
+// Sections: hero (cranberry, cream words) -> The first look (the real
+// shoot, on studio paper) -> The pieces (the flat lays straight on the
+// studio-paper ground, every photographed shot a selectable swatch) ->
+// closing (cranberry). One ink per surface; "Mexican Made." in Rubik Light
+// Italic like the garment print, everything else Rubik regular and medium.
+// Photos are shown straight, square corners, no frames, tilt or captions.
+//
+// Lightbox: MerchLightbox (variant "drop"). The hero photo and the lookbook
+// are one group (the modeled shots at full framing, hero first); each piece
+// is its own group, and its swatches swap the main photo.
+
+const base = import.meta.env.BASE_URL;
+const status = merchDropStatus();
+const url = (p: string) => `${base}${p}`;
+const fontText = encodeURIComponent([...new Set(c.name)].join(""));
+
+// The modeled shots, hero first, for the lightbox: original framing on wide
+// screens, the 4:5 crop on phones (the landscape frame would open smaller
+// than the photo that was tapped).
+const looks = [hero, ...merchDropLookbook];
+const lookShots = looks.map((l) => ({ src: url(l.full), srcNarrow: url(l.src), alt: l.alt, label: "" }));
+---
+
+<Layout
+  title={c.pageTitle}
+  socialTitle={`${c.name} ${c.shortLine}`}
+  description={c.pageDescription}
+  socialImage={og.path}
+  socialImageAlt={c.ogAlt}
+  socialImageWidth={og.width}
+  socialImageHeight={og.height}
+  socialImageType="image/jpeg"
+  twitterCard="summary_large_image"
+>
+  <link rel="stylesheet" href={`https://fonts.googleapis.com/css2?family=Rubik:ital,wght@1,300&text=${fontText}&display=swap`} slot="head" />
+  <Header />
+  <main class="shop">
+    <div data-merch-group={c.lookHeading} data-merch-shots={JSON.stringify(lookShots)}>
+      {/* ============================== HERO ============================== */}
+      <section class="shop-hero" aria-labelledby="shop-title">
+        <div class="shop-hero-wrap">
+          <div class="shop-hero-copy">
+            <h1 id="shop-title" class="shop-name">{c.name}</h1>
+            <p class="shop-line">{c.line}</p>
+            <p class="shop-status">
+              {status.open ? (
+                <a href={status.href} target="_blank" rel="noopener" class="shop-link" data-conversion-event="merch_shop_click" data-conversion-context="shop_hero">
+                  {status.label}
+                </a>
+              ) : (
+                c.status
+              )}
+            </p>
+            <p class="shop-es" lang="es">{c.spanish}</p>
+          </div>
+          <button
+            type="button"
+            class="shop-hero-photo"
+            data-merch-zoom="0"
+            aria-label={`Enlarge photo: ${hero.alt}`}
+          >
+            <img
+              src={url(hero.src)}
+              srcset={`${url(hero.src600)} 600w, ${url(hero.src)} 1200w`}
+              sizes="(min-width: 1024px) 40vw, 100vw"
+              alt={hero.alt}
+              width={hero.width}
+              height={hero.height}
+              fetchpriority="high"
+              decoding="async"
+            />
+          </button>
+        </div>
+      </section>
+
+      {/* ========================== THE FIRST LOOK ======================== */}
+      <section class="shop-paper" aria-labelledby="shop-look">
+        <div class="shop-wrap">
+          <h2 id="shop-look" class="shop-h2">{c.lookHeading}</h2>
+          <ul class="shop-look-grid" role="list">
+            {merchDropLookbook.map((l, i) => (
+              <li class:list={["shop-look", i === 0 && "is-lead"]}>
+                <button
+                  type="button"
+                  data-merch-zoom={String(i + 1)}
+                  aria-label={`Enlarge photo: ${l.alt}`}
+                >
+                  <img
+                    src={url(l.src)}
+                    srcset={`${url(l.src600)} 600w, ${url(l.src)} 1200w`}
+                    sizes={i === 0 ? "(min-width: 1024px) 46vw, 100vw" : "(min-width: 1024px) 23vw, 50vw"}
+                    alt={l.alt}
+                    width={l.width}
+                    height={l.height}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    </div>
+
+    {/* ============================ THE PIECES ============================ */}
+    <section class="shop-paper shop-pieces" aria-labelledby="shop-pieces">
+      <div class="shop-wrap">
+        <h2 id="shop-pieces" class="shop-h2">{c.piecesHeading}</h2>
+        <ul class="shop-piece-grid" role="list">
+          {merchDropPieces.map((piece) => {
+            const shots = piece.shots.map((s) => ({ src: url(s.src), alt: s.alt, label: s.label, cutout: true }));
+            const many = shots.length > 1;
+            return (
+              <li
+                class="shop-piece"
+                data-merch-group={piece.name}
+                data-merch-shots={JSON.stringify(shots)}
+              >
+                {/* No srcset here: the swatches swap this img's src (MerchLightbox). */}
+                <button
+                  type="button"
+                  class="shop-piece-main"
+                  data-merch-zoom="0"
+                  data-merch-main=""
+                  aria-label={`Enlarge photo: ${piece.name}`}
+                >
+                  <img
+                    src={url(piece.shots[0].src)}
+                    alt={piece.shots[0].alt}
+                    width="1200"
+                    height="1500"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </button>
+                <h3 class="shop-piece-name">{piece.name}</h3>
+                {many ? (
+                  <div class="shop-swatches" role="group" aria-label={`${piece.name}: photos`}>
+                    {piece.shots.map((s, n) => (
+                      <button
+                        type="button"
+                        class="shop-swatch"
+                        data-merch-swatch={String(n)}
+                        aria-pressed={n === 0 ? "true" : "false"}
+                        aria-label={s.label}
+                      >
+                        <img src={url(s.src600)} alt="" width="600" height="750" loading="lazy" decoding="async" />
+                        <span class="shop-swatch-label" aria-hidden="true">{s.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p class="shop-piece-one">{piece.shots[0].label}</p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </section>
+
+    {/* ============================== CLOSING ============================= */}
+    <section class="shop-close" aria-label={c.statusLabel}>
+      <div class="shop-wrap">
+        <p class="shop-close-status">
+          {status.open ? (
+            <a href={status.href} target="_blank" rel="noopener" class="shop-link" data-conversion-event="merch_shop_click" data-conversion-context="shop_closing">
+              {status.label}
+            </a>
+          ) : (
+            c.status
+          )}
+        </p>
+        <p class="shop-close-ig">
+          <a
+            href={merchDrop.instagramUrl}
+            target="_blank"
+            rel="noopener"
+            class="shop-link"
+            data-conversion-event="instagram_click"
+            data-conversion-context="shop_closing"
+          >{c.instagramLine}</a>
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <MerchLightbox variant="drop" />
+</Layout>
+
+<style>
+  .shop {
+    --cranberry: #8e161f;
+    --cream: #e5dcd3;
+    /* The flat lays' own studio paper (sampled from their corners). */
+    --paper: #f3f1ed;
+    --ink: #2b2422;
+    font-family: "Rubik", system-ui, sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .shop button {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: zoom-in;
+  }
+  .shop img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .shop button:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+  }
+  .shop-wrap {
+    margin: 0 auto;
+    max-width: 80rem;
+    padding: 0 1.25rem;
+  }
+  @media (min-width: 640px) {
+    .shop-wrap {
+      padding: 0 2rem;
+    }
+  }
+  .shop-link {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 6px;
+    text-decoration-thickness: 1px;
+  }
+  .shop-link:hover {
+    text-decoration-thickness: 2px;
+  }
+  .shop-link:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 4px;
+  }
+
+  /* ---------------------------------------------------------------- hero */
+  .shop-hero {
+    background: var(--cranberry);
+    color: var(--cream);
+  }
+  .shop-hero-wrap {
+    margin: 0 auto;
+    max-width: 80rem;
+    padding: 2.75rem 1.25rem 0;
+    display: grid;
+    gap: 2.25rem;
+  }
+  @media (min-width: 640px) {
+    .shop-hero-wrap {
+      padding: 4rem 2rem 0;
+    }
+  }
+  @media (min-width: 1024px) {
+    .shop-hero-wrap {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 0.82fr);
+      align-items: center;
+      gap: 4rem;
+      padding: 5rem 2rem 5rem;
+    }
+  }
+  .shop-hero-copy {
+    padding-bottom: 0.25rem;
+  }
+  .shop-name {
+    margin: 0;
+    font-weight: 300;
+    font-style: italic;
+    font-size: clamp(3.75rem, 17vw, 9.5rem);
+    line-height: 0.98;
+    letter-spacing: -0.015em;
+    /* The italic leans right: room so the period never clips. */
+    padding-right: 0.08em;
+  }
+  @media (min-width: 1024px) {
+    .shop-name {
+      font-size: clamp(6rem, 9.2vw, 9.5rem);
+    }
+  }
+  .shop-line {
+    margin: 1.5rem 0 0;
+    max-width: 28rem;
+    font-size: 1.25rem;
+    line-height: 1.45;
+  }
+  .shop-status {
+    margin: 0.35rem 0 0;
+    font-size: 1.25rem;
+    line-height: 1.45;
+    font-weight: 500;
+  }
+  .shop-es {
+    margin: 0.15rem 0 0;
+    font-size: 1.25rem;
+    line-height: 1.45;
+    opacity: 0.8;
+  }
+  @media (min-width: 640px) {
+    .shop-line,
+    .shop-status,
+    .shop-es {
+      font-size: 1.4rem;
+    }
+  }
+  /* Phones: the photo runs edge to edge under the words. */
+  .shop-hero-photo {
+    width: calc(100% + 2.5rem);
+    margin: 0 -1.25rem;
+  }
+  @media (min-width: 640px) {
+    .shop-hero-photo {
+      width: 100%;
+      margin: 0;
+    }
+  }
+
+  /* ------------------------------------------------------ paper sections */
+  .shop-paper {
+    padding: 4.5rem 0 1rem;
+  }
+  @media (min-width: 1024px) {
+    .shop-paper {
+      padding: 7rem 0 1.5rem;
+    }
+  }
+  .shop-pieces {
+    padding-bottom: 5.5rem;
+  }
+  @media (min-width: 1024px) {
+    .shop-pieces {
+      padding-bottom: 8rem;
+    }
+  }
+  .shop-h2 {
+    margin: 0 0 2rem;
+    font-weight: 400;
+    font-size: clamp(2.1rem, 8vw, 3.5rem);
+    line-height: 1.05;
+    letter-spacing: -0.015em;
+  }
+  @media (min-width: 1024px) {
+    .shop-h2 {
+      margin-bottom: 3rem;
+    }
+  }
+
+  /* The first look: two columns on phones (the lead photo full width), four
+     on desktop with the lead photo two by two. */
+  .shop-look-grid {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .shop-look.is-lead {
+    grid-column: span 2;
+  }
+  @media (min-width: 1024px) {
+    .shop-look-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+    .shop-look.is-lead {
+      grid-row: span 2;
+    }
+  }
+  .shop-look button {
+    width: 100%;
+    height: 100%;
+  }
+  .shop-look img {
+    height: 100%;
+    object-fit: cover;
+    aspect-ratio: 4 / 5;
+  }
+
+  /* The pieces: flat lays straight on the paper, no frame. */
+  .shop-piece-grid {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3.5rem 1.5rem;
+  }
+  @media (min-width: 640px) {
+    .shop-piece-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4rem 2rem;
+    }
+  }
+  @media (min-width: 1024px) {
+    .shop-piece-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 4.5rem 2rem;
+    }
+  }
+  .shop-piece-main {
+    width: 100%;
+  }
+  /* The flat lays' paper runs a level or two either side of the ground
+     (#f1f0ec to #f5f1f0). darken keeps the garment pixels exactly as shot
+     and settles the lighter paper onto the ground, so no edge shows. */
+  .shop-piece-main img,
+  .shop-swatch img {
+    mix-blend-mode: darken;
+  }
+  .shop-piece-name {
+    margin: 0.25rem 0 0;
+    font-weight: 500;
+    font-size: 1.2rem;
+    line-height: 1.3;
+  }
+  .shop-piece-one {
+    margin: 0.3rem 0 0;
+    font-size: 1rem;
+    line-height: 1.4;
+    color: rgb(43 36 34 / 0.72);
+  }
+  .shop-swatches {
+    margin-top: 0.9rem;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem 0.9rem;
+    max-width: 23rem;
+  }
+  .shop .shop-swatch {
+    cursor: pointer;
+    text-align: left;
+  }
+  .shop-swatch img {
+    aspect-ratio: 4 / 5;
+    object-fit: cover;
+  }
+  .shop-swatch-label {
+    display: block;
+    margin-top: 0.4rem;
+    font-size: 0.8rem;
+    line-height: 1.25;
+    color: rgb(43 36 34 / 0.72);
+  }
+  .shop-swatch:hover .shop-swatch-label {
+    color: var(--ink);
+  }
+  .shop-swatch[aria-pressed="true"] .shop-swatch-label {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-thickness: 1px;
+  }
+  @media (min-width: 1024px) {
+    .shop-swatches {
+      gap: 0.75rem 0.6rem;
+    }
+    .shop-swatch-label {
+      font-size: 0.75rem;
+    }
+  }
+
+  /* ------------------------------------------------------------- closing */
+  .shop-close {
+    background: var(--cranberry);
+    color: var(--cream);
+    padding: 4.5rem 0 5rem;
+  }
+  @media (min-width: 1024px) {
+    .shop-close {
+      padding: 6.5rem 0 7rem;
+    }
+  }
+  .shop-close-status {
+    margin: 0;
+    font-size: clamp(2.4rem, 10vw, 5rem);
+    line-height: 1.05;
+    letter-spacing: -0.015em;
+  }
+  .shop-close-ig {
+    margin: 1.5rem 0 0;
+    max-width: 30rem;
+    font-size: 1.2rem;
+    line-height: 1.5;
+  }
+</style>

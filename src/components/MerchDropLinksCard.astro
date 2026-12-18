@@ -1,0 +1,161 @@
+---
+// /links: the "Mexican Made." merch drop teaser card (Dec 18 2026, no end
+// date; the shop is coming soon), after the dated campaign cards (LSP
+// Posadas, Por Amor A Mi Pueblo, 21-Day Bootcamp). The drop's look on a
+// phone: cranberry (#8E161F) ground, cream (#E5DCD3, 6.8:1) as the only ink,
+// "Mexican Made." in Rubik Light Italic like the garment print (a `text=`
+// subset), Rubik for the rest, one real photo from the shoot beside the
+// name. Every visible string has an EN/ES pair except the name, which is
+// printed on the garments.
+//
+// Words and photo: src/data/merchDrop.js (the brief's copy deck,
+// marketing/merch-drop-2026-12/BRIEF.md). Toggle: showMerchDropLinksCard.
+import {
+  merchDrop,
+  merchDropCopy as c,
+  merchDropLinksPhoto as photo,
+  merchDropStatus,
+  showMerchDropLinksCard,
+} from "@/data/merchDrop";
+
+const status = merchDropStatus();
+const base = import.meta.env.BASE_URL;
+const pageUrl = `${base}${merchDrop.pagePath}`;
+const fontText = encodeURIComponent([...new Set(c.name)].join(""));
+---
+
+{showMerchDropLinksCard && (
+  <div
+    id="merch-drop-card"
+    class="mdl relative mb-8 scroll-mt-24 overflow-hidden rounded-2xl"
+    style="animation: links-slide-up 0.5s ease backwards; animation-delay: 71ms;"
+  >
+    <link rel="stylesheet" href={`https://fonts.googleapis.com/css2?family=Rubik:ital,wght@1,300&text=${fontText}&display=swap`} />
+    <div class="mdl-in">
+      <div class="mdl-top">
+        <div class="mdl-title">
+          <h2 class="mdl-name">{c.name}</h2>
+          <p class="mdl-short">
+            <span class="lang-en">{c.shortLine}</span>
+            <span class="lang-es hidden">{c.shortLineEs}</span>
+          </p>
+          <p class="mdl-status">
+            {status.open ? (
+              <a href={status.href} target="_blank" rel="noopener" class="mdl-open" data-conversion-event="merch_shop_click" data-conversion-context="links_merch_card">
+                <span class="lang-en">{status.label}</span>
+                <span class="lang-es hidden">{status.labelEs}</span>
+              </a>
+            ) : (
+              <>
+                <span class="lang-en">{status.label}</span>
+                <span class="lang-es hidden">{status.labelEs}</span>
+              </>
+            )}
+          </p>
+        </div>
+        <a href={pageUrl} class="mdl-photo" tabindex="-1" aria-hidden="true">
+          <img
+            src={`${base}${photo.src600}`}
+            alt=""
+            width="600"
+            height="750"
+            loading="lazy"
+            decoding="async"
+          />
+        </a>
+      </div>
+
+      <a
+        href={pageUrl}
+        class="mdl-btn"
+        data-conversion-event="merch_drop_click"
+        data-conversion-context="links_merch_card"
+      >
+        <span>
+          <span class="lang-en">{c.cta}</span>
+          <span class="lang-es hidden">{c.ctaEs}</span>
+        </span>
+        <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
+        </svg>
+      </a>
+    </div>
+  </div>
+)}
+
+<style>
+  .mdl {
+    background: #8e161f;
+    color: #e5dcd3;
+    font-family: "Rubik", system-ui, sans-serif;
+  }
+  :global(.lang-active-en) .mdl .lang-es,
+  :global(.lang-active-es) .mdl .lang-en { display: none !important; }
+  :global(.lang-active-es) .mdl .lang-es { display: inline; }
+  .mdl-in { padding: 1.25rem 1rem 1.15rem; }
+  .mdl-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 40%;
+    gap: 1rem;
+    align-items: end;
+  }
+  .mdl-name {
+    margin: 0;
+    font-weight: 300;
+    font-style: italic;
+    font-size: 2.6rem;
+    line-height: 1.02;
+    padding-right: 0.08em;
+  }
+  .mdl-short {
+    margin-top: 0.8rem;
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+  .mdl-status {
+    margin-top: 0.15rem;
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+  .mdl-open {
+    color: inherit;
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .mdl-photo {
+    display: block;
+    aspect-ratio: 4 / 5;
+  }
+  .mdl-photo img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .mdl-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 48px;
+    margin-top: 1.1rem;
+    border-radius: 12px;
+    padding: 0 1rem;
+    background: #e5dcd3;
+    color: #8e161f;
+    font-size: 0.95rem;
+    font-weight: 500;
+  }
+  .mdl-btn:focus-visible,
+  .mdl-open:focus-visible {
+    outline: 3px solid #e5dcd3;
+    outline-offset: 3px;
+  }
+  @media (min-width: 380px) {
+    .mdl-name { font-size: 2.9rem; }
+  }
+  @media (min-width: 640px) {
+    .mdl-in { padding: 1.5rem 1.25rem 1.25rem; }
+    .mdl-name { font-size: 3.2rem; }
+  }
+</style>

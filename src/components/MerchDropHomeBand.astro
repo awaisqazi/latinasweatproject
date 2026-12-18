@@ -1,0 +1,222 @@
+---
+// Homepage band for the "Mexican Made." merch drop teaser (Dec 18 2026, no
+// end date; the shop is coming soon). Right after the dated LSP Posadas and
+// 21-Day Bootcamp bands, DARK in the cadence: the garment's own cranberry
+// (#8E161F) as the ground, cream (#E5DCD3, 6.8:1) as the only ink. Copy LEFT,
+// three real photos from the shoot RIGHT on desktop (large first), so the
+// gala photo below swings back to the left. Phones: the words, then the
+// photos, large.
+//
+// "Mexican Made." is set like the garment print: Rubik Light Italic (a
+// `text=` subset of just those letters); everything else Rubik regular and
+// medium. One link, "See the drop", to /shop; the photos link there too
+// (hidden from assistive tech so the band has one link name).
+//
+// Words and photos: src/data/merchDrop.js (the brief's copy deck,
+// marketing/merch-drop-2026-12/BRIEF.md). Toggle: showMerchDropHomeBand.
+import {
+  merchDrop,
+  merchDropCopy as c,
+  merchDropHomePhotos,
+  merchDropStatus,
+  showMerchDropHomeBand,
+} from "@/data/merchDrop";
+
+const status = merchDropStatus();
+const base = import.meta.env.BASE_URL;
+const href = `${base}${merchDrop.pagePath}`;
+const fontText = encodeURIComponent([...new Set(c.name)].join(""));
+const [lead, ...rest] = merchDropHomePhotos;
+---
+
+{showMerchDropHomeBand && (
+  <section id="merch-drop" class="mdb" aria-label={`${c.name} ${c.shortLine}`}>
+    <link rel="stylesheet" href={`https://fonts.googleapis.com/css2?family=Rubik:ital,wght@1,300&text=${fontText}&display=swap`} />
+    <div class="mdb-wrap">
+      <div class="mdb-copy">
+        <h2 class="mdb-name">{c.name}</h2>
+        <p class="mdb-line">{c.line}</p>
+        <p class="mdb-status">
+          {status.open ? (
+            <a href={status.href} target="_blank" rel="noopener" class="mdb-cta" data-conversion-event="merch_shop_click" data-conversion-context="home_merch_band">{status.label}</a>
+          ) : (
+            c.status
+          )}
+        </p>
+        <a
+          href={href}
+          class="mdb-cta"
+          data-conversion-event="merch_drop_click"
+          data-conversion-context="home_merch_band"
+        >
+          <span>{c.cta}</span>
+          <svg class="mdb-arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.5 8h10.5M9 4l4 4-4 4" />
+          </svg>
+        </a>
+      </div>
+
+      <a
+        href={href}
+        class="mdb-photos"
+        tabindex="-1"
+        aria-hidden="true"
+        data-conversion-event="merch_drop_click"
+        data-conversion-context="home_merch_band_photo"
+      >
+        <span class="mdb-lead">
+          <img
+            src={`${base}${lead.src}`}
+            srcset={`${base}${lead.src600} 600w, ${base}${lead.src} 1200w`}
+            sizes="(min-width: 1024px) 36vw, 64vw"
+            alt=""
+            width={lead.width}
+            height={lead.height}
+            loading="lazy"
+            decoding="async"
+          />
+        </span>
+        {rest.map((p) => (
+          <span class="mdb-small">
+            <img
+              src={`${base}${p.src600}`}
+              alt=""
+              width="600"
+              height="750"
+              loading="lazy"
+              decoding="async"
+            />
+          </span>
+        ))}
+      </a>
+    </div>
+  </section>
+)}
+
+<style>
+  .mdb {
+    background: #8e161f;
+    color: #e5dcd3;
+    font-family: "Rubik", system-ui, sans-serif;
+  }
+  .mdb-wrap {
+    margin: 0 auto;
+    max-width: 80rem;
+    padding: 4rem 1.25rem 4.5rem;
+    display: grid;
+    gap: 2.5rem;
+  }
+  @media (min-width: 640px) {
+    .mdb-wrap {
+      padding: 5rem 2rem 5.5rem;
+    }
+  }
+  @media (min-width: 1024px) {
+    .mdb-wrap {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      align-items: center;
+      gap: 4rem;
+      padding: 6.5rem 2rem;
+    }
+  }
+  .mdb-name {
+    margin: 0;
+    font-weight: 300;
+    font-style: italic;
+    font-size: clamp(3.4rem, 15vw, 6.75rem);
+    line-height: 1.02;
+    letter-spacing: -0.01em;
+    /* The italic leans right: a little room so the period never clips. */
+    padding-right: 0.08em;
+  }
+  @media (min-width: 1024px) {
+    .mdb-name {
+      font-size: clamp(4.5rem, 6.6vw, 6.75rem);
+    }
+  }
+  .mdb-line {
+    margin: 1.25rem 0 0;
+    max-width: 26rem;
+    font-size: 1.2rem;
+    line-height: 1.45;
+  }
+  .mdb-status {
+    margin: 0.4rem 0 0;
+    font-size: 1.2rem;
+    line-height: 1.45;
+  }
+  .mdb-cta {
+    margin-top: 2rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    min-height: 44px;
+    font-size: 1.15rem;
+    font-weight: 500;
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 6px;
+    text-decoration-thickness: 1px;
+  }
+  .mdb-status .mdb-cta {
+    margin-top: 0;
+    font-size: inherit;
+  }
+  .mdb-cta:hover {
+    text-decoration-thickness: 2px;
+  }
+  .mdb-cta:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 4px;
+  }
+  .mdb-arrow {
+    width: 1em;
+    height: 1em;
+    transition: transform 240ms ease;
+  }
+  .mdb-cta:hover .mdb-arrow {
+    transform: translateX(3px);
+  }
+  /* The photos: one large, two stacked beside it, square corners, no frame. */
+  .mdb-photos {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    grid-template-rows: 1fr 1fr;
+    gap: 0.5rem;
+  }
+  @media (min-width: 640px) {
+    .mdb-photos {
+      gap: 0.75rem;
+    }
+  }
+  .mdb-lead {
+    grid-row: 1 / span 2;
+    display: block;
+    aspect-ratio: 4 / 5;
+  }
+  /* The two small photos fill their half of the lead photo's height
+     exactly (the lead sets the rows). */
+  .mdb-small {
+    display: block;
+    position: relative;
+    min-height: 0;
+  }
+  .mdb-small img {
+    position: absolute;
+    inset: 0;
+  }
+  .mdb-photos img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mdb-arrow {
+      transition: none;
+    }
+    .mdb-cta:hover .mdb-arrow {
+      transform: none;
+    }
+  }
+</style>

@@ -17,6 +17,9 @@
 //      (BootcampHomeBand, Dec 18 2026 to Jan 31 2027, then gone; forest
 //      green class-format panel RIGHT, a text panel outside the media
 //      zig-zag)
+//   2e. "Mexican Made." merch drop teaser [D cranberry] (MerchDropHomeBand,
+//      Dec 18 2026, no end date; flag showMerchDropHomeBand in
+//      src/data/merchDrop.js; three shoot photos RIGHT, links to /shop)
 //   3. Annual Gala 2026 recap [D]
 //   4. Relive the summer [L]
 //   5. ABC7 Windy City Weekend [D]
@@ -117,6 +120,8 @@ import PorAmorCarouselCard from "@/components/PorAmorCarouselCard.astro";
 // LSP Bootcamp · 21 Day Self Care Challenge (Jan 11 to 31 2027), Dec 18 2026.
 import BootcampHomeBand from "@/components/BootcampHomeBand.astro";
 import BootcampCarouselCard from "@/components/BootcampCarouselCard.astro";
+// "Mexican Made." merch drop teaser (no end date), Dec 18 2026.
+import MerchDropHomeBand from "@/components/MerchDropHomeBand.astro";
 // Holiday Gift Drive (to Dec 13), Nov 27 2026.
 import GiftDriveHomeBand from "@/components/GiftDriveHomeBand.astro";
 // First-visit ribbon cutting moment (flag showRibbonIntro, src/data/studioOpening.js).
@@ -297,6 +302,12 @@ const ddlmRecapPhoto = `${base}images/ddlm/recap/placements/home-108-1200.webp`;
         src/data/bootcamp.js). */}
     <BootcampHomeBand />
     {/* END: Giving Tuesday + Holiday Gift Drive + LSP Posadas + LSP Bootcamp */}
+
+    {/* "Mexican Made." merch drop teaser [D cranberry] (Dec 18 2026, no end
+        date), after the dated bands; three shoot photos RIGHT, so the gala
+        photo below swings LEFT. Toggle showMerchDropHomeBand in
+        src/data/merchDrop.js. */}
+    <MerchDropHomeBand />
 
     {/* START: Annual Gala 2026 recap spotlight (post-gala, Sep 26 2026).
         Same slot, same theme as the pre-gala marquee so the documented

@@ -1,0 +1,169 @@
+---
+// Site-wide "Mexican Made." merch drop band (added Dec 18 2026; the shop is
+// coming soon, no date). Rendered by Header.astro inside the fixed
+// #header-wrapper, below the LSP Posadas and 21-Day Bootcamp bands; Header's
+// own script lifts the wrapper by the height of the bands on scroll
+// (bandIds), so it scrolls away and the nav settles at the top. Built on
+// PosadaHeaderBand.astro.
+//
+// One line, one link to /shop, one stable accessible name. The garment's own
+// colors: cranberry ground (#8E161F) with cream words (#E5DCD3, 6.8:1).
+// "Mexican Made." in Rubik Light Italic like the print on the garments
+// (loaded as a `text=` subset of just those letters), the rest in Rubik.
+//   wide screens  "New LSP merch: Mexican Made. · Shop coming soon"   See the drop ->
+//   phones        "Mexican Made. · Shop coming soon"                  ->
+// Once shopUrl is set in src/data/merchDrop.js the status reads "Shop now"
+// (the band still links to /shop, which links to the shop).
+//
+// Words: merchDropCopy in src/data/merchDrop.js (the brief's copy deck).
+// Toggle: showMerchDropHeaderBand in src/data/merchDrop.js. Header.astro
+// skips it while the studio outage banner is on, on /shop itself and on
+// tool pages (see MERCH_BAND_SKIP there).
+import { merchDrop, merchDropCopy as c, merchDropStatus } from "@/data/merchDrop";
+
+const status = merchDropStatus();
+const base = import.meta.env.BASE_URL;
+const href = `${base}${merchDrop.pagePath}`;
+// Rubik 300 italic subset: only the letters of the name.
+const fontText = encodeURIComponent([...new Set(c.name)].join(""));
+const ariaLabel = `${c.shortLine}: ${c.name} ${status.label}. ${c.cta}`;
+---
+
+<link rel="stylesheet" href={`https://fonts.googleapis.com/css2?family=Rubik:ital,wght@1,300&text=${fontText}&display=swap`} />
+
+<div id="md-header-band" class="mdhb">
+  <a
+    href={href}
+    class="mdhb-link"
+    aria-label={ariaLabel}
+    data-conversion-event="merch_drop_click"
+    data-conversion-context="header_merch_band"
+  >
+    <span class="mdhb-inner" aria-hidden="true">
+      <span class="mdhb-line">
+        <span class="mdhb-long">{c.shortLine}:&nbsp;</span><span class="mdhb-name">{c.name}</span><span
+          class="mdhb-dot">·</span><span class="mdhb-status">{status.label}</span>
+      </span>
+      <span class="mdhb-go">
+        <span class="mdhb-long">{c.cta}</span>
+        <svg class="mdhb-arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2.5 8h10.5M9 4l4 4-4 4" />
+        </svg>
+      </span>
+    </span>
+  </a>
+</div>
+
+<style>
+  /* The garment turned into a strip: cranberry ground, cream words (6.8:1). */
+  .mdhb {
+    background: #8e161f;
+    color: #e5dcd3;
+    font-family: "Rubik", system-ui, sans-serif;
+  }
+  .mdhb-link {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+    outline: none;
+  }
+  .mdhb-link:focus-visible {
+    box-shadow: inset 0 0 0 2px currentColor;
+  }
+  .mdhb-inner {
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    max-width: 80rem; /* max-w-7xl, the header's own grid */
+    min-height: 44px;
+    padding: 0 1rem;
+    font-size: 14px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  @media (min-width: 640px) {
+    .mdhb-inner {
+      padding: 0 1.5rem;
+      font-size: 15px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .mdhb-inner {
+      min-height: 40px;
+      padding: 0 2rem;
+    }
+  }
+  .mdhb-line {
+    display: flex;
+    align-items: baseline;
+    min-width: 0;
+  }
+  /* The print on the garments: thin italic, a touch larger. */
+  .mdhb-name {
+    font-weight: 300;
+    font-style: italic;
+    font-size: 1.14em;
+    line-height: 1;
+  }
+  .mdhb-dot {
+    margin: 0 0.5em;
+  }
+  .mdhb-go {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    font-weight: 500;
+  }
+  .mdhb-arrow {
+    width: 1em;
+    height: 1em;
+    transition: transform 240ms ease;
+  }
+  .mdhb-link:hover .mdhb-arrow,
+  .mdhb-link:focus-visible .mdhb-arrow {
+    transform: translateX(3px);
+  }
+  .mdhb-link:hover .mdhb-go {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+  }
+  /* Phones: no "New LSP merch:", the arrow alone. */
+  @media (max-width: 639px) {
+    .mdhb-long {
+      display: none;
+    }
+    .mdhb-inner {
+      gap: 0.75rem;
+    }
+    .mdhb-dot {
+      margin: 0 0.4em;
+    }
+  }
+  /* Phones, while the LSP Posadas band is up (to Dec 19 2026, 9 pm): three
+     stacked bands are too much header on a small screen, so this one waits.
+     It returns by itself the moment the Posadas band is gone. */
+  @media (max-width: 639px) {
+    :global(#pc-header-band) ~ .mdhb {
+      display: none;
+    }
+  }
+  @media (max-width: 379px) {
+    .mdhb-inner {
+      padding: 0 0.75rem;
+      font-size: 13px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mdhb-arrow {
+      transition: none;
+    }
+    .mdhb-link:hover .mdhb-arrow,
+    .mdhb-link:focus-visible .mdhb-arrow {
+      transform: none;
+    }
+  }
+</style>
