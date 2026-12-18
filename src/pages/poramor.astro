@@ -1,0 +1,2243 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import {
+    porAmor,
+    porAmorCopy as copy,
+    porAmorCard,
+    porAmorDates,
+    porAmorAcceptedHeading,
+    porAmorAcceptedDates,
+    porAmorFurther,
+    porAmorFields as f,
+    porAmorForm,
+    submissionsCloseAt,
+    maxImageLabel,
+    wordRanges,
+} from "@/data/porAmor.js";
+
+// Por Amor A Mi Pueblo, the call for submissions (Dec 17, 2026). Public and
+// indexable. Binding brief: marketing/por-amor-a-mi-pueblo/BRIEF.md; every
+// fact, label, limit and the endpoint live in src/data/porAmor.js.
+//
+// The form is native (the curator's Google Form needs a sign-in and takes
+// files, so the site cannot post into it): images go to an Apps Script web
+// app one request at a time, then the answers. Protocol in the brief.
+//
+// Look: a gallery wall and its wall labels. Warm gallery white, one deep
+// red ink, Rubik 400 and 600 with Rubik italic 400 for titles of work (the
+// museum convention). "Your work" is a small wall: each picked image hangs
+// as a plain rectangle and its label fills in live as people type.
+//
+// Time: the Q&A line goes at porAmorQa.endsAt and the form gives way to the
+// closed note at submissionsCloseAt, at build time and in the browser.
+// Local testing only: ?now=<ISO> on localhost / 127.0.0.1.
+
+const nowMs = Date.now();
+const closed = nowMs >= Date.parse(submissionsCloseAt);
+const keyDates = porAmorDates.filter((d) => !d.until || nowMs < Date.parse(d.until));
+const [catalogBefore, catalogAfter] = copy.catalog.split("{link}");
+const [qBefore, qAfter] = copy.questionsLine.split("{email}");
+const pieces = [1, 2];
+---
+
+<Layout
+    title={porAmor.pageTitle}
+    description={porAmor.description}
+    socialImage="images/poramor/poramor-og.jpg"
+    socialImageAlt={porAmorCard.imageAlt}
+    socialImageWidth={1200}
+    socialImageHeight={630}
+    socialImageType="image/jpeg"
+    twitterCard="summary_large_image"
+>
+    <link
+        slot="head"
+        href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@1,400&display=swap"
+        rel="stylesheet"
+    />
+    <Header />
+    <main class="pa-page font-sans" data-pa-closed={closed ? "" : undefined}>
+        {/* ============================== TITLE ============================== */}
+        <section class="pa-hero">
+            <div class="pa-wrap">
+                <p class="pa-kicker">{porAmor.kicker}</p>
+                <div class="pa-hero-grid">
+                    <h1 class="pa-h1">
+                        <span>Por Amor</span> <span>A Mi Pueblo</span>
+                    </h1>
+                    <div class="pa-hero-side">
+                        <div class="pa-placard pa-hero-placard">
+                            <p>Submission deadline</p>
+                            <p class="pa-pl-strong">{porAmor.deadlineDayLabel}</p>
+                            <p>11:59 pm Central</p>
+                            <p class="pa-pl-gap">The showcase</p>
+                            <p class="pa-pl-strong">{porAmor.showcaseDateLabel}</p>
+                            <p>{porAmor.venue}</p>
+                            <p>
+                                <a href={porAmor.mapUrl} target="_blank" rel="noopener" class="pa-link">
+                                    {porAmor.street}, Chicago
+                                </a>
+                            </p>
+                        </div>
+                        <a href="#submit" class="pa-btn pa-hero-btn" data-pa-open hidden={closed}>{copy.start}</a>
+                        <p class="pa-hero-closed" data-pa-closed-note hidden={!closed}>{copy.closedNote}</p>
+                    </div>
+                </div>
+                <p class="pa-curated">{porAmor.curatorLine}</p>
+            </div>
+        </section>
+
+        {/* ============================== THE CALL ============================== */}
+        <section class="pa-sec" aria-labelledby="pa-call-h">
+            <div class="pa-wrap pa-row">
+                <h2 id="pa-call-h" class="pa-h2">The call</h2>
+                <div class="pa-text pa-lead">
+                    {copy.call.map((p) => <p>{p}</p>)}
+                </div>
+            </div>
+        </section>
+
+        <section class="pa-sec" aria-labelledby="pa-who-h">
+            <div class="pa-wrap pa-row">
+                <h2 id="pa-who-h" class="pa-h2">{copy.whoHeading}</h2>
+                <div class="pa-text">
+                    {copy.who.map((p) => <p>{p}</p>)}
+                </div>
+            </div>
+        </section>
+
+        <section class="pa-sec" aria-labelledby="pa-dates-h">
+            <div class="pa-wrap pa-row">
+                <h2 id="pa-dates-h" class="pa-h2">{copy.datesHeading}</h2>
+                <div class="pa-text">
+                    <dl class="pa-dates">
+                        {keyDates.map((d) => (
+                            <div class="pa-date" data-pa-until={d.until}>
+                                <dt>{d.date}</dt>
+                                <dd>{d.text}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                    <h3 class="pa-h3 pa-dates-h3">{porAmorAcceptedHeading}</h3>
+                    <dl class="pa-dates">
+                        {porAmorAcceptedDates.map((d) => (
+                            <div class="pa-date">
+                                <dt>{d.date}</dt>
+                                <dd>{d.text}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                    <p class="pa-muted pa-further">{porAmorFurther}</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="pa-sec" aria-labelledby="pa-what-h">
+            <div class="pa-wrap pa-row">
+                <h2 id="pa-what-h" class="pa-h2">{copy.submitHeading}</h2>
+                <div class="pa-text">
+                    <ul class="pa-list">
+                        {copy.submit.map((p) => <li>{p}</li>)}
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <section class="pa-sec" aria-labelledby="pa-catalog-h">
+            <div class="pa-wrap pa-row">
+                <h2 id="pa-catalog-h" class="pa-h2">{copy.catalogHeading}</h2>
+                <div class="pa-text">
+                    <p>
+                        {catalogBefore}<a href={copy.catalogExampleUrl} target="_blank" rel="noopener" class="pa-link"
+                            >“{copy.catalogExampleTitle}”</a
+                        >{catalogAfter}
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <section class="pa-sec" aria-labelledby="pa-curators-h">
+            <div class="pa-wrap pa-row">
+                <h2 id="pa-curators-h" class="pa-h2">{copy.curatorsHeading}</h2>
+                <div class="pa-text">
+                    {copy.curators.map((c) => (
+                        <p>
+                            <strong>{c.name}</strong> {c.text}
+                            {c.link && (
+                                <>
+                                    {" "}
+                                    <a href={c.link.url} target="_blank" rel="noopener" class="pa-link">{c.link.label}</a>
+                                </>
+                            )}
+                        </p>
+                    ))}
+                </div>
+            </div>
+        </section>
+
+        {/* ============================== THE FORM ============================== */}
+        <section id="submit" class="pa-form-sec" aria-labelledby="pa-form-h">
+            <div class="pa-wrap">
+                <div class="pa-row pa-form-head">
+                    <h2 id="pa-form-h" class="pa-h2 pa-h2-big">{copy.formHeading}</h2>
+                    <div class="pa-text" id="pa-form-intro" data-pa-open hidden={closed}>
+                        <p>{copy.formIntro}</p>
+                        <p class="pa-muted pa-small">{copy.draftNote}</p>
+                    </div>
+                    {/* Closed: the form gives way to this note; the rest of the page stays. */}
+                    <p id="pa-closed" class="pa-closed-text" hidden={!closed} tabindex="-1">{copy.closedNote}</p>
+                </div>
+
+                <div id="pa-form-wrap" data-pa-open hidden={closed}>
+                    <form id="pa-form" novalidate>
+                        {/* Honeypot: people never see or fill it. */}
+                        <div class="pa-hp" aria-hidden="true">
+                            <label for="pa-website">Website</label>
+                            <input id="pa-website" name="website" type="text" tabindex="-1" autocomplete="off" />
+                        </div>
+
+                        <div id="pa-parts">
+                            {/* ---------- About you ---------- */}
+                            <div class="pa-row pa-part">
+                                <h3 class="pa-part-h"><span class="pa-part-n">1</span>{f.parts.you}</h3>
+                                <div class="pa-fields">
+                                    <div class="pa-field">
+                                        <label for="pa-name" class="pa-label">{f.name}</label>
+                                        <input id="pa-name" name="name" type="text" autocomplete="name" class="pa-input" aria-describedby="pa-name-err" data-draft />
+                                        <p id="pa-name-err" class="pa-err" hidden></p>
+                                    </div>
+                                    <div class="pa-pair">
+                                        <div class="pa-field">
+                                            <label for="pa-pronouns" class="pa-label">{f.pronouns}</label>
+                                            <input id="pa-pronouns" name="pronouns" type="text" autocomplete="off" class="pa-input" aria-describedby="pa-pronouns-err" data-draft />
+                                            <p id="pa-pronouns-err" class="pa-err" hidden></p>
+                                        </div>
+                                        <div class="pa-field">
+                                            <label for="pa-phone" class="pa-label">{f.phone}</label>
+                                            <input id="pa-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" class="pa-input" aria-describedby="pa-phone-err" data-draft />
+                                            <p id="pa-phone-err" class="pa-err" hidden></p>
+                                        </div>
+                                    </div>
+                                    <div class="pa-field">
+                                        <label for="pa-email" class="pa-label">{f.email}</label>
+                                        <input
+                                            id="pa-email"
+                                            name="email"
+                                            type="email"
+                                            inputmode="email"
+                                            autocomplete="email"
+                                            autocapitalize="off"
+                                            autocorrect="off"
+                                            spellcheck="false"
+                                            class="pa-input"
+                                            aria-describedby="pa-email-err"
+                                            data-draft
+                                        />
+                                        <p id="pa-email-err" class="pa-err" hidden></p>
+                                    </div>
+
+                                    {/* Headshot: a small portrait spot. */}
+                                    <div class="pa-field pa-headshot" id="pa-headshot-field">
+                                        <p class="pa-label" id="pa-headshot-label">{f.headshot}</p>
+                                        <div class="pa-hs-row">
+                                            <label class="pa-spot pa-hs-spot" for="pa-headshot" data-spot="headshot">
+                                                <input
+                                                    id="pa-headshot"
+                                                    type="file"
+                                                    accept="image/jpeg,image/png"
+                                                    class="pa-file-input"
+                                                    aria-labelledby="pa-headshot-label"
+                                                    aria-describedby="pa-headshot-hint pa-headshot-err"
+                                                    data-slot="headshot"
+                                                />
+                                                <img class="pa-spot-img" alt="" hidden data-img="headshot" />
+                                                <span class="pa-spot-empty" data-empty="headshot">Choose a photo</span>
+                                            </label>
+                                            <div class="pa-hs-meta">
+                                                <p id="pa-headshot-hint" class="pa-hint">JPEG or PNG, up to {maxImageLabel}.</p>
+                                                <p class="pa-filemeta" data-meta="headshot" hidden>
+                                                    <span data-name="headshot"></span>
+                                                    <span class="pa-filesize" data-size="headshot"></span>
+                                                </p>
+                                                <button type="button" class="pa-quiet" data-pick="headshot" hidden>Replace</button>
+                                            </div>
+                                        </div>
+                                        <p id="pa-headshot-err" class="pa-err" hidden></p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* ---------- Your words ---------- */}
+                            <div class="pa-row pa-part">
+                                <h3 class="pa-part-h"><span class="pa-part-n">2</span>{f.parts.words}</h3>
+                                <div class="pa-fields">
+                                    <div class="pa-field">
+                                        <label for="pa-bio" class="pa-label">{f.bio}</label>
+                                        <textarea id="pa-bio" name="bio" rows="6" class="pa-input pa-textarea" aria-describedby="pa-bio-count pa-bio-err" data-draft data-words="bio"></textarea>
+                                        <p id="pa-bio-count" class="pa-count" aria-live="polite" data-count="bio">0 words</p>
+                                        <p id="pa-bio-err" class="pa-err" hidden></p>
+                                    </div>
+                                    <div class="pa-field">
+                                        <label for="pa-statement" class="pa-label">{f.statement}</label>
+                                        <p id="pa-statement-hint" class="pa-hint">{f.statementHint}</p>
+                                        <textarea id="pa-statement" name="statement" rows="10" class="pa-input pa-textarea" aria-describedby="pa-statement-hint pa-statement-count pa-statement-err" data-draft data-words="statement"></textarea>
+                                        <p id="pa-statement-count" class="pa-count" aria-live="polite" data-count="statement">0 words</p>
+                                        <p id="pa-statement-err" class="pa-err" hidden></p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* ---------- Your work: the wall ---------- */}
+                            <div class="pa-part pa-work">
+                                <div class="pa-row">
+                                    <h3 class="pa-part-h"><span class="pa-part-n">3</span>{f.parts.work}</h3>
+                                    <p class="pa-text pa-work-intro">
+                                        One or two pieces. As you fill in each one, its wall label fills in too.
+                                    </p>
+                                </div>
+                                <div class="pa-wall" id="pa-wall">
+                                    {pieces.map((n) => (
+                                        <div class="pa-piece" data-piece={n} data-added={n === 1 ? "" : undefined}>
+                                            <h4 class="pa-piece-h">
+                                                Submission {n}
+                                                {n === 2 && <span class="pa-piece-opt"> (optional)</span>}
+                                            </h4>
+
+                                            {n === 2 && (
+                                                <div class="pa-add" data-add>
+                                                    <button type="button" class="pa-add-btn" id="pa-add-second">{f.addSecond}</button>
+                                                </div>
+                                            )}
+
+                                            <div class="pa-piece-body">
+                                                <div class="pa-hang">
+                                                    <label class="pa-spot pa-art-spot" for={`pa-art${n}`} data-spot={`art${n}`}>
+                                                        <input
+                                                            id={`pa-art${n}`}
+                                                            type="file"
+                                                            accept="image/jpeg,image/png"
+                                                            class="pa-file-input"
+                                                            aria-label={`Submission ${n} ${f.piece.image}`}
+                                                            aria-describedby={`pa-art${n}-err`}
+                                                            data-slot={`art${n}`}
+                                                        />
+                                                        <img class="pa-art-img" alt="" hidden data-img={`art${n}`} />
+                                                        <span class="pa-spot-empty" data-empty={`art${n}`}>
+                                                            <span class="pa-spot-title">Submission {n} image</span>
+                                                            <span class="pa-spot-sub">JPEG or PNG, high resolution, up to {maxImageLabel}</span>
+                                                            <span class="pa-spot-act">Choose an image</span>
+                                                        </span>
+                                                    </label>
+                                                </div>
+
+                                                {/* The wall label: a live preview of the five details. */}
+                                                <div class="pa-placard pa-wl" aria-hidden="true" data-label={n}>
+                                                    <p class="pa-wl-artist" data-wl="name" data-empty-text="Your name">Your name</p>
+                                                    <p class="pa-wl-work">
+                                                        <span class="pa-wl-title" data-wl="title" data-empty-text="Title">Title</span><span data-wl-sep>, </span><span data-wl="year" data-empty-text="Year">Year</span>
+                                                    </p>
+                                                    <p data-wl="medium" data-empty-text="Medium">Medium</p>
+                                                    <p data-wl="dimensions" data-empty-text="H x W x D in.">H x W x D in.</p>
+                                                    <p data-wl="price" data-empty-text="Price or NFS">Price or NFS</p>
+                                                </div>
+
+                                                <p class="pa-filemeta pa-art-meta" data-meta={`art${n}`} hidden>
+                                                    <span data-name={`art${n}`}></span>
+                                                    <span class="pa-filesize" data-size={`art${n}`}></span>
+                                                    <button type="button" class="pa-quiet" data-pick={`art${n}`}>Replace</button>
+                                                </p>
+                                                <p id={`pa-art${n}-err`} class="pa-err" hidden></p>
+
+                                                <div class="pa-fields pa-piece-fields">
+                                                    <div class="pa-field">
+                                                        <label for={`pa-s${n}-title`} class="pa-label">{f.piece.title}</label>
+                                                        <p id={`pa-s${n}-title-hint`} class="pa-hint">{f.piece.titleHint}</p>
+                                                        <input id={`pa-s${n}-title`} type="text" autocomplete="off" class="pa-input" aria-describedby={`pa-s${n}-title-hint pa-s${n}-title-err`} data-draft data-piece-field="title" />
+                                                        <p id={`pa-s${n}-title-err`} class="pa-err" hidden></p>
+                                                    </div>
+                                                    <div class="pa-pair pa-pair-tight">
+                                                        <div class="pa-field">
+                                                            <label for={`pa-s${n}-year`} class="pa-label">{f.piece.year}</label>
+                                                            <input id={`pa-s${n}-year`} type="text" inputmode="numeric" autocomplete="off" class="pa-input" aria-describedby={`pa-s${n}-year-err`} data-draft data-piece-field="year" />
+                                                            <p id={`pa-s${n}-year-err`} class="pa-err" hidden></p>
+                                                        </div>
+                                                        <div class="pa-field">
+                                                            <label for={`pa-s${n}-medium`} class="pa-label">{f.piece.medium}</label>
+                                                            <input id={`pa-s${n}-medium`} type="text" autocomplete="off" class="pa-input" aria-describedby={`pa-s${n}-medium-err`} data-draft data-piece-field="medium" />
+                                                            <p id={`pa-s${n}-medium-err`} class="pa-err" hidden></p>
+                                                        </div>
+                                                    </div>
+                                                    <div class="pa-field">
+                                                        <label for={`pa-s${n}-dimensions`} class="pa-label">{f.piece.dimensions}</label>
+                                                        <input id={`pa-s${n}-dimensions`} type="text" autocomplete="off" placeholder="24 x 18 x 1.5" class="pa-input" aria-describedby={`pa-s${n}-dimensions-err`} data-draft data-piece-field="dimensions" />
+                                                        <p id={`pa-s${n}-dimensions-err`} class="pa-err" hidden></p>
+                                                    </div>
+                                                    <div class="pa-field">
+                                                        <label for={`pa-s${n}-price`} class="pa-label">{f.piece.price}</label>
+                                                        <input id={`pa-s${n}-price`} type="text" autocomplete="off" placeholder="$450 or NFS" class="pa-input" aria-describedby={`pa-s${n}-price-err`} data-draft data-piece-field="price" />
+                                                        <p id={`pa-s${n}-price-err`} class="pa-err" hidden></p>
+                                                    </div>
+                                                </div>
+
+                                                {n === 2 && (
+                                                    <button type="button" class="pa-quiet pa-remove" id="pa-remove-second">{f.removeSecond}</button>
+                                                )}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* ---------- Before you send ---------- */}
+                            <div class="pa-row pa-part">
+                                <h3 class="pa-part-h"><span class="pa-part-n">4</span>{f.parts.send}</h3>
+                                <div class="pa-fields">
+                                    <fieldset id="pa-catalog" class="pa-field" aria-describedby="pa-catalog-err">
+                                        <legend class="pa-label">
+                                            {f.catalog}
+                                            <a href={copy.catalogExampleUrl} target="_blank" rel="noopener" class="pa-link pa-legend-link">{f.catalogExample}</a>
+                                        </legend>
+                                        <div class="pa-options">
+                                            {f.catalogOptions.map((o) => (
+                                                <label class="pa-choice">
+                                                    <input type="radio" name="catalog" value={o} class="pa-sr" data-draft-radio />
+                                                    <span class="pa-mark pa-mark-dot" aria-hidden="true"></span>
+                                                    <span>{o}</span>
+                                                </label>
+                                            ))}
+                                        </div>
+                                        <p id="pa-catalog-err" class="pa-err" hidden></p>
+                                    </fieldset>
+
+                                    <div class="pa-field">
+                                        <label class="pa-choice pa-choice-long">
+                                            <input id="pa-confirmOriginal" type="checkbox" class="pa-sr" aria-describedby="pa-confirmOriginal-err" />
+                                            <span class="pa-mark pa-mark-box" aria-hidden="true"></span>
+                                            <span>{f.confirmOriginal}</span>
+                                        </label>
+                                        <p id="pa-confirmOriginal-err" class="pa-err" hidden></p>
+                                    </div>
+                                    <div class="pa-field">
+                                        <label class="pa-choice pa-choice-long">
+                                            <input id="pa-confirmPermission" type="checkbox" class="pa-sr" aria-describedby="pa-confirmPermission-err" />
+                                            <span class="pa-mark pa-mark-box" aria-hidden="true"></span>
+                                            <span>{f.confirmPermission}</span>
+                                        </label>
+                                        <p id="pa-confirmPermission-err" class="pa-err" hidden></p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* ---------- Send ---------- */}
+                        <div class="pa-row pa-send">
+                            <span aria-hidden="true"></span>
+                            <div class="pa-send-col">
+                                <p id="pa-error" role="alert" class="pa-form-err" hidden></p>
+                                <button id="pa-submit" type="submit" class="pa-btn pa-btn-send">{copy.sendLabel}</button>
+
+                                <div id="pa-progress" hidden>
+                                    <ol class="pa-steps" id="pa-steps" aria-live="polite">
+                                        <li data-step="headshot"><span class="pa-step-mark" aria-hidden="true"></span><span>Uploading your headshot</span><span class="pa-step-state pa-sr"></span></li>
+                                        <li data-step="art1"><span class="pa-step-mark" aria-hidden="true"></span><span>Uploading submission 1</span><span class="pa-step-state pa-sr"></span></li>
+                                        <li data-step="art2"><span class="pa-step-mark" aria-hidden="true"></span><span>Uploading submission 2</span><span class="pa-step-state pa-sr"></span></li>
+                                        <li data-step="submit"><span class="pa-step-mark" aria-hidden="true"></span><span>Sending your submission</span><span class="pa-step-state pa-sr"></span></li>
+                                    </ol>
+                                    <p id="pa-keepopen" class="pa-muted pa-small pa-keepopen">{copy.keepOpen}</p>
+                                    <p id="pa-still" class="pa-muted pa-small" hidden>Still working on it. Thank you for waiting.</p>
+                                    <div id="pa-failed" hidden>
+                                        <p id="pa-failed-msg" class="pa-form-err" role="alert"></p>
+                                        <button id="pa-retry" type="button" class="pa-btn pa-btn-send">Try again</button>
+                                    </div>
+                                </div>
+
+                                <p class="pa-muted pa-small pa-fallback">
+                                    Having trouble uploading? You can also submit with the <a href={porAmorForm.googleFormUrl} target="_blank" rel="noopener" class="pa-link">{copy.fallbackLink}</a>.
+                                </p>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+
+                {/* ---------- Thank you: replaces the form ---------- */}
+                <div id="pa-success" class="pa-success" hidden tabindex="-1">
+                    <div class="pa-row">
+                        <span aria-hidden="true"></span>
+                        <div class="pa-text">
+                            <p class="pa-thanks" id="pa-thanks">Thank you for your submission.</p>
+                            <p>{copy.thanksNotify}</p>
+                            <p>{copy.thanksFurther}</p>
+                            <p id="pa-confirm-line" hidden>We sent a confirmation to <strong id="pa-confirm-email"></strong>.</p>
+                        </div>
+                    </div>
+                    <div class="pa-wall pa-wall-done" id="pa-wall-done" aria-hidden="true"></div>
+                </div>
+
+                <div class="pa-row pa-questions">
+                    <span aria-hidden="true"></span>
+                    <p class="pa-text">
+                        {qBefore}<a href={porAmor.questionsMailto} class="pa-link">{porAmor.questionsEmail}</a>{qAfter}
+                    </p>
+                </div>
+            </div>
+        </section>
+    </main>
+</Layout>
+
+<style>
+    .pa-page {
+        --wall: #f5f2ed;
+        --ink: #9a1b1f;
+        --muted: #ac4648;
+        --line: rgb(154 27 31 / 0.6);
+        --soft: rgb(154 27 31 / 0.38);
+        --spot: #ebe5dd;
+        --spot-hover: #e4ddd3;
+        --wash: #fbeeee;
+        background-color: var(--wall);
+        color: var(--ink);
+        font-weight: 400;
+        font-size: 1.0625rem;
+        line-height: 1.6;
+    }
+    .pa-page [hidden] {
+        display: none !important;
+    }
+    .pa-page h1,
+    .pa-page h2 {
+        text-wrap: balance;
+    }
+    .pa-page p,
+    .pa-page li,
+    .pa-page dd {
+        text-wrap: pretty;
+    }
+    .pa-page strong {
+        font-weight: 600;
+    }
+    .pa-wrap {
+        max-width: 72rem;
+        margin: 0 auto;
+        padding: 0 1.25rem;
+    }
+    @media (min-width: 640px) {
+        .pa-wrap {
+            padding: 0 2rem;
+        }
+    }
+    @media (min-width: 1216px) {
+        .pa-wrap {
+            padding: 0;
+        }
+    }
+
+    /* Heading column + text column, from 900 px. */
+    .pa-row {
+        display: grid;
+        gap: 1rem;
+    }
+    @media (min-width: 900px) {
+        .pa-row {
+            grid-template-columns: minmax(0, 17rem) minmax(0, 40rem);
+            column-gap: clamp(3rem, 7vw, 7.5rem);
+        }
+    }
+
+    /* ---------- Title ---------- */
+    .pa-hero {
+        padding: 2.75rem 0 4rem;
+    }
+    @media (min-width: 640px) {
+        .pa-hero {
+            padding: 4.5rem 0 5.5rem;
+        }
+    }
+    @media (min-width: 1024px) {
+        .pa-hero {
+            padding: 6.5rem 0 7.5rem;
+        }
+    }
+    .pa-kicker {
+        font-size: 1rem;
+        line-height: 1.4;
+    }
+    @media (min-width: 640px) {
+        .pa-kicker {
+            font-size: 1.125rem;
+        }
+    }
+    .pa-h1 {
+        margin-top: 1rem;
+        font-size: clamp(3rem, 16.5vw, 8.75rem);
+        font-weight: 600;
+        line-height: 0.96;
+        letter-spacing: -0.035em;
+    }
+    .pa-h1 span {
+        display: block;
+        white-space: nowrap;
+    }
+    .pa-hero-side {
+        margin-top: 2.5rem;
+    }
+    .pa-hero-btn {
+        margin-top: 1.75rem;
+    }
+    .pa-hero-closed {
+        margin-top: 1.5rem;
+        max-width: 24rem;
+    }
+    .pa-curated {
+        margin-top: 2.25rem;
+        color: var(--muted);
+        font-size: 1rem;
+        max-width: 26rem;
+    }
+    @media (min-width: 640px) {
+        .pa-hero-side {
+            display: flex;
+            align-items: flex-end;
+            gap: 2rem;
+            flex-wrap: wrap;
+        }
+        .pa-hero-btn {
+            margin-top: 0;
+        }
+    }
+    @media (min-width: 1024px) {
+        .pa-hero-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 22rem;
+            column-gap: 2.5rem;
+            align-items: end;
+        }
+        .pa-h1 {
+            /* "A Mi Pueblo" is about 5.2em wide: fill the column beside the label. */
+            font-size: min(8.75rem, calc((100vw - 4rem - 24.5rem) / 5.35));
+        }
+        .pa-hero-side {
+            display: block;
+            margin-top: 0;
+            padding-bottom: 0.55rem;
+        }
+        .pa-hero-btn {
+            margin-top: 1.5rem;
+        }
+        .pa-curated {
+            margin-top: 3rem;
+        }
+    }
+
+    /* ---------- The wall label (placard) ---------- */
+    .pa-placard {
+        background-color: #fff;
+        color: var(--ink);
+        padding: 1.05rem 1.25rem 1.15rem;
+        font-size: 0.9375rem;
+        line-height: 1.45;
+    }
+    .pa-hero-placard {
+        width: 100%;
+        max-width: 22rem;
+        font-size: 1rem;
+        padding: 1.25rem 1.4rem 1.35rem;
+    }
+    .pa-pl-strong {
+        font-weight: 600;
+    }
+    .pa-pl-gap {
+        margin-top: 0.9rem;
+    }
+
+    /* ---------- Sections ---------- */
+    .pa-sec {
+        padding: 2.25rem 0;
+    }
+    @media (min-width: 900px) {
+        .pa-sec {
+            padding: 2.75rem 0;
+        }
+    }
+    .pa-h2 {
+        font-size: 1.5rem;
+        font-weight: 600;
+        line-height: 1.2;
+        letter-spacing: -0.01em;
+    }
+    @media (min-width: 900px) {
+        .pa-h2 {
+            font-size: 1.625rem;
+            padding-top: 0.1rem;
+        }
+    }
+    .pa-h2-big {
+        font-size: clamp(2.25rem, 9vw, 3.5rem);
+        line-height: 1.02;
+        letter-spacing: -0.03em;
+    }
+    .pa-h3 {
+        font-size: 1.1875rem;
+        font-weight: 600;
+        line-height: 1.3;
+    }
+    .pa-text > * + * {
+        margin-top: 1rem;
+    }
+    .pa-text {
+        font-size: 1.0625rem;
+        line-height: 1.65;
+    }
+    @media (min-width: 640px) {
+        .pa-text {
+            font-size: 1.125rem;
+        }
+    }
+    .pa-lead {
+        font-size: 1.1875rem;
+        line-height: 1.55;
+    }
+    @media (min-width: 640px) {
+        .pa-lead {
+            font-size: 1.375rem;
+            line-height: 1.5;
+        }
+    }
+    .pa-muted {
+        color: var(--muted);
+    }
+    .pa-small {
+        font-size: 1rem;
+        line-height: 1.55;
+    }
+
+    .pa-dates {
+        display: grid;
+        gap: 1.1rem;
+    }
+    .pa-date dt {
+        font-weight: 600;
+    }
+    .pa-date dd {
+        margin-top: 0.1rem;
+    }
+    .pa-text > .pa-dates-h3 {
+        margin-top: 2.25rem;
+    }
+    .pa-text > .pa-dates-h3 + .pa-dates {
+        margin-top: 1rem;
+    }
+    .pa-text > .pa-further {
+        margin-top: 1.5rem;
+        font-size: 1rem;
+    }
+
+    .pa-list {
+        display: grid;
+        gap: 0.7rem;
+        padding-left: 1.15rem;
+        list-style: disc;
+    }
+    .pa-list li::marker {
+        color: var(--ink);
+    }
+    .pa-list li {
+        padding-left: 0.35rem;
+    }
+
+    .pa-link {
+        color: var(--ink);
+        text-decoration: underline;
+        text-decoration-color: var(--soft);
+        text-decoration-thickness: 1.5px;
+        text-underline-offset: 4px;
+        transition: text-decoration-color 120ms;
+        overflow-wrap: anywhere;
+    }
+    .pa-link:hover {
+        text-decoration-color: var(--ink);
+    }
+    .pa-link:focus-visible,
+    .pa-btn:focus-visible,
+    .pa-quiet:focus-visible,
+    .pa-add-btn:focus-visible {
+        outline: 3px solid var(--ink);
+        outline-offset: 3px;
+        border-radius: 2px;
+    }
+
+    .pa-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 3.5rem;
+        padding: 0.9rem 2rem;
+        background-color: var(--ink);
+        color: var(--wall);
+        border-radius: 3px;
+        font-size: 1.125rem;
+        font-weight: 600;
+        line-height: 1.2;
+        text-align: center;
+        transition: background-color 150ms;
+        cursor: pointer;
+    }
+    .pa-btn:hover {
+        background-color: #7f1418;
+    }
+    @media (max-width: 639px) {
+        .pa-btn {
+            display: flex;
+            width: 100%;
+        }
+    }
+
+    /* ---------- The form ---------- */
+    .pa-form-sec {
+        padding: 4.5rem 0 5rem;
+        scroll-margin-top: 6rem;
+    }
+    @media (min-width: 900px) {
+        .pa-form-sec {
+            padding: 7rem 0 7.5rem;
+        }
+    }
+    .pa-form-head .pa-text {
+        align-self: end;
+    }
+    .pa-form-head .pa-text p:first-child {
+        font-size: 1.125rem;
+    }
+    .pa-hp {
+        position: absolute;
+        left: -9999px;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+    }
+    .pa-sr,
+    .pa-file-input {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+    }
+    #pa-form {
+        position: relative;
+    }
+    .pa-part {
+        margin-top: 4rem;
+    }
+    @media (min-width: 900px) {
+        .pa-part {
+            margin-top: 5.5rem;
+        }
+    }
+    .pa-part-h {
+        display: flex;
+        align-items: baseline;
+        gap: 0.7rem;
+        font-size: 1.375rem;
+        font-weight: 600;
+        line-height: 1.25;
+    }
+    .pa-part-n {
+        font-size: 1rem;
+        font-weight: 400;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+    }
+    .pa-fields {
+        display: grid;
+        gap: 1.75rem;
+        margin-top: 0.5rem;
+    }
+    @media (min-width: 900px) {
+        .pa-fields {
+            margin-top: 0;
+        }
+    }
+    .pa-pair {
+        display: grid;
+        gap: 1.75rem;
+    }
+    @media (min-width: 560px) {
+        .pa-pair {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            column-gap: 1.25rem;
+        }
+    }
+    .pa-label {
+        display: block;
+        font-size: 1.0625rem;
+        font-weight: 600;
+        line-height: 1.35;
+    }
+    .pa-hint {
+        margin-top: 0.2rem;
+        color: var(--muted);
+        font-size: 1rem;
+        line-height: 1.45;
+    }
+    fieldset {
+        min-width: 0;
+        border: 0;
+        margin: 0;
+        padding: 0;
+    }
+    legend {
+        padding: 0;
+    }
+    .pa-legend-link {
+        display: inline-block;
+        margin-left: 0.35rem;
+        font-weight: 400;
+    }
+    .pa-input {
+        display: block;
+        width: 100%;
+        min-height: 3.25rem;
+        margin-top: 0.55rem;
+        padding: 0.75rem 0.95rem;
+        background-color: #fff;
+        border: 1.5px solid var(--line);
+        border-radius: 3px;
+        color: var(--ink);
+        font: inherit;
+        font-size: 1.0625rem;
+        line-height: 1.45;
+        appearance: none;
+        -webkit-appearance: none;
+    }
+    .pa-input::placeholder {
+        color: rgb(154 27 31 / 0.5);
+    }
+    .pa-input:focus {
+        outline: 2px solid var(--ink);
+        outline-offset: 1px;
+        border-color: var(--ink);
+    }
+    .pa-input[aria-invalid="true"] {
+        border-color: var(--ink);
+        border-width: 2px;
+        background-color: var(--wash);
+    }
+    .pa-textarea {
+        resize: vertical;
+        min-height: 9rem;
+    }
+    #pa-statement {
+        min-height: 14rem;
+    }
+    .pa-count {
+        margin-top: 0.4rem;
+        color: var(--muted);
+        font-size: 0.9375rem;
+        font-variant-numeric: tabular-nums;
+    }
+    .pa-err {
+        margin-top: 0.5rem;
+        padding-left: 0.95rem;
+        position: relative;
+        color: var(--ink);
+        font-size: 1rem;
+        font-weight: 600;
+        line-height: 1.4;
+    }
+    .pa-err::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0.5em;
+        width: 0.45rem;
+        height: 0.45rem;
+        border-radius: 50%;
+        background-color: var(--ink);
+    }
+    .pa-form-err {
+        color: var(--ink);
+        font-weight: 600;
+        line-height: 1.45;
+        margin-bottom: 1.1rem;
+    }
+
+    /* Choices: real radios and checkboxes underneath. */
+    .pa-options {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 9rem));
+        gap: 0.75rem;
+        margin-top: 0.85rem;
+    }
+    .pa-choice {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 0.8rem;
+        min-height: 3.25rem;
+        padding: 0.7rem 0.95rem;
+        background-color: #fff;
+        border: 1.5px solid var(--line);
+        border-radius: 3px;
+        font-size: 1.0625rem;
+        line-height: 1.4;
+        cursor: pointer;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+    }
+    .pa-choice-long {
+        align-items: flex-start;
+        padding: 0.95rem 1.05rem;
+    }
+    .pa-choice-long .pa-mark {
+        margin-top: 0.15rem;
+    }
+    .pa-choice:has(input:checked) {
+        border-color: var(--ink);
+        box-shadow: inset 0 0 0 1px var(--ink);
+    }
+    .pa-choice:has(input:focus-visible) {
+        outline: 3px solid var(--ink);
+        outline-offset: 2px;
+    }
+    .pa-choice:has(input[aria-invalid="true"]) {
+        border-color: var(--ink);
+        border-width: 2px;
+        background-color: var(--wash);
+    }
+    .pa-mark {
+        position: relative;
+        flex: none;
+        width: 1.25rem;
+        height: 1.25rem;
+        border: 1.5px solid var(--ink);
+        background-color: #fff;
+    }
+    .pa-mark-dot {
+        border-radius: 50%;
+    }
+    .pa-mark-box {
+        border-radius: 2px;
+    }
+    .pa-choice:has(input:checked) .pa-mark-dot::after {
+        content: "";
+        position: absolute;
+        inset: 3px;
+        border-radius: 50%;
+        background-color: var(--ink);
+    }
+    .pa-choice:has(input:checked) .pa-mark-box {
+        background-color: var(--ink);
+    }
+    .pa-choice:has(input:checked) .pa-mark-box::after {
+        content: "";
+        position: absolute;
+        left: 5px;
+        top: 1px;
+        width: 6px;
+        height: 11px;
+        border: solid #fff;
+        border-width: 0 2px 2px 0;
+        transform: rotate(45deg);
+    }
+
+    /* ---------- Image spots ---------- */
+    .pa-spot {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: var(--spot);
+        cursor: pointer;
+        transition: background-color 150ms;
+        -webkit-tap-highlight-color: transparent;
+    }
+    .pa-spot:hover {
+        background-color: var(--spot-hover);
+    }
+    .pa-spot:has(input:focus-visible) {
+        outline: 3px solid var(--ink);
+        outline-offset: 3px;
+    }
+    .pa-spot:has(input[aria-invalid="true"]) {
+        background-color: var(--wash);
+        box-shadow: inset 0 0 0 2px var(--ink);
+    }
+    .pa-spot[data-filled] {
+        background-color: transparent;
+    }
+    .pa-spot-empty {
+        display: grid;
+        justify-items: center;
+        gap: 0.3rem;
+        padding: 1rem;
+        text-align: center;
+        font-size: 1rem;
+        line-height: 1.35;
+    }
+    .pa-spot-title {
+        font-weight: 600;
+    }
+    .pa-spot-sub {
+        color: var(--muted);
+        font-size: 0.9375rem;
+        max-width: 15rem;
+    }
+    .pa-spot-act {
+        margin-top: 0.7rem;
+        display: inline-flex;
+        align-items: center;
+        min-height: 2.75rem;
+        padding: 0 1.15rem;
+        border: 1.5px solid var(--ink);
+        border-radius: 3px;
+        font-weight: 600;
+        background-color: var(--wall);
+    }
+
+    .pa-hs-row {
+        display: flex;
+        align-items: flex-end;
+        gap: 1.25rem;
+        margin-top: 0.75rem;
+    }
+    .pa-hs-spot {
+        flex: none;
+        width: 7.5rem;
+        aspect-ratio: 3 / 4;
+    }
+    .pa-hs-spot .pa-spot-empty {
+        font-size: 0.9375rem;
+        padding: 0.5rem;
+    }
+    .pa-spot-img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    .pa-hs-meta {
+        min-width: 0;
+        padding-bottom: 0.1rem;
+    }
+    .pa-hs-meta .pa-hint {
+        margin-top: 0;
+    }
+    .pa-filemeta {
+        margin-top: 0.35rem;
+        font-size: 0.9375rem;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
+    }
+    .pa-filesize {
+        color: var(--muted);
+        white-space: nowrap;
+    }
+    .pa-filesize::before {
+        content: "· ";
+    }
+    .pa-quiet {
+        display: inline-flex;
+        align-items: center;
+        min-height: 2.75rem;
+        padding: 0;
+        color: var(--ink);
+        font-size: 1rem;
+        font-weight: 600;
+        text-decoration: underline;
+        text-decoration-color: var(--soft);
+        text-decoration-thickness: 1.5px;
+        text-underline-offset: 4px;
+        cursor: pointer;
+    }
+    .pa-quiet:hover {
+        text-decoration-color: var(--ink);
+    }
+
+    /* ---------- Your work: the wall ---------- */
+    .pa-work-intro {
+        align-self: end;
+    }
+    .pa-wall {
+        display: grid;
+        gap: 4rem;
+        margin-top: 2.5rem;
+    }
+    @media (min-width: 900px) {
+        .pa-wall {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            column-gap: clamp(3rem, 6vw, 6rem);
+            margin-top: 3.5rem;
+        }
+    }
+    .pa-piece-h {
+        font-size: 1.125rem;
+        font-weight: 600;
+        line-height: 1.3;
+    }
+    .pa-piece-opt {
+        font-weight: 400;
+        color: var(--muted);
+    }
+    /* The hanging area: every work shares one bottom line, its label under it. */
+    .pa-hang {
+        margin-top: 1rem;
+        display: flex;
+        align-items: flex-end;
+    }
+    .pa-art-spot {
+        height: clamp(17rem, 78vw, 22rem);
+        aspect-ratio: 4 / 5;
+        max-width: 100%;
+    }
+    /* Phones: a picked image sets its own height (no empty band above a
+       landscape piece). From 900 px both pieces share one bottom line. */
+    .pa-art-spot[data-filled] {
+        height: auto;
+    }
+    .pa-art-spot[data-filled] .pa-art-img {
+        max-height: 26rem;
+    }
+    @media (min-width: 900px) {
+        .pa-hang {
+            height: 25rem;
+        }
+        .pa-art-spot,
+        .pa-art-spot[data-filled] {
+            height: 100%;
+        }
+        .pa-art-spot[data-filled] .pa-art-img {
+            max-height: 100%;
+        }
+    }
+    .pa-art-spot[data-filled] {
+        aspect-ratio: auto;
+        width: 100%;
+        justify-content: flex-start;
+        align-items: flex-end;
+    }
+    .pa-art-img {
+        display: block;
+        max-width: 100%;
+        max-height: 100%;
+        width: auto;
+        height: auto;
+    }
+    .pa-wl {
+        margin-top: 1.25rem;
+        width: fit-content;
+        min-width: 14rem;
+        max-width: 100%;
+    }
+    @media (min-width: 640px) {
+        .pa-wl {
+            max-width: 22rem;
+        }
+    }
+    .pa-wl p {
+        overflow-wrap: anywhere;
+    }
+    .pa-wl-artist {
+        font-weight: 600;
+    }
+    .pa-wl-title {
+        font-style: italic;
+    }
+    .pa-wl [data-empty] {
+        color: rgb(154 27 31 / 0.45);
+    }
+    .pa-art-meta {
+        margin-top: 0.75rem;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        column-gap: 0.9rem;
+    }
+    .pa-art-meta .pa-quiet {
+        min-height: 2.5rem;
+    }
+    .pa-piece-fields {
+        margin-top: 2rem;
+    }
+    .pa-pair-tight {
+        gap: 1.75rem;
+    }
+    @media (min-width: 340px) {
+        .pa-pair-tight {
+            grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr);
+            column-gap: 1rem;
+        }
+    }
+    .pa-remove {
+        margin-top: 1.25rem;
+    }
+
+    /* The second piece before it is added: the empty spot on the wall. */
+    .pa-add {
+        display: none;
+    }
+    .pa-piece[data-piece="2"]:not([data-added]) .pa-add {
+        display: flex;
+    }
+    .pa-piece[data-piece="2"]:not([data-added]) .pa-piece-body {
+        display: none;
+    }
+    .pa-add {
+        margin-top: 1rem;
+    }
+    .pa-add-btn {
+        display: inline-flex;
+        align-items: center;
+        min-height: 3.25rem;
+        padding: 0 1.4rem;
+        border: 1.5px solid var(--ink);
+        border-radius: 3px;
+        color: var(--ink);
+        font-size: 1.0625rem;
+        font-weight: 600;
+        background-color: transparent;
+        cursor: pointer;
+    }
+    .pa-add-btn:hover {
+        background-color: var(--spot);
+    }
+    @media (min-width: 900px) {
+        .pa-add {
+            height: 25rem;
+            align-items: flex-end;
+        }
+        .pa-add-btn {
+            height: 100%;
+            aspect-ratio: 4 / 5;
+            justify-content: center;
+            border: 0;
+            background-color: var(--spot);
+            padding: 1rem;
+        }
+        .pa-add-btn:hover {
+            background-color: var(--spot-hover);
+        }
+        .pa-add-btn::before {
+            content: "+";
+            display: block;
+            margin-right: 0.5rem;
+            font-weight: 400;
+            font-size: 1.5rem;
+            line-height: 1;
+        }
+    }
+
+    /* ---------- Send ---------- */
+    .pa-send {
+        margin-top: 4rem;
+    }
+    @media (min-width: 900px) {
+        .pa-send {
+            margin-top: 5rem;
+        }
+    }
+    .pa-btn-send {
+        min-width: 18rem;
+    }
+    .pa-fallback {
+        margin-top: 1.75rem;
+    }
+    .pa-steps {
+        display: grid;
+        gap: 0.85rem;
+        font-size: 1.125rem;
+        line-height: 1.4;
+    }
+    .pa-steps li {
+        display: flex;
+        align-items: center;
+        gap: 0.85rem;
+        color: var(--muted);
+    }
+    .pa-steps li[data-state="current"],
+    .pa-steps li[data-state="failed"] {
+        color: var(--ink);
+        font-weight: 600;
+    }
+    .pa-steps li[data-state="done"] {
+        color: var(--ink);
+    }
+    .pa-step-mark {
+        position: relative;
+        flex: none;
+        width: 1.25rem;
+        height: 1.25rem;
+        border-radius: 50%;
+        border: 1.5px solid var(--soft);
+    }
+    li[data-state="current"] .pa-step-mark {
+        border: 2px solid var(--soft);
+        border-top-color: var(--ink);
+        animation: pa-spin 0.9s linear infinite;
+    }
+    li[data-state="done"] .pa-step-mark {
+        border-color: var(--ink);
+        background-color: var(--ink);
+    }
+    li[data-state="done"] .pa-step-mark::after {
+        content: "";
+        position: absolute;
+        left: 5.5px;
+        top: 2px;
+        width: 5px;
+        height: 9px;
+        border: solid var(--wall);
+        border-width: 0 2px 2px 0;
+        transform: rotate(45deg);
+    }
+    li[data-state="failed"] .pa-step-mark {
+        border: 2px solid var(--ink);
+    }
+    li[data-state="failed"] .pa-step-mark::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 9px;
+        height: 2px;
+        background-color: var(--ink);
+        transform: translate(-50%, -50%);
+    }
+    @keyframes pa-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        li[data-state="current"] .pa-step-mark {
+            animation: none;
+            border-color: var(--ink);
+            border-width: 2px;
+        }
+        li[data-state="current"] .pa-step-mark::after {
+            content: "";
+            position: absolute;
+            inset: 3px;
+            border-radius: 50%;
+            background-color: var(--ink);
+        }
+    }
+    .pa-keepopen {
+        margin-top: 1.5rem;
+        max-width: 30rem;
+    }
+    #pa-still {
+        margin-top: 0.5rem;
+    }
+    #pa-failed {
+        margin-top: 1.75rem;
+    }
+
+    /* ---------- Closed, thanks, questions ---------- */
+    #pa-closed {
+        align-self: end;
+        max-width: 34rem;
+    }
+    #pa-closed:focus,
+    #pa-success:focus {
+        outline: none;
+    }
+    .pa-closed-text {
+        font-size: 1.25rem;
+        line-height: 1.5;
+    }
+    .pa-success {
+        margin-top: 2.5rem;
+    }
+    .pa-success,
+    #pa-progress {
+        scroll-margin-top: 8rem;
+    }
+    .pa-thanks {
+        font-size: 1.5rem;
+        font-weight: 600;
+        line-height: 1.3;
+    }
+    .pa-wall-done {
+        margin-top: 3.5rem;
+    }
+    @media (min-width: 900px) {
+        .pa-wall-done .pa-hang {
+            height: 20rem;
+        }
+    }
+    .pa-questions {
+        margin-top: 4rem;
+    }
+    @media (min-width: 900px) {
+        .pa-questions {
+            margin-top: 5rem;
+        }
+    }
+    #pa-parts[inert] {
+        opacity: 0.55;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .pa-link,
+        .pa-spot,
+        .pa-btn {
+            transition: none;
+        }
+    }
+</style>
+
+<script>
+    import {
+        porAmorForm,
+        porAmorCopy,
+        submissionsCloseAt,
+        porAmorQa,
+        maxImageBytes,
+        maxImageLabel,
+        imageTypes,
+        wordRanges,
+        confirmationEmail,
+    } from "@/data/porAmor.js";
+    import { porAmorClock, initPorAmorPlacements } from "@/lib/porAmorPlacement.js";
+
+    type Slot = "headshot" | "art1" | "art2";
+    type Piece = { title: string; year: string; medium: string; dimensions: string; price: string };
+    type Answer = { ok: boolean; code?: string; message?: string; [k: string]: unknown };
+
+    const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+    const page = document.querySelector<HTMLElement>(".pa-page")!;
+    const form = $<HTMLFormElement>("pa-form");
+    const parts = $("pa-parts");
+    const formWrap = $("pa-form-wrap");
+    const closedBox = $("pa-closed");
+    const success = $("pa-success");
+    const formError = $("pa-error");
+    const submitBtn = $<HTMLButtonElement>("pa-submit");
+    const progress = $("pa-progress");
+    const failedBox = $("pa-failed");
+    const failedMsg = $("pa-failed-msg");
+    const stillLine = $("pa-still");
+    const loadedAt = Date.now();
+    const local = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+    const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    // ---------- Time: the Q&A line and the closed state ----------
+    initPorAmorPlacements();
+    function isClosed() {
+        return porAmorClock() >= Date.parse(submissionsCloseAt);
+    }
+    function showClosed(focus = false) {
+        page.setAttribute("data-pa-closed", "");
+        document.querySelectorAll<HTMLElement>("[data-pa-open]").forEach((el) => (el.hidden = true));
+        document.querySelectorAll<HTMLElement>("[data-pa-closed-note]").forEach((el) => (el.hidden = false));
+        success.hidden = true;
+        closedBox.hidden = false;
+        if (focus) {
+            // The page just got much shorter: jump, don't glide.
+            document.getElementById("submit")!.scrollIntoView({ block: "start" });
+            closedBox.focus({ preventScroll: true });
+        }
+    }
+    if (isClosed()) showClosed();
+    // A page left open across the deadline closes itself.
+    const closeIn = Date.parse(submissionsCloseAt) - porAmorClock();
+    if (closeIn > 0 && closeIn < 2 ** 31 - 1) {
+        window.setTimeout(() => {
+            if (!sending && success.hidden) showClosed();
+        }, closeIn);
+    }
+    void porAmorQa;
+
+    // ---------- Endpoint ----------
+    function endpoint() {
+        if (local) {
+            try {
+                const o = window.localStorage.getItem(porAmorForm.endpointOverrideKey);
+                if (o) return o;
+            } catch {
+                // ignore
+            }
+        }
+        return porAmorForm.endpoint;
+    }
+
+    // ---------- Fields ----------
+    const field = (id: string) => $<HTMLInputElement | HTMLTextAreaElement>(id);
+    const textIds = ["name", "pronouns", "email", "phone", "bio", "statement"];
+    const pieceKeys: (keyof Piece)[] = ["title", "year", "medium", "dimensions", "price"];
+    const piece2 = document.querySelector<HTMLElement>('.pa-piece[data-piece="2"]')!;
+    const hasSecond = () => piece2.hasAttribute("data-added");
+    const clean = (s: string) => s.trim().replace(/\s+/g, " ");
+
+    // ---------- Images ----------
+    const files: Record<Slot, File | null> = { headshot: null, art1: null, art2: null };
+    const urls: Partial<Record<Slot, string>> = {};
+    const slotInput = (slot: Slot) => document.querySelector<HTMLInputElement>(`input[data-slot="${slot}"]`)!;
+    const fmtSize = (b: number) =>
+        b >= 1024 * 1024 ? `${(b / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`;
+
+    function setSlotError(slot: Slot, message: string) {
+        const err = $(`pa-${slot}-err`);
+        err.textContent = message;
+        err.hidden = !message;
+        const input = slotInput(slot);
+        if (message) input.setAttribute("aria-invalid", "true");
+        else input.removeAttribute("aria-invalid");
+    }
+
+    function renderSlot(slot: Slot) {
+        const file = files[slot];
+        const img = document.querySelector<HTMLImageElement>(`img[data-img="${slot}"]`)!;
+        const empty = document.querySelector<HTMLElement>(`[data-empty="${slot}"]`)!;
+        const spot = document.querySelector<HTMLElement>(`[data-spot="${slot}"]`)!;
+        const meta = document.querySelector<HTMLElement>(`[data-meta="${slot}"]`)!;
+        const pick = document.querySelector<HTMLButtonElement>(`[data-pick="${slot}"]`);
+        if (urls[slot]) {
+            URL.revokeObjectURL(urls[slot]!);
+            delete urls[slot];
+        }
+        if (file) {
+            urls[slot] = URL.createObjectURL(file);
+            img.src = urls[slot]!;
+            img.hidden = false;
+            empty.hidden = true;
+            spot.setAttribute("data-filled", "");
+            document.querySelector<HTMLElement>(`[data-name="${slot}"]`)!.textContent = file.name;
+            document.querySelector<HTMLElement>(`[data-size="${slot}"]`)!.textContent = fmtSize(file.size);
+            meta.hidden = false;
+            if (slot === "headshot" && pick) pick.hidden = false;
+        } else {
+            img.removeAttribute("src");
+            img.hidden = true;
+            empty.hidden = false;
+            spot.removeAttribute("data-filled");
+            meta.hidden = true;
+            if (slot === "headshot" && pick) pick.hidden = true;
+        }
+    }
+
+    function extOf(name: string) {
+        const m = /\.([a-z0-9]+)$/i.exec(name);
+        return m ? m[1].toUpperCase() : "";
+    }
+
+    function onPick(slot: Slot, input: HTMLInputElement) {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        input.value = "";
+        if (!imageTypes.includes(file.type)) {
+            const kind = extOf(file.name) || "file of a different kind";
+            setSlotError(slot, `That's a ${kind}. Please choose a JPEG or PNG image.`);
+            return;
+        }
+        if (file.size > maxImageBytes) {
+            setSlotError(slot, `That image is ${fmtSize(file.size)}. Please choose one under ${maxImageLabel}.`);
+            return;
+        }
+        files[slot] = file;
+        // A new file must be uploaded again, even in a retry.
+        attempt?.done.delete(slot);
+        setSlotError(slot, "");
+        renderSlot(slot);
+        started();
+        recheck();
+    }
+
+    (["headshot", "art1", "art2"] as Slot[]).forEach((slot) => {
+        const input = slotInput(slot);
+        input.addEventListener("change", () => onPick(slot, input));
+    });
+    document.querySelectorAll<HTMLButtonElement>("[data-pick]").forEach((btn) =>
+        btn.addEventListener("click", () => slotInput(btn.dataset.pick as Slot).click()),
+    );
+
+    // ---------- The wall labels, live ----------
+    function priceText(p: string) {
+        if (/^\$?\s*\d[\d,]*(\.\d{1,2})?$/.test(p)) return p.startsWith("$") ? p.replace(/^\$\s*/, "$") : `$${p}`;
+        if (/^(nfs|n\/f\/s|not for sale)\.?$/i.test(p)) return "Not for sale";
+        return p;
+    }
+    function dimsText(d: string) {
+        if (!d) return d;
+        return /[a-z"”]/i.test(d.replace(/x/gi, "")) ? d : `${d} in.`;
+    }
+    function setWl(label: HTMLElement, key: string, value: string) {
+        const el = label.querySelector<HTMLElement>(`[data-wl="${key}"]`)!;
+        if (value) {
+            el.textContent = value;
+            el.removeAttribute("data-empty");
+        } else {
+            el.textContent = el.getAttribute("data-empty-text") || "";
+            el.setAttribute("data-empty", "");
+        }
+    }
+    function renderLabels() {
+        const name = clean(field("pa-name").value);
+        [1, 2].forEach((n) => {
+            const label = document.querySelector<HTMLElement>(`[data-label="${n}"]`)!;
+            const v = readPiece(n);
+            setWl(label, "name", name);
+            setWl(label, "title", v.title);
+            setWl(label, "year", v.year);
+            setWl(label, "medium", v.medium);
+            setWl(label, "dimensions", dimsText(v.dimensions));
+            setWl(label, "price", priceText(v.price));
+        });
+    }
+
+    // ---------- Word counts: a gentle note, never a block ----------
+    const countWords = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
+    function renderCounts() {
+        (["bio", "statement"] as const).forEach((key) => {
+            const n = countWords(field(`pa-${key}`).value);
+            const { min, max } = wordRanges[key];
+            const el = document.querySelector<HTMLElement>(`[data-count="${key}"]`)!;
+            const words = `${n} ${n === 1 ? "word" : "words"}`;
+            if (n === 0) el.textContent = `0 words. Aim for ${min} to ${max}.`;
+            else if (n < min) el.textContent = `${words}. Aim for ${min} to ${max}.`;
+            else if (n > max) el.textContent = `${words}. The call asks for ${min} to ${max}, so you may want to trim it.`;
+            else el.textContent = `${words}.`;
+        });
+    }
+
+    // ---------- Second piece ----------
+    function addSecond(focus: boolean) {
+        piece2.setAttribute("data-added", "");
+        if (focus) {
+            const spot = document.querySelector<HTMLElement>('[data-spot="art2"]')!;
+            spot.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "center" });
+            slotInput("art2").focus({ preventScroll: true });
+        }
+    }
+    function removeSecond() {
+        piece2.removeAttribute("data-added");
+        pieceKeys.forEach((k) => (field(`pa-s2-${k}`).value = ""));
+        files.art2 = null;
+        attempt?.done.delete("art2");
+        setSlotError("art2", "");
+        renderSlot("art2");
+        renderLabels();
+        saveDraft();
+        recheck();
+        $("pa-add-second").focus();
+    }
+    $("pa-add-second").addEventListener("click", () => {
+        addSecond(true);
+        saveDraft();
+    });
+    $("pa-remove-second").addEventListener("click", removeSecond);
+
+    // ---------- Reading and checking ----------
+    function readPiece(n: number): Piece {
+        const p = {} as Piece;
+        pieceKeys.forEach((k) => (p[k] = clean(field(`pa-s${n}-${k}`).value)));
+        return p;
+    }
+    function checked(name: string) {
+        return form.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`)?.value || "";
+    }
+    function read() {
+        return {
+            name: clean(field("pa-name").value),
+            pronouns: clean(field("pa-pronouns").value),
+            email: field("pa-email").value.trim(),
+            phone: clean(field("pa-phone").value),
+            bio: field("pa-bio").value.trim(),
+            statement: field("pa-statement").value.trim(),
+            s1: readPiece(1),
+            s2: hasSecond() ? readPiece(2) : null,
+            catalog: checked("catalog"),
+            confirmOriginal: $<HTMLInputElement>("pa-confirmOriginal").checked,
+            confirmPermission: $<HTMLInputElement>("pa-confirmPermission").checked,
+        };
+    }
+    type Values = ReturnType<typeof read>;
+    type Problem = { key: string; message: string };
+
+    const pieceMessages: Record<keyof Piece, string> = {
+        title: "Please add a title.",
+        year: "Please add the year.",
+        medium: "Please add the medium.",
+        dimensions: "Please add the dimensions in inches.",
+        price: "Please add a price, or NFS if it's not for sale.",
+    };
+    function validate(v: Values): Problem[] {
+        const p: Problem[] = [];
+        if (!v.name) p.push({ key: "name", message: "Please add your name as you'd like it to appear." });
+        if (!v.pronouns) p.push({ key: "pronouns", message: "Please add your pronouns." });
+        if (!v.phone) p.push({ key: "phone", message: "Please add your phone number." });
+        else if (v.phone.replace(/\D/g, "").length < 7)
+            p.push({ key: "phone", message: "Please check your phone number." });
+        if (!v.email) p.push({ key: "email", message: "Please add your email." });
+        else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email))
+            p.push({ key: "email", message: "Please check your email. It should look like name@example.com." });
+        if (!files.headshot) p.push({ key: "headshot", message: "Please choose a headshot." });
+        if (!v.bio) p.push({ key: "bio", message: "Please add your artist bio." });
+        if (!v.statement) p.push({ key: "statement", message: "Please add your artist statement." });
+        if (!files.art1) p.push({ key: "art1", message: "Please choose an image of submission 1." });
+        pieceKeys.forEach((k) => {
+            if (!v.s1[k]) p.push({ key: `s1-${k}`, message: pieceMessages[k] });
+        });
+        if (v.s2) {
+            if (!files.art2) p.push({ key: "art2", message: "Please choose an image of submission 2, or remove the second piece." });
+            pieceKeys.forEach((k) => {
+                if (!v.s2![k]) p.push({ key: `s2-${k}`, message: pieceMessages[k] });
+            });
+        }
+        if (!v.catalog) p.push({ key: "catalog", message: "Please choose Yes or No." });
+        if (!v.confirmOriginal) p.push({ key: "confirmOriginal", message: "Please confirm this to send your submission." });
+        if (!v.confirmPermission) p.push({ key: "confirmPermission", message: "Please confirm this to send your submission." });
+        return p;
+    }
+
+    const ALL_KEYS = [
+        ...textIds,
+        "headshot",
+        "art1",
+        ...pieceKeys.map((k) => `s1-${k}`),
+        "art2",
+        ...pieceKeys.map((k) => `s2-${k}`),
+        "catalog",
+        "confirmOriginal",
+        "confirmPermission",
+    ];
+    function targetsFor(key: string): HTMLInputElement[] {
+        const el = document.getElementById(`pa-${key}`);
+        if (!el) return [];
+        if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return [el as HTMLInputElement];
+        return Array.from(el.querySelectorAll<HTMLInputElement>("input"));
+    }
+    function showProblems(problems: Problem[]) {
+        ALL_KEYS.forEach((key) => {
+            const problem = problems.find((x) => x.key === key);
+            if (key === "headshot" || key === "art1" || key === "art2") {
+                const err = $(`pa-${key}-err`);
+                // Keep a type or size message from the picker until it's fixed.
+                if (problem) setSlotError(key as Slot, problem.message);
+                else if (files[key as Slot]) setSlotError(key as Slot, "");
+                else if (!err.hidden && /choose an image|choose a headshot/i.test(err.textContent || ""))
+                    setSlotError(key as Slot, "");
+                return;
+            }
+            const err = document.getElementById(`pa-${key}-err`);
+            if (err) {
+                err.textContent = problem ? problem.message : "";
+                err.hidden = !problem;
+            }
+            targetsFor(key).forEach((i) =>
+                problem ? i.setAttribute("aria-invalid", "true") : i.removeAttribute("aria-invalid"),
+            );
+        });
+    }
+    function firstTarget(key: string): HTMLElement | null {
+        if (key === "headshot" || key === "art1" || key === "art2") return slotInput(key as Slot);
+        return targetsFor(key)[0] || null;
+    }
+
+    let tried = false;
+    function recheck() {
+        if (!tried) return;
+        const problems = validate(read());
+        showProblems(problems);
+        if (!problems.length) formError.hidden = true;
+        else if (!formError.hidden) formError.textContent = summary(problems.length);
+    }
+    const summary = (n: number) =>
+        n === 1 ? "One answer needs a fix. It's marked above." : `${n} answers need a fix. They're marked above.`;
+
+    // ---------- Draft: text answers only, on this device ----------
+    function saveDraft() {
+        try {
+            const d: Record<string, unknown> = { v: 1, savedAt: Date.now(), second: hasSecond(), catalog: checked("catalog") };
+            textIds.forEach((id) => (d[id] = field(`pa-${id}`).value));
+            [1, 2].forEach((n) => pieceKeys.forEach((k) => (d[`s${n}-${k}`] = field(`pa-s${n}-${k}`).value)));
+            window.localStorage.setItem(porAmorForm.draftKey, JSON.stringify(d));
+        } catch {
+            // Private mode or storage full: the form still works.
+        }
+    }
+    function restoreDraft() {
+        try {
+            const raw = window.localStorage.getItem(porAmorForm.draftKey);
+            if (!raw) return;
+            const d = JSON.parse(raw);
+            if (!d || d.v !== 1) return;
+            textIds.forEach((id) => {
+                if (typeof d[id] === "string") field(`pa-${id}`).value = d[id];
+            });
+            [1, 2].forEach((n) =>
+                pieceKeys.forEach((k) => {
+                    const v = d[`s${n}-${k}`];
+                    if (typeof v === "string") field(`pa-s${n}-${k}`).value = v;
+                }),
+            );
+            if (d.second) addSecond(false);
+            if (typeof d.catalog === "string" && d.catalog) {
+                const r = form.querySelector<HTMLInputElement>(`input[name="catalog"][value="${d.catalog}"]`);
+                if (r) r.checked = true;
+            }
+        } catch {
+            // ignore a broken draft
+        }
+    }
+    function clearDraft() {
+        try {
+            window.localStorage.removeItem(porAmorForm.draftKey);
+        } catch {
+            // ignore
+        }
+    }
+    let draftTimer = 0;
+    form.addEventListener("input", () => {
+        window.clearTimeout(draftTimer);
+        draftTimer = window.setTimeout(saveDraft, 350);
+    });
+    form.addEventListener("change", () => saveDraft());
+    window.addEventListener("pagehide", () => {
+        if (!sentOk) saveDraft();
+    });
+
+    // ---------- Analytics: never a name, email, phone or anything typed ----------
+    let startedSent = false;
+    function started() {
+        if (startedSent) return;
+        startedSent = true;
+        (window as any).trackConversion?.("por_amor_start", {});
+    }
+
+    form.addEventListener("input", () => {
+        started();
+        renderLabels();
+        renderCounts();
+        recheck();
+    });
+    form.addEventListener("change", () => {
+        started();
+        recheck();
+    });
+
+    // ---------- Sending ----------
+    type Attempt = { id: string; done: Set<Slot> };
+    let attempt: Attempt | null = null;
+    let sending = false;
+    let sentOk = false;
+
+    function uuid() {
+        if (window.crypto && "randomUUID" in window.crypto) return window.crypto.randomUUID();
+        const b = new Uint8Array(16);
+        window.crypto.getRandomValues(b);
+        b[6] = (b[6] & 0x0f) | 0x40;
+        b[8] = (b[8] & 0x3f) | 0x80;
+        const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+        return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+    }
+
+    function toBase64(file: File): Promise<string> {
+        return new Promise((resolve, reject) => {
+            const r = new FileReader();
+            r.onload = () => {
+                const s = String(r.result || "");
+                resolve(s.slice(s.indexOf(",") + 1));
+            };
+            r.onerror = () => reject(r.error || new Error("read failed"));
+            r.readAsDataURL(file);
+        });
+    }
+
+    const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
+
+    async function post(payload: Record<string, unknown>): Promise<Answer> {
+        const url = endpoint();
+        if (url.startsWith("REPLACE_")) {
+            // Review mode: the web app is not deployed yet, so NOTHING is
+            // sent. The whole flow plays with short fake delays.
+            const shown = { ...payload };
+            if ("data" in shown) shown.data = `(${String(payload.data).length} base64 characters left out)`;
+            console.warn("poramor: endpoint is still a placeholder; nothing was sent.", shown);
+            await wait(payload.action === "upload" ? 900 : 700);
+            return payload.action === "upload" ? { ok: true, slot: payload.slot, bytes: payload.size } : { ok: true };
+        }
+        const ctrl = new AbortController();
+        const timer = window.setTimeout(() => ctrl.abort(), 330000);
+        try {
+            const res = await fetch(url, {
+                method: "POST",
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: JSON.stringify(payload),
+                redirect: "follow",
+                signal: ctrl.signal,
+            });
+            const text = await res.text();
+            try {
+                const json = JSON.parse(text);
+                if (json && typeof json.ok === "boolean") return json;
+            } catch {
+                // fall through
+            }
+            return { ok: false, code: "server", message: "" };
+        } catch {
+            return { ok: false, code: "server", message: "" };
+        } finally {
+            window.clearTimeout(timer);
+        }
+    }
+
+    const steps = $("pa-steps");
+    const stepEl = (s: string) => steps.querySelector<HTMLElement>(`[data-step="${s}"]`)!;
+    const stateWords: Record<string, string> = { current: "in progress", done: "done", failed: "did not go through", "": "" };
+    function setStep(s: string, state: "current" | "done" | "failed" | "") {
+        const li = stepEl(s);
+        if (state) li.setAttribute("data-state", state);
+        else li.removeAttribute("data-state");
+        li.querySelector(".pa-step-state")!.textContent = state ? `, ${stateWords[state]}` : "";
+    }
+    const stepNames: Record<string, string> = {
+        headshot: "Uploading your headshot",
+        art1: "Uploading submission 1",
+        art2: "Uploading submission 2",
+        submit: "Sending your submission",
+    };
+
+    let stillTimer = 0;
+    function armStill() {
+        window.clearTimeout(stillTimer);
+        stillLine.hidden = true;
+        stillTimer = window.setTimeout(() => (stillLine.hidden = false), 20000);
+    }
+
+    function beginSending(slots: Slot[]) {
+        sending = true;
+        parts.setAttribute("inert", "");
+        submitBtn.hidden = true;
+        formError.hidden = true;
+        progress.hidden = false;
+        failedBox.hidden = true;
+        $("pa-keepopen").hidden = false;
+        stepEl("art2").hidden = !slots.includes("art2");
+        ["headshot", "art1", "art2", "submit"].forEach((s) =>
+            setStep(s, attempt?.done.has(s as Slot) ? "done" : ""),
+        );
+        progress.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "center" });
+    }
+    function endSending() {
+        sending = false;
+        window.clearTimeout(stillTimer);
+        stillLine.hidden = true;
+        parts.removeAttribute("inert");
+    }
+
+    function failMessage(step: string, ans: Answer) {
+        const what = stepNames[step];
+        const server = ans.message && ans.code !== "server" ? ` ${ans.message}` : "";
+        const tail =
+            ans.code === "busy"
+                ? " We're getting a lot of submissions right now. Please wait a moment and try again."
+                : " Check your connection and try again. Your answers and images are still here.";
+        return `${what} didn't go through.${server}${tail}`;
+    }
+
+    function failed(step: string, ans: Answer) {
+        endSending();
+        if (ans.code === "closed") {
+            progress.hidden = true;
+            showClosed(true);
+            return;
+        }
+        if ((ans.code === "bad_file" || ans.code === "too_large") && step !== "submit") {
+            // Retrying the same file will not help: back to the form, the
+            // picker marked, a new image to choose.
+            const slot = step as Slot;
+            progress.hidden = true;
+            submitBtn.hidden = false;
+            files[slot] = null;
+            attempt?.done.delete(slot);
+            renderSlot(slot);
+            setSlotError(
+                slot,
+                ans.message ||
+                    (ans.code === "too_large"
+                        ? `That image is too large. Please choose one under ${maxImageLabel}.`
+                        : "That image couldn't be read. Please choose a JPEG or PNG image."),
+            );
+            formError.textContent = "One image needs to be chosen again. It's marked above.";
+            formError.hidden = false;
+            const input = slotInput(slot);
+            input.closest(".pa-field, .pa-piece-body")?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "center" });
+            input.focus({ preventScroll: true });
+            return;
+        }
+        if (ans.code === "missing_file" && attempt) {
+            // The web app is missing an upload: send every image again.
+            attempt.done.clear();
+        }
+        setStep(step, "failed");
+        $("pa-keepopen").hidden = true;
+        failedMsg.textContent = failMessage(step, ans);
+        failedBox.hidden = false;
+        progress.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "center" });
+        $("pa-retry").focus({ preventScroll: true });
+    }
+
+    function showSuccess(name: string, email: string) {
+        sentOk = true;
+        const first = name.split(/\s+/)[0] || "";
+        $("pa-thanks").textContent = first
+            ? porAmorCopy.thanks.replace("{first}", first)
+            : porAmorCopy.thanks.replace(", {first}", "");
+        const line = $("pa-confirm-line");
+        if (confirmationEmail && email.includes("@")) {
+            const at = email.indexOf("@") + 1;
+            $("pa-confirm-email").replaceChildren(email.slice(0, at), document.createElement("wbr"), email.slice(at));
+            line.hidden = false;
+        } else {
+            line.hidden = true;
+        }
+        // Their wall, as sent: the pieces and their labels.
+        const done = $("pa-wall-done");
+        done.replaceChildren();
+        if (first) {
+            document.querySelectorAll<HTMLElement>(".pa-piece").forEach((p) => {
+                if (p.dataset.piece === "2" && !hasSecond()) return;
+                const hang = p.querySelector(".pa-hang")!.cloneNode(true) as HTMLElement;
+                hang.querySelectorAll("input").forEach((i) => i.remove());
+                const label = p.querySelector(".pa-wl")!.cloneNode(true) as HTMLElement;
+                const box = document.createElement("div");
+                box.className = "pa-piece";
+                box.append(hang, label);
+                done.append(box);
+            });
+        }
+        done.hidden = !done.children.length;
+        formWrap.hidden = true;
+        $("pa-form-intro").hidden = true;
+        success.hidden = false;
+        success.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
+        success.focus({ preventScroll: true });
+    }
+
+    async function send() {
+        if (sending) return;
+        formError.hidden = true;
+        if (isClosed()) {
+            showClosed(true);
+            return;
+        }
+
+        const honeypot = $<HTMLInputElement>("pa-website").value.trim();
+        const elapsedMs = Date.now() - loadedAt;
+        if (honeypot || elapsedMs < porAmorForm.minSubmitMs) {
+            // Looks automated: "succeed" quietly and send nothing.
+            showSuccess("", "");
+            return;
+        }
+
+        tried = true;
+        const v = read();
+        const problems = validate(v);
+        showProblems(problems);
+        if (problems.length) {
+            formError.textContent = summary(problems.length);
+            formError.hidden = false;
+            progress.hidden = true;
+            submitBtn.hidden = false;
+            const first = firstTarget(problems[0].key);
+            if (first) {
+                first.focus({ preventScroll: true });
+                (first.closest("fieldset, .pa-field, .pa-piece-body") || first).scrollIntoView({
+                    behavior: reduceMotion() ? "auto" : "smooth",
+                    block: "center",
+                });
+            }
+            return;
+        }
+
+        if (!attempt) attempt = { id: uuid(), done: new Set() };
+        const slots: Slot[] = ["headshot", "art1", ...(v.s2 ? (["art2"] as Slot[]) : [])];
+        beginSending(slots);
+
+        for (const slot of slots) {
+            if (attempt.done.has(slot)) {
+                setStep(slot, "done");
+                continue;
+            }
+            setStep(slot, "current");
+            armStill();
+            const file = files[slot]!;
+            let data = "";
+            try {
+                data = await toBase64(file);
+            } catch {
+                failed(slot, { ok: false, code: "bad_file", message: "That image couldn't be read on this device. Please choose it again." });
+                return;
+            }
+            const ans = await post({
+                action: "upload",
+                v: porAmorForm.protocolVersion,
+                id: attempt.id,
+                slot,
+                filename: file.name,
+                mime: file.type,
+                size: file.size,
+                data,
+                website: "",
+            });
+            if (!ans.ok) {
+                failed(slot, ans);
+                return;
+            }
+            attempt.done.add(slot);
+            setStep(slot, "done");
+        }
+
+        setStep("submit", "current");
+        armStill();
+        const ans = await post({
+            action: "submit",
+            v: porAmorForm.protocolVersion,
+            id: attempt.id,
+            website: "",
+            elapsedMs: Date.now() - loadedAt,
+            fields: {
+                name: v.name,
+                pronouns: v.pronouns,
+                email: v.email,
+                phone: v.phone,
+                bio: v.bio,
+                statement: v.statement,
+                s1: v.s1,
+                s2: v.s2,
+                catalog: v.catalog,
+                confirmOriginal: v.confirmOriginal,
+                confirmPermission: v.confirmPermission,
+            },
+        });
+        if (!ans.ok) {
+            failed("submit", ans);
+            return;
+        }
+        setStep("submit", "done");
+        endSending();
+        clearDraft();
+        (window as any).trackConversion?.("por_amor_submit", {
+            pieces: v.s2 ? 2 : 1,
+            catalog: v.catalog,
+        });
+        showSuccess(v.name, v.email);
+    }
+
+    form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        send();
+    });
+    $("pa-retry").addEventListener("click", () => send());
+
+    // ---------- Start ----------
+    restoreDraft();
+    renderLabels();
+    renderCounts();
+</script>

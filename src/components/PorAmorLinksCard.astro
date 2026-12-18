@@ -1,0 +1,133 @@
+---
+// /links card for Por Amor A Mi Pueblo, the call for submissions (added Dec
+// 17, 2026), right after the LSP Posadas card (date order). In the /poramor
+// identity: warm gallery white, one deep red ink, Rubik; the name, a white
+// wall label with the deadline and the showcase date, one solid button.
+// Every visible string has an EN/ES pair (src/data/porAmor.js,
+// porAmorPlacementCopy); the event's name stays as it is.
+//
+// Time: not rendered after submissionsCloseAt; data-pa-until removes it from
+// a stale build (src/lib/porAmorPlacement.js). Toggle: showPorAmorLinksCard.
+import {
+  porAmor,
+  porAmorPlacementCopy as pc,
+  submissionsCloseAt,
+  showPorAmorLinksCard,
+  porAmorOpen,
+} from "@/data/porAmor";
+
+const show = showPorAmorLinksCard && porAmorOpen(Date.now());
+const pageUrl = `${import.meta.env.BASE_URL}${porAmor.pagePath}`;
+---
+
+{show && (
+  <div
+    id="poramor-card"
+    class="pal relative mb-8 scroll-mt-24 overflow-hidden rounded-2xl"
+    style="animation: links-slide-up 0.5s ease backwards; animation-delay: 70ms;"
+    data-pa-until={submissionsCloseAt}
+  >
+    <div class="pal-in">
+      <p class="pal-kicker">
+        <span class="lang-en">{pc.kicker}</span>
+        <span class="lang-es hidden">{pc.kickerEs}</span>
+      </p>
+      <h2 class="pal-h"><span>Por Amor</span> <span>A Mi Pueblo</span></h2>
+      <p class="pal-line">
+        <span class="lang-en">{pc.line}</span>
+        <span class="lang-es hidden">{pc.lineEs}</span>
+      </p>
+      <div class="pal-label">
+        <p class="pal-strong">
+          <span class="lang-en">{pc.deadline}</span>
+          <span class="lang-es hidden">{pc.deadlineEs}</span>
+        </p>
+        <p>
+          <span class="lang-en">{pc.showcase}</span>
+          <span class="lang-es hidden">{pc.showcaseEs}</span>
+        </p>
+      </div>
+      <a
+        href={pageUrl}
+        class="pal-btn"
+        data-conversion-event="por_amor_page_click"
+        data-conversion-context="links_por_amor_card"
+      >
+        <span>
+          <span class="lang-en">{pc.cta}</span>
+          <span class="lang-es hidden">{pc.ctaEs}</span>
+        </span>
+        <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
+        </svg>
+      </a>
+    </div>
+  </div>
+)}
+
+<script>
+  import { initPorAmorPlacements } from "@/lib/porAmorPlacement.js";
+  initPorAmorPlacements();
+</script>
+
+<style>
+  .pal {
+    --wall: #f5f2ed;
+    --ink: #9a1b1f;
+    background: var(--wall);
+    color: var(--ink);
+    font-family: "Rubik", system-ui, sans-serif;
+  }
+  :global(.lang-active-en) .pal .lang-es,
+  :global(.lang-active-es) .pal .lang-en { display: none !important; }
+  :global(.lang-active-es) .pal .lang-es { display: inline; }
+  .pal-in { padding: 1.35rem 1.1rem 1.15rem; }
+  @media (min-width: 640px) {
+    .pal-in { padding: 1.6rem 1.4rem 1.35rem; }
+  }
+  .pal-kicker {
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+  .pal-h {
+    margin-top: 0.6rem;
+    font-size: 2.35rem;
+    font-weight: 600;
+    line-height: 0.98;
+    letter-spacing: -0.03em;
+  }
+  .pal-h span { display: block; white-space: nowrap; }
+  .pal-line {
+    margin-top: 0.85rem;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  .pal-label {
+    margin-top: 1rem;
+    background: #fff;
+    padding: 0.8rem 1rem 0.9rem;
+    font-size: 0.95rem;
+    line-height: 1.45;
+  }
+  .pal-strong { font-weight: 600; }
+  .pal-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 48px;
+    margin-top: 1rem;
+    border-radius: 6px;
+    padding: 0 1rem;
+    background: var(--ink);
+    color: var(--wall);
+    font-size: 0.95rem;
+    font-weight: 600;
+    transition: background-color 150ms;
+  }
+  .pal-btn:hover { background: #7f1418; }
+  .pal-btn:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
+  }
+</style>

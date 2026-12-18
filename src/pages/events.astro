@@ -8,6 +8,7 @@ import PopUpWeekBand from "@/components/PopUpWeekBand.astro";
 import FinishLineBand from "@/components/FinishLineBand.astro";
 import DdlmPicado from "@/components/DdlmPicado.astro";
 import PosadaHomeBand from "@/components/PosadaHomeBand.astro";
+import PorAmorEventsSection from "@/components/PorAmorEventsSection.astro";
 // Monday Miles is hidden for now (flag in src/data/transition.js).
 import { showMondayMiles } from "@/data/transition";
 import { ddlmEvent, ddlmWeekend } from "@/data/fallEvents";
@@ -90,6 +91,10 @@ const featuredSlugs = [
   "lsp-posadas",
   "posadas",
   "una-posada-un-hogar",
+  // Por Amor A Mi Pueblo (call for submissions to Jan 2 2027) has its own
+  // featured section after LSP Posadas.
+  "por-amor-a-mi-pueblo",
+  "poramor",
 ];
 ---
 
@@ -126,6 +131,13 @@ const featuredSlugs = [
         posadaPlacementsUntil and removes itself in the browser then. */}
     <PosadaHomeBand context="events_posada_band" id="lsp-posadas" />
     {/* END: LSP Posadas */}
+
+    {/* START: Por Amor A Mi Pueblo, call for submissions (Dec 17 2026 to the
+        Jan 2 2027 deadline), right after LSP Posadas: date order by what
+        people must act on. Gallery white, one deep red ink. Renders nothing
+        after submissionsCloseAt and removes itself in the browser then. */}
+    <PorAmorEventsSection />
+    {/* END: Por Amor A Mi Pueblo */}
 
     {/* START: Día de los Muertos weekend recap (static, Nov 2 2026), in the
         slot of the time-gated fall events promo. White ground, a thin papel

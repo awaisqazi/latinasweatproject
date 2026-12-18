@@ -22,6 +22,7 @@ import { ddlmRecap } from "@/data/ddlmRecap2026";
 import OpeningLinksCard from "@/components/OpeningLinksCard.astro";
 import GivingTuesdayLinksCard from "@/components/GivingTuesdayLinksCard.astro";
 import PosadaLinksCard from "@/components/PosadaLinksCard.astro";
+import PorAmorLinksCard from "@/components/PorAmorLinksCard.astro";
 import GiftDriveLinksCard from "@/components/GiftDriveLinksCard.astro";
 import {
   giftDrive,
@@ -650,6 +651,9 @@ const getLinkConversionProvider = (url = "") => {
           two; flyer cream, bilingual, steps back by itself. */}
       <GiftDriveLinksCard />
       <PosadaLinksCard />
+      {/* Por Amor A Mi Pueblo call for submissions (to Jan 2 2027), after the
+          Posadas card (date order); bilingual, steps back by itself. */}
+      <PorAmorLinksCard />
 
       {/* The ribbon cutting (Nov 16 2026): the lead card while ribbonActive, in
           the campaign's own look (marketing/ribbon-cutting/CONTENT-PLAN.md):

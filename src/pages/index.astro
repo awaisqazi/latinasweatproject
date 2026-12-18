@@ -108,6 +108,8 @@ import NewHomeSection from "@/components/NewHomeSection.astro";
 import GivingTuesdayHomeBand from "@/components/GivingTuesdayHomeBand.astro";
 import PosadaHomeBand from "@/components/PosadaHomeBand.astro";
 import PosadaCarouselCard from "@/components/PosadaCarouselCard.astro";
+// Por Amor A Mi Pueblo call for submissions (to Jan 2 2027), Dec 17 2026.
+import PorAmorCarouselCard from "@/components/PorAmorCarouselCard.astro";
 // Holiday Gift Drive (to Dec 13), Nov 27 2026.
 import GiftDriveHomeBand from "@/components/GiftDriveHomeBand.astro";
 // First-visit ribbon cutting moment (flag showRibbonIntro, src/data/studioOpening.js).
@@ -1102,6 +1104,13 @@ const ddlmRecapPhoto = `${base}images/ddlm/recap/placements/home-108-1200.webp`;
               homepage band. */}
           <PosadaCarouselCard />
 
+          {/* Por Amor A Mi Pueblo card (call for submissions, deadline Jan 2
+              2027), right after LSP Posadas. One root element, a DIRECT
+              child of #events-carousel; data-pa-until lets the dots script
+              skip it and porAmorPlacement.js remove it once the deadline
+              has passed. Toggle showPorAmorCarouselCard. */}
+          <PorAmorCarouselCard />
+
           {/* Pop Up week card (current week only; one card per active week,
               windowed by popUpWeekWindow so the browser flips it Mon to Mon
               with no rebuild). Pop-ups are the class
@@ -1473,6 +1482,13 @@ const ddlmRecapPhoto = `${base}images/ddlm/recap/placements/home-108-1200.webp`;
         </div>
       </div>
       <FinishLineClient />
+      {/* Por Amor A Mi Pueblo: removes the carousel card once the deadline
+          has passed (data-pa-until), whatever the build date. Lives here,
+          not in the card, so no <script> lands inside the carousel. */}
+      <script>
+        import { initPorAmorPlacements } from "@/lib/porAmorPlacement.js";
+        initPorAmorPlacements();
+      </script>
     </section>
     {/* END: Events Section */}
 
@@ -1496,6 +1512,7 @@ const ddlmRecapPhoto = `${base}images/ddlm/recap/placements/home-108-1200.webp`;
         const cards = Array.from(carousel.children).filter((card) => {
           if (passed(card.getAttribute('data-finishline-end'))) return false;
           if (passed(card.getAttribute('data-pc-until'))) return false;
+          if (passed(card.getAttribute('data-pa-until'))) return false;
           const showAfter = card.getAttribute('data-popup-show-after');
           const hideAfter = card.getAttribute('data-popup-hide-after');
           if (showAfter && !passed(showAfter)) return false;

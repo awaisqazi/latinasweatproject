@@ -229,6 +229,23 @@ import Header from "../components/Header.astro";
         window.location.pathname.replace(/\/+$/, "") !== "/privateevents"
     ) {
         window.location.replace("/privateevents" + window.location.hash);
+    } else if (
+        // Por Amor A Mi Pueblo call for submissions (Dec 2026): any case,
+        // plus spoken variants. The lowercase aliases are also redirects in
+        // astro.config.mjs. Exact matches only, never on /poramor itself.
+        [
+            "/poramor",
+            "/poramoramipueblo",
+            "/por-amor",
+            "/por-amor-a-mi-pueblo",
+            "/showcase",
+            "/artshowcase",
+            "/art-showcase",
+            "/lspshowcase",
+        ].includes(bare) &&
+        window.location.pathname.replace(/\/+$/, "") !== "/poramor"
+    ) {
+        window.location.replace("/poramor" + window.location.hash);
     } else if (path === "/water" || path === "/water/") {
         window.location.replace(
             "https://www.zeffy.com/en-US/ticketing/lsp-cooler-water-bottles",

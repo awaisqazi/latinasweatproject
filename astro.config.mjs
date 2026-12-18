@@ -31,6 +31,9 @@ export default defineConfig({
           // redirect-only pages.
           '/privateevent', '/private-events', '/corporateevents', '/corporate-events',
           '/eventinterest', '/spacerental', '/space-rental', '/rental', '/rentals', '/hostyourevent',
+          // Por Amor A Mi Pueblo (Dec 2026): the page /poramor IS in the
+          // sitemap; these aliases are redirect-only pages.
+          '/poramoramipueblo', '/por-amor', '/showcase', '/artshowcase',
         ];
         return !excluded.some((path) => page.includes(path));
       },
@@ -85,6 +88,13 @@ export default defineConfig({
     // static redirect page is a meta refresh to this exact string, so the
     // #hash survives (checked in astro/dist/core/build/generate.js).
     '/shifttasks': '/admin#shift-tasks',
+    // Por Amor A Mi Pueblo call for submissions (Dec 2026); other cases in
+    // 404.astro.
+    '/poramoramipueblo': '/poramor',
+    '/por-amor': '/poramor',
+    '/por-amor-a-mi-pueblo': '/poramor',
+    '/showcase': '/poramor',
+    '/artshowcase': '/poramor',
   },
 
   // Your existing Vite config for Tailwind v4
