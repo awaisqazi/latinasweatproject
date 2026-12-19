@@ -13,6 +13,12 @@
 // before `posadaVolunteerCheckInEndsAt`, checked at build time and again in
 // the browser, so it disappears by itself after Dec 19 without a rebuild.
 //
+// Admin mode (since v2): a quiet "Admin" link at the bottom of the block
+// asks for a PIN; the PIN is checked only in Postgres
+// (posada_vol_admin_verify / posada_vol_admin_update, migration
+// 20261219221535_posada_volunteer_checkin_admin.sql) and is never stored in
+// this repo. The page keeps it in sessionStorage until "Lock".
+//
 // To remove it for good: delete this file,
 // src/components/PosadaVolunteerCheckIn.svelte, and the lines marked
 // "Posada volunteer check-in" in src/pages/checkin.astro. The database side
@@ -37,6 +43,23 @@ export const posadaCheckInHours = [
   { hour: 19, label: "7 to 8 pm" },
   { hour: 20, label: "8 to 9 pm" },
   { hour: 21, label: "9 to 10 pm" },
+];
+
+// Station names from the team's run of show ("Volunteer Placement" sheet),
+// offered in the admin editor; "Other" allows free text. Station names are
+// not private; people's names never go in this repo.
+export const posadaStationLabels = [
+  "Set up",
+  "Greeting, 1st floor",
+  "Check-in station",
+  "Lotería",
+  "Luchas Wall",
+  "Piñata Making",
+  "Tamales",
+  "Drinks",
+  "Merch",
+  "Floater",
+  "Clean up",
 ];
 
 export function posadaVolunteerCheckInLive(now = Date.now()) {
