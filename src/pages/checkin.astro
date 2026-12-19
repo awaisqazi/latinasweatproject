@@ -45,6 +45,14 @@ import { activeSessions } from "../data/popUpShared.js";
 import { finishLineClasses, collectiveFinishLine } from "../data/collectiveFinishLine.js";
 import { fallEvents } from "../data/fallEvents.js";
 import FallEventsClient from "../components/FallEventsClient.astro";
+// Posada volunteer check-in (temporary, Dec 19 2026): see
+// src/data/posadaVolunteerCheckIn.js for the flag, end time and how to remove it.
+import PosadaVolunteerCheckIn from "../components/PosadaVolunteerCheckIn.svelte";
+import {
+	posadaVolunteerCheckInLive,
+	posadaVolunteerCheckInEndsAt,
+} from "../data/posadaVolunteerCheckIn.js";
+const posadaLive = posadaVolunteerCheckInLive();
 
 const contactEmail = "collab@latinasweatproject.com";
 const current = currentPopUpWeek();
@@ -120,8 +128,22 @@ const fallCheckInLive = Date.now() <= Date.parse(fallCheckInExpiresISO);
 
 {showVolunteerCheckIn ? (
 	<Layout title="Volunteer Check-in | The Latina Sweat Project">
+		{/* Posada volunteer check-in (temporary, Dec 19 2026) */}
+		{posadaLive && (
+			<link
+				slot="head"
+				href="https://fonts.googleapis.com/css2?family=Mynerve&display=swap"
+				rel="stylesheet"
+			/>
+		)}
 		<Header />
 		<main class="min-h-screen bg-gray-50">
+			{/* Posada volunteer check-in (temporary, Dec 19 2026) */}
+			{posadaLive && (
+				<div id="posada-checkin" data-ends-at={posadaVolunteerCheckInEndsAt}>
+					<PosadaVolunteerCheckIn client:load />
+				</div>
+			)}
 			<div class="py-12">
 				<CheckInApp client:load />
 			</div>
@@ -191,6 +213,13 @@ const fallCheckInLive = Date.now() <= Date.parse(fallCheckInExpiresISO);
 )}
 
 <script>
+	// Posada volunteer check-in (temporary, Dec 19 2026): hide the block in
+	// the browser once its end time passes, even on a stale build.
+	const posadaBlock = document.getElementById("posada-checkin");
+	if (posadaBlock && Date.now() >= Date.parse(posadaBlock.dataset.endsAt!)) {
+		posadaBlock.remove();
+	}
+
 	// Re-sort week sections by the browser clock (build may be stale):
 	// current = live week, else the next upcoming one; later weeks under
 	// "Coming up", ended weeks under "Past weeks" (newest first). Also
