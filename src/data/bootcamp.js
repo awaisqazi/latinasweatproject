@@ -11,9 +11,11 @@
 // (seen by the coordinator Dec 18, 2026: display name "LSP Bootcamp" under
 // the overline "21 Day Self Care Challenge"; its look, not the webp's, sets
 // the identity, see bootcampTheme below), plus the owner's brief of
-// Dec 18, 2026 (the pass is sold in MarianaTek as "21-Day Bootcamp", $250;
-// members can also book the classes, the buy-in is what enters you in the
-// challenge).
+// Dec 18, 2026 (members can also book the classes, the buy-in is what enters
+// you in the challenge). Since Dec 19, 2026 the $250 buy-in is sold on Zeffy
+// (Latina Sweat Cares), not MarianaTek: each attendee gives the email on
+// their LSP account at checkout and staff add the "21-Day Bootcamp" pass to
+// that MarianaTek profile by hand.
 //
 // NOT decided yet, so never state or imply any of it: instructors, which
 // room, capacity or spots left, what counts as "completing" a day, make-up
@@ -28,8 +30,7 @@
 
 export const bootcamp = {
   // Display name and its overline (the Canva lockup). The MarianaTek product
-  // is still "21-Day Bootcamp" (passName): use that only where people are
-  // told what to pick on the buy page.
+  // is still "21-Day Bootcamp" (passName), added by staff after a Zeffy sale.
   name: "LSP Bootcamp",
   subtitle: "21 Day Self Care Challenge",
   pagePath: "bootcamp",
@@ -46,13 +47,12 @@ export const bootcamp = {
   dateBarYear: "Jan 11 to Jan 31, 2027",
   startLong: "Monday, January 11",
   endLong: "Sunday, January 31",
-  // The pass in MarianaTek is "21-Day Bootcamp", $250. This is the site's
-  // existing MarianaTek buy page (the same link /cybermonday uses); swap it
-  // for a deep link to the pass when there is one.
+  // The buy-in is sold on Zeffy. passName is the MarianaTek pass staff add
+  // to each buyer's account afterwards; it is not shown on the page.
   passName: "21-Day Bootcamp",
   price: 250,
   priceLabel: "$250",
-  buyUrl: "https://latinasweatproject.marianatools.com/?_mt=/buy/48717",
+  buyUrl: "https://www.zeffy.com/en-US/ticketing/lsp-bootcamp-21-day-self-care-challenge",
   contactEmail: "collab@latinasweatproject.com",
 };
 
@@ -125,7 +125,7 @@ export const bootcampBuyIn = {
   ],
   members:
     "Anyone with an LSP membership can also book the bootcamp classes. The $250 buy\u2011in is what enters you in the challenge.",
-  howTo: "On the LSP buy page, the pass is called “21-Day Bootcamp”.",
+  howTo: "At checkout we ask for the email on your LSP account, so we can add the bootcamp to your account for booking.",
 };
 
 // ------------------------------------------------------------- copy --

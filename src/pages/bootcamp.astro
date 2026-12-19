@@ -36,8 +36,6 @@ import { craftDaysPlace } from "@/data/posadaCraftDays.js";
 const phase = bootcampPhase(Date.now());
 const place = craftDaysPlace;
 const base = import.meta.env.BASE_URL;
-// The pass name, set bold where people are told what to pick on the buy page.
-const [howA, howB] = bootcampBuyIn.howTo.split(`“${bootcamp.passName}”`);
 ---
 
 <Layout
@@ -174,7 +172,7 @@ const [howA, howB] = bootcampBuyIn.howTo.split(`“${bootcamp.passName}”`);
           <div class="bc-buyin-foot">
             <div class="bc-buyin-notes">
               <p>{bootcampBuyIn.members}</p>
-              <p class="bc-buy">{howA}<strong>“{bootcamp.passName}”</strong>{howB}</p>
+              <p class="bc-buy">{bootcampBuyIn.howTo}</p>
             </div>
             <a
               href={bootcamp.buyUrl}
