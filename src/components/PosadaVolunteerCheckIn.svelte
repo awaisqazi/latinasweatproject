@@ -13,6 +13,9 @@
         posadaCheckInHours,
         posadaVolunteerCheckInEndsAt,
         posadaStationLabels,
+        posadaRunOfShowNight,
+        posadaStationSlots,
+        posadaGoodToKnow,
     } from "../data/posadaVolunteerCheckIn.js";
 
     const POLL_MS = 10000;
@@ -62,6 +65,144 @@
         }),
     );
     const hereCount = $derived(rows.filter((r) => r.checked_in_at).length);
+
+    // ---- v3: clock, run of show, "Where we need help" -----------------------
+    // Minutes since midnight Dec 19 in Chicago; -Infinity before that day,
+    // +Infinity after it. Ticks every 30 s (no network).
+    const chicagoParts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Chicago",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+    });
+    function nightMinutes(ms) {
+        const p = Object.fromEntries(chicagoParts.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+        const day = `${p.year}-${p.month}-${p.day}`;
+        if (day < "2026-12-19") return -Infinity;
+        if (day > "2026-12-19") return Infinity;
+        return Number(p.hour) * 60 + Number(p.minute);
+    }
+    let nowMin = $state(nightMinutes(Date.now()));
+
+    const hm = (t) => {
+        const [h, m] = t.split(":").map(Number);
+        return h * 60 + m;
+    };
+    // 1110 -> "6:30", 1080 -> "6"
+    function clock12(min) {
+        const h = Math.floor(min / 60) % 24;
+        const m = min % 60;
+        const h12v = h % 12 === 0 ? 12 : h % 12;
+        return m ? `${h12v}:${String(m).padStart(2, "0")}` : `${h12v}`;
+    }
+    const mer = (min) => (Math.floor(min / 60) % 24 >= 12 ? "pm" : "am");
+    function rangeLabel(a, b) {
+        if (b == null) return `${clock12(a)} ${mer(a)}`;
+        return mer(a) === mer(b)
+            ? `${clock12(a)} to ${clock12(b)} ${mer(b)}`
+            : `${clock12(a)} ${mer(a)} to ${clock12(b)} ${mer(b)}`;
+    }
+    const exactLabel = (min) => {
+        const h = Math.floor(min / 60) % 24;
+        const m = min % 60;
+        return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, "0")} ${mer(min)}`;
+    };
+
+    // "6 to 7 pm", "6:30 to 7:30 pm", "7:30 to 9 pm", "5:00pm-6:00pm" -> [start, end] in minutes, or null.
+    function parseRange(text) {
+        const m = String(text ?? "")
+            .toLowerCase()
+            .replace(/\s+/g, " ")
+            .trim()
+            .match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:to|-|\u2013)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)$/);
+        if (!m) return null;
+        const toMin = (h, mm, ap) => {
+            let hh = Number(h) % 12;
+            if (ap === "pm") hh += 12;
+            return hh * 60 + Number(mm || 0);
+        };
+        const end = toMin(m[4], m[5], m[6]);
+        let start = toMin(m[1], m[2], m[3] || m[6]);
+        if (!m[3] && start > end) start = toMin(m[1], m[2], m[6] === "pm" ? "am" : "pm");
+        if (start >= end || Number(m[2] || 0) > 59 || Number(m[5] || 0) > 59) return null;
+        return [start, end];
+    }
+
+    const runOfShow = posadaRunOfShowNight.map((item, i) => {
+        const start = hm(item.start);
+        const end = item.end ? hm(item.end) : null;
+        return { ...item, key: i, startMin: start, endMin: end, label: rangeLabel(start, end) };
+    });
+    // A span is current while it runs; a moment for 15 minutes after it.
+    const activeUntil = (it) => (it.endMin ?? it.startMin + 15);
+    const isActive = (it, now) => now >= it.startMin && now < activeUntil(it);
+
+    // "Food arrives" -> "food arrives"; names and acronyms keep their capitals.
+    const KEEP_CAPS = ["Banda", "Trumpet", "LSP", "DJ"];
+    function midSentence(text) {
+        const first = text.split(/[\s,:]/)[0];
+        if (KEEP_CAPS.includes(first) || first !== first.charAt(0) + first.slice(1).toLowerCase()) return text;
+        return text.charAt(0).toLowerCase() + text.slice(1);
+    }
+
+    const rightNow = $derived.by(() => {
+        const now = nowMin;
+        if (!Number.isFinite(now) && now > 0) return null;
+        const active = runOfShow.filter((it) => isActive(it, now));
+        // Prefer spans over moments; among those, the latest start, then sheet order.
+        const spans = active.filter((it) => it.endMin != null);
+        const pool = spans.length ? spans : active;
+        const current = pool.length
+            ? pool.reduce((a, b) => (b.startMin > a.startMin ? b : a))
+            : null;
+        const next = runOfShow.find((it) => it.startMin > now) ?? null;
+        if (!current && !next) return null;
+        return {
+            now: current ? current.what : null,
+            next: next ? `${exactLabel(next.startMin)}, ${midSentence(next.what)}` : null,
+        };
+    });
+
+    // Placement board, filled from the live roster.
+    const board = $derived.by(() => {
+        const now = nowMin;
+        const stations = posadaStationSlots.map((st) => {
+            const people = [];
+            const unparsed = [];
+            for (const r of rows) {
+                for (const s of r.stations ?? []) {
+                    if (s.station !== st.station) continue;
+                    const range = parseRange(s.time);
+                    if (range) people.push({ name: r.display_name, here: !!r.checked_in_at, range, id: r.id });
+                    else unparsed.push({ name: r.display_name, here: !!r.checked_in_at, time: s.time, id: r.id });
+                }
+            }
+            const slots = st.slots.map((sl, i) => {
+                const a = hm(sl.start);
+                const b = hm(sl.end);
+                const seen = new Set();
+                const covering = people
+                    .filter((p) => p.range[0] < b && p.range[1] > a)
+                    .filter((p) => (seen.has(p.id) ? false : seen.add(p.id)))
+                    .sort((x, y) => x.name.localeCompare(y.name));
+                const past = now >= b;
+                const short = sl.wanted == null ? 0 : Math.max(0, sl.wanted - covering.length);
+                let alert = "";
+                if (short > 0 && !past) {
+                    if (covering.length === 0) alert = sl.wanted === 1 ? "Needs someone" : `Needs ${sl.wanted} people`;
+                    else alert = `Needs ${short} more`;
+                }
+                return { key: `${st.station}-${i}`, label: rangeLabel(a, b), covering, alert, past, floater: sl.wanted == null };
+            });
+            return { station: st.station, slots, unparsed };
+        });
+        const open = stations.reduce((n, st) => n + st.slots.filter((sl) => sl.alert).length, 0);
+        const allEnded = stations.every((st) => st.slots.every((sl) => sl.past));
+        return { stations, open, allEnded };
+    });
 
     function withTimeout(promise, ms) {
         return Promise.race([
@@ -426,6 +567,9 @@
                 })
                 .catch(() => {});
         }
+        const clock = setInterval(() => {
+            nowMin = nightMinutes(Date.now());
+        }, 30000);
         const timer = setInterval(() => {
             over = Date.now() >= Date.parse(posadaVolunteerCheckInEndsAt);
             if (!document.hidden) load();
@@ -437,6 +581,7 @@
         window.addEventListener("focus", onVisible);
         return () => {
             clearInterval(timer);
+            clearInterval(clock);
             document.removeEventListener("visibilitychange", onVisible);
             window.removeEventListener("focus", onVisible);
         };
@@ -465,6 +610,18 @@
             {#if actionError}
                 <p class="pv-error" role="alert">{actionError}</p>
             {/if}
+
+            {#if rightNow}
+                <p class="pv-rightnow" aria-live="polite">
+                    {#if rightNow.now}<span class="pv-strong">Now:</span>{` ${rightNow.now}`}{/if}{#if rightNow.now && rightNow.next}{" · "}{/if}{#if rightNow.next}<span
+                            class="pv-strong">Next:</span
+                        >{` ${rightNow.next}`}{/if}
+                </p>
+            {/if}
+            <p class="pv-jumps">
+                <a class="pv-link" href="#pv-help">Where we need help</a>
+                <a class="pv-link" href="#pv-show">Run of show</a>
+            </p>
 
             {#if loaded}
                 <ul class="pv-list">
@@ -663,7 +820,79 @@
                         </form>
                     {/if}
                 </div>
+            {/if}
 
+            <section id="pv-help" class="pv-sec" aria-labelledby="pv-help-title">
+                <h3 id="pv-help-title" class="pv-sec-title">Where we need help</h3>
+                {#if loaded}
+                    <p class="pv-summary" class:is-open={board.open > 0}>
+                        {board.allEnded
+                            ? "All of tonight's slots have ended."
+                            : board.open === 0
+                            ? "Every slot is covered."
+                            : board.open === 1
+                              ? "1 slot still needs someone"
+                              : `${board.open} slots still need someone`}
+                    </p>
+                    {#each board.stations as st (st.station)}
+                        <div class="pv-station-block">
+                            <h4 class="pv-station-name">{st.station}</h4>
+                            <ul class="pv-slots">
+                                {#each st.slots as sl (sl.key)}
+                                    <li class="pv-slot" class:is-past={sl.past}>
+                                        <span class="pv-slot-time">{sl.label}</span>
+                                        <span class="pv-slot-who">
+                                            {#if sl.covering.length === 0}
+                                                <span class="pv-muted-text">{sl.floater ? "No one floating" : "No one yet"}</span>
+                                            {:else}
+                                                {#each sl.covering as c, i (c.id)}{#if i > 0}{", "}{/if}{c.name}{#if c.here}<span
+                                                            class="pv-here">{" here"}</span
+                                                        >{/if}{/each}
+                                            {/if}
+                                        </span>
+                                        {#if sl.alert}
+                                            <span class="pv-need">{sl.alert}</span>
+                                        {/if}
+                                    </li>
+                                {/each}
+                            </ul>
+                            {#if st.unparsed.length}
+                                <p class="pv-notes">
+                                    Also here: {#each st.unparsed as u, i (u.id + u.time)}{#if i > 0}{", "}{/if}{`${u.name} (${u.time})`}{/each}
+                                </p>
+                            {/if}
+                        </div>
+                    {/each}
+                {:else}
+                    <p class="pv-notes">
+                        {loadError ? "Can't load who is where right now. The run of show is below." : "Loading…"}
+                    </p>
+                {/if}
+            </section>
+
+            <section id="pv-show" class="pv-sec" aria-labelledby="pv-show-title">
+                <h3 id="pv-show-title" class="pv-sec-title">Run of show</h3>
+                <ol class="pv-show">
+                    {#each runOfShow as it (it.key)}
+                        <li
+                            class="pv-show-item"
+                            class:is-now={isActive(it, nowMin)}
+                            class:is-past={nowMin >= activeUntil(it)}
+                        >
+                            <span class="pv-slot-time">{it.label}</span>
+                            <span class="pv-show-what"
+                                >{#if isActive(it, nowMin)}{"Now · "}{/if}{it.what}</span
+                            >
+                            <span class="pv-show-where"
+                                >{it.where}{#if it.lead}{` · Lead: ${it.lead}`}{/if}</span
+                            >
+                        </li>
+                    {/each}
+                </ol>
+                <p class="pv-good">{posadaGoodToKnow}</p>
+            </section>
+
+            {#if loaded}
                 <div class="pv-admin">
                     {#if adminMode}
                         <p class="pv-admin-on">
@@ -857,6 +1086,121 @@
     }
     .pv-admin {
         margin-top: 2rem;
+    }
+    .pv-strong {
+        font-weight: 800;
+    }
+    .pv-rightnow {
+        margin-top: 0.4rem;
+        font-size: 1.0625rem;
+        line-height: 1.4;
+    }
+    .pv-jumps {
+        margin-top: 0.25rem;
+        display: flex;
+        flex-wrap: wrap;
+        column-gap: 1.25rem;
+    }
+    .pv-jumps .pv-link {
+        display: inline-flex;
+        align-items: center;
+    }
+    .pv-sec {
+        margin-top: 2.5rem;
+        scroll-margin-top: 6rem;
+    }
+    .pv-sec-title {
+        font-family: "Mynerve", "Rubik", cursive;
+        font-weight: 400;
+        font-size: clamp(1.9rem, 8vw, 2.4rem);
+        line-height: 1.05;
+    }
+    .pv-summary {
+        margin-top: 0.5rem;
+        font-size: 1.125rem;
+        font-weight: 700;
+    }
+    .pv-summary.is-open {
+        color: var(--pv-red);
+    }
+    .pv-station-block {
+        margin-top: 1.1rem;
+        padding-top: 0.6rem;
+        border-top: 1.5px solid var(--pv-ink);
+    }
+    .pv-station-name {
+        font-size: 1.2rem;
+        font-weight: 800;
+        line-height: 1.25;
+    }
+    .pv-slots {
+        margin-top: 0.15rem;
+    }
+    .pv-slot,
+    .pv-show-item {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        padding: 0.45rem 0;
+        border-bottom: 1px solid var(--pv-rule);
+        font-size: 1.0625rem;
+        line-height: 1.35;
+    }
+    .pv-slot:last-child {
+        border-bottom: 0;
+    }
+    .pv-slot-time {
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+    .pv-slot-who {
+        overflow-wrap: anywhere;
+    }
+    .pv-muted-text,
+    .pv-here {
+        color: var(--pv-muted);
+    }
+    .pv-need {
+        color: var(--pv-red);
+        font-weight: 700;
+    }
+    .pv-slot.is-past,
+    .pv-show-item.is-past {
+        color: var(--pv-muted);
+    }
+    @media (min-width: 640px) {
+        .pv-slot {
+            grid-template-columns: 9.5rem minmax(0, 1fr) auto;
+            column-gap: 1rem;
+            align-items: baseline;
+        }
+        .pv-show-item {
+            grid-template-columns: 9.5rem minmax(0, 1fr);
+            column-gap: 1rem;
+        }
+        .pv-show-where {
+            grid-column: 2;
+        }
+    }
+    .pv-show {
+        margin-top: 0.75rem;
+        border-top: 1.5px solid var(--pv-ink);
+    }
+    .pv-show-what {
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+    .pv-show-item.is-now .pv-show-what {
+        font-weight: 800;
+    }
+    .pv-show-where {
+        font-size: 0.975rem;
+        color: var(--pv-muted);
+        overflow-wrap: anywhere;
+    }
+    .pv-good {
+        margin-top: 1rem;
+        font-size: 1.0625rem;
+        line-height: 1.45;
     }
     .pv-quiet {
         color: var(--pv-muted);
