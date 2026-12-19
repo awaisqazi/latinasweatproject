@@ -246,6 +246,11 @@ import Header from "../components/Header.astro";
         window.location.pathname.replace(/\/+$/, "") !== "/poramor"
     ) {
         window.location.replace("/poramor" + window.location.hash);
+    } else if (bare === "/merch") {
+        // Any-case /merch: the Zeffy merch checkout (src/pages/merch.astro).
+        window.location.replace(
+            "https://www.zeffy.com/en-US/ticketing/lsp-merch-mexican-made",
+        );
     } else if (path === "/water" || path === "/water/") {
         window.location.replace(
             "https://www.zeffy.com/en-US/ticketing/lsp-cooler-water-bottles",

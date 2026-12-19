@@ -1,0 +1,27 @@
+---
+// /merch: short link to the Zeffy merch checkout used at the merch table
+// (in-person sales, Dec 2026). Redirect only: noindex, out of the sitemap
+// (astro.config.mjs), any-case variants handled in 404.astro. The URL lives
+// in src/data/merchDrop.js.
+import { merchCheckoutUrl, merchDropCopy } from "../data/merchDrop.js";
+---
+
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="robots" content="noindex" />
+        <title>LSP Merch: {merchDropCopy.name}</title>
+        <meta http-equiv="refresh" content={`0;url=${merchCheckoutUrl}`} />
+        <link rel="canonical" href={merchCheckoutUrl} />
+    </head>
+    <body>
+        <p>
+            <a href={merchCheckoutUrl}>LSP Merch: {merchDropCopy.name}</a>
+        </p>
+        <script is:inline define:vars={{ merchCheckoutUrl }}>
+            window.location.replace(merchCheckoutUrl);
+        </script>
+    </body>
+</html>

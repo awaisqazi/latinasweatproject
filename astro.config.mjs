@@ -34,6 +34,8 @@ export default defineConfig({
           // Por Amor A Mi Pueblo (Dec 2026): the page /poramor IS in the
           // sitemap; these aliases are redirect-only pages.
           '/poramoramipueblo', '/por-amor', '/showcase', '/artshowcase',
+          // Short link to the Zeffy merch checkout (Dec 2026): redirect only.
+          '/merch',
         ];
         return !excluded.some((path) => page.includes(path));
       },

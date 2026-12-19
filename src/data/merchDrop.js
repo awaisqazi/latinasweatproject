@@ -31,6 +31,13 @@ export const showMerchDropLinksCard = true;
 // while it is null every surface reads "Shop coming soon".
 export const shopUrl = null;
 
+// In-person sales (Fez, Dec 19 2026): the Zeffy checkout used at the merch
+// table. Pay there, show the confirmation, pick size and color at the table.
+// latinasweatproject.com/merch (src/pages/merch.astro) redirects here. It is
+// NOT the online shop: the site's surfaces do not link to it.
+export const merchCheckoutUrl =
+  "https://www.zeffy.com/en-US/ticketing/lsp-merch-mexican-made";
+
 export const merchDrop = {
   pagePath: "shop",
   instagramUrl: "https://www.instagram.com/latinasweatproject/",
