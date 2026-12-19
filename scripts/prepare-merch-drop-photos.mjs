@@ -55,6 +55,8 @@ const FLATS = [
   "lsp-mexican-made-olive-joggers-detail",
   "lsp-olive-strapless-top-and-leggings",
   "lsp-olive-set-x-detail",
+  "lsp-espresso-strapless-top-and-leggings",
+  "lsp-espresso-set-detail",
   "lsp-ivory-strapless-top-and-leggings",
   "lsp-ivory-set-detail",
 ];

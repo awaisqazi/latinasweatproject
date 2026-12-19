@@ -68,7 +68,7 @@ const lookShots = looks.map((l) => ({ src: url(l.full), srcNarrow: url(l.src), a
                   {status.label}
                 </a>
               ) : (
-                c.status
+                `${c.inPerson} ${c.status}`
               )}
             </p>
             <p class="shop-es" lang="es">{c.spanish}</p>
@@ -192,6 +192,7 @@ const lookShots = looks.map((l) => ({ src: url(l.full), srcNarrow: url(l.src), a
             c.status
           )}
         </p>
+        {!status.open && <p class="shop-close-ig">{c.inPerson}</p>}
         <p class="shop-close-ig">
           <a
             href={merchDrop.instagramUrl}

@@ -40,7 +40,7 @@ const [lead, ...rest] = merchDropHomePhotos;
           {status.open ? (
             <a href={status.href} target="_blank" rel="noopener" class="mdb-cta" data-conversion-event="merch_shop_click" data-conversion-context="home_merch_band">{status.label}</a>
           ) : (
-            c.status
+            `${c.inPerson} ${c.status}`
           )}
         </p>
         <a

@@ -26,7 +26,9 @@ const base = import.meta.env.BASE_URL;
 const href = `${base}${merchDrop.pagePath}`;
 // Rubik 300 italic subset: only the letters of the name.
 const fontText = encodeURIComponent([...new Set(c.name)].join(""));
-const ariaLabel = `${c.shortLine}: ${c.name} ${status.label}. ${c.cta}`;
+// In person only for now (Fez, Dec 19 2026): the strip says where to buy.
+const bandStatus = status.open ? status.label : c.inPersonLabel;
+const ariaLabel = `${c.shortLine}: ${c.name} ${bandStatus}. ${c.cta}`;
 ---
 
 <link rel="stylesheet" href={`https://fonts.googleapis.com/css2?family=Rubik:ital,wght@1,300&text=${fontText}&display=swap`} />
@@ -42,7 +44,7 @@ const ariaLabel = `${c.shortLine}: ${c.name} ${status.label}. ${c.cta}`;
     <span class="mdhb-inner" aria-hidden="true">
       <span class="mdhb-line">
         <span class="mdhb-long">{c.shortLine}:&nbsp;</span><span class="mdhb-name">{c.name}</span><span
-          class="mdhb-dot">·</span><span class="mdhb-status">{status.label}</span>
+          class="mdhb-dot">·</span><span class="mdhb-status">{bandStatus}</span>
       </span>
       <span class="mdhb-go">
         <span class="mdhb-long">{c.cta}</span>

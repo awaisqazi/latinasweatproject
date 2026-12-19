@@ -47,8 +47,8 @@ const fontText = encodeURIComponent([...new Set(c.name)].join(""));
               </a>
             ) : (
               <>
-                <span class="lang-en">{status.label}</span>
-                <span class="lang-es hidden">{status.labelEs}</span>
+                <span class="lang-en">{c.inPersonLabel}<br />{status.label}</span>
+                <span class="lang-es hidden">{c.inPersonLabelEs}<br />{status.labelEs}</span>
               </>
             )}
           </p>

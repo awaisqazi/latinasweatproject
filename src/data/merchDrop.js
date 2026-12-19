@@ -44,7 +44,12 @@ export const merchDropCopy = {
   name: "Mexican Made.",
   line: "New merch from The Latina Sweat Project.",
   shortLine: "New LSP merch",
-  status: "Shop coming soon.",
+  // Fez, Dec 19 2026: "sales are in person only for now". While shopUrl is
+  // null every surface says so next to the coming-soon status.
+  inPerson: "In person at the studio for now.",
+  inPersonLabel: "In person at the studio", // header band and /links card
+  inPersonLabelEs: "En persona en el estudio",
+  status: "Online shop coming soon.",
   statusLabel: "Shop coming soon", // as a label or button: no period
   spanish: "Muy pronto.",
   cta: "See the drop",
@@ -63,7 +68,7 @@ export const merchDropCopy = {
   openLabelEs: "Comprar ahora",
   pageTitle: "Mexican Made. · New LSP merch · The Latina Sweat Project",
   pageDescription:
-    "Mexican Made. New merch from The Latina Sweat Project. Shop coming soon.",
+    "Mexican Made. New merch from The Latina Sweat Project. In person at the studio for now. Online shop coming soon.",
   ogAlt:
     "Mexican Made. New LSP merch, shop coming soon, with a photo of the red Durango Made. long sleeve and green joggers.",
 };
@@ -252,6 +257,8 @@ export const merchDropPieces = [
     shots: [
       flat("lsp-olive-strapless-top-and-leggings", "Olive", "Olive strapless top and leggings set."),
       flat("lsp-olive-set-x-detail", "Olive, X detail", "Close detail of the olive strapless top and leggings, with the X on the top."),
+      flat("lsp-espresso-strapless-top-and-leggings", "Espresso", "Espresso strapless top and leggings set."),
+      flat("lsp-espresso-set-detail", "Espresso, detail", "Close detail of the espresso strapless top and leggings."),
       flat("lsp-ivory-strapless-top-and-leggings", "Ivory", "Ivory strapless top and leggings set."),
       flat("lsp-ivory-set-detail", "Ivory, detail", "Close detail of the ivory strapless top and leggings."),
     ],
