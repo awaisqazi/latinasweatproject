@@ -174,7 +174,7 @@ window.addMoments = function (world, level) {
     },
 
     update(world, g, h, dt) {
-      if (nextOne(g, g.mats, h, 420, 0.13)) Sound.play("paper");
+      if (nextOne(g, g.mats, h, 600, 0.13)) Sound.play("paper");
       for (const mat of g.mats) if (mat.called) unroll(world, g, mat, dt);
     },
 
@@ -251,7 +251,7 @@ window.addMoments = function (world, level) {
     },
 
     update(world, g, h, dt) {
-      if (!g.start && near(h, g.table, 360) && Math.abs(h.y - g.y) < 240) g.start = g.clock;
+      if (!g.start && near(h, g.table, 540) && Math.abs(h.y - g.y) < 240) g.start = g.clock;
       if (!g.start) return;
       const age = g.clock - g.start;
       wake(world, g.helper, dt);
@@ -708,14 +708,15 @@ window.addMoments = function (world, level) {
 
   const DARK = "#120b24";
   const DARKEST = 0.75;       // so you still see everything a little
-  const HALF_DARK = 650;      // the dark is twice this long
+  const HALF_DARK = 1400;     // the dark is twice this long
+  const ALONE = 1450;         // how far you walk before the first person comes
 
   GADGETS.lightsOut = {
     layer: "front",
 
     place(world, g) {
       Object.assign(g, { from: g.x - HALF_DARK, to: g.x + HALF_DARK, dark: 0, open: 0, people: [] });
-      for (let x = g.from + 260; x < g.to + 320 && g.people.length < 12; x += 12) {
+      for (let x = g.from + ALONE; x < g.to + 320 && g.people.length < 12; x += 12) {
         if (!quietSpot(world, x)) continue;
         const i = g.people.length;
         g.people.push(person(900 + i * 13, "street", x, groundAt(world, x) - 1,
@@ -723,7 +724,7 @@ window.addMoments = function (world, level) {
         x += 56;
       }
       world.taken = world.taken || [];
-      world.taken.push([g.from + 100, g.to + 320]);          // nobody else stands here. It has to feel empty at first
+      world.taken.push([g.from - 420, g.to + 320]);          // nobody else stands here. It has to feel empty at first
       return true;
     },
 
@@ -736,6 +737,9 @@ window.addMoments = function (world, level) {
         if (g.dark > 0.2 && !g.windy) { g.windy = true; Sound.play("wind"); }
         if (h.x > g.to - 30) openTheDark(world, g, h, dt);
       }
+      const lit = g.people.filter(p => p.on > 0).length / Math.max(1, g.people.length);
+      world.dim = g.open ? Math.max(0, 1 - g.open) * 0.3 : g.dark * (1 - lit * 0.7);        // Xochi and the music get small
+      world.tired = g.open ? 0 : g.dark * (1 - lit);         // alone in the dark, every step is heavy
       if (g.dark > 0.6 && nextOne(g, g.people, h, 430, 0.24)) Sound.play("bubble");
       for (const p of g.people) if (p.called) comeCloser(world, g, p, dt);
     },
@@ -999,12 +1003,12 @@ window.addMoments = function (world, level) {
     place(world, g) {
       const end = world.bell.x, floor = world.bell.y;
       Object.assign(g, { x: end - 480, y: floor, lift: 0, numbers: [], confetti: [] });
-      for (let n = 5; n >= 1; n--) g.numbers.push({ n, x: end - 200 - (n - 1) * 170, age: 0 });
+      for (let n = 5; n >= 1; n--) g.numbers.push({ n, x: end - 180 - (n - 1) * 290, age: 0 });
       g.crowd = count(10).map(i => person(1100 + i * 17, i % 3 ? "yoga" : "street", end - 1078 + i * 88, floor - (i % 2 ? STEP_UP : 1), { size: 0.9, flip: i > 6 }));
       g.holders = [-238, 102].map((far, i) => person(1300 + i * 9, "street", end + far, floor - 1, { size: 0.95, flip: i === 1 }));
       g.confetti = count(54).map(i => ({ x: end - 620 + hash(i, 1) * 760, up: 250 + hash(i, 2) * 330, speed: 150 + hash(i, 3) * 170, turn: hash(i, 4) * TAU, color: i % 3 }));
       world.taken = world.taken || [];
-      world.taken.push([end - 1100, end + 110]);
+      world.taken.push([end - 1100, end + 110]);        // no other crowds here
       return true;
     },
 
@@ -1017,6 +1021,7 @@ window.addMoments = function (world, level) {
       }
       for (const p of [...g.crowd, ...g.holders]) if (g.cut || p.awake || near(h, p.x, 380)) wake(world, p, dt);
       if (g.holders[0].awake === 1) g.lift = Math.min(1, g.lift + dt * 3);
+      world.counting = !g.cut && g.numbers.some(number => number.age > 0 && number.age < 0.75);        // shh, Xochi
       const loud = g.cut || g.clock - (g.lastNumber ?? -9) < 0.52;
       for (const p of g.crowd) p.pose = loud ? "cheer" : "clap";
       for (const p of g.holders) p.pose = "cheer";

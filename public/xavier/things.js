@@ -114,7 +114,7 @@ function touchThings(world, h, dt) {
     if (!p.hit && heroTouches(h, p.x, p.y, 28, 28)) breakPinata(world, p);
   }
   for (const l of world.lanterns) {
-    if (!l.lit && Math.abs(h.x - l.x) < 44 && Math.abs(h.y - l.y) < 140) lightLantern(world, l);
+    if (!l.lit && h.x > l.x - 44 && h.y < l.y + 120) lightLantern(world, l);      // it also works when you fly over it
   }
   const bell = world.bell;
   bell.ring = Math.max(0, bell.ring - dt * 0.35);

@@ -2076,12 +2076,12 @@
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const size = signSize(ctx, text);
-    const boardTop = -42 - size.h;
+    const boardTop = -78 - size.h;            // high enough that the hero does not cover the words
     const wood = "#f3cb8a";
 
-    toy(ctx, function () { roundBox(ctx, -5, -50, 10, 50, 2); }, "#b5713a", 3, c.ink, function () {
-      box(ctx, 1, -50, 5, 50, SHADOW);
-      box(ctx, -4, -50, 2, 50, "#e6a869");
+    toy(ctx, function () { roundBox(ctx, -5, -86, 10, 86, 2); }, "#b5713a", 3, c.ink, function () {
+      box(ctx, 1, -86, 5, 86, SHADOW);
+      box(ctx, -4, -86, 2, 86, "#e6a869");
     });
     toy(ctx, function () { roundBox(ctx, -size.w / 2, boardTop, size.w, size.h, 6); }, wood, 3, c.ink, function () {
       box(ctx, -size.w / 2, boardTop + size.h - 6, size.w, 6, "#cf9550");

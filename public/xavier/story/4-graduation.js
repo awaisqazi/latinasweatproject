@@ -1207,7 +1207,6 @@
 
   addLevel({
     id: "graduation", world: "Studio Story", order: 4, name: "Graduation Night", year: "August 2026",
-    card: "New yoga teachers, a room full of candles, and a very long line of hugs.",
     theme: "graduation", music: "graduation",
 
     build(t) {
@@ -1265,8 +1264,8 @@
 
       // ----- monarchs carry the folders -----
       t.gap(540);
-      t.mover(110, 20, 130, 45, 0, 4.4);
-      t.mover(350, 45, 130, 0, 40, 3.8);
+      t.mover(110, 20, 150, 30, 0, 4.4);
+      t.mover(345, 40, 150, 0, 26, 3.8);
       t.coinRow(3, 133, 80);
       t.coinRow(3, 373, 130);
       t.hill(500, 100);

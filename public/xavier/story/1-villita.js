@@ -1180,7 +1180,6 @@
 
   addLevel({
     id: "villita", world: "Studio Story", order: 1, name: "Pop-Up en La Villita", year: "2022",
-    card: "It started small: a few pop-up yoga classes in Little Village.",
     theme: "villita", music: "villita",
 
     build(t) {
@@ -1216,7 +1215,7 @@
       // Spin through fruit crates. The first mat is an easy hop away.
       t.flat(640);
       t.sign(80, "Run, then hold Down\nto spin");
-      t.crates(320, 2, 2);
+      t.crates(320, 2, 3);
       t.platform(470, 85, 130);
       t.marble(535, 130);
       t.down(320, 90);
@@ -1232,9 +1231,8 @@
       t.gap(170);
       t.coinArc(5, -15, 200, 75);
 
-      // A power-up, then another ringring to try it near.
+      // Another ringring.
       t.flat(540);
-      t.power(120, "breath");
       t.baddie("ringring", 380, 80);
 
       // Tambourine! The second mat is up on a high bench.
@@ -1246,19 +1244,17 @@
       t.up(320, 130);
       t.coinRow(7, 30);
 
-      // Glide off the hilltop and catch the coins in the sky.
+      // Jump off the hilltop and catch the coins in the sky.
       t.flat(360);
-      t.power(130, "glide");
       t.gap(210);
       t.platform(60, 25, 90);
       t.coinArc(5, 0, 210, 60, 75);
       t.down(400, 170);
       t.coinArc(7, 20, 340, 20, 50);
 
-      // Launch through the crates, down the dip and off the ramp.
+      // Spin through the crates, down the dip and off the ramp.
       t.flat(660);
       t.lantern(70);
-      t.sign(210, "Stand still, hold Down,\nlet go to launch!");
       t.crates(430, 3, 2);
       t.dip(540, 100);
       t.coinRow(11, 60);
@@ -1268,9 +1264,8 @@
       t.coinArc(6, 0, 240, 50, 150);
       t.marble(110, 275);
 
-      // Party in the park: play the beat, breathe once more, ring the bell.
+      // Party in the park: breathe once more, ring the bell.
       t.flat(860);
-      t.power(130, "beat");
       t.baddie("ringring", 370, 60);
       t.baddie("ringring", 530, 60);
       t.pinata(720, 165);

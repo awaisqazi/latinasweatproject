@@ -85,6 +85,21 @@
   #stickerList .got { opacity: 1; }
   #stickerList canvas { width: 72px; flex: none; }
 
+  #moveList { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 16px; }
+  #moveList div { background: #fff4e1; color: #2b1b33; border: 4px solid #2b1b33; padding: 12px 14px 14px; }
+  #moveList canvas { display: block; width: 100%; aspect-ratio: 300 / 142; }
+  #moveList b { display: block; font-size: 23px; line-height: 1.2; }
+  #moveList p { font-size: 18px; line-height: 1.3; }
+
+  #tinkerTop { position: sticky; top: 0; z-index: 1; }
+  #tinkerPicture { display: block; width: 100%; height: clamp(170px, 34vh, 380px); border: 4px solid #2b1b33; background: #2b1b33; }
+  #tinkerCode { background: #2b1b33; color: #ffd23f; font: bold 19px/1.4 Menlo, Consolas, monospace; padding: 10px 14px; min-height: 2.4em; }
+  #tinkerCode span { color: #fff; font: 16px/1.4 "Arial Rounded MT Bold", "Trebuchet MS", sans-serif; }
+  #tinkerList { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 10px 26px; }
+  #tinkerList label { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; font-size: 20px; }
+  #tinkerList input { grid-column: 1 / -1; width: 100%; height: 44px; accent-color: #ffd23f; touch-action: pan-y; }
+  #toMissions a { color: #ffd23f; }
+
   #home header b { font-size: 26px; color: #ffd23f; }
   #home { grid-template-columns: minmax(0, 1fr); }
   #homeTop { position: sticky; top: calc(-24px - var(--top)); z-index: 2; background: #17706a; padding-block: 8px; }
@@ -109,10 +124,9 @@
   #wonTrue.quote b { font-size: 22px; }
   #wonTrue b, #cardText { text-wrap: balance; }
   #toast {
-    position: fixed; top: 74px; left: 50%; transform: translateX(-50%); background: #ffd23f; color: #2b1b33;
+    position: fixed; bottom: calc(18px + var(--bottom)); left: 50%; transform: translateX(-50%); background: #ffd23f; color: #2b1b33;
     border: 3px solid #2b1b33; padding: 8px 20px; font-size: 20px; pointer-events: none; z-index: 5; white-space: nowrap;
   }
-  body[data-scene="won"] #toast { top: auto; bottom: calc(18px + var(--bottom)); }      /* not on top of the words */
 
   #touch, #pauseButton { display: none; }
   body[data-scene="play"] #pauseButton {
@@ -129,14 +143,18 @@
   #touch div { display: flex; pointer-events: auto; touch-action: none; }
   #touch span {
     display: grid; place-items: center; width: clamp(76px, 10vw, 118px); height: clamp(76px, 10vw, 118px);
-    background: rgba(255, 244, 225, .78); color: #2b1b33; border: 3px solid #2b1b33; font-size: 20px;
+    background: rgba(255, 244, 225, .56); color: #2b1b33; border: 3px solid #2b1b33; font-size: 20px;
   }
   #touch span.down { background: #ffd23f; }
+  body[data-teach~="left"] [data-key="left"], body[data-teach~="right"] [data-key="right"],
+  body[data-teach~="jump"] [data-key="jump"], body[data-teach~="spin"] [data-key="spin"] { animation: look 1s infinite; }
+  @keyframes look { 50% { background: #ffd23f; box-shadow: 0 0 0 7px rgba(255, 210, 63, .5); } }
   #steer span:first-child { border-radius: 24px 0 0 24px; border-right-width: 1px; }
   #steer span:last-child { border-radius: 0 24px 24px 0; border-left-width: 1px; }
   #steer svg { width: 44%; fill: #2b1b33; }
   #act { gap: 16px; align-items: end; }
-  #act span { border-radius: 50%; }
+  #act span { border-radius: 50%; align-content: center; gap: 1px; font-size: 17px; }
+  #act svg { width: 40%; fill: #2b1b33; }
   #act span:last-child { margin-bottom: 34px; }
 
   /* A phone held sideways: wide but not tall, so buttons go side by side. */
@@ -150,7 +168,7 @@
     #playNow { min-width: 200px; }
     .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 640px; }
     .score { font-size: 20px; }
-    #card > div { padding: 12px 16px; gap: 16px; max-width: 800px; grid-template-columns: 1.15fr 1fr; align-items: center; }
+    #card > div { padding: 12px 16px; gap: 12px; max-width: 800px; align-items: center; }
     #card article { gap: 6px; }
     #cardText { font-size: 16px; line-height: 1.3; }
     #wonTrue { padding: 6px 16px; font-size: 15px; line-height: 1.25; }
@@ -160,7 +178,16 @@
     #heroList { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
     .levels { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
     #act span:last-child { margin-bottom: 26px; }
-    #toast { top: calc(6px + var(--top)); padding: 5px 18px; font-size: 17px; }
+    #toast { bottom: calc(8px + var(--bottom)); padding: 5px 18px; font-size: 17px; }
+  }
+
+  /* A phone held sideways: the sliders sit next to the picture. */
+  @media (max-height: 480px) and (min-width: 560px) {
+    #tinker { grid-template-columns: 1.1fr 1fr; column-gap: 22px; }
+    #tinker > * { grid-column: 1 / -1; }
+    #tinker > #tinkerTop { grid-column: 1; align-self: start; }
+    #tinker > #tinkerList { grid-column: 2; grid-template-columns: 1fr; }
+    #tinkerCode { font-size: 17px; }
   }
 
   /* A small folding phone held sideways: smaller buttons, so nobody on the title page is covered. */
@@ -172,6 +199,7 @@
   }
 
   @media (max-height: 560px) and (min-width: 560px) {
+    #card > div { gap: 16px; grid-template-columns: 1.15fr 1fr; }
     #home { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 16px; }
     #home header { grid-column: 1 / -1; }
     #homeTop { align-self: start; top: calc(-14px - var(--top)); }
@@ -185,11 +213,12 @@
   @media (orientation: portrait) and (max-width: 639px) {
     body { place-items: start center; }
     #screen { margin-top: calc(var(--top) + 9vh); }
+    body.touching[data-scene="play"] #toast { top: calc(var(--top) + 9vh + 89vw - 52px); bottom: auto; }      /* in the picture, not on the buttons */
     body.touching #turnIt { display: block; }
     #title { justify-items: stretch; gap: 11px; padding: calc(10vh + var(--top)) 20px calc(18px + var(--bottom)); grid-template-rows: auto 1fr; align-content: stretch; }
     #title .row button { flex: 1 1 auto; padding-inline: 8px; white-space: nowrap; }
     #title h1 { font-size: 60px; }
-    #howTo, #title .fullScreen { display: none; }
+    #title .fullScreen { display: none; }
     #won { align-content: start; gap: 12px; padding-top: calc(6vh + var(--top)); }
     #won .score { font-size: 19px; }
     #won .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 320px; }
@@ -224,11 +253,11 @@
 
 <section id="title" class="menu">
   <h1>LSP Quest</h1>
-  <p>The true story of the Latina Sweat Project. Run, jump, spin and roll out every mat!</p>
+  <p>The true story of the Latina Sweat Project. Run, jump and spin to wake up the city!</p>
   <button id="playNow" class="main">Play</button>
-  <div class="row"><button id="toMap">Levels</button><button id="toHeroes">Pick a hero</button><button id="toHome">New home</button></div>
-  <div class="row"><button class="drawHero">Draw a hero</button><button id="toStickers">Stickers</button><button class="fullScreen">Full screen</button></div>
-  <p id="howTo">Arrow keys to run, Space to jump, Down to spin. P to pause.</p>
+  <div class="row"><button id="toMap">Levels</button><button id="toHeroes">Pick a hero</button><button class="drawHero">Draw a hero</button></div>
+  <div class="row"><button class="toMoves">How to play</button><button id="toHome">New home</button><button id="toStickers">Stickers</button></div>
+  <div class="row"><button class="toTinker">Change the game</button><button class="fullScreen">Full screen</button></div>
   <p id="turnIt">Turn sideways for a bigger picture.</p>
 </section>
 
@@ -258,6 +287,20 @@
   <div id="homeList"></div>
 </section>
 
+<section id="moves" class="menu page" hidden>
+  <header><h2>How to play</h2><button id="goWarmup" class="main">Do the warm-up</button><button class="leavePage">Back</button></header>
+  <p id="howTo"></p>
+  <div id="moveList"></div>
+</section>
+
+<section id="tinker" class="menu page" hidden>
+  <header><h2>Change the game</h2><button id="tinkerPlay" class="main">Play it</button><button id="tinkerBack">Put it back</button><button class="leavePage">Back</button></header>
+  <p>A game is made of numbers. Slide one and watch your hero!</p>
+  <div id="tinkerTop"><canvas id="tinkerPicture"></canvas><p id="tinkerCode"></p></div>
+  <div id="tinkerList"></div>
+  
+</section>
+
 <section id="card" class="menu" hidden>
   <div>
     <canvas id="cardPicture" width="840" height="380"></canvas>
@@ -275,6 +318,9 @@
   <h2>Paused</h2>
   <div class="choices">
     <button id="resume" class="main">Keep playing</button>
+    <button id="skipWarmup" hidden>Skip the warm-up</button>
+    <button class="toMoves">How to play</button>
+    <button class="toTinker">Change the game</button>
     <button id="restart">Start level again</button>
     <button id="mute">Sound is on</button>
     <button class="fullScreen">Full screen</button>
@@ -315,7 +361,7 @@
     <span data-key="left"><svg viewBox="0 0 10 10"><path d="M8 0v10L1 5z"/></svg></span>
     <span data-key="right"><svg viewBox="0 0 10 10"><path d="M2 0v10l7-5z"/></svg></span>
   </div>
-  <div id="act"><span data-key="spin">Spin</span><span data-key="jump">Jump</span></div>
+  <div id="act"><span data-key="spin"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 0 8 8h-3.4A4.6 4.6 0 1 1 12 7.4V11l6.5-5.3L12 .4z"/></svg>Spin</span><span data-key="jump"><svg viewBox="0 0 24 24"><path d="M12 2l9 10h-5.5v10h-7V12H3z"/></svg>Jump</span></div>
 </div>
 
 <!-- If the code has a mistake, this shows it in plain words instead of a blank screen. -->
@@ -339,63 +385,67 @@
   }
 </script>
 
-<script src="tweaks.js?v=457aff76"></script>
+<script src="tweaks.js?v=f1ed90df"></script>
 <script>check("tweaks.js", window.TWEAKS);</script>
-<script src="sound.js?v=457aff76"></script>
+<script src="sound.js?v=f1ed90df"></script>
 <script>check("sound.js", window.Sound);</script>
-<script src="art.js?v=457aff76"></script>
+<script src="art.js?v=f1ed90df"></script>
 <script>check("art.js", window.Art);</script>
-<script src="people.js?v=457aff76"></script>
+<script src="people.js?v=f1ed90df"></script>
 <script>check("people.js", window.People);</script>
-<script src="builder.js?v=457aff76"></script>
+<script src="builder.js?v=f1ed90df"></script>
 <script>check("builder.js", typeof Track !== "undefined");</script>
-<script src="powers.js?v=457aff76"></script>
+<script src="powers.js?v=f1ed90df"></script>
 <script>check("powers.js", window.Powers);</script>
-<script src="puppet.js?v=457aff76"></script>
+<script src="puppet.js?v=f1ed90df"></script>
 <script>check("puppet.js", typeof drawAnyHero !== "undefined");</script>
-<script src="heroes.js?v=457aff76"></script>
+<script src="heroes.js?v=f1ed90df"></script>
 <script>check("heroes.js", typeof HEROES !== "undefined");</script>
-<script src="levels.js?v=457aff76"></script>
-<script>check("levels.js", LEVELS.length === 3);</script>
-<script src="story/1-villita.js?v=457aff76"></script>
-<script>check("story/1-villita.js", LEVELS.length === 4);</script>
-<script src="story/2-parks.js?v=457aff76"></script>
-<script>check("story/2-parks.js", LEVELS.length === 5);</script>
-<script src="story/3-studio.js?v=457aff76"></script>
-<script>check("story/3-studio.js", LEVELS.length === 6);</script>
-<script src="story/4-graduation.js?v=457aff76"></script>
-<script>check("story/4-graduation.js", LEVELS.length === 7);</script>
-<script src="story/5-sweatfest.js?v=457aff76"></script>
-<script>check("story/5-sweatfest.js", LEVELS.length === 8);</script>
-<script src="story/6-gala.js?v=457aff76"></script>
-<script>check("story/6-gala.js", LEVELS.length === 9);</script>
-<script src="story/7-popups.js?v=457aff76"></script>
-<script>check("story/7-popups.js", LEVELS.length === 10);</script>
-<script src="story/8-ddlm.js?v=457aff76"></script>
-<script>check("story/8-ddlm.js", LEVELS.length === 11);</script>
-<script src="story/9-muralpark.js?v=457aff76"></script>
-<script>check("story/9-muralpark.js", LEVELS.length === 12);</script>
-<script src="book.js?v=457aff76"></script>
+<script src="levels.js?v=f1ed90df"></script>
+<script>check("levels.js", LEVELS.length > 0);</script>
+<script src="story/1-villita.js?v=f1ed90df"></script>
+<script>check("story/1-villita.js", LEVELS.some(level => level.id === "villita"));</script>
+<script src="story/2-parks.js?v=f1ed90df"></script>
+<script>check("story/2-parks.js", LEVELS.some(level => level.id === "parks"));</script>
+<script src="story/3-studio.js?v=f1ed90df"></script>
+<script>check("story/3-studio.js", LEVELS.some(level => level.id === "studio"));</script>
+<script src="story/4-graduation.js?v=f1ed90df"></script>
+<script>check("story/4-graduation.js", LEVELS.some(level => level.id === "graduation"));</script>
+<script src="story/5-sweatfest.js?v=f1ed90df"></script>
+<script>check("story/5-sweatfest.js", LEVELS.some(level => level.id === "sweatfest"));</script>
+<script src="story/6-gala.js?v=f1ed90df"></script>
+<script>check("story/6-gala.js", LEVELS.some(level => level.id === "gala"));</script>
+<script src="story/7-popups.js?v=f1ed90df"></script>
+<script>check("story/7-popups.js", LEVELS.some(level => level.id === "popups"));</script>
+<script src="story/8-ddlm.js?v=f1ed90df"></script>
+<script>check("story/8-ddlm.js", LEVELS.some(level => level.id === "ddlm"));</script>
+<script src="story/9-muralpark.js?v=f1ed90df"></script>
+<script>check("story/9-muralpark.js", LEVELS.some(level => level.id === "muralpark"));</script>
+<script src="book.js?v=f1ed90df"></script>
 <script>check("book.js", typeof BOOK !== "undefined");</script>
-<script src="crowd.js?v=457aff76"></script>
+<script src="crowd.js?v=f1ed90df"></script>
 <script>check("crowd.js", typeof claim !== "undefined");</script>
-<script src="front.js?v=457aff76"></script>
+<script src="front.js?v=f1ed90df"></script>
 <script>check("front.js", typeof FrontRow !== "undefined");</script>
-<script src="life.js?v=457aff76"></script>
+<script src="life.js?v=f1ed90df"></script>
 <script>check("life.js", window.addLife);</script>
-<script src="moments.js?v=457aff76"></script>
+<script src="moments.js?v=f1ed90df"></script>
 <script>check("moments.js", window.addMoments);</script>
-<script src="home.js?v=457aff76"></script>
+<script src="home.js?v=f1ed90df"></script>
 <script>check("home.js", window.Home);</script>
-<script src="hero.js?v=457aff76"></script>
+<script src="hero.js?v=f1ed90df"></script>
 <script>check("hero.js", typeof updateHero !== "undefined");</script>
-<script src="things.js?v=457aff76"></script>
+<script src="things.js?v=f1ed90df"></script>
 <script>check("things.js", typeof updateThings !== "undefined");</script>
-<script src="shop.js?v=457aff76"></script>
+<script src="moves.js?v=f1ed90df"></script>
+<script>check("moves.js", window.drawMovesPage);</script>
+<script src="tinker.js?v=f1ed90df"></script>
+<script>check("tinker.js", window.drawTinkerPage);</script>
+<script src="shop.js?v=f1ed90df"></script>
 <script>check("shop.js", typeof buy !== "undefined");</script>
-<script src="stickers.js?v=457aff76"></script>
+<script src="stickers.js?v=f1ed90df"></script>
 <script>check("stickers.js", typeof STICKERS !== "undefined");</script>
-<script src="game.js?v=457aff76"></script>
+<script src="game.js?v=f1ed90df"></script>
 <script>check("game.js", typeof startLevel !== "undefined" && document.body.dataset.scene);</script>
 </body>
 </html>

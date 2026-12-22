@@ -6,6 +6,7 @@
 // ============================================================
 
 const STICKERS = [
+  { id: "warmed-up",    name: "Warmed up",       how: "Finish the warm-up",                    won: w => w.warmup },
   { id: "first-bell",   name: "First bell",      how: "Finish any level",                      won: () => true },
   { id: "story",        name: "Story time",      how: "Finish all nine story levels",           won: () => storyDone() === 9 },
   { id: "first-mat",    name: "Mat finder",      how: "Find a hidden yoga mat or marble",      now: w => w.marbleCount > 0 },
@@ -20,6 +21,10 @@ const STICKERS = [
   { id: "peaceful",     name: "Peaceful",        how: "Finish without bopping anybody",        won: w => w.tally.bops === 0 },
   { id: "super-fast",   name: "Whoosh",          how: "Go faster than 1000",                   now: (w, h) => Math.abs(h.vx) > 1000 },
   { id: "sky-high",     name: "Sky high",        how: "Get 420 above your last safe step",     now: (w, h) => h.safeY - h.y > 420 },
+  { id: "big-breath",   name: "Big breath",      how: "Stand still with a group and breathe",  now: w => w.breaths > 0 },
+  { id: "deep-calm",    name: "Deep calm",       how: "Breathe with 4 groups in one level",    now: w => w.breaths >= 4 },
+  { id: "everybody",    name: "Everybody up",    how: "Wake up everybody in one level",        won: w => everybodyJoined(w) },
+  { id: "furnished",    name: "Welcome home",    how: "Put all ten things in the new home",    won: () => savings.owned.length >= Home.ITEMS.length },
   { id: "new-friend",   name: "New friend",      how: "Finish a level as somebody new",         won: () => chosenHero.id !== FIRST_HERO },
   { id: "my-own",       name: "I made this",     how: "Finish a level as a hero you drew",     won: () => !chosenHero.preset && chosenHero.kind !== "top" }
 ];
@@ -38,6 +43,7 @@ function giveSticker(sticker) {
 function checkStickers(when, world, h) {
   const have = world.stickersHave || (world.stickersHave = stickersWon());
   for (const sticker of STICKERS) {
+    if (world.warmup && sticker.id !== "warmed-up") continue;            // the warm-up is only practice
     if (!sticker[when] || have.includes(sticker.id) || !sticker[when](world, h)) continue;
     have.push(sticker.id);
     giveSticker(sticker);

@@ -5,6 +5,9 @@
 //  feel alone. When you run by, people wake up and join in, and
 //  the light gets bigger. That is the whole secret of LSP.
 //
+//  The Hush watches you. Leave people behind, and it comes closer.
+//  Wake them up, and it moves back. Breathe, and it smiles!
+//
 //  The people copy you! Jump, and they cheer. Spin, and they
 //  dance. Stand still next to them, and everybody breathes.
 //  In every group one person is shy. They tell you what they
@@ -14,16 +17,19 @@
 // Who is in each level, and what they are doing there.
 //   poses: see people.js for all of them.   style: yoga, street, fancy or flowers.
 //   hush: how gray it is at the start, 0 to 1.   spark: how big Xochi's light is at the start.
+//   returns: the place (0 to 1) where the Hush comes back.   friendly: the Hush walks with you.
+//   wish: what every shy person here wants (when it is not a mix).
 const CROWDS = {
   villita:    { style: "street", poses: ["stand", "talk", "breathe", "stand", "tree"],     group: 3, hush: 0.5,  spark: 0.25 },
   parks:      { style: "yoga",   poses: ["dog", "warrior", "tree", "reach", "jog"],        group: 3, hush: 0.42, spark: 0.35 },
   studio:     { style: "yoga",   poses: ["reach", "warrior", "breathe", "dog", "sit"],     group: 4, hush: 0.42, spark: 0.45 },
   graduation: { style: "street", poses: ["clap", "sit", "clap", "sway", "cheer"],          group: 4, hush: 0.36, spark: 0.55 },
   sweatfest:  { style: "yoga",   poses: ["dance", "pushup", "cheer", "jog", "warrior"],    group: 4, hush: 0.36, spark: 0.7 },
-  gala:       { style: "fancy",  poses: ["talk", "clap", "paddle", "film", "dance"],       group: 4, hush: 0.42, spark: 0.6 },
+  gala:       { style: "fancy",  poses: ["talk", "clap", "paddle", "film", "dance"],       group: 4, hush: 0.42, spark: 0.6, returns: 0.72 },
   popups:     { style: "yoga",   poses: ["carry", "breathe", "sit", "warrior", "carry"],   group: 3, hush: 0.6,  spark: 0.1 },
-  ddlm:       { style: "flowers", poses: ["breathe", "sway", "stand", "sit", "talk"],      group: 4, hush: 0.34, spark: 0.4 },
-  muralpark:  { style: "street", poses: ["film", "clap", "cheer", "talk", "dance"],        group: 4, hush: 0.42, spark: 0.6 }
+  ddlm:       { style: "flowers", poses: ["breathe", "sway", "stand", "sit", "talk"],      group: 4, hush: 0.34, spark: 0.4, friendly: true, wish: "Stay?" },
+  muralpark:  { style: "street", poses: ["film", "clap", "cheer", "talk", "dance"],        group: 4, hush: 0.42, spark: 0.6, friendly: true },
+  warmup:     { style: "yoga",   poses: ["breathe", "reach", "tree"],                      group: 3, hush: 0,    spark: 0.15 }
 };
 
 
@@ -56,6 +62,7 @@ function addCrowd(world, level) {
   world.light = 0;
   world.lightX = 260;
   if (!plan) return;
+  if (level.warmup) return addClassmates(world, plan);
 
   let number = level.order * 100;                                        // so every level has its own people
   for (let x = 520; x < world.bell.x - 480; x += 60) {
@@ -75,8 +82,16 @@ function addCrowd(world, level) {
   for (let i = 0; i < 12; i++) {
     const x = world.bell.x - 430 + i * 62 + (i > 6 ? 90 : 0), y = groundAt(world, x);
     const founder = world.gadgets.some(g => g.kind === "friend" && Math.abs(g.x - x) < 46);
-    if (y !== null && !founder && !somethingAt(world, x, y) && x < world.length - 40) putGroup(world, plan, x, y, 20, number += 3, 1, true);
+    const inTheArch = Math.abs(Math.abs(x - world.bell.x) - 90) < 50;
+    if (y !== null && !founder && !inTheArch && !somethingAt(world, x, y) && x < world.length - 40) putGroup(world, plan, x, y, 20, number += 3, 1, true);
   }
+}
+
+// The warm-up only needs three friends to breathe with, and a few at the bell.
+function addClassmates(world, plan) {
+  const board = world.gadgets.find(g => g.move === "breathe"), at = board.x + 390;
+  putGroup(world, plan, at, groundAt(world, at), 81, 40, 3);
+  for (let i = 0; i < 6; i++) putGroup(world, plan, world.bell.x - 380 + i * 52, world.bell.y, 20, 50 + i * 3, 1, true);
 }
 
 function putGroup(world, plan, x, y, half, number, howMany = plan.group, atBell = false) {
@@ -86,7 +101,7 @@ function putGroup(world, plan, x, y, half, number, howMany = plan.group, atBell 
     folks.push({
       who, dx, up: 3 + (i % 2) * 5 + y - (groundAt(world, x + dx) ?? y), flip: Art.kit.hash(number + i, 41) > 0.5,
       pose: plan.poses[(number + i) % plan.poses.length], from: null, blend: 1, awake: 0, waking: false,
-      wish: !atBell && i === 1 ? nextWish(world) : null
+      wish: !atBell && i === 1 && !world.warmup ? nextWish(world, x + dx) : null
     });
   }
   world.folks += howMany;
@@ -99,15 +114,19 @@ function putGroup(world, plan, x, y, half, number, howMany = plan.group, atBell 
 // ==========================================================
 
 const WISHES = ["Jump?", "Spin?", "Stay?"];
-function nextWish(world) {
+function nextWish(world, x) {
   world.wishes = (world.wishes || 0) + 1;
-  return world.id === "villita" && world.wishes < 3 ? "Jump?" : WISHES[(world.wishes - 1) % WISHES.length];     // the first two are easy
+  const only = CROWDS[world.id].wish;
+  const easy = world.id === "villita" && world.wishes < 3;               // the first two are easy
+  const wish = only || (easy ? "Jump?" : WISHES[(world.wishes - 1) % WISHES.length]);
+  const danger = world.enemies.some(e => Math.abs(e.homeX - x) < e.range + 260);
+  return wish === "Stay?" && danger ? (only ? null : "Jump?") : wish;    // nobody should stand still next to a baddie
 }
 
 function wishCameTrue(one, h, far, dt) {
   if (far > 230) { one.waited = 0; return false; }
   if (one.wish === "Jump?") return !h.onGround && h.vy < -150;
-  if (one.wish === "Spin?") return h.spinning;
+  if (one.wish === "Spin?") return h.spinning && h.onGround;
   one.waited = Math.abs(h.vx) < 8 && h.onGround ? (one.waited || 0) + dt : 0;
   return one.waited > 0.6;
 }
@@ -117,30 +136,72 @@ function drawWish(ctx, one, x, y, t) {
   if (!one.wish || one.waking || near > 520) return;
   ctx.save();
   ctx.globalAlpha = Math.min(1, (520 - near) / 120);
-  ctx.translate(x + 6, y - 122 + Math.sin(t * 3 + x) * 3);
+  const matAbove = world.marbles.some(m => !m.got && Math.abs(m.x - x) < 80 && Math.abs(m.y - y + 122) < 60);
+  ctx.translate(x + 6, y - (matAbove ? 176 : 122) + Math.sin(t * 3 + x) * 3);
   ctx.beginPath();
-  Art.kit.roundBox(ctx, -37, -16, 74, 32, 14);
-  ctx.moveTo(-10, 15);
-  ctx.lineTo(-12, 27);
-  ctx.lineTo(4, 15);
+  Art.kit.roundBox(ctx, -50, -17, 100, 34, 14);
+  ctx.moveTo(-10, 16);
+  ctx.lineTo(-12, 28);
+  ctx.lineTo(4, 16);
   ctx.fillStyle = "#fff8e6";
   ctx.strokeStyle = "#2b1b33";
   ctx.lineWidth = 5;
-  ctx.lineJoin = "round";
+  ctx.lineJoin = ctx.lineCap = "round";
   ctx.stroke();
   ctx.fill();
+  WISH_PICTURES[one.wish](ctx, t);
   ctx.fillStyle = "#2b1b33";
   ctx.font = 'bold 18px "Arial Rounded MT Bold", "Trebuchet MS", sans-serif';
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(one.wish, 0, 1);
+  ctx.fillText(one.wish, 13, 1);
   ctx.restore();
 }
+
+// A little picture of what to do, for kids who do not read yet. The middle is at -32, 0.
+const WISH_PICTURES = {
+  "Jump?"(ctx, t) {
+    const hop = Math.abs(Math.sin(t * 5)) * 5;
+    ctx.beginPath();
+    Art.kit.polygon(ctx, [-32, -10 - hop + 4, -22, 1 - hop + 4, -28, 1 - hop + 4, -28, 9 - hop + 4, -36, 9 - hop + 4, -36, 1 - hop + 4, -42, 1 - hop + 4]);
+    ctx.fillStyle = "#e2503f";
+    ctx.fill();
+  },
+  "Spin?"(ctx, t) {
+    ctx.save();
+    ctx.translate(-32, 0);
+    ctx.rotate(t * 5);
+    ctx.beginPath();
+    ctx.arc(0, 0, 8, 0.6, Math.PI * 1.85);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#17876f";
+    ctx.stroke();
+    ctx.beginPath();
+    Art.kit.polygon(ctx, [2, -7, 14, -7, 8, 3]);
+    ctx.fillStyle = "#17876f";
+    ctx.fill();
+    ctx.restore();
+  },
+  "Stay?"(ctx, t) {
+    for (const side of [-1, 1]) {                                          // two feet that do not move
+      ctx.beginPath();
+      Art.kit.oval(ctx, -32 + side * 5.5, 3, 4, 7);
+      Art.kit.circle(ctx, -32 + side * 5.5, -8, 2.6);
+      ctx.fillStyle = "#7a4fa0";
+      ctx.fill();
+    }
+  }
+};
 
 
 // ==========================================================
 //  THE PEOPLE JOIN IN, AND COPY YOU
 // ==========================================================
+
+// How close do you have to be? People in FRONT of you wake up sooner, so you can see it happen.
+function wakeReach(x, h) {
+  return (x - h.x) * h.dir > 0 ? Math.min(420, view.w * 0.42) : 190;
+}
 
 GADGETS.crowd = {
   layer: "back",
@@ -149,27 +210,45 @@ GADGETS.crowd = {
     if (Math.abs(h.x - g.x) > 1500 && !world.won) return;                // too far away to matter
     for (const one of g.folks) {
       const x = g.x + one.dx, far = Math.abs(h.x - x);
-      const close = Math.abs(h.y - g.y) < 330 && (one.wish ? wishCameTrue(one, h, far, dt) : far < 190);
+      const close = Math.abs(h.y - g.y) < 330 && (one.wish ? wishCameTrue(one, h, far, dt) : far < wakeReach(x, h));
       if (!one.waking && (close || (g.atBell && world.won))) wakeUp(world, g, one);
-      if (one.waking) one.awake = Math.min(1, one.awake + dt * 2.4);
+      if (one.waking) one.awake = Math.min(1, one.awake + dt * 3.4);
+      one.hop = Math.max(0, (one.hop || 0) - dt * 2.4);                  // 1 = just woke up. Yippee!
       changePose(one, poseNow(world, g, one, far), dt);
     }
+    const alone = !g.atBell && h.x > g.x + g.half + 240 && g.folks.some(one => !one.waking);
+    g.cloud = Math.max(0, Math.min(1, (g.cloud || 0) + (alone ? dt : -dt * 2)));      // a little Hush sits down on people you leave
   },
 
   draw(ctx, g, t) {
     for (const one of g.folks) {
       if (!onScreen(g.x + one.dx, 60)) continue;
-      People.draw(ctx, one.who, one.pose2 || one.pose, g.x + one.dx, g.y - one.up, t + one.dx,
+      const hop = Math.abs(Math.sin(one.hop * Math.PI * 1.5)) * 20 * one.hop;
+      People.draw(ctx, one.who, one.pose2 || one.pose, g.x + one.dx, g.y - one.up - hop, t + one.dx,
         { size: 0.98, flip: one.flip, awake: one.awake, from: one.from, blend: one.blend });
       drawWish(ctx, one, g.x + one.dx, g.y - one.up, t);
     }
+    if (g.cloud > 0 && CROWDS[world.id].hush && !CROWDS[world.id].friendly) drawLittleHush(ctx, g, t);
   }
 };
 
+function drawLittleHush(ctx, g, t) {
+  const asleep = g.folks.filter(one => !one.waking), middle = asleep.length ? asleep.reduce((sum, one) => sum + one.dx, 0) / asleep.length : 0;
+  const high = asleep.some(one => one.wish) ? 176 : 132;                  // stay above what they say
+  ctx.save();
+  ctx.translate(g.x + middle, g.y - high - (1 - g.cloud) * 40 + Math.sin(t * 1.3 + g.x) * 4);
+  ctx.scale(0.42, 0.42);
+  drawHushFace(ctx, 0, 0, t + g.x, g.cloud, {});
+  ctx.restore();
+}
+
 function wakeUp(world, g, one) {
   one.waking = true;
+  one.hop = 1;
   world.joined++;
   world.awake++;
+  buddy.joy = 1;
+  world.peek = 1;                                                        // the Hush opens one eye. What was that?
   Sound.play("join");
   burst(world, g.x + one.dx, g.y - 74, one.wish ? 14 : 5, ["#ffe27a", "#ffffff", "#ffb347"]);
   if (one.wish) dropCoins(world, g.x + one.dx, g.y - 80, 3);             // a thank-you
@@ -177,6 +256,7 @@ function wakeUp(world, g, one) {
 
 // What should this person do right now? The farther away, the later they copy you, like a wave.
 function poseNow(world, g, one, far) {
+  if (one.hop > 0) return "cheer";
   if (one.awake < 1) return one.pose;
   if (world.won) return g.atBell || far < 700 ? "cheer" : one.pose;
   if (world.breath && far < 420) return "breathe";
@@ -187,7 +267,7 @@ function poseNow(world, g, one, far) {
 function changePose(one, pose, dt) {
   const now = one.pose2 || one.pose;
   if (pose !== now) { one.from = now; one.pose2 = pose; one.blend = 0; }
-  one.blend = Math.min(1, one.blend + dt * 4);
+  one.blend = Math.min(1, one.blend + dt * (one.hop > 0 ? 9 : 4));
 }
 
 // Every step: watch the hero, spread the light, and breathe together.
@@ -202,25 +282,48 @@ function updateCrowd(world, h, dt) {
   breatheTogether(world, h, dt);
 }
 
-// The Hush backs off a little farther after each lantern.
+// At the gala, the Hush goes away. And then, near the end...
+function hushIsBack(world, h) {
+  const place = CROWDS[world.id].returns;
+  return Boolean(place) && h.x > world.length * place;
+}
+
+// How far away does the Hush stay? Farther after each lantern, closer when you leave people behind.
+function hushDistance(world, h) {
+  const plan = CROWDS[world.id], lit = world.lanterns.filter(lantern => lantern.lit).length;
+  if (hushIsBack(world, h)) return 90;
+  let met = 0, up = 0;
+  for (const g of world.gadgets) {
+    if (g.kind !== "crowd" || g.atBell || g.x > h.x - 200) continue;
+    met += g.folks.length;
+    up += g.folks.filter(one => one.waking).length;
+  }
+  const kind = met ? up / met : 1;                                       // 1 = you woke up everybody so far
+  world.creeping = met > 5 && kind < 0.6 && !CROWDS[world.id].friendly;
+  return [300, 520, 900, 1400][Math.min(3, lit)] * Math.max(0.2, kind * 1.6 - 0.6);
+}
+
 function spreadLight(world, h, dt) {
-  const lit = world.lanterns.filter(lantern => lantern.lit).length;
-  const goal = world.won ? world.length + 2000 : h.x + [300, 520, 900, 1400][Math.min(3, lit)];
-  if (goal > world.lightX) world.lightX += (goal - world.lightX) * Math.min(1, dt * (world.won ? 1.6 : 2.6));
+  world.peek = Math.max(0, (world.peek || 0) - dt * 0.8);
+  if (!world.hushFar || Math.floor(world.time * 4) !== Math.floor((world.time - dt) * 4)) world.hushFar = hushDistance(world, h);
+  const away = world.won && !hushIsBack(world, h);
+  const goal = away ? world.length + 2000 : h.x + world.hushFar;
+  const speed = world.won ? 1.6 : goal > world.lightX ? 2.6 : 0.7;       // it comes back slowly
+  world.lightX += (goal - world.lightX) * Math.min(1, dt * speed);
 }
 
 
 // ==========================================================
 //  BREATHE TOGETHER
 //  Stand still next to people who joined in. In... and out.
-//  You get a heart, once for every group.
+//  You get a heart and coins, once for every group.
 // ==========================================================
 
-const BREATH = { wait: 1.1, takeIn: 2, letOut: 2.4 };                    // seconds
+const BREATH = { wait: 0.8, takeIn: 1.5, letOut: 1.7, coins: 10 };       // seconds, and a thank-you
 
 function breatheTogether(world, h, dt) {
   const calm = h.onGround && Math.abs(h.speed) < 8 && !h.winding && !h.hurt && !world.won;
-  const group = calm && world.gadgets.find(g => g.kind === "crowd" && !g.breathed && !g.atBell && Math.abs(g.x - h.x) < g.half + 110
+  const group = calm && world.gadgets.find(g => g.kind === "crowd" && !g.breathed && !g.atBell && Math.abs(g.x - h.x) < g.half + 200
     && Math.abs(g.y - h.y) < 60 && g.folks.every(one => one.awake === 1 || one.wish));
   if (!group) { world.calmFor = 0; world.breath = null; return; }
 
@@ -240,6 +343,7 @@ function breatheTogether(world, h, dt) {
   Sound.play("heart");
   burst(world, h.x, h.y - 60, 16, ["#ff5d8f", "#ffd23f", "#ffffff"]);
   say(world, h.x, h.y - 110, "That feels good!");
+  world.coinCount += BREATH.coins;
 }
 
 // How full of air is everybody? 0 is empty, 1 is full.
@@ -256,7 +360,7 @@ function drawBreathLight(ctx, world, h) {
 }
 
 function drawBreath(ctx, world, h) {
-  if (!world.breath) return;
+  if (!world.breath) return drawAlmostBreath(ctx, world, h);
   const full = breathSize(world.breath), y = h.y - 40;
   ctx.beginPath();
   ctx.arc(h.x, y, 60 + full * 95, 0, Math.PI * 2);
@@ -264,6 +368,17 @@ function drawBreath(ctx, world, h) {
   ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
   ctx.stroke();
   label(world.breath.age < BREATH.takeIn ? "Breathe in..." : "...and out", h.x, y - 175, 26, "center");
+}
+
+// You stand still next to friends: a ring starts to close. Wait for it!
+function drawAlmostBreath(ctx, world, h) {
+  const ready = (world.calmFor || 0) / BREATH.wait;
+  if (ready < 0.2) return;
+  ctx.beginPath();
+  ctx.arc(h.x, h.y - 40, 60, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, ready));
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.7)";
+  ctx.stroke();
 }
 
 
@@ -274,8 +389,9 @@ function drawBreath(ctx, world, h) {
 // Gray air over the part of the background where nobody has joined in yet. Drawn before the world, so the game stays clear.
 function drawHush(ctx, view, world, t) {
   const plan = CROWDS[world.id];
-  if (!plan) return;
-  const edge = world.lightX - view.x, thick = plan.hush * (1 - world.light * 0.45);
+  if (!plan || !plan.hush || plan.friendly) return;                      // a friendly Hush: see below
+  const back = hushIsBack(world, hero), hiding = plan.returns && !back && world.lanterns[1] && world.lanterns[1].lit;
+  const edge = world.lightX - view.x, thick = back ? 0.6 : plan.hush * (1 - world.light * 0.45);
   if (edge > view.w + 80) return;
 
   ctx.save();
@@ -289,32 +405,63 @@ function drawHush(ctx, view, world, t) {
     const x = edge + (low ? 90 + (i - 4) * 170 : 150 + (i % 2) * 110) + drift, y = low ? 372 + (i % 2) * 34 : 60 + i * 96;
     Art.kit.glow(ctx, x, y, low ? 150 : 130, "206, 205, 222", Math.min(1, thick * 1.5));
   }
-  drawHushFace(ctx, edge + 215 + Math.sin(t * 0.5) * 12, 178 + Math.sin(t * 0.8) * 10, t, thick);
+  if (hiding) return;                                                    // gone! Or is it?
+  const near = world.breath ? breathSize(world.breath) * 60 : 0;         // it likes it when you breathe
+  if (back) return drawHushFace(ctx, edge + 230 + Math.sin(t * 0.5) * 12, 190 + Math.sin(t * 0.8) * 10, t, 1, { watch: 1, size: 1.45 });
+  drawHushFace(ctx, edge + 215 - near + world.peek * 30 + Math.sin(t * 0.5) * 12, 178 + Math.sin(t * 0.8) * 10, t, thick,
+    { smile: world.breath ? 1 : 0, peek: world.peek, watch: world.creeping && !world.breath ? 1 : 0 });
+}
+
+// On Día de los Muertos the Hush is not far away. It floats next to you, and slowly turns from gray to warm.
+// It comes along to the new home, too. When you ring the bell there, it settles down above everybody.
+function drawFriendlyHush(ctx, view, world, t) {
+  if (!(CROWDS[world.id] || {}).friendly) return;
+  const pal = world.pal || (world.pal = { x: view.x + view.w + 260, y: view.y + 150, t });
+  const follow = Math.min(1, Math.max(0, t - pal.t) * 3.4);
+  pal.t = t;
+  const nextX = world.won ? hero.x - Math.min(490, view.w * 0.5) : Math.min(hero.x + 240, view.x + view.w - 90);
+  pal.x += (nextX - pal.x) * follow * (world.won ? 0.35 : 1);
+  pal.y += (Math.max(view.y + 130, hero.y - 215) - pal.y) * follow;
+  const x = pal.x, y = pal.y + Math.sin(t * 0.8) * 9;
+  const warm = world.id === "ddlm" ? Math.max(0, Math.min(1, (hero.x / world.length - 0.09) * 12)) : 1;
+  Art.kit.glow(ctx, x, y, 150, "255, 214, 130", 0.8 * warm);
+  drawHushFace(ctx, x, y, t, 1, { smile: 1, peek: world.peek, color: Art.kit.mix("#c3c2d6", "#ffe3ae", warm), line: Art.kit.mix("#7c7b92", "#8a5a3c", warm), edge: 3 });
 }
 
 // A big soft cloud with sleepy eyes. It is not mean. It is just very, very quiet.
-function drawHushFace(ctx, x, y, t, thick) {
+// smile: 0 or 1.   peek: 1 = one eye open.   watch: 1 = both eyes open, looking at you.   Every now and then it yawns.
+function drawHushFace(ctx, x, y, t, thick, { smile = 0, peek = 0, watch = 0, size = 1, edge = 0, color = "#c3c2d6", line = "#7c7b92" } = {}) {
+  const yawn = smile || peek || watch ? 0 : Math.max(0, Math.sin(t * 0.55) - 0.86) * 7;
   ctx.save();
   ctx.translate(x, y);
+  ctx.scale(size, size);
   ctx.globalAlpha = Math.min(0.96, thick * 2.2);
-  ctx.fillStyle = "#c3c2d6";
+  ctx.fillStyle = color;
+  ctx.strokeStyle = line;
+  ctx.lineWidth = edge * 2;
   ctx.beginPath();
   for (const [dx, dy, r] of [[0, 0, 46], [-44, 12, 32], [44, 12, 34], [-20, -26, 32], [24, -24, 34], [0, 22, 40]]) {
     ctx.moveTo(dx + r, dy);
     ctx.arc(dx, dy + Math.sin(t * 0.9 + dx) * 2, r, 0, Math.PI * 2);
   }
+  if (edge) ctx.stroke();                                                // the fill covers the inside half
   ctx.fill();
-  ctx.strokeStyle = "#7c7b92";
+  ctx.fillStyle = ctx.strokeStyle = line;
   ctx.lineWidth = 4;
   ctx.lineCap = "round";
   ctx.beginPath();
-  for (const eye of [-17, 17]) {
-    ctx.moveTo(eye - 9, 0);
-    ctx.quadraticCurveTo(eye, 7, eye + 9, 0);
-  }
-  ctx.moveTo(-5, 20);
-  ctx.quadraticCurveTo(0, 17, 5, 20);
+  if (!watch) { ctx.moveTo(-26, 0); ctx.quadraticCurveTo(-17, 7, -8, 0); }
+  if (peek < 0.15 && !watch) { ctx.moveTo(8, 0); ctx.quadraticCurveTo(17, 7, 26, 0); }
+  if (yawn < 0.1) { ctx.moveTo(-5 - smile * 5, 20 - smile * 2); ctx.quadraticCurveTo(0, 17 + smile * 12, 5 + smile * 5, 20 - smile * 2); }
   ctx.stroke();
+  if (peek >= 0.15 && !watch) { ctx.beginPath(); Art.kit.circle(ctx, 17, 1, 6); ctx.fill(); }
+  if (watch) for (const eye of [-17, 17]) {
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); Art.kit.circle(ctx, eye, 0, 9.5); ctx.fill();
+    ctx.fillStyle = line;
+    ctx.beginPath(); Art.kit.circle(ctx, eye - 3.5, 2.5, 5); ctx.fill();   // looking down at you
+  }
+  if (yawn >= 0.1) { ctx.beginPath(); ctx.ellipse(0, 21, 5 + yawn * 3, 3 + yawn * 8, 0, 0, Math.PI * 2); ctx.fill(); }
   ctx.restore();
 }
 
@@ -323,40 +470,70 @@ function drawHushFace(ctx, x, y, t, thick) {
 //  XOCHI, THE LITTLE LIGHT WHO FLIES WITH YOU
 // ==========================================================
 
-const buddy = { x: 0, y: 0, words: "", left: 0, waiting: [] };
+// speed: how fast Xochi flies.   joy: 1 = somebody just woke up!
+const buddy = { x: 0, y: 0, speed: 0, joy: 0, words: "", left: 0, shown: 0, waiting: [] };
 let buddyPuppet = null;
 
 function meetBuddy(world, h) {
   buddyPuppet = buddyPuppet || buildPreset(HEROES.find(one => one.id === "mascot"));
-  Object.assign(buddy, { x: h.x - 60, y: h.y - 90, words: "", left: 0, waiting: [] });
-  buddy.talk = ((BOOK[world.id] || {}).talk || []).map(([at, words]) => ({ at, words, said: false }));
+  Object.assign(buddy, { x: h.x - 60, y: h.y - 90, speed: 0, joy: 0, words: "", left: 0, shown: 0, waiting: [] });
+  buddy.talk = ((BOOK[world.id] || {}).talk || []).map(([at, words]) => ({ at, words: whatToSay(world, at, words), said: false }));
+}
+
+// Some lines change with what you did.
+function whatToSay(world, at, words) {
+  const early = ["villita", "parks", "studio"].includes(world.id);
+  if (at === "bell" && early) return () => asleepSoFar(world) > world.folks * 0.4 ? "Some people are still asleep. Should we go back?" : words;
+  if (world.id === "muralpark" && at === "lantern 1" && savings.owned.length) return () => "See? They put your things in here!";
+  return () => words;
+}
+
+// Say something right now.
+function xochiSays(words) {
+  buddy.waiting = [words];
+  buddy.left = 0;
+}
+
+// Everybody you could have met before the bell, and who still sleeps.
+function asleepSoFar(world) {
+  return world.gadgets.filter(g => g.kind === "crowd" && !g.atBell).reduce((sum, g) => sum + g.folks.filter(one => !one.waking).length, 0);
 }
 
 // The talk list in book.js: "start", "lantern 1", "lantern 2", "bell", or a place in the level from 0 to 1.
 function isTime(world, h, at) {
+  if (at === "won") return world.won;
   if (at === "start") return world.time > 0.8;
   if (at === "lantern 1") return Boolean(world.lanterns[0] && world.lanterns[0].lit);
   if (at === "lantern 2") return Boolean(world.lanterns[1] && world.lanterns[1].lit);
-  if (at === "bell") return h.x > world.bell.x - 900;
-  return h.x > world.length * at;
+  if (at === "bell") return h.x > world.bell.x - 1500;
+  return h.x > world.length * at && h.onGround && !h.hurt;
 }
 
 function updateBuddy(world, h, dt) {
   if (!CROWDS[world.id]) return;
   const pull = Math.min(1, dt * 7);
   const sign = world.signs.find(s => Math.abs(s.x - buddy.x) < 230 && Math.abs(s.y - h.y) < 150);
-  const highest = sign ? Math.min(h.y - 84, sign.y - 142) : h.y - 84;    // fly over signs, so you can read them
-  buddy.x += (h.x - h.dir * 56 - buddy.x) * pull;
-  buddy.y += (highest + Math.sin(world.time * 3) * 7 - buddy.y) * pull;
+  const highest = sign ? Math.min(h.y - 84, sign.y - 152) : h.y - 84;    // fly over signs, so you can read them
+  const before = buddy.x, board = lessonFor(world, h);                   // in the warm-up, Xochi waits on the next board
+  buddy.x += ((board ? board.x + 128 : h.x - h.dir * 56) - buddy.x) * (board ? pull * 0.6 : pull);
+  if (dt > 0) buddy.speed += ((buddy.x - before) / dt - buddy.speed) * Math.min(1, dt * 8);
+  buddy.joy = Math.max(0, buddy.joy - dt * 1.6);
+  buddy.y += ((board ? board.y - 262 : highest) + Math.sin(world.time * 3) * 7 - buddy.y) * pull;
   for (const line of buddy.talk) {
     if (line.said || !isTime(world, h, line.at)) continue;
     line.said = true;
-    buddy.waiting.push(line.words);
+    buddy.waiting = [line.words()];                      // only the newest. Old news is boring
+  }
+  if (world.creeping && !world.warned && world.time > 6) {
+    world.warned = true;
+    buddy.waiting = ["The Hush is creeping up. Somebody back there is still asleep!"];
   }
   if (world.breath) return;                              // shh, we are breathing
   buddy.left -= dt;
-  if (buddy.left <= 0) {
+  buddy.shown += dt;
+  if (buddy.left <= 0 || (buddy.waiting.length && buddy.shown > 1.8)) {
     buddy.words = buddy.waiting.shift() || "";
+    buddy.shown = 0;
     if (buddy.words) { buddy.left = 2 + buddy.words.length * 0.05; Sound.play("chime"); }
   }
 }
@@ -364,19 +541,21 @@ function updateBuddy(world, h, dt) {
 // How bright Xochi is. It starts with the "spark" of the level and grows with every person.
 function buddyLight(world) {
   const start = CROWDS[world.id].spark;
-  return start + (1 - start) * world.light;
+  return (start + (1 - start) * world.light) * (1 - (world.dim || 0) * 0.9);
 }
 
 function drawBuddy(ctx, world, t) {
   if (!CROWDS[world.id]) return;
-  const light = buddyLight(world), flicker = 1 + Math.sin(t * 7) * 0.04, size = 0.52 + light * 0.2;
-  Art.kit.glow(ctx, buddy.x, buddy.y - 16, (60 + light * 110) * flicker, "255, 205, 90", 0.5 + light * 0.4);
-  Art.kit.glow(ctx, buddy.x, buddy.y - 20, (44 + light * 26) * flicker, "255, 250, 215", 1);
+  const light = buddyLight(world), flicker = 1 + Math.sin(t * 7) * 0.04, size = 0.32 + light * 0.44;
+  Art.kit.glow(ctx, buddy.x, buddy.y - 16, (34 + light * 146) * flicker, "255, 205, 90", 0.5 + light * 0.4);
+  Art.kit.glow(ctx, buddy.x, buddy.y - 20, (26 + light * 50) * flicker, "255, 250, 215", 1);
   if (chosenHero.id === "mascot") return;                                // you ARE Xochi, so here is only a spark
   ctx.save();
   ctx.translate(buddy.x, buddy.y);
-  ctx.scale(size, size);
-  drawAnyHero(ctx, buddyPuppet, { ...actor("jump", t), dir: hero.dir }, t);
+  ctx.rotate(Math.max(-0.4, Math.min(0.4, buddy.speed * 0.0007)));         // leans into the wind
+  const pop = size * (1 + Math.sin(buddy.joy * Math.PI) * 0.22), flap = 1 + Math.sin(t * 9) * 0.05;
+  ctx.scale(pop * (2 - flap), pop * flap);
+  drawAnyHero(ctx, buddyPuppet, { ...actor(buddy.joy > 0.1 ? "happy" : "jump", t), dir: Math.abs(buddy.speed) > 40 ? Math.sign(buddy.speed) : hero.dir }, t);
   ctx.restore();
   pointToMat(ctx, world, t);
 }
@@ -399,19 +578,22 @@ function pointToMat(ctx, world, t) {
   ctx.globalAlpha = 1;
 }
 
-// The speech bubble. It stays with you, so you can read while you run.
+// The speech bubble. It stays at the top, so you can read while you run.
 function drawBuddyWords(ctx, view) {
-  if (!buddy.words || world.breath) return;
-  const lines = splitWords(buddy.words, 26), wide = 34 + Math.max(...lines.map(line => line.length)) * 10.6, tall = 22 + lines.length * 25;
-  const x = Math.max(view.x + wide / 2 + 14, Math.min(view.x + view.w - wide / 2 - 14, buddy.x + 60));
-  const bottom = Math.max(view.y + 66 + tall, buddy.y - 52), appear = Math.min(1, buddy.left * 4);
+  if (!buddy.words || world.breath || world.counting) return;
+  const lines = splitWords(buddy.words, view.w > 620 ? 26 : 19), wide = 34 + Math.max(...lines.map(line => line.length)) * 10.6, tall = 22 + lines.length * 25;
+  const least = view.x + wide / 2 + (view.w > 620 ? 140 : 130);            // not on top of the hearts and coins
+  const x = Math.max(least, Math.min(view.x + view.w - wide / 2 - 92, buddy.x + 60));
+  const bottom = Math.min(view.y + (view.w > 620 ? 88 : 64) + tall, buddy.y - 40);               // up high, out of the way
+  const appear = Math.min(1, buddy.left * 4, buddy.shown * 7);
   ctx.save();
   ctx.globalAlpha = appear;
   ctx.beginPath();
   Art.kit.roundBox(ctx, x - wide / 2, bottom - tall, wide, tall, 14);
-  ctx.moveTo(buddy.x + 4, bottom - 1);
-  ctx.lineTo(buddy.x + 8, bottom + 15);
-  ctx.lineTo(buddy.x + 24, bottom - 1);
+  const tail = Math.max(x - wide / 2 + 18, Math.min(x + wide / 2 - 40, buddy.x + 4));
+  ctx.moveTo(tail, bottom - 1);
+  ctx.lineTo(tail + 4, bottom + 15);
+  ctx.lineTo(tail + 20, bottom - 1);
   ctx.fillStyle = "#fff8e6";
   ctx.strokeStyle = "#2b1b33";
   ctx.lineWidth = 6;

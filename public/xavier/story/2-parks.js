@@ -884,7 +884,6 @@
 
   addLevel({
     id: "parks", world: "Studio Story", order: 2, name: "Parks and Schoolyards", year: "2023",
-    card: "One monthly class became many, in parks and schools across the Southwest Side.",
     theme: "parks", music: "parks",
 
     build(t) {
@@ -939,10 +938,11 @@
       t.coinArc(9, 0, 380, 110, 190);
 
       // ---- roll the cart into the crowd ----
-      t.flat(560);
-      t.gadget("matCart", 230);
-      t.beetle(400, 60);
-      t.baddie("rebote", 490, 80);
+      t.flat(640);
+      t.sign(90, "Stand still, hold Down,\nlet go to launch!");
+      t.gadget("matCart", 310);
+      t.beetle(480, 60);
+      t.baddie("rebote", 570, 80);
       t.hill(340, 100);
       t.coinRow(7, 50);
       t.power(170, "band", 210);

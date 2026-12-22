@@ -1628,7 +1628,6 @@
 
   addLevel({
     id: "sweatfest", world: "Studio Story", order: 5, name: "Sweat Fest", year: "August 2026",
-    card: "Sweat Fest: a sunrise run, sweat sessions, a market and a pachanga.",
     theme: "sweatfest", music: "sweatfest",
     build(t) {
       sunriseRun(t);

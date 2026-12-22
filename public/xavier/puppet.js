@@ -58,6 +58,7 @@ function puppetPose(h, t, feel) {
   else if (h.spinning)  poseSpin(p, t);
   else if (h.winding)   poseWind(p, t, h.charge || 0);
   else if (h.onGround === false) poseAir(p, t, h.vy || 0, f);
+  else if (h.skidding)  poseSkid(p, t);
   else if (Math.abs(h.vx || 0) > 25) poseRun(p, h.run || 0, Math.abs(h.vx), f);
   else                  poseStand(p, t, f);
   return p;
@@ -74,9 +75,9 @@ function poseStand(p, t, f) {
 }
 
 function poseRun(p, run, pace, f) {
-  const phase = run * (1.35 - 0.7 * f.steps);
-  const swing = Math.sin(phase);
-  const step = 0.3 + 0.7 * f.steps;
+  const phase = run * (1.0 - 0.45 * f.steps);
+  const swing = Math.sin(phase) * Math.min(1, 0.25 + pace / 260);      // slow feet take small steps
+  const step = 0.4 + 0.75 * f.steps;
   const reach = 0.25 + 1.3 * f.arms;
   p.legFront = -swing * step;
   p.legBack = swing * step;
@@ -89,17 +90,29 @@ function poseRun(p, run, pace, f) {
   p.extra = (0.25 + Math.min(1, pace / 600) * 0.7 + Math.sin(phase * 2) * 0.35) * f.flop * 1.4;
 }
 
+// Going up and coming down look different. In between, one pose melts into the other.
 function poseAir(p, t, vy, f) {
-  const up = vy < 0;
-  p.tall = up ? 1 + 0.16 * f.bounce : 1;
-  p.wide = up ? 1 - 0.08 * f.bounce : 1;
-  p.legFront = up ? -0.75 : -0.3 + Math.sin(t * 16) * 0.2;
-  p.legBack = up ? 0.55 : 0.35 - Math.sin(t * 16) * 0.2;
-  const wave = Math.sin(t * 22) * (up ? 0.05 : 0.35) * (0.3 + f.arms);
-  p.armFront = (up ? -1.9 : -2.5) + wave;
-  p.armBack = (up ? -1.5 : -2.8) - wave;
-  p.head = up ? -0.08 : 0.1;
-  p.extra = (up ? -0.25 : 1.3) * f.flop * 1.4 + wave * 0.3;
+  const down = Math.max(0, Math.min(1, (vy + 260) / 520)), mix = (up, fall) => up + (fall - up) * down;
+  const kick = Math.sin(t * 16) * 0.2 * down;
+  const wave = Math.sin(t * 22) * mix(0.05, 0.35) * (0.3 + f.arms);
+  p.tall = 1 + mix(0.16, 0) * f.bounce;
+  p.wide = 1 - mix(0.08, 0) * f.bounce;
+  p.legFront = mix(-0.75, -0.3) + kick;
+  p.legBack = mix(0.55, 0.35) - kick;
+  p.armFront = mix(-1.9, -2.5) + wave;
+  p.armBack = mix(-1.5, -2.8) - wave;
+  p.head = mix(-0.08, 0.1);
+  p.extra = mix(-0.25, 1.3) * f.flop * 1.4 + wave * 0.3;
+}
+
+function poseSkid(p, t) {
+  p.body = -0.3;
+  p.head = 0.15;
+  p.legFront = -0.75;
+  p.legBack = 0.35;
+  p.armFront = -1.3 + Math.sin(t * 30) * 0.15;
+  p.armBack = 0.9;
+  p.extra = -0.5;
 }
 
 function poseWind(p, t, charge) {
@@ -112,7 +125,7 @@ function poseWind(p, t, charge) {
 }
 
 function poseSpin(p, t) {
-  p.turn = t * 21;
+  p.turn = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0.6 : t * 21;
   p.wide = p.tall = 0.92;
   p.legFront = -1.25;
   p.legBack = -1.05;
@@ -172,7 +185,7 @@ function drawPuppet(ctx, hero, h, t) {
   ctx.save();
   ctx.imageSmoothingQuality = "high";
   ctx.translate(h.x || 0, h.y || 0);
-  ctx.rotate(h.angle || 0);
+  ctx.rotate(hillLean(h));
   ctx.scale((h.dir || 1) * scale, scale);
   ctx.translate(p.shake, footDrop(hero, p) - p.lift);
   if (p.turn) { ctx.translate(0, middle); ctx.rotate(p.turn); ctx.translate(0, -middle); }
@@ -180,6 +193,11 @@ function drawPuppet(ctx, hero, h, t) {
   ctx.translate(-PAGE / 2, -PAGE_FLOOR);
   for (const id of paintOrder(hero)) drawPart(ctx, hero, id, p);
   ctx.restore();
+}
+
+// On a hill, a runner leans with it. Standing still, you stand up straight.
+function hillLean(h) {
+  return (h.angle || 0) * (h.spinning ? 1 : 0.15 + 0.5 * Math.min(1, Math.abs(h.vx || 0) / 300));
 }
 
 function paintOrder(hero) {
@@ -236,7 +254,7 @@ function drawFlipbook(ctx, hero, h, t) {
   ctx.imageSmoothingQuality = "high";
   ctx.translate(h.x || 0, (h.y || 0) - size / 2 + size * (PAGE - PAGE_FLOOR) / PAGE);
   ctx.scale(h.dir || 1, 1);
-  if (h.spinning || h.drilling) ctx.rotate(t * 21); else ctx.rotate((h.angle || 0) * (h.dir || 1));
+  if (h.spinning || h.drilling) ctx.rotate(t * 21); else ctx.rotate(hillLean(h) * (h.dir || 1));
   if (h.winding) ctx.scale(1 + (h.charge || 0) * 0.15, 1 - (h.charge || 0) * 0.2);
   ctx.drawImage(hero.strip, number * box, 0, box, box, -size / 2, -size / 2, size, size);
   ctx.restore();

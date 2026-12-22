@@ -1915,8 +1915,8 @@
     // one very soft footstep, a tiny bit different every time
     step: function (t) {
       const pitch = 150 + Math.random() * 40;
-      tone({ time: t, from: pitch, to: pitch * 0.6, length: 0.05, loud: 0.09 });
-      puff({ time: t, from: 520 + pitch, to: 420, length: 0.035, loud: 0.09 });
+      tone({ time: t, from: pitch, to: pitch * 0.6, length: 0.05, loud: 0.06 });
+      puff({ time: t, from: 520 + pitch, to: 420, length: 0.035, loud: 0.05 });
     }
   };
 

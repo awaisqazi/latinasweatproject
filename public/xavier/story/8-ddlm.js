@@ -1697,7 +1697,6 @@
 
   addLevel({
     id: "ddlm", world: "Studio Story", order: 8, name: "Día de los Muertos", year: "Fall 2026",
-    card: "At La Villita Park, we remembered the people we love with marigolds, music and movement.",
     theme: "ddlm", music: "ddlm",
 
     build(t) {
@@ -1755,7 +1754,7 @@
       t.coinRow(2, 274, 76);
       t.flat(520);
       t.power(90, "band");
-      t.pinata(230, 190);
+      t.coinArc(5, 160, 140, 60);
       t.beetle(380, 70);
 
       // ----- the pretty one: a petal bridge over the whole valley -----
@@ -1802,7 +1801,7 @@
       t.coinRow(9, 80);
       t.flat(680);
       t.baddie("cuervito", 220, 50);
-      t.pinata(400, 200);
+      t.coinArc(5, 330, 140, 60);
       t.baddie("cuervito", 590, 40);
 
       // ----- the last walk, all candlelight -----

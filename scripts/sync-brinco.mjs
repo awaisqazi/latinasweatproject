@@ -67,6 +67,9 @@ for (const [name, title] of [['index.html', gameName], ['draw.html', 'Puppet Stu
   page = swap(page, `<title>${title}</title>`, head(title));
   page = swap(page, 'That happens to every coder. Copy this message, paste it to Claude, and ask it to help you fix it.',
     'Close this page and open it again. If it keeps happening, show this message to a grown-up.');
+  if (name === 'index.html') {                                  // the coding missions need the files on your own computer
+    page = swap(page, '<p id="toMissions">Want to keep a change, or invent something new? <a href="learn.html">Make it yours</a></p>', '');
+  }
   page = page.replace(/<script src="([^"]+\.js)"><\/script>/g, `<script src="$1?v=${version}"></script>`);
   writeFileSync(join(out, name), page);
 }

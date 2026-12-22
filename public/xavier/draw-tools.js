@@ -4,6 +4,7 @@
 //
 //  Want your own sticker? Copy one near the bottom, change its
 //  shapes, and give it a new name. It shows up by itself.
+//  The little drawings for the "Show me" button are at the very end.
 // ============================================================
 
 window.PaintBox = (function () {
@@ -544,6 +545,147 @@ window.PaintBox = (function () {
     }
   }
 
+  // ============================================================
+  //  SHOW ME
+  //  One little drawing for every body part. The pencil goes from
+  //  dot to dot, and each dot is [across, down] on the page.
+  //  Want a different example? Move the dots or change a color.
+  //    line: the pencil draws. If it ends where it started, it closes.
+  //    fill: the paint bucket pours at one spot.
+  // ============================================================
+
+  const RED = "#e4572e", YELLOW = "#ffd23f", BLUE = "#3a6ee8", GREEN = "#7ac74f";
+
+  const ARM = [
+    { line: [[228, 189], [243, 202], [251, 245], [263, 282], [256, 303], [239, 304], [229, 289], [222, 250], [213, 205], [228, 189]] },
+    { line: [[222, 249], [237, 253], [250, 246]] },
+    { fill: RED, at: [232, 222] },
+    { fill: YELLOW, at: [244, 280] }
+  ];
+  const LEG = [
+    { line: [[216, 285], [230, 296], [232, 350], [250, 360], [257, 380], [240, 385], [206, 385], [201, 372], [201, 300], [216, 285]] },
+    { line: [[202, 351], [216, 354], [231, 350]] },
+    { fill: BLUE, at: [216, 320] },
+    { fill: RED, at: [222, 370] }
+  ];
+
+  const LESSONS = {
+    body: [
+      { line: [[200, 180], [236, 199], [250, 244], [236, 289], [200, 308], [164, 289], [150, 244], [164, 199], [200, 180]] },
+      { fill: RED, at: [200, 230] },
+      { line: [[165, 256], [182, 243], [200, 256], [218, 243], [235, 256]], color: YELLOW, wide: 12 }
+    ],
+    head: [
+      { line: [[200, 58], [247, 77], [266, 122], [247, 167], [200, 186], [153, 167], [134, 122], [153, 77], [200, 58]] },
+      { line: [[196, 58], [190, 40], [172, 32]] },
+      { line: [[204, 58], [208, 38], [226, 28]] },
+      { fill: YELLOW, at: [180, 140] },
+      { line: [[216, 106], [216, 116]], wide: 15 },
+      { line: [[246, 106], [246, 116]], wide: 15 },
+      { line: [[208, 139], [216, 150], [230, 155], [244, 150], [252, 138]] }
+    ],
+    armFront: ARM,
+    armBack: moveLesson(ARM, x => 400 - x),
+    legFront: LEG,
+    legBack: moveLesson(LEG, x => x - 32),
+    extra: [
+      { line: [[166, 212], [138, 213], [108, 236], [72, 232], [72, 252], [98, 270], [136, 262], [165, 240], [166, 212]] },
+      { fill: GREEN, at: [130, 240] },
+      { line: [[137, 224], [143, 238], [142, 251]], color: YELLOW, wide: 11 },
+      { line: [[107, 246], [111, 253], [112, 260]], color: YELLOW, wide: 11 }
+    ]
+  };
+
+  function moveLesson(steps, moveX) {
+    const move = ([x, y]) => [moveX(x), y];
+    return steps.map(step => step.line ? { ...step, line: step.line.map(move) } : { ...step, at: move(step.at) });
+  }
+
+  // Joins the dots with a smooth line, and cuts it into tiny steps that are all the same size.
+  function smoothDots(dots) {
+    const last = dots.length - 1, closed = String(dots[0]) === String(dots[last]);
+    const dotAt = i => closed ? dots[(i + last) % last] : dots[Math.max(0, Math.min(last, i))];
+    const path = [];
+    for (let i = 0; i < last; i++) {
+      const [a, b, c, d] = [-1, 0, 1, 2].map(more => dotAt(i + more));
+      for (let t = 0; t < 1; t += 0.02) path.push({ x: curve(a[0], b[0], c[0], d[0], t), y: curve(a[1], b[1], c[1], d[1], t) });
+    }
+    path.push({ x: dots[last][0], y: dots[last][1] });
+    const even = [path[0]];
+    for (const spot of path) {
+      const before = even[even.length - 1];
+      if (Math.hypot(spot.x - before.x, spot.y - before.y) >= 3) even.push(spot);
+    }
+    even.push(path[path.length - 1]);
+    return even;
+  }
+
+  // A curve from b to c. It looks at a and d too, so the next curve fits right on.
+  function curve(a, b, c, d, t) {
+    return b + (c - a) * t / 2 + (a - 2.5 * b + 2 * c - d / 2) * t * t + (1.5 * (b - c) + (d - a) / 2) * t * t * t;
+  }
+
+  // Gets a drawing ready. Every step finds out when it starts and how many seconds it takes.
+  function startLesson(id) {
+    let clock = 0.7;
+    const steps = LESSONS[id].map(step => {
+      const dots = step.line ? smoothDots(step.line) : [{ x: step.at[0], y: step.at[1] }];
+      const takes = step.line ? 0.12 + dots.length * 0.011 : 0.55;
+      const ready = { ...step, dots, takes, starts: clock, tool: step.line ? "pen" : "fill", color: step.fill || step.color || INK };
+      clock += takes + 0.12;
+      return ready;
+    });
+    return { page: blankPage(), steps, ends: clock };
+  }
+
+  // Draws everything that should be there by now. Gives back where the pencil or the bucket is.
+  function playLesson(lesson, seconds) {
+    for (const step of lesson.steps) {
+      const part = Math.min(1, (seconds - step.starts) / step.takes);
+      if (part <= 0 || step.done) continue;
+      if (step.line) drawAlong(lesson.page.brush, step, part); else pour(lesson.page, step, part);
+      step.done = part === 1;
+    }
+    return toolSpot(lesson, seconds);
+  }
+
+  // The example uses the same pen and the same paint bucket as you.
+  function drawAlong(brush, step, part) {
+    const spot = i => ({ ...step.dots[i], wide: step.wide || 9 });
+    if (!step.pen) { step.at = 0; step.pen = startLine(brush, spot(0), { color: step.color }); }
+    const upTo = Math.round(part * (step.dots.length - 1));
+    while (step.at < upTo) growLine(brush, step.pen, spot(++step.at));
+    if (part === 1) endLine(brush, step.pen);
+  }
+
+  // We fill a copy first. Then a growing circle shows more and more of it.
+  function pour(page, step, part) {
+    const { x, y } = step.dots[0];
+    if (!step.full) {
+      step.full = blankPage();
+      step.full.brush.drawImage(page, 0, 0);
+      fillArea(step.full.brush, x, y, step.fill);
+    }
+    page.brush.save();
+    page.brush.beginPath();
+    page.brush.arc(x, y, part * 150, 0, TAU);
+    page.brush.clip();
+    page.brush.clearRect(0, 0, page.width, page.height);
+    page.brush.drawImage(step.full, 0, 0);
+    page.brush.restore();
+  }
+
+  function toolSpot(lesson, seconds) {
+    const steps = lesson.steps, now = steps.findIndex(step => seconds < step.starts + step.takes);
+    if (now < 0) return null;                                            // all done
+    const { dots, starts, takes, tool, color } = steps[now], part = (seconds - starts) / takes;
+    if (part >= 0) return { ...dots[Math.round(part * (dots.length - 1))], tool, color };
+    // Between two steps, the pencil flies over to where the next one starts.
+    const before = steps[now - 1], from = before ? before.dots[before.dots.length - 1] : { x: 330, y: 330 };
+    const left = before ? before.starts + before.takes : 0, way = (seconds - left) / (starts - left);
+    return { x: from.x + (dots[0].x - from.x) * way, y: from.y + (dots[0].y - from.y) * way, tool, color };
+  }
+
   return { INK, COLORS, STICKERS, SHAPES, startLine, growLine, endLine, drawShape, fillArea,
-           findColors, swapColor, darkCopy, stick };
+           findColors, swapColor, darkCopy, stick, startLesson, playLesson };
 })();

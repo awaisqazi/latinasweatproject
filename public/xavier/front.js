@@ -13,8 +13,8 @@ const FRONT_ROWS = {
 };
 
 const FrontRow = (function () {
-  const kit = Art.kit, WIDE = 2400, TALL = 120, SPEED = 1.35, DARK = "#1c1026";
-  let ready = { id: "", canvas: null };
+  const kit = Art.kit, WIDE = 2400, TALL = 120, SPEED = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 1.35, DARK = "#1c1026";
+  let ready = { id: "", canvas: null }, sink = 0;
 
   // People seen from behind, so we only see heads, shoulders and arms.
   function people(pen, x, number, pose) {
@@ -85,7 +85,9 @@ const FrontRow = (function () {
   function draw(ctx, view, id) {
     if (!FRONT_ROWS[id]) return;
     if (ready.id !== id) ready = { id, canvas: paint(id) };
-    const start = -((view.x * SPEED) % WIDE), y = view.h - TALL + 26;
+    const ahead = groundAt(world, hero.x + hero.dir * 260), deep = ahead !== null && ahead > hero.y + 60;
+    sink += ((deep ? 80 : 0) - sink) * 0.05;                // it ducks when the floor ahead goes down
+    const start = -((view.x * SPEED) % WIDE), y = view.h - TALL + 26 + sink;
     for (let x = start; x < view.w; x += WIDE) ctx.drawImage(ready.canvas, x, y, WIDE, TALL);
   }
 

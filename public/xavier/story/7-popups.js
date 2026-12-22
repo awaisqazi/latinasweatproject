@@ -1918,7 +1918,6 @@
 
   addLevel({
     id: "popups", world: "Studio Story", order: 7, name: "Pop-Up Weeks", year: "October 2026",
-    card: "Time to move. We kept teaching, with pop-up classes around the neighborhood.",
     theme: "popups", music: "popups",
 
     build(t) {
@@ -1986,8 +1985,8 @@
       t.baddie("rafaga", 440, 0);
       t.pinata(590, 190);
       t.gap(560);
-      t.mover(110, 20, 130, 60, 0, 4.4);
-      t.mover(370, 50, 130, 0, 45, 3.8);
+      t.mover(110, 20, 150, 40, 0, 4.4);
+      t.mover(365, 45, 150, 0, 30, 3.8);
       t.coinRow(3, 130, 80);
       t.coinRow(3, 393, 140);
       goldDoor = t.x;

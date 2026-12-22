@@ -1497,7 +1497,6 @@
 
   addLevel({
     id: "gala", world: "Studio Story", order: 6, name: "Gala Night", year: "September 2026",
-    card: "One fancy night of dinner, music and a fashion show, to raise money for the studio.",
     theme: "gala", music: "gala",
 
     build(t) {

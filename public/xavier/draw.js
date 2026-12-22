@@ -21,14 +21,14 @@
   const SECONDS_TO_CHANGE_YOUR_MIND = 5;    // after Delete
 
   const STEPS = {
-    body:     { label: "Body",      say: "Draw the body. No arms or legs yet!",             next: "head" },
-    head:     { label: "Head",      say: "Now the head. Face it to the right.",             next: "armFront" },
-    armFront: { label: "Front arm", say: "Draw one arm, hanging down.",                     next: "legFront" },
-    armBack:  { label: "Back arm",  say: "Draw the back arm your own way.",                 next: "legFront" },
-    legFront: { label: "Front leg", say: "Draw one leg. Put the foot on the red line.",     next: "extra" },
-    legBack:  { label: "Back leg",  say: "Draw the back leg your own way.",                 next: "extra" },
-    extra:    { label: "Extra",     say: "Add something fun: a tail, a cape, a long scarf.", next: "joints" },
-    joints:   { label: "Joints",    say: "Drag the dots to where your hero bends.",         next: "try" },
+    body:     { label: "Body",      say: "Just the body first. Trace the dots!",       done: "Nice body!",   next: "head" },
+    head:     { label: "Head",      say: "Now the head. It looks this way.",           done: "Hello there!", next: "armFront" },
+    armFront: { label: "Front arm", say: "Draw one arm, hanging down.",                done: "Good arm!",    next: "legFront" },
+    armBack:  { label: "Back arm",  say: "Draw the back arm your own way.",            done: "Good arm!",    next: "legFront" },
+    legFront: { label: "Front leg", say: "Draw one leg. The foot is on the red line.", done: "Good leg!",    next: "extra" },
+    legBack:  { label: "Back leg",  say: "Draw the back leg your own way.",            done: "Good leg!",    next: "extra" },
+    extra:    { label: "Extra",     say: "Add a tail or a cape. Or just tap Next.",    done: "So fun!",      next: "joints" },
+    joints:   { label: "Pins",      say: "Your hero bends at the dots. Drag one!",                            next: "try" },
     try:      { label: "Try it",    say: "Pick a move, then change how it feels." }
   };
   const FRONT_OF = { armBack: "armFront", legBack: "legFront" };   // back parts copy these
@@ -79,7 +79,17 @@
     move: '<path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/>',
     joints: '<path d="M6 5l7 7-3 8"/><circle cx="6" cy="5" r="2.500" fill="#ffd23f"/><circle cx="13" cy="12" r="2.500" fill="#ffd23f"/><circle cx="10" cy="20" r="2.500" fill="#ffd23f"/>',
     try: '<path d="M7 4l13 8-13 8z" fill="#ffd23f"/>',
+    eye: '<path d="M2 12c5-8 15-8 20 0-5 8-15 8-20 0z"/><circle cx="12" cy="12" r="2.500" fill="#2b1b33"/>',
     tick: '<path d="M4 13l5 5L20 6"/>'
+  };
+
+  // What moves around while "Show me" plays. Each one is 48 by 48, and "tip" is the spot that touches the page.
+  const HANDS = {
+    pencil: { tip: [4, 44], paint: '<path d="M4 44l4-14L32 6l10 10-24 24z" fill="#ffd23f"/><path d="M4 44l4-14 10 10z" fill="#fff4e1"/>' +
+                                   '<path d="M4 44l2-6 4 4z" fill="var(--paint)"/><path d="M32 6l3-3c3-2 12 7 10 10l-3 3z" fill="#ff5d8f"/>' },
+    bucket: { tip: [7, 45], paint: '<path d="M22 11c4-10 18-8 18 4" fill="none"/><path d="M10 20L28 7l15 17-15 13z" fill="#fff4e1"/>' +
+                                   '<path d="M10 20L28 7c3 5-2 9-7 11-6 2-8 6-8 12 0 8 0 15-6 15s-5-8-3-13c1-5 3-9 6-12z" fill="var(--paint)"/>' },
+    finger: { tip: [14, 5], paint: '<path d="M14 4c-3 0-4 2-4 4v19l-3-3c-3-2-6 1-4 4l8 13c1 2 3 3 6 3h11c5 0 9-4 9-9V24c0-4-5-4-6-1 0-4-6-4-6-1 0-4-7-4-7-1V8c0-2-1-4-4-4z" fill="#fff4e1"/>' }
   };
 
   // ---------- what the studio remembers ----------
@@ -139,11 +149,19 @@
 
   function showPrompt() {
     clearTimeout(sayTimer);
+    sayTimer = 0;
     let text = isBook() && isPage(step) ? "Redraw this picture: " + frameName(step) + "." : STEPS[step].say;
+    if (!isBook() && isPage(step) && areas[step]) text = donePrompt();
     if (isBook() && step === "try") text = "Pick a move and watch your pictures go.";
     if (isCopy(step)) text = "This one copies the front one by itself.";
     if (step === "joints" && !hasPaint()) text = "Draw a part first, then come back to pin it.";
     get("prompt").textContent = text;
+  }
+
+  // Once a part has paint on it, it is good enough. So say that.
+  function donePrompt() {
+    const back = backOf(step);
+    return STEPS[step].done + (back && isCopy(back) ? " The other one copies it." : " Color it, change it, or tap Next.");
   }
 
   function frameName(id) {
@@ -164,6 +182,9 @@
     const fresh = newPuppet("Hero " + number);
     fresh.id = newId();
     openHero(fresh, "body");
+    if (read("brinco-draw-seen")) return;
+    write("brinco-draw-seen", "yes");
+    startDemo();                          // the very first time, "Show me" plays by itself
   }
 
   // A real copy with its own pages, so the first one can never be changed by mistake.
@@ -293,6 +314,7 @@
     behindIsOld = pageIsOld = true;
     showRail();
     showButtons();
+    if (!sayTimer) showPrompt();
     saveSoon();
   }
 
@@ -355,6 +377,7 @@
     }
     if (event.pointerType === "touch" && event.timeStamp - lastPen < 1500) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (closedDemo && step !== "joints" && tool !== "pen" && tool !== "rubber") return;    // this tap was only to stop the demo
     fingers.set(event.pointerId, spotOf(event));
     try { page.setPointerCapture(event.pointerId); } catch (error) { /* that's ok */ }
     hover = null;
@@ -375,6 +398,7 @@
       if (event.pointerId !== job.finger) return;
       const steps = event.getCoalescedEvents ? event.getCoalescedEvents() : [];
       for (const one of steps.length ? steps : [event]) box.growLine(pageOf(step).brush, job.line, spotOf(one));
+      if (near(spotOf(event), job.from) > 8 * pixel()) job.onlyATap = false;
       pageIsOld = true;
     } else {
       job.moved = true;            // everyFrame() does the rest, once per picture
@@ -402,7 +426,7 @@
     if (tool === "pen" || tool === "rubber") {
       const rubber = tool === "rubber" || (event.buttons & 32) > 0;    // some pens have an eraser on the end
       const line = box.startLine(pageOf(step).brush, spot, { color, rubber, mirror: mirrorHere() });
-      job = { kind: "line", finger, touch, before, line };
+      job = { kind: "line", finger, touch, before, line, from: spot, onlyATap: closedDemo };
     } else {
       job = { kind: tool === "sticker" ? "sticker" : "shape", shape: tool, finger, touch, before, from: spot, moved: true };
     }
@@ -431,6 +455,7 @@
     const done = job;
     if (done.kind === "line") box.endLine(pageOf(step).brush, done.line);
     if (done.kind === "sticker" && !onThePage(spotOf(event))) return dropJob();
+    if (done.kind === "line" && done.onlyATap) return dropJob();      // it stopped the demo, so it leaves no dot
     job = null;
     if (done.kind === "sticker") noise("pop");
     if (done.kind === "move" && !done.reallyMoved) { switchToPartAt(done.from); return; }
@@ -660,7 +685,7 @@
   function pinDots() {
     const partner = { armFront: "armBack", armBack: "armFront", legFront: "legBack", legBack: "legFront" };
     const dots = PART_LIST.map(part => part.id).filter(id => areas[id]).map(id => {
-      const pin = hero.parts[id], other = hero.parts[partner[id]];
+      const { [id]: pin, [partner[id]]: other } = (demo && demo.hero || hero).parts;
       const flipped = other && (id === "armFront" || id === "legFront" ? pin.x < other.x : pin.x > other.x);
       return { id, pin, x: pin.x + PINS[id].x * (flipped ? -1 : 1), y: pin.y + PINS[id].y };
     });
@@ -868,12 +893,29 @@
     ink.globalAlpha = 1;
     if (step === "joints") return showPins(dot);
 
-    if (!isBook() && !areas[step] && !job) dotted(ink, step, 5, 13, "rgba(43, 27, 51, .38)");
+    if (!isBook() && (!areas[step] || demo) && !job) {
+      dotted(ink, step, 5, 13, "rgba(43, 27, 51, .38)");
+      if (step === "head") showThisWay();
+    }
     if (mirrorHere() && tool !== "move") showMirrorLine();
+    if (demo) ink.globalAlpha = 0.2;                 // your own drawing waits while the demo plays
     ink.drawImage(pageOf(step), 0, 0);
+    ink.globalAlpha = 1;
+    if (demo) return showExample();
     if (isCopy(step)) return;
     if (tool === "move" && pickUp()) showMoveBox(dot);
     else if (hover && !job) showBrushSpot(dot);
+  }
+
+  // An arrow next to the empty head, because heroes look to the right.
+  function showThisWay() {
+    ink.beginPath();
+    ink.moveTo(292, 122); ink.lineTo(336, 122);
+    ink.moveTo(321, 107); ink.lineTo(337, 122); ink.lineTo(321, 137);
+    ink.lineCap = ink.lineJoin = "round";
+    ink.lineWidth = 6;
+    ink.strokeStyle = "rgba(43, 27, 51, .38)";
+    ink.stroke();
   }
 
   function showMirrorLine() {
@@ -976,8 +1018,10 @@
     ink.textAlign = "center";
     ink.lineJoin = "round";
     for (const one of dots) {
-      const held = job && job.id === one.id;
+      const held = (job || demo || {}).id === one.id;
       showDot(one, (held ? 21 : 16) * dot, dot, held ? "#ff8c42" : "#ffd23f");
+    }
+    for (const one of dots) {                         // names go last, so no dot covers them
       const down = PINS[one.id].y < -20 ? -23 * dot : 33 * dot;
       ink.lineWidth = 5 * dot;
       ink.strokeStyle = "#ffffff";
@@ -985,6 +1029,124 @@
       ink.fillStyle = INK;
       ink.fillText(PINS[one.id].label, one.x, one.y + down);
     }
+  }
+
+  // ============================================================
+  //  SHOW ME: a short demo of this step
+  //  It only plays on top. Your drawing, your pins, your sliders
+  //  and Undo never notice it.
+  // ============================================================
+
+  let demo = null;                  // the demo that is playing right now
+  let closedDemo = false;           // did this very tap stop a demo?
+
+  const canShow = () => !isBook() && !isCopy(step) && (step !== "joints" || hasPaint());
+
+  function startDemo() {
+    if (job || demo || !canShow()) return;
+    closeSheets();
+    if (step === "try") { scrollTo(0, 0); get("feel").scrollTop = 0; }
+    demo = step === "joints" ? pinDemo() : step === "try" ? feelDemo() : drawingDemo();
+    demo.still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    get("skip").hidden = !demo.lesson;
+    say(demo.words, 60);
+    showButtons();
+  }
+
+  function stopDemo() {
+    if (!demo) return;
+    demo = null;
+    get("hand").hidden = get("skip").hidden = true;
+    pageIsOld = true;
+    showFeel();
+    showTools();
+    showButtons();
+    showPrompt();
+  }
+
+  // Runs for every picture. If you asked your computer for less motion, you see one still picture.
+  function playDemo(t) {
+    if (!demo.started) demo.started = t;
+    const seconds = t - demo.started, wasDrawing = Boolean(demo.lesson);
+    if (seconds > (demo.still ? 3.5 : demo.ends)) {
+      stopDemo();
+      if (wasDrawing && !areas[step]) say("Now it's your turn!", 3);
+      return;
+    }
+    demo.play(demo.still ? demo.best : seconds);
+    pageIsOld = true;
+  }
+
+  // Draw steps: a pencil and a paint bucket make an example.
+  function drawingDemo() {
+    const lesson = box.startLesson(step), ends = lesson.ends + 1.3;
+    return { lesson, ends, best: lesson.ends, seeThrough: 0, words: "Watch! Then it's your turn.", play(seconds) {
+      const spot = box.playLesson(lesson, seconds);
+      demo.seeThrough = 0.9 * clamp((ends - seconds) / 0.4, 0, 1);
+      if (!spot) { get("hand").hidden = true; return; }
+      moveHand(spot.tool === "fill" ? "bucket" : "pencil", onScreen(spot), spot.color);
+      if (demo.tool === spot.tool && demo.color === spot.color) return;
+      Object.assign(demo, { tool: spot.tool, color: spot.color });
+      showTools();                                   // the button it uses lights up
+    } };
+  }
+
+  function showExample() {
+    ink.globalAlpha = demo.seeThrough;
+    ink.drawImage(demo.lesson.page, 0, 0);
+    ink.globalAlpha = 1;
+  }
+
+  // Pins: a finger drags one dot to the belly, and a pretend hero shows what happens.
+  function pinDemo() {
+    const id = ["armFront", "legFront", "head", "extra", "armBack", "legBack", "body"].find(one => areas[one]);
+    const pin = { ...hero.parts[id] }, home = hero.parts[id];
+    const to = id === "body" ? { x: home.x, y: home.y - 70 } : bodyMiddle();
+    const pretendHero = { ...hero, parts: { ...hero.parts, [id]: pin } };
+    return { id, hero: pretendHero, move: "dance", ends: 6, best: 3, words: "Drag a dot, and look at your hero!", play(seconds) {
+      const way = slide(seconds, [[0.8, 0], [1.8, 1], [4, 1], [5, 0]]);
+      pin.x = home.x + (to.x - home.x) * way;
+      pin.y = home.y + (to.y - home.y) * way;
+      moveHand("finger", onScreen(pinDots().find(one => one.id === id)));
+    } };
+  }
+
+  // Feel: a finger moves the first slider all the way, and then puts it back.
+  function feelDemo() {
+    const slider = get("feel").querySelector("input"), id = slider.dataset.feel, mine = hero.feel[id];
+    const pretendHero = { ...(hasPaint() ? hero : dottedPuppet()), feel: { ...hero.feel } };
+    return { hero: pretendHero, move: "run", ends: 6, best: 2.4, words: "Slide it, and look at your hero!", play(seconds) {
+      const now = slide(seconds, [[0.7, mine], [1.7, 1], [2.9, 1], [3.9, 0], [4.7, 0], [5.6, mine]]);
+      slider.value = now * 100;
+      pretendHero.feel[id] = now;
+      const edge = slider.getBoundingClientRect();
+      moveHand("finger", { x: edge.left + 19 + now * (edge.width - 38), y: edge.top + edge.height / 2 });
+    } };
+  }
+
+  // Goes softly from one number to the next. Each stop is [seconds, number].
+  function slide(seconds, stops) {
+    const next = stops.findIndex(stop => seconds < stop[0]);
+    if (next < 1) return stops[next < 0 ? stops.length - 1 : 0][1];
+    const [from, start] = stops[next - 1], [to, end] = stops[next], part = (seconds - from) / (to - from);
+    return start + (end - start) * part * part * (3 - 2 * part);
+  }
+
+  // Where on the screen is this spot of the page?
+  function onScreen(spot) {
+    const edge = page.getBoundingClientRect(), zoom = page.clientWidth / PAGE;
+    return { x: edge.left + page.clientLeft + spot.x * zoom, y: edge.top + page.clientTop + spot.y * zoom };
+  }
+
+  function moveHand(kind, spot, paint = INK) {
+    const hand = get("hand"), { tip } = HANDS[kind], big = clamp(page.clientWidth / 5, 54, 78) / 48;
+    if (hand.dataset.kind !== kind) {
+      hand.dataset.kind = kind;
+      hand.innerHTML = '<svg viewBox="0 0 48 48" style="left:' + -tip[0] + "px;top:" + -tip[1] + 'px">' + HANDS[kind].paint + "</svg>";
+    }
+    hand.hidden = false;
+    hand.style.setProperty("--paint", paint);
+    hand.style.transform = "translate(" + spot.x + "px, " + spot.y + "px) scale(" + (lefty ? -big : big) + ", " + big + ")";
   }
 
   // ============================================================
@@ -1078,7 +1240,7 @@
   }
 
   function whatNow(t) {
-    return action || SHOW[Math.floor((t - showFrom) / 2.3) % SHOW.length];
+    return demo && demo.move || action || SHOW[Math.floor((t - showFrom) / 2.3) % SHOW.length];
   }
 
   function showStage(t) {
@@ -1089,7 +1251,7 @@
     show.setTransform(zoom, 0, 0, zoom, 0, 0);
     paintScene(show, wide, tall, ground, walked);
     const drawn = hasPaint() || (job && job.kind !== "pin");
-    const who = drawn ? hero : dottedPuppet(), everyMove = step === "try";
+    const who = demo && demo.hero || (drawn ? hero : dottedPuppet()), everyMove = step === "try";
     const size = bestSize(who, drawn ? areas : {}, everyMove ? Object.keys(ACTIONS) : SHOW, wide * (everyMove ? 0.68 : 0.8), ground, tall * 0.72);
     drawActor(show, who, what, t, wide / 2, ground, size);
   }
@@ -1146,6 +1308,7 @@
 
   function goTo(id, quietly) {
     if (job) return;
+    stopDemo();
     finishTyping();
     if (!quietly && id !== step && areas[step] && !finished.has(step)) {
       finished.add(step);
@@ -1182,7 +1345,7 @@
     own[back] = !own[back];
     carry = null;
     changed([back]);
-    if (own[back]) { goTo(back); say("Now they are two different ones. Change this one any way you like."); }
+    if (own[back]) { goTo(back); say("Now change this one any way you like."); }
     else { showPrompt(); say("Back to matching. It copies the front one again."); }
   }
 
@@ -1206,24 +1369,35 @@
     say("Copied! Now move the arms and legs a little.");
   }
 
+  // Only changes words that are different. Safari loses a tap if its button gets new words halfway.
+  function setWords(button, words) { if (button.textContent !== words) button.textContent = words; }
+
   // Which buttons are awake right now?
   function showButtons() {
     if (!hero) return;
     const onPage = isPage(step), back = isBook() ? null : backOf(step);
+    // Next turns yellow when this step has enough. Until then, Show me is the yellow one.
+    const enough = isBook() || !onPage || step === "extra" || Boolean(areas[step]) || isCopy(step);
+    get("next").classList.toggle("ready", enough);
+    for (const one of all(".showMe")) {
+      one.hidden = !canShow();
+      one.classList.toggle("on", Boolean(demo) || !enough);
+      setWords(one.querySelector("span"), demo ? "Stop" : "Show me");
+    }
     get("undo").disabled = !past.length;
     get("redo").disabled = !future.length;
-    get("next").textContent = !isBook() && step === "extra" ? "Next: joints" : step === "joints" ? "Next: try it" : "Next";
+    setWords(get("next"), !isBook() && step === "extra" ? "Next: pins" : step === "joints" ? "Next: try it" : "Next");
     get("other").hidden = !back;
-    if (back) get("other").textContent = own[back] ? "Make them match again" : "Make the other one different";
+    if (back) setWords(get("other"), own[back] ? "Make them match again" : "Make the other one different");
     get("inFront").hidden = isBook() || step !== "extra";
-    get("inFront").textContent = hero.extraInFront ? "Put it behind" : "Put it in front";
+    setWords(get("inFront"), hero.extraInFront ? "Put it behind" : "Put it in front");
     get("copyBefore").hidden = !isBook() || step === "frame0";
     get("ghost").hidden = !isBook() || step === "frame0";
     get("ideaHere").hidden = isBook() || step !== "body";
     get("again").hidden = !onPage || isCopy(step);
-    get("again").textContent = isBook() ? "Start this picture over" : "Start this part over";
+    setWords(get("again"), isBook() ? "Start this picture over" : "Start this part over");
     get("mirror").disabled = !canMirror();
-    get("mirror").textContent = "Mirror: " + (mirrorHere() ? "on" : "off");
+    setWords(get("mirror"), "Mirror: " + (mirrorHere() ? "on" : "off"));
     get("mirror").classList.toggle("on", mirrorHere());
     page.style.cursor = tool === "move" || step === "joints" ? "grab" : "crosshair";
   }
@@ -1237,10 +1411,17 @@
     carry = null;
     pageIsOld = true;
     closeSheets();
-    all("[data-tool]").forEach(button => button.classList.toggle("on", button.dataset.tool === name));
+    showTools();
     if (name === "sticker") openStickers();
     if (name === "move") say("Drag to move. The dots turn it and make it bigger. Tap another part to pick it.");
     showButtons();
+  }
+
+  // Lights up the tool and the color you picked. While a demo plays, it lights up what the demo uses.
+  function showTools() {
+    const { tool: name, color: hex } = demo && demo.tool ? demo : { tool, color };
+    all("[data-tool]").forEach(button => button.classList.toggle("on", button.dataset.tool === name));
+    all("#colors button").forEach(button => button.classList.toggle("on", button.dataset.color === hex));
   }
 
   function pickSize(number) {
@@ -1250,7 +1431,7 @@
 
   function pickColor(hex) {
     color = hex;
-    all("#colors button").forEach(button => button.classList.toggle("on", button.dataset.color === hex));
+    showTools();
     if (tool === "rubber" || tool === "move") pickTool("pen");
     if (!get("stickerSheet").hidden) paintStickers();
   }
@@ -1790,6 +1971,8 @@
       const side = Math.max(200, Math.floor(Math.min(room.clientWidth, room.clientHeight)));
       page.style.width = page.style.height = side + "px";
       fitCanvas(page, side - 8, side - 8);
+      get("skip").style.left = (room.clientWidth - side) / 2 + 12 + "px";       // in the empty corner of the page
+      get("skip").style.bottom = (room.clientHeight - side) / 2 + 14 + "px";
     }
     fitCanvas(stage, stage.clientWidth, stage.clientHeight);
     pageIsOld = true;
@@ -1837,6 +2020,7 @@
     };
     for (const id in clicks) get(id).onclick = clicks[id];
     all(".idea").forEach(one => { one.onclick = giveIdea; });
+    all(".showMe").forEach(one => { one.onclick = () => { if (demo) stopDemo(); else startDemo(); }; });
     all(".closeSheet").forEach(one => { one.onclick = closeSheets; });
     all(".toGame").forEach(one => { one.onclick = () => { location.href = "index.html"; }; });
     all(".leftyButton").forEach(one => { one.onclick = () => { lefty = !lefty; write("brinco-lefty", lefty ? "yes" : "no"); showLefty(); fitEverything(); }; });
@@ -1860,9 +2044,16 @@
   document.addEventListener("click", event => {
     if (event.target.closest("button, label.button") && performance.now() - lastNoise > 80) noise("select");
   });
-  document.addEventListener("pointerdown", () => { if (window.Sound) Sound.unlock(); }, true);
+  // A tap anywhere stops the demo. The Show me button does that by itself.
+  const onShowMe = event => Boolean(event.target.closest && event.target.closest(".showMe"));
+  document.addEventListener("pointerdown", event => {
+    if (window.Sound) Sound.unlock();
+    closedDemo = Boolean(demo) && !onShowMe(event);
+    if (closedDemo) stopDemo();
+  }, true);
   addEventListener("keydown", event => {
     if (window.Sound) Sound.unlock();
+    if (event.key === "Escape" || !onShowMe(event)) stopDemo();
     if (screen !== "studio" || event.target === get("name") || !(event.ctrlKey || event.metaKey)) return;
     const key = event.key.toLowerCase();
     if (key !== "z" && key !== "y") return;
@@ -1886,6 +2077,7 @@
     const t = now / 1000;
     if (screen === "studio") {
       continueJob();
+      if (demo) playDemo(t);
       if (pageIsOld && step !== "try") showPage();
       showStage(t);
     } else {

@@ -1868,7 +1868,6 @@
 
   addLevel({
     id: "muralpark", world: "Studio Story", order: 9, name: "Ribbon Day at Mural Park", year: "November 2026",
-    card: "We cut the ribbon at Mural Park, our new home. Classes began the next day.",
     ending: "You finished the story!",
     theme: "muralpark", music: "muralpark",
 

@@ -155,7 +155,7 @@ const LIFE = {
   //   g.hi     seconds since you passed    g.near  is the hero close right now?
   function notice(world, g, h, dt, sound) {
     const away = Math.abs(h.x - g.x - g.moved), high = Math.abs(h.y - g.y);
-    g.near = away < 230 && high < 280;
+    g.near = away < wakeReach(g.x + g.moved, h) && high < 280;
     if (g.near && !g.met) { g.met = true; g.metAt = g.clock; }
     if (g.met) g.awake = Math.min(1, g.awake + dt * 2);
     g.hi += dt;
@@ -170,7 +170,7 @@ const LIFE = {
   }
 
   function wakePerson(world, g, p, h, dt) {
-    if (!p.met && Math.abs(h.x - g.x - g.moved - p.x) < 230 && Math.abs(h.y - g.y) < 280) {
+    if (!p.met && Math.abs(h.x - g.x - g.moved - p.x) < wakeReach(g.x + g.moved + p.x, h) && Math.abs(h.y - g.y) < 280) {
       p.met = true;
       world.joined = (world.joined || 0) + 1;                            // one more person joined in!
     }
@@ -1503,12 +1503,13 @@ const LIFE = {
     ctx.lineCap = "round";
     if (place.dots) drawPartyDots(ctx, view, place, t);
     const wide = view.w + 80, tall = view.h + 60, wrap = (n, size) => ((n % size) + size) % size;
-    for (let i = 0; i < place.count; i++) {
+    const howMany = calmMotion ? place.count / 3 : place.count;           // fewer for people who like it calm
+    for (let i = 0; i < howMany; i++) {
       const near = 0.45 + hash(i, 31) * 0.6;                             // near bits are bigger and faster
       let x = wrap(hash(i, 32) * wide + t * place.drift * near - view.x * near, wide) - 40 + Math.sin(t * 1.2 + i * 2) * 12;
       let y = wrap(hash(i, 33) * tall + t * place.fall * near - view.y * near * 0.6, tall) - 30;
       const dx = x - (hero.x - view.x), dy = y - (hero.y - 34 - view.y), far = Math.hypot(dx, dy);
-      if (far < 120) {                                                   // whoosh, make way!
+      if (far < 120 && !calmMotion) {                                                   // whoosh, make way!
         const push = (1 - far / 120) * Math.min(1, Math.abs(gust) / 300);
         x += dx / (far + 1) * 46 * push - gust * 0.05 * push;
         y += dy / (far + 1) * 46 * push - 20 * push;

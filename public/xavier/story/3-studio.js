@@ -1032,7 +1032,6 @@
 
   addLevel({
     id: "studio", world: "Studio Story", order: 3, name: "Morgan Street Studio", year: "2025",
-    card: "We opened Morgan Street Studio, the first yoga nonprofit studio in Pilsen.",
     theme: "studio", music: "studio",
     build(t) {
 
@@ -1102,10 +1101,10 @@
       t.cactus(660);
       t.coinArc(3, 610, 100, 60, 90);
 
-      // ---------- shelves that move ----------
+      // ---------- three shelves, like stairs ----------
       t.gap(520);
       t.platform(50, 50, 120);
-      t.mover(210, 105, 130, 0, 26, 3.6);
+      t.platform(205, 100, 140);
       t.platform(385, 155, 120);
       t.coinRow(2, 90, 84);
       t.coinRow(2, 425, 189);

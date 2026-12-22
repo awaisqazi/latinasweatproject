@@ -5,11 +5,13 @@
 
 const HERO_HALF = 14;    // half as wide as the hero's body
 const HERO_TALL = 44;
+const LONGEST_SPIN = 1.3;   // seconds. Down a hill you can spin as long as you like
 
 // Each hero is a little different. Power-ups and the things in your new home change them, too.
 // name: "run", "jump", "float" or "launch". 1 means normal.
 function boost(h, name) {
-  return (h.stats[name] || 1) * Powers.boost(h, name) * (homePower(name) || 1);
+  const tired = name === "run" && world ? 1 - (world.tired || 0) * 0.28 : 1;
+  return (h.stats[name] || 1) * Powers.boost(h, name) * (homePower(name) || 1) * tired;
 }
 
 function newHero(x, y, stats) {
@@ -41,10 +43,12 @@ function updateHero(h, world, keys, dt) {
   if (h.onGround) moveOnGround(h, world, keys, push, awake, dt);
   else            moveInAir(h, world, keys, push, awake, dt);
 
-  const skidding = h.onGround && push !== 0 && Math.sign(h.speed) === -push && Math.abs(h.speed) > 220;
-  if (skidding && Math.random() < 0.15) puff(world, h.x, h.y, 1, -push);
+  h.skidding = h.onGround && !h.spinning && push !== 0 && Math.sign(h.speed) === -push && Math.abs(h.speed) > 120;
+  if (h.skidding && Math.random() < 0.3) puff(world, h.x, h.y, 1, -push);
 
+  const steps = Math.floor(h.run / 8);
   h.run += Math.abs(h.vx) * dt * 0.055;
+  if (h.onGround && !h.spinning && Math.floor(h.run / 8) !== steps) Sound.play("step");
   h.x = Math.max(20, Math.min(world.length - 20, h.x));
 }
 
@@ -66,8 +70,21 @@ function moveOnGround(h, world, keys, push, awake, dt) {
   if (h.standingOn && h.standingOn.moving) h.x += h.standingOn.dx;
   h.vx = h.speed * Math.cos(h.angle);
   h.vy = h.speed * Math.sin(h.angle);
-  if (moveSideways(h, world, h.vx * dt)) h.speed = h.vx = 0;
+  const pace = Math.abs(h.speed);
+  if (moveSideways(h, world, h.vx * dt)) {
+    if (pace > 330) bump(h, world);
+    h.speed = h.vx = 0;
+  }
   stayOnSurface(h, world, dt);
+}
+
+// Ran into a wall. Bonk!
+function bump(h, world) {
+  h.squash = 0.6;
+  h.spinning = false;
+  world.shake = Math.max(world.shake, 0.1);
+  Sound.play("stomp");
+  puff(world, h.x + h.dir * 14, h.y - 24, 6, -h.dir);
 }
 
 function changeSpeed(h, push, dt) {
@@ -75,7 +92,7 @@ function changeSpeed(h, push, dt) {
   const pace = Math.abs(h.speed);
 
   if (push !== 0 && Math.sign(h.speed) === -push && pace > 10) {
-    h.speed += push * (h.spinning ? 700 : 2600) * dt;              // turning around
+    h.speed += push * (h.spinning ? 1900 : 2600) * dt;             // turning around
   } else if (push !== 0 && pace < top) {
     h.speed += push * TWEAKS.runPower * boost(h, "run") * (h.spinning ? 0.35 : 1) * dt;   // speeding up
   } else if (pace > top) {
@@ -92,34 +109,40 @@ function changeSpeed(h, push, dt) {
 
 function spinOnGround(h, world, keys, dt) {
   h.spinTime += dt;
-  const pace = Math.abs(h.speed);
+  h.dizzy = Math.max(0, (h.dizzy || 0) - dt);
+  const pace = Math.abs(h.speed), downhill = Math.sin(h.angle) * Math.sign(h.speed) > 0.08;
 
   if (h.winding) {
     h.charge = Math.min(1, h.charge + dt / TWEAKS.windUpTime * (homePower("windUp") || 1));
-    if (!keys.spin) launch(h, world);
+    const longEnough = h.charge === 1 && h.spinTime > TWEAKS.windUpTime + 0.6;      // you may let go now!
+    if (!keys.spin || longEnough) launch(h, world);
     return;
   }
   if (keys.spin && pace < 70) {                 // standing still: wind up
     h.winding = true;
     h.spinning = false;
-    h.charge = 0;
+    h.charge = h.spinTime = 0;
     Sound.play("windup", 0);
     return;
   }
-  if (keys.spinHit && !h.spinning) {            // running: spin
+  if (keys.spinHit && !h.spinning && !h.dizzy) {   // running: spin
     h.spinning = true;
     h.spinTime = 0;
     Sound.play("spin");
   }
   const calm = !keys.spin && h.spinTime > 0.35 && pace <= TWEAKS.runSpeed;
-  if (h.spinning && (calm || pace < 60)) h.spinning = false;
+  const tooLong = h.spinTime > LONGEST_SPIN && pace <= TWEAKS.runSpeed * 1.1 && !downhill;
+  if (tooLong && h.spinning) h.dizzy = 0.4;        // nobody can spin all day
+  if (h.spinning && (calm || tooLong || pace < 60)) h.spinning = false;
 }
 
 function launch(h, world) {
   h.winding = false;
+  if (h.charge < 0.2) { h.squash = 0.5; h.charge = 0; return; }      // just a tap: nothing happens
   h.spinning = true;
   h.spinTime = 0;
   if (Powers.launched(world, h)) return;           // a power-up did something else with it
+  world.launchedAt = world.time;
   h.speed = h.dir * TWEAKS.launchSpeed * boost(h, "launch") * (0.45 + 0.55 * h.charge);
   Sound.play("launch", h.charge);
   puff(world, h.x - h.dir * 14, h.y - 6, 10, -h.dir);
@@ -130,8 +153,9 @@ function stayOnSurface(h, world, dt) {
   const thing = h.standingOn;
   if (thing) {
     const offEdge = h.x < thing.x - HERO_HALF || h.x > thing.x + thing.w + HERO_HALF;
-    if (thing.gone || offEdge) leaveGround(h);
-    else h.y = thing.y;
+    if (thing.gone || offEdge) return leaveGround(h);
+    h.y = thing.y;
+    if (thing.flatBase && !thing.moving) Object.assign(h, { safeX: thing.x + thing.w / 2, safeY: thing.y });
     return;
   }
 
@@ -144,7 +168,7 @@ function stayOnSurface(h, world, dt) {
   if (groundFallsBy > grip && Math.abs(h.speed) > 300) return leaveGround(h);
 
   h.y = ground;
-  rememberSafeSpot(h, world);
+  rememberSafeSpot(h, world, ground);
 }
 
 function leaveGround(h) {
@@ -155,11 +179,13 @@ function leaveGround(h) {
   h.shortHop = false;
 }
 
-function rememberSafeSpot(h, world) {
+// If you fall, you come back here. It works while you fly over the ground, too.
+function rememberSafeSpot(h, world, ground) {
   const solid = groundAt(world, h.x - 70) !== null && groundAt(world, h.x + 70) !== null;
   const clear = !world.cacti.some(c => Math.abs(c.x - h.x) < 90)
-             && !world.enemies.some(e => !e.gone && Math.abs(e.homeX - h.x) < e.range + 60);
-  if (solid && clear) { h.safeX = h.x; h.safeY = h.y; }
+             && !world.enemies.some(e => !e.gone && Math.abs(e.x - h.x) < 150);
+  const inBox = world.boxes.some(b => !b.gone && h.x > b.x - 30 && h.x < b.x + b.w + 30);
+  if (solid && clear && !inBox) Object.assign(h, { safeX: h.x, safeY: ground });
 }
 
 // ---------- in the air ----------
@@ -213,7 +239,12 @@ function moveInAir(h, world, keys, push, awake, dt) {
   if (push !== 0 && !faster) h.vx += push * 1300 * dt;
   if (push === 0) h.vx = slowDown(h.vx, 260 * dt);
 
-  if (moveSideways(h, world, h.vx * dt)) h.vx = 0;
+  if (moveSideways(h, world, h.vx * dt)) {
+    if (Math.abs(h.vx) > 560) bump(h, world);
+    h.vx = 0;
+  }
+  const below = groundAt(world, h.x);
+  if (below !== null && below > h.y) rememberSafeSpot(h, world, below);
   fallOrRise(h, world, keys, dt);
 }
 
@@ -254,6 +285,8 @@ function land(h, world, keys, y, thing) {
   h.angle = Math.atan(slope);
   h.speed = h.vx * Math.cos(h.angle) + h.vy * Math.sin(h.angle) * 0.8;
   h.squash = Math.min(1, Math.max(0, h.vy - 250) / 600);   // harder landings squash more
+  if (h.spinning) h.squash = Math.max(h.squash, 0.6);
+  if (h.airTime > 0.05 && !h.drilling) Sound.play(h.vy > 720 ? "stomp" : "step");
   world.tally.bopsInARow = 0;
   h.y = y;
   h.vy = 0;
@@ -325,13 +358,37 @@ function hurtHero(h, world, fromX) {
   world.shake = 0.25;
 }
 
+// Fell down a hole. The first time you come back to the edge. The second time you get more room to run.
+// The third time in the same hole, Xochi carries you across.
 function heroFell(h, world) {
-  if (!TWEAKS.cantGetHurt && !Powers.saves(world, h, null)) world.hearts--;
+  let hole = world.falls.find(old => Math.abs(old.x - h.x) < 300);
+  if (!hole) world.falls.push(hole = { x: h.x, times: 0 });
+  const times = ++hole.times;
   world.tally.hits++;
   Sound.play("fall");
+  if (times < 3 && !TWEAKS.cantGetHurt && !Powers.saves(world, h, null)) world.hearts--;
   if (world.hearts <= 0) return;
-  const { safeX, safeY, stats } = h;
+
+  const spot = placeAfterFall(h, world, times);
   Powers.stop(world, h);
-  Object.assign(h, newHero(safeX, safeY, stats));
+  Object.assign(h, newHero(spot.x, spot.y, h.stats));
   h.safeTime = 2;
+  h.hurtTime = 0.45;                                                 // a moment to breathe before you run again
+}
+
+function placeAfterFall(h, world, times) {
+  const edge = { x: h.safeX, y: h.safeY };
+  if (times === 1) return edge;
+  if (times === 2) return solidGround(world, h.safeX - 170, h.safeX - 160) || edge;
+  xochiSays("I've got you!");
+  return solidGround(world, h.x, h.x + 1200) || edge;
+}
+
+// The first good piece of floor between here and there.
+function solidGround(world, from, to) {
+  for (let x = Math.max(80, from); x < to; x += 10) {
+    const y = groundAt(world, x), inBox = world.boxes.some(b => !b.gone && x > b.x - 30 && x < b.x + b.w + 30);
+    if (y !== null && !inBox && [-60, 60].every(far => Math.abs((groundAt(world, x + far) ?? 1e9) - y) < 60)) return { x, y };
+  }
+  return null;
 }

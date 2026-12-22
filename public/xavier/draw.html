@@ -85,7 +85,7 @@
     grid-template-areas: "top top top" "side paper tools" "rail rail rail";
   }
   #top { grid-area: top; display: flex; align-items: center; gap: 8px; }
-  #prompt { flex: 1; font-size: 23px; line-height: 1.12; min-height: 52px; display: grid; align-items: center; text-align: center; }
+  #prompt { flex: 1; font-size: 23px; line-height: 1.12; text-wrap: balance; min-height: 52px; display: grid; align-items: center; text-align: center; }
 
   #tools { grid-area: tools; }
   #tools, #feel, #jointHelp, #side, #finish { display: flex; flex-direction: column; gap: 7px; overflow: hidden auto; padding-bottom: 3px; touch-action: pan-y; }
@@ -104,6 +104,9 @@
 
   #paper { grid-area: paper; display: grid; place-items: center; position: relative; touch-action: none; }
   #page { background: #fff; border: 4px solid #2b1b33; touch-action: none; cursor: crosshair; }
+  #skip { position: absolute; z-index: 3; background: #ffd23f; }
+  #hand { position: fixed; left: 0; top: 0; z-index: 6; pointer-events: none; }       /* the pencil of "Show me" */
+  #hand svg { position: absolute; width: 48px; height: 48px; overflow: visible; fill: none; stroke: #2b1b33; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
   .sheet {
     position: absolute; inset: 0; z-index: 2; overflow-y: auto; background: #fff4e1; color: #2b1b33; border: 4px solid #2b1b33;
     padding: 14px; display: grid; gap: 12px; align-content: start; touch-action: pan-y;
@@ -123,6 +126,11 @@
   #stage { position: absolute; inset: 0; width: 100%; height: 100%; border: 3px solid #2b1b33; cursor: pointer; }
   #sideButtons { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 7px; }
   #sideButtons .main { grid-column: 1 / -1; }
+  .showMe { white-space: nowrap; }
+  #sideButtons .showMe { gap: 5px; padding-inline: 4px; }
+  #next:not(.ready) { background: #fff4e1; }       /* it turns yellow, with a little hop, when this part has paint */
+  @media (prefers-reduced-motion: no-preference) { #next.ready { animation: hop .4s; } }
+  @keyframes hop { 40% { transform: translateY(-8px); } }
 
   #tryout { grid-area: paper; display: flex; flex-direction: column; gap: 10px; }
   #tryStage { flex: 1; min-height: 180px; }
@@ -137,6 +145,7 @@
   #ideaText { min-height: 2.6em; }
   #finish .main { min-height: 64px; margin-top: auto; }
 
+  #feel .showMe { order: -1; }
   #feel label { display: grid; grid-template-columns: 1fr 1fr; font-size: 15px; }
   #feel label b { font-size: 18px; font-weight: inherit; }
   #feel label b, #feel input { grid-column: 1 / -1; }
@@ -174,6 +183,12 @@
     }
     #tools { display: grid; grid-template-columns: 1fr 1fr; align-content: start; }
     #feel { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; align-content: start; }
+    #feel .showMe { order: 0; }
+    #moods { grid-column: 1 / -1; }
+    #studio[data-step=try], .lefty #studio[data-step=try] { grid-template-rows: auto minmax(0, 1fr) 306px auto; }
+    #sideButtons { grid-template-columns: 1fr 1fr; }
+    #sideButtons button { font-size: 15px; padding: 3px 5px; }
+    #sideButtons .main { grid-column: auto; font-size: 19px; }
     #studio.book[data-step=try] #tryout, .lefty #studio.book[data-step=try] #tryout { grid-column: 1 / -1; }
     #studio.book #finish { grid-column: 1 / -1; }
     #choices { grid-template-columns: 1fr; }
@@ -208,8 +223,13 @@
       grid-template-areas: "top" "side" "paper" "tools" "rail";
     }
     #studio[data-step=try], .lefty #studio[data-step=try] {
-      height: auto; min-height: 100%; overflow: visible; grid-template-rows: none; grid-template-areas: "top" "paper" "side" "tools" "rail";
+      height: auto; min-height: 100%; overflow: visible; grid-template-rows: none; grid-template-areas: "top" "paper" "tools" "side" "rail";
+      padding-bottom: calc(80px + var(--bottom));
     }
+    #studio[data-step=try] #play { position: fixed; z-index: 3; left: 8px; right: 8px; bottom: calc(8px + var(--bottom)); box-shadow: 0 3px 0 #2b1b33, 0 0 0 12px #17706a; }   /* always easy to find */
+    #feel { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; }      /* the sliders sit right under your hero */
+    #feel .showMe, #mixUp { order: -1; }
+    #moods { grid-column: 1 / -1; }
     #studio.book[data-step=try] #tryout, .lefty #studio.book[data-step=try] #tryout { grid-column: 1; }
     #tools, #feel, #jointHelp, #side, #finish { overflow: visible; }
     #studio button { min-height: 46px; min-width: 46px; }
@@ -220,10 +240,11 @@
     #stageSpot { flex: none; height: 101px; min-height: 0; }
     #sideButtons { display: flex; flex-wrap: wrap; }
     #sideButtons button { flex: 1 1 30%; font-size: 13px; padding: 3px 5px; }
-    #sideButtons .main { flex: 1 0 100%; font-size: 18px; }
+    #sideButtons .main { flex: 1 1 50%; font-size: 18px; }
+    #sideButtons #other { flex-basis: 48%; }
     #jointHelp h2, #jointHelp p + p { display: none; }
     #jointHelp p { font-size: 15px; }
-    #tryStage { flex: none; height: 280px; }
+    #tryStage { flex: none; height: clamp(180px, 33vh, 280px); }
     #actions button { font-size: 14px; }
     .half { display: flex; overflow-x: auto; touch-action: pan-x; padding-bottom: 4px; }
     .half > * { flex: none; }
@@ -244,15 +265,20 @@
     #stageSpot { height: 60px; }
     #sideButtons { flex-wrap: nowrap; gap: 6px; }
     #sideButtons button, #sideButtons .main { flex: 1 1 0; min-height: 56px; }
+    #sideButtons button:not(.main) { font-size: 12px; padding: 2px; }
+    #sideButtons #other { flex: 1.2 1 0; }
+    #sideButtons .showMe { white-space: normal; }
+    #sideButtons .showMe svg { display: none; }
     #prompt { font-size: 16px; min-height: 20px; }
   }
 
   /* ---------- a phone held sideways: tools, page, and everything else in three columns ---------- */
   @media (max-height: 480px) and (orientation: landscape) {
     h1 { font-size: 40px; }
+    #start .say { max-width: none; }
     .front { gap: 12px; padding-block: calc(12px + var(--top)) calc(14px + var(--bottom)); }
     .front p { font-size: 17px; }
-    #choices canvas { height: 120px; }
+    #choices canvas { height: 106px; }
     #choices button { padding: 8px; font-size: 19px; }
     #heroes { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
     #heroes canvas { height: 150px; }
@@ -273,10 +299,10 @@
     #prompt { order: 9; flex: 1 0 100%; font-size: 15px; min-height: 34px; }
     #kinds button { font-size: 12px; }
     #colors button { min-width: 0; }
-    #stageSpot { flex: 1 0 84px; min-height: 84px; }
+    #stageSpot { flex: 1 0 70px; min-height: 70px; }
     #sideButtons { display: flex; flex-wrap: wrap; }
-    #sideButtons button { flex: 1 1 44%; font-size: 13px; padding: 2px 4px; }
-    #sideButtons .main { flex: 1 0 100%; font-size: 18px; }
+    #sideButtons button { flex: 1 1 40%; font-size: 13px; padding: 2px 4px; }
+    #sideButtons .main { flex: 1 1 50%; font-size: 18px; }
     #tryStage { min-height: 100px; }
     #actions button { font-size: 13px; padding: 2px; }
     #finish .main { min-height: 48px; order: -1; }
@@ -312,6 +338,9 @@
     #studio .three button { min-width: 0; }
     #kinds button { font-size: 10px; padding: 2px 0; }
     #stageSpot { flex-basis: 46px; min-height: 46px; }
+    #sideButtons .main { flex-basis: 38%; font-size: 16px; }
+    #sideButtons .showMe svg { display: none; }
+    #finish .main { font-size: 17px; }
     #actions { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
     #studio #actions button { min-width: 0; font-size: 11px; padding: 2px 0; }
     #colors { gap: 5px; }
@@ -394,18 +423,20 @@
 
   <section id="jointHelp">
     <h2>Pins</h2>
-    <p>A pin is where your hero bends. Each yellow dot moves one pin.</p>
-    <p>Drag a dot and watch the stage. What happens if the arms spin from the belly?</p>
+    <p>The pins are in good spots. Move one if you like.</p>
+    <p>What happens if the arms spin from the belly?</p>
     <button id="pinsBack">Put the pins back</button>
   </section>
 
   <section id="feel">
+    <button class="showMe"><svg data-icon="eye"></svg><span>Show me</span></button>
     <button id="mixUp">Mix it up</button>
     <div class="three" id="moods"></div>
   </section>
 
   <section id="paper">
     <canvas id="page"></canvas>
+    <button id="skip" hidden>Skip</button>
     <div id="stickerSheet" class="sheet" hidden>
       <header><h2>Pick a sticker</h2><button class="closeSheet">Close</button></header>
       <div class="three" id="stickerSizes">
@@ -427,6 +458,7 @@
     <div id="stageSpot"><canvas id="stage" aria-label="Your hero, moving. Tap for another move."></canvas></div>
     <div id="sideButtons">
       <button id="next" class="main">Next</button>
+      <button id="showMe" class="showMe"><svg data-icon="eye"></svg><span>Show me</span></button>
       <button id="other"></button>
       <button id="inFront"></button>
       <button id="copyBefore">Copy the one before</button>
@@ -453,6 +485,7 @@
 
   <nav id="rail"></nav>
 </main>
+<div id="hand" hidden></div>
 
 <!-- If the code has a mistake, this shows it in plain words. -->
 <section id="oops" hidden>
@@ -469,14 +502,14 @@
   });
 </script>
 
-<script src="tweaks.js?v=457aff76"></script>
-<script src="sound.js?v=457aff76"></script>
-<script src="art.js?v=457aff76"></script>
-<script src="builder.js?v=457aff76"></script>
-<script src="powers.js?v=457aff76"></script>
-<script src="puppet.js?v=457aff76"></script>
-<script src="heroes.js?v=457aff76"></script>
-<script src="draw-tools.js?v=457aff76"></script>
-<script src="draw.js?v=457aff76"></script>
+<script src="tweaks.js?v=f1ed90df"></script>
+<script src="sound.js?v=f1ed90df"></script>
+<script src="art.js?v=f1ed90df"></script>
+<script src="builder.js?v=f1ed90df"></script>
+<script src="powers.js?v=f1ed90df"></script>
+<script src="puppet.js?v=f1ed90df"></script>
+<script src="heroes.js?v=f1ed90df"></script>
+<script src="draw-tools.js?v=f1ed90df"></script>
+<script src="draw.js?v=f1ed90df"></script>
 </body>
 </html>

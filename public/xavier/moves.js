@@ -1,0 +1,450 @@
+// ============================================================
+//  MOVES: how you learn to play.
+//
+//    1. MOVES      every move, with a tiny show of how to do it
+//    2. drawMove   plays that show: the hero does it, the keys light up
+//    3. the coach  sees that you are stuck, and shows the right keys
+//    4. warm-up    a short level where you try each move once
+//
+//  Want to teach a new move? Add it to MOVES. It shows up on the
+//  "How to play" page by itself.
+// ============================================================
+
+// show(t): what happens t seconds after the start. Then it plays again.
+//   x, up: where the hero is.   pose: see actor() in puppet.js.   press: which keys are down.
+//   Some shows have a wall, a crate, a beetle or friends, too.
+const MOVES = {
+  run: {
+    name: "Run", keys: ["left", "right"], how: "Hold an arrow key.", touch: "Hold an arrow with your left thumb.", seconds: 2.6,
+    show(t) {
+      const back = t > 1.3, part = (back ? t - 1.3 : t) / 1.3;
+      return { x: (back ? 1 : -1) * (80 - part * 160), pose: "run", dir: back ? -1 : 1, press: [back ? "left" : "right"] };
+    }
+  },
+  jump: {
+    name: "Jump", keys: ["jump"], how: "Press Space. Hold it to go higher.", touch: "Tap Jump. Hold it to go higher.", seconds: 1.9, wall: 40,
+    show(t) {
+      const fly = part(t, 0.55, 1.25);
+      return { x: -95 + t * 100, up: arc(fly) * 78, pose: inAir(fly), press: t > 0.5 && t < 0.95 ? ["jump"] : [] };
+    }
+  },
+  whirl: {
+    name: "Jump twice", keys: ["jump"], how: "In the air, press Space again. Hold it!", touch: "In the air, tap Jump again. Hold it!", seconds: 2.3, wall: 92,
+    show(t) {
+      const one = part(t, 0.4, 1), two = part(t, 0.78, 1.7);
+      const up = two > 0 ? 50 + arc(two) * 78 - two * 50 : arc(one) * 58;
+      return { x: -95 + t * 82, up, pose: two > 0 && two < 1 ? "spin" : inAir(one), press: (t > 0.36 && t < 0.68) || (t > 0.78 && t < 1.4) ? ["jump"] : [] };
+    }
+  },
+  spin: {
+    name: "Spin", keys: ["right", "spin"], how: "While you run, hold the down arrow. It breaks crates!", touch: "While you run, hold Spin. It breaks crates!", seconds: 2, crate: 0.95,
+    show(t) {
+      const spinning = t > 0.55 && t < 1.55;
+      return { x: -100 + t * 105, pose: spinning ? "spin" : "run", press: spinning ? ["right", "spin"] : ["right"] };
+    }
+  },
+  breathe: {
+    name: "Breathe together", keys: ["left", "right", "jump"], how: "Let go of everything. Stand still next to friends.", touch: "Let go of everything. Stand still next to friends.", seconds: 4, friends: [-62, 62],
+    show(t) { return { x: 0, pose: "stand", ring: 0.5 - Math.cos(t / 4 * Math.PI * 2) / 2, awake: 1, press: [] }; }
+  },
+  launch: {
+    name: "Launch", keys: ["spin"], how: "Stand still. Hold the down arrow. Now let go!", touch: "Stand still. Hold Spin. Now let go!", seconds: 2.4,
+    show(t) {
+      if (t < 0.4) return { x: -80, pose: "stand", press: [] };
+      if (t < 1.5) return { x: -80, pose: "wind", charge: Math.min(1, (t - 0.4) / 0.9), press: ["spin"] };
+      return { x: -80 + (t - 1.5) * 420, pose: "spin", dust: -80, press: [] };
+    }
+  },
+  drill: {
+    name: "Drill", keys: ["jump", "spin"], how: "Jump, then press the down arrow in the air.", touch: "Jump, then tap Spin in the air.", seconds: 2, crate: 1.12,
+    show(t) {
+      const rise = part(t, 0.3, 0.85), drop = part(t, 0.95, 1.12), up = 44 * (1 - drop) + Math.sin(rise * Math.PI / 2) * 46 * (1 - drop);
+      return { x: 0, up, pose: drop > 0 && drop < 1 ? "drill" : rise > 0 && drop === 0 ? "jump" : "stand",
+               press: t > 0.26 && t < 0.6 ? ["jump"] : t > 0.92 && t < 1.2 ? ["spin"] : [] };
+    }
+  },
+  bop: {
+    name: "Bop", keys: ["jump"], how: "Jump on top of a baddie.", touch: "Jump on top of a baddie.", seconds: 2, beetle: 1.02,
+    show(t) {
+      const first = part(t, 0.4, 1.02), second = part(t, 1.02, 1.5), up = second > 0 ? 26 * (1 - second) + arc(second) * 46 : arc(first) * 74 + first * 26;
+      return { x: -95 + t * 98, up, pose: second > 0 ? inAir(second) : inAir(first), press: t > 0.36 && t < 0.7 ? ["jump"] : [] };
+    }
+  },
+  wake: {
+    name: "Wake people up", keys: ["right"], how: "Run past them. Shy people tell you what they want.", touch: "Run past them. Shy people tell you what they want.", seconds: 2.6, friends: [-30, 24, 78],
+    show(t) { return { x: -110 + t * 88, pose: "run", awake: null, press: ["right"] }; }
+  }
+};
+
+// How far are we between two moments? 0 = not yet, 1 = over.
+function part(t, from, to) { return Math.max(0, Math.min(1, (t - from) / (to - from))); }
+function arc(p) { return Math.sin(p * Math.PI); }
+function inAir(p) { return p <= 0 || p >= 1 ? "run" : p < 0.55 ? "jump" : "fall"; }
+
+
+// ==========================================================
+//  PLAYING THE SHOW
+// ==========================================================
+
+const demoFriends = [3, 11, 19].map(number => People.make(number, "yoga"));
+
+// Draws one move, 300 wide and 130 tall. x, y is the middle of the floor. The keys are on the right.
+function drawMove(ctx, id, t, x, y) {
+  const move = MOVES[id], now = t % move.seconds, s = { up: 0, dir: 1, press: [], ...move.show(now) }, theme = Art.themes.parks;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x - 150, y - 126, 184, 140);
+  ctx.clip();
+  ctx.translate(x - 58, y);
+  ctx.scale(0.74, 0.74);
+  ctx.fillStyle = "#c9b08c";
+  ctx.fillRect(-124, 0, 248, 9);
+  if (move.wall) Art.wall(ctx, { x: 2, y: -move.wall, w: 40, h: move.wall }, theme);
+  if (move.crate && now < move.crate) Art.crate(ctx, { x: id === "drill" ? -22 : 0, y: -44, w: 44, h: 44 }, theme);
+  if (move.crate && now >= move.crate) drawBits(ctx, now - move.crate);
+  if (move.beetle && now < move.beetle) Art.beetle(ctx, { x: 6, y: 0, dir: -1, clock: 0 }, t);
+  if (move.beetle && now >= move.beetle) drawBits(ctx, now - move.beetle);
+  (move.friends || []).forEach((far, i) => {
+    const awake = s.awake ?? part(s.x, far - 60, far - 10);
+    People.draw(ctx, demoFriends[i], s.ring !== undefined ? "breathe" : awake > 0.5 ? "cheer" : "stand", far, -2, t, { size: 0.9, awake });
+  });
+  if (s.dust !== undefined) drawBits(ctx, now - 1.5, s.dust);
+  if (s.ring !== undefined) {
+    ctx.beginPath();
+    ctx.arc(0, -36, 42 + s.ring * 36, 0, Math.PI * 2);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#17706a";
+    ctx.stroke();
+  }
+  ctx.translate(s.x, -s.up);
+  drawAnyHero(ctx, chosenHero, { ...actor(s.pose, t), dir: s.dir, charge: s.charge || 0 }, t);
+  ctx.restore();
+  if (id === "breathe") ctx.globalAlpha = 0.35;                          // press nothing!
+  drawKeys(ctx, move.keys, s.press, x + 92, y - 48);
+  ctx.globalAlpha = 1;
+}
+
+// Little pieces that fly away.
+function drawBits(ctx, age, x = 0) {
+  if (age > 0.6) return;
+  ctx.fillStyle = "#c98a4b";
+  for (let i = 0; i < 8; i++) {
+    const turn = i * 0.785 + 0.4, far = age * 130;
+    ctx.fillRect(x + Math.cos(turn) * far - 4, -24 + Math.sin(turn) * far + age * age * 220 - 4, 8, 8);
+  }
+}
+
+
+// ==========================================================
+//  THE KEYS
+//  On a keyboard we draw keys. On a touch screen we draw the thumb buttons.
+// ==========================================================
+
+const KEY_SHAPES = {
+  left:  new Path2D("M16 4v16L5 12z"),
+  right: new Path2D("M8 4v16l11-8z"),
+  jump:  new Path2D("M12 2l9 10h-5.5v10h-7V12H3z"),
+  spin:  new Path2D("M12 4a8 8 0 1 0 8 8h-3.4A4.6 4.6 0 1 1 12 7.4V11l6.5-5.3L12 .4z"),
+  down:  new Path2D("M12 22l9-10h-5.5V2h-7v10H3z")
+};
+
+function drawKeys(ctx, names, pressed, x, y) {
+  const touch = document.body.classList.contains("touching");
+  const wide = name => !touch && name === "jump" ? 86 : 46;
+  const rows = names.length > 2 ? [names.slice(0, 2), names.slice(2)] : [names];
+  rows.forEach((row, r) => {
+    const all = row.reduce((sum, name) => sum + wide(name) + 8, -8);
+    let left = x - all / 2;
+    for (const name of row) {
+      drawKey(ctx, name, left, y - 23 + (r - (rows.length - 1) / 2) * 56, wide(name), pressed.includes(name), touch);
+      left += wide(name) + 8;
+    }
+  });
+}
+
+function drawKey(ctx, name, x, y, wide, down, touch) {
+  const corner = touch && (name === "jump" || name === "spin") ? 23 : 9, drop = down ? 4 : 0;
+  ctx.beginPath();
+  Art.kit.roundBox(ctx, x, y + 4, wide, 46, corner);
+  ctx.fillStyle = "#2b1b33";
+  ctx.fill();
+  ctx.beginPath();
+  Art.kit.roundBox(ctx, x, y + drop, wide, 46, corner);
+  ctx.fillStyle = down ? "#ffd23f" : "#ffffff";
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#2b1b33";
+  ctx.stroke();
+  ctx.fillStyle = "#2b1b33";
+  if (!touch && name === "jump") {
+    ctx.font = 'bold 19px "Arial Rounded MT Bold", "Trebuchet MS", sans-serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("Space", x + wide / 2, y + 24 + drop);
+    return;
+  }
+  ctx.save();
+  ctx.translate(x + wide / 2 - 12, y + 11 + drop);
+  ctx.fill(KEY_SHAPES[!touch && name === "spin" ? "down" : name]);
+  ctx.restore();
+}
+
+
+// ==========================================================
+//  THE "HOW TO PLAY" PAGE
+// ==========================================================
+
+const moveTiles = [];
+
+function showMoves() {
+  const list = document.getElementById("moveList"), touch = document.body.classList.contains("touching");
+  list.textContent = "";
+  moveTiles.length = 0;
+  for (const id in MOVES) {
+    const tile = document.createElement("div"), picture = document.createElement("canvas");
+    const name = document.createElement("b"), words = document.createElement("p");
+    name.textContent = MOVES[id].name;
+    words.textContent = touch ? MOVES[id].touch : MOVES[id].how;
+    tile.append(picture, name, words);
+    list.append(tile);
+    moveTiles.push({ id, picture });
+  }
+}
+
+// Only the ones you can see are painted.
+function drawMovesPage(t) {
+  for (const { id, picture } of moveTiles) {
+    const box = picture.getBoundingClientRect(), sharp = Math.min(2, devicePixelRatio || 1);
+    if (box.bottom < 0 || box.top > innerHeight) continue;
+    const wide = Math.round(box.width * sharp), tall = Math.round(box.height * sharp);
+    if (picture.width !== wide || picture.height !== tall) { picture.width = wide; picture.height = tall; }
+    const brush = picture.getContext("2d");
+    brush.setTransform(wide / 300, 0, 0, wide / 300, 0, 0);
+    brush.clearRect(0, 0, 300, 160);
+    drawMove(brush, id, t, 150, 128);
+  }
+}
+
+
+// ==========================================================
+//  THE COACH
+//  No way forward for a few seconds? Then the right keys show up over your head.
+// ==========================================================
+
+const coach = { farthest: 0, stuck: 0, falls: 0, still: 0, lastX: 0, told: false, hint: null };
+const STUCK_TIME = 4.5;                                                  // seconds before the coach helps
+
+function resetCoach() { Object.assign(coach, { farthest: 0, stuck: 0, falls: 0, still: 0, lastX: 0, told: false, hint: null }); }
+
+function updateCoach(world, h, dt) {
+  const lesson = lessonFor(world, h);
+  teachThumb(lesson ? lesson.move : coach.hint);
+  coach.still = Math.abs(h.x - coach.lastX) < 0.3 ? coach.still + dt : 0;
+  coach.lastX = h.x;
+  if (world.won || world.breath) return;
+  if (world.warmup) { coach.hint = lesson && lesson.waited > STUCK_TIME && lesson.move !== "breathe" ? lesson.move : null; return; }
+  if (h.x > coach.farthest + 24) { Object.assign(coach, { farthest: h.x, stuck: 0, hint: null, falls: 0 }); return; }
+  coach.stuck += dt;
+  if (coach.stuck > STUCK_TIME) coach.hint = whatNow(world, h);
+  if (coach.stuck > 12 && !coach.told && SLIDERS.some(({ name }) => TWEAKS[name] !== FIRST_NUMBERS[name])) {
+    coach.told = true;
+    xochiSays("Is it too hard now? Pause, and put the numbers back.");
+  }
+}
+
+// What is in the way?
+function whatNow(world, h) {
+  const box = world.boxes.find(b => !b.gone && b.x + b.w > h.x && b.x < h.x + 150 && b.y < h.y - 20 && b.y + b.h > h.y - 40);
+  if (box && box.kind === "crate") return "spin";
+  if (box) return h.y - box.y > 105 ? "whirl" : "jump";
+  const cliff = groundAt(world, h.x + 60);
+  if (cliff !== null && cliff < h.y - 40) return h.y - cliff > 105 ? "whirl" : "jump";
+  for (let far = 20; far < 200; far += 20) if (groundAt(world, h.x + far) === null) return coach.falls ? "whirl" : "jump";
+  if (world.enemies.some(e => !e.gone && e.x > h.x && e.x < h.x + 200)) return "bop";
+  return coach.still > 1 ? "run" : null;                                 // just standing there? Off you go
+}
+
+// The bubble over the hero with the keys in it.
+function drawCoach(ctx, t) {
+  if (!coach.hint || world.won || world.breath || hero.y > hero.safeY + 90) return;
+  const move = MOVES[coach.hint], press = move.show(t % move.seconds).press, x = hero.x, y = hero.y - 132 + Math.sin(t * 4) * 3;
+  const wide = move.keys.includes("jump") ? 118 : 132;
+  ctx.save();
+  ctx.beginPath();
+  Art.kit.roundBox(ctx, x - wide / 2, y - 38, wide, 76, 14);
+  ctx.fillStyle = "#fff4e1";
+  ctx.strokeStyle = "#2b1b33";
+  ctx.lineWidth = 4;
+  ctx.fill();
+  ctx.stroke();
+  drawKeys(ctx, move.keys, press, x, y - 1);
+  ctx.restore();
+}
+
+// The thumb button you need glows.
+function teachThumb(id) {
+  const names = id && id !== "breathe" ? MOVES[id].keys.join(" ") : "";    // to breathe, you let go
+  if (document.body.dataset.teach !== names) document.body.dataset.teach = names;
+}
+
+
+// ==========================================================
+//  THE WARM-UP
+//  Every class starts with one. Six boards, six moves, then the bell.
+// ==========================================================
+
+const LESSON_DONE = {
+  run:     (world, h) => h.vx > TWEAKS.runSpeed * 0.6 && !h.spinning,
+  jump:    (world, h, g) => h.x > g.x + 300,                             // you are over the wall
+  whirl:   (world, h, g) => h.x > g.x + 340,
+  spin:    (world, h) => h.spinning && h.onGround && Math.abs(h.speed) > 140,
+  breathe: world => world.breaths > 0,
+  launch:  world => world.time - world.launchedAt < 0.5
+};
+const WELL_DONE = ["Yes!", "¡Eso!", "Wow!", "You got it!", "So calm.", "Whoosh!"];
+const PATIENCE = 18;                                                     // seconds. Then Xochi clears the way
+
+// The board you are learning from right now.
+function lessonFor(world, h) {
+  return world.warmup ? world.gadgets.find(g => g.kind === "lesson" && !g.done && h.x > g.x - 420 && h.x < g.x + 760) : null;
+}
+
+// move: a name from MOVES.   gate: how far behind the board the way is closed (if it is).
+GADGETS.lesson = {
+  layer: "back",
+
+  update(world, g, h, dt) {
+    if (g.gate && !g.box) {
+      g.box = { x: g.x + g.gate, y: g.y - 420, w: 26, h: 420, kind: "gate" };
+      world.boxes.push(g.box);
+    }
+    if (g.done) { g.since += dt; return; }
+    if (h.x < g.x - 420) return;
+    g.waited = (g.waited || 0) + (h.x > g.x - 100 || g.move === "run" ? dt : 0);
+    if (g.waited > 6 && !g.told) {                                       // not yet? Then Xochi says it out loud
+      g.told = true;
+      xochiSays(document.body.classList.contains("touching") ? MOVES[g.move].touch : MOVES[g.move].how);
+    }
+    if (LESSON_DONE[g.move](world, h, g)) finishLesson(world, g, h);
+    else if (g.waited > PATIENCE && g.move !== "run") clearTheWay(world, g, h);
+  },
+
+  draw(ctx, g, t) {
+    drawBoard(ctx, g, t);
+    if (g.box) drawGate(ctx, g);
+  }
+};
+
+// Nobody gets stuck in a warm-up. You can always try this move later.
+function clearTheWay(world, g, h) {
+  xochiSays("I'll help you with this one!");
+  for (const box of world.boxes) {
+    if (box.gone || box.x < g.x || box.x > g.x + 500) continue;
+    if (box.kind === "crate") breakCrate(world, box);
+    if (box.kind === "wall") { box.gone = true; burst(world, box.x + 40, box.y + 60, 30, ["#c97a5a", "#e0a07c", "#8a4a34"]); }
+  }
+  finishLesson(world, g, h);
+}
+
+function finishLesson(world, g, h) {
+  g.done = true;
+  g.since = 0;
+  if (g.box) g.box.gone = true;
+  buddy.joy = 1;
+  Sound.play("lantern");
+  burst(world, g.x, g.y - 180, 26, ["#ffd23f", "#ff5d8f", "#17b890", "#4cc9f0"]);
+  if (g.waited < PATIENCE) say(world, h.x, h.y - 100, WELL_DONE[Object.keys(LESSON_DONE).indexOf(g.move)]);
+}
+
+function drawBoard(ctx, g, t) {
+  const top = g.y - 276, dark = "#2b1b33";
+  for (const side of [-1, 1]) Art.kit.line(ctx, g.x + side * 120, g.y, g.x + side * 120, top + 20, 12, dark);
+  for (const side of [-1, 1]) Art.kit.line(ctx, g.x + side * 120, g.y, g.x + side * 120, top + 20, 6, "#a8713f");
+  ctx.beginPath();
+  Art.kit.roundBox(ctx, g.x - 164, top, 328, 176, 12);
+  ctx.fillStyle = g.done ? "#d9f2e1" : "#fff4e1";
+  ctx.strokeStyle = dark;
+  ctx.lineWidth = 6;
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = dark;
+  ctx.font = 'bold 25px "Arial Rounded MT Bold", "Trebuchet MS", sans-serif';
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText(MOVES[g.move].name, g.x - 146, top + 24);
+  drawMove(ctx, g.move, t, g.x, g.y - 118);
+  if (g.done) drawCheck(ctx, g.x + 138, top + 24, Math.min(1, g.since * 4));
+}
+
+function drawCheck(ctx, x, y, size) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size, size);
+  ctx.beginPath();
+  ctx.moveTo(-12, 0);
+  ctx.lineTo(-3, 9);
+  ctx.lineTo(12, -9);
+  ctx.lineWidth = 7;
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.strokeStyle = "#17876f";
+  ctx.stroke();
+  ctx.restore();
+}
+
+// A striped curtain. It rolls up when you did the move.
+function drawGate(ctx, g) {
+  const open = g.done ? Math.min(1, g.since * 3) : 0, x = g.box.x, tall = 420 * (1 - open), top = g.box.y;
+  if (open === 1) return;
+  const colors = ["#e4572e", "#ffd23f", "#17b890"];
+  for (let i = 0; i < 14; i++) {
+    const y = top + i * 30;
+    if (y > top + tall) break;
+    ctx.fillStyle = colors[i % 3];
+    ctx.fillRect(x, y, g.box.w, Math.min(30, top + tall - y));
+  }
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "#2b1b33";
+  ctx.strokeRect(x, top, g.box.w, tall);
+}
+
+addLevel({
+  id: "warmup", world: "Studio Story", warmup: true, name: "Warm-up",
+  theme: "parks", music: "parks",
+
+  build(t) {
+    t.flat(760);
+    t.gadget("lesson", 380, 0, { move: "run" });
+    t.coinRow(5, 520);
+
+    t.flat(780);
+    t.gadget("lesson", 230, 0, { move: "jump" });
+    t.wall(520, 70, 76);
+    t.coinArc(5, 440, 230, 70, 90);
+
+    t.flat(860);
+    t.gadget("lesson", 230, 0, { move: "whirl" });
+    t.wall(560, 80, 170);
+    t.coinRow(3, 565, 230);
+
+    t.flat(920);
+    t.gadget("lesson", 230, 0, { move: "spin" });
+    t.crates(600, 2, 6);
+
+    t.flat(860);
+    t.gadget("lesson", 230, 0, { move: "breathe", gate: 530 });
+
+    t.flat(1000);
+    t.gadget("lesson", 230, 0, { move: "launch", gate: 330 });
+    t.crates(720, 3, 2);
+
+    t.down(500, 120);
+    t.coinRow(9, 40);
+    t.flat(1100);
+    t.goal(640);
+  }
+});
+
+BOOK.warmup = {
+  pages: [{ words: "Every class starts with a warm-up. Come on, I'll show you the moves!", light: 1, hush: 0, crowd: 4, poses: ["reach", "tree", "warrior"], xochi: 1 }],
+  talk: []
+};

@@ -86,7 +86,7 @@ function openHome() {
   bankCoins(world && scene !== "title" ? world : null);
   Object.assign(justBought, { id: null, pointing: null });
   showHome();
-  tellShop(savings.owned.length === 0 ? "The room is empty. Your coins can change that!" : "Pick something for the room.");
+  tellShop(!loadBest().popups ? "One day we'll need a new home. Let's get it ready!" : savings.owned.length ? "Pick something for the room." : "The room is empty. Your coins can change that!");
   setScene("home");
 }
 
