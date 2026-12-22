@@ -13,14 +13,15 @@
 //  number of dots on it. She looks the same in every chapter.
 // ============================================================
 
+// Chapters use these names, too, so please keep them: HERO_SIZE, CROWD_SIZE, PAGE_TO_CROWD, HATS, COSTUMES, HOLDS.list, drawWhole and People.addPose.
 const HERO_SIZE = 1.4;                                     // so a hero of size 1 is as tall as a grown-up
 const CROWD_SIZE = 1.15;                                   // the same for the people of people.js
 const PAGE_TO_CROWD = 0.24;                                // things are painted for the hero page. In the hand of a crowd person they are this big
 
-// name: over what they say.   mat: the color of their mat.   cartoon: who paints them (below, in Cartoons).
+// name: over what they say.   mat: the color of their mat. Doña Meche's green is hers alone: her front door has it, too (matColor("meche")).   cartoon: who paints them (below, in Cartoons).
 // The rest is the same person as somebody small in a crowd, for People.draw and for rows far away.
 const NEIGHBORS = {
-  meche:  { name: "Doña Meche", mat: "#7bd44a", cartoon: "meche", number: 901, style: "street", skin: "#b97a4a", hair: "#cfcad6", hairdo: "bun", cut: "skirt", top: "#e0457b", bottom: "#4a3b7c",
+  meche:  { name: "Doña Meche", mat: "#5fae3f", cartoon: "meche", number: 901, style: "street", skin: "#b97a4a", hair: "#cfcad6", hairdo: "bun", cut: "skirt", top: "#e0457b", bottom: "#4a3b7c",
             shoes: "#c8443c", legs: "shoes", frame: "#7bd44a", size: 0.9, colors: {} },
   beto:   { name: "Don Beto", mat: "#f2b134", cartoon: "beto", number: 902, style: "street", skin: "#8f5836", hair: "#b9b4b8", hairdo: "cap", cut: "pants", top: "#c8443c", bottom: "#3a5f9a",
             shoes: "#7a5a3c", legs: "shoes", frame: "#c8443c", size: 1.02, colors: {} },
@@ -40,7 +41,7 @@ const FOLKS = {
   dad:     folk(924, { size: 1.06, skin: "#b97a4a", hair: "#2a1a1c", hairdo: "short", top: "#3f8f5f", bottom: "#3a5580", shoes: "#7a5a3c", beard: true }),
   tia:     folk(925, { size: 0.96, skin: "#e0a878", hair: "#3a221c", hairdo: "long", top: "#8c3b4a", bottom: "#2f2a3a", cut: "skirt", shoes: "#2f2a3a" }),
   cyclist: folk(926, { size: 1, skin: "#f0c39c", hair: "#a86a34", hairdo: "short", hat: "helmet", top: "#17b890", bottom: "#2f2a3a", cut: "shorts", shoes: "#f4efe6", glasses: true }),
-  // three more children, only for Halloween
+  // three more children, and they love to dress up
   princess: folk(927, { size: 0.48, head: 1.42, skin: "#b97a4a", hair: "#1f1720", hairdo: "curls", hat: "crown", over: "coat", top: "#c49be6", bottom: "#c49be6", cut: "gown", shoes: "#d9567a" }),
   ghost:   folk(928, { size: 0.5, head: 1.36, skin: "#cf935f", hair: "#2a1a1c", hairdo: "short", hat: "sheet", top: "#fffdf4", bottom: "#3a5580", shoes: "#e4572e" }),
   taco:    folk(929, { size: 0.58, head: 1.3, skin: "#7a4729", hair: "#1f1720", hairdo: "braids", over: "taco", top: "#c8443c", bottom: "#2f2a3a", shoes: "#ffd23f" })
@@ -52,11 +53,24 @@ const CLASSMATES = [
   folk(912, { habit: "orangeMat", style: "yoga", skin: "#7a4729", hair: "#1f1720", hairdo: "curls", top: "#17b890", bottom: "#24464f", shoes: null, size: 1.02, mat: "#f2803d" }),
   folk(913, { habit: "dog", style: "yoga", skin: "#e0a878", hair: "#7c4a26", hairdo: "short", top: "#4c86c6", bottom: "#4a4a5a", cut: "shorts", shoes: null, size: 1.05, glasses: true, mat: "#4c86c6" }),
   folk(914, { habit: "rolls", style: "yoga", skin: "#b97a4a", hair: "#2a1a1c", hairdo: "braids", top: "#e4572e", bottom: "#3d3350", shoes: "#f4efe6", legs: "wheels", frame: "#ffd23f", size: 0.98, mat: "#d9567a" }),
-  folk(915, { habit: "hums", style: "yoga", skin: "#f0c39c", hair: "#b9b4b8", hairdo: "long", top: "#f2b134", bottom: "#6b2f4e", shoes: null, size: 0.94, mat: "#17b890" })
+  folk(915, { habit: "hums", style: "yoga", skin: "#f0c39c", hair: "#b9b4b8", hairdo: "long", top: "#f2b134", bottom: "#6b2f4e", shoes: null, size: 0.94, mat: "#8a4f7d" })
 ];
 
-// Your class: the friends you saved, and then the classmates. It is never empty.
+// When you finished a level, somebody from there comes to your class: [their number in people.js, their clothes]. The same number is always the same person.
+const FROM_LEVELS = {
+  villita: [103, "street"], parks: [209, "yoga"], studio: [104, "yoga"], graduation: [404, "street"], sweatfest: [511, "yoga"],
+  gala: [636, "yoga"], popups: [712, "yoga"], ddlm: [819, "yoga"], muralpark: [917, "street"]
+};
+
+// Your class: the friends you met, and then the classmates. It is never empty.
 const MyClass = {
+  // You woke somebody up (crowd.js). The first new face from each of the nine levels comes to your class from now on.
+  // In a gown or with flowers in their hair? They change for class.
+  meet(look, world) {
+    if (!FROM_LEVELS[world.id] || world.practice || boxes.class.friends.some(friend => friend.from === world.id)) return;
+    if (this.list().some(friend => friend.number === look.number && friend.from !== world.id)) return;      // you know this one already
+    this.add(People.make(look.number, look.style === "street" ? "street" : "yoga", look.legs), world.id);
+  },
   add(look, from) {
     if (!look || typeof look !== "object" || boxes.class.friends.length >= 24) return;
     const { colors, ...plain } = look;                     // colors is only a memory of People.draw
@@ -66,7 +80,17 @@ const MyClass = {
   },
   // A saved friend may be broken. Then the missing pieces come from a new person with the same number.
   whole(friend) { return friend && typeof friend === "object" ? { ...People.make(Number(friend.number) || 0, friend.style), ...friend, colors: {} } : null; },
-  list(most = 24) { return [...boxes.class.friends.map(this.whole).filter(Boolean), ...CLASSMATES.map(this.whole)].slice(0, most); }
+  // Levels you finished before there was a class count, too. We look at your best times every time, so nothing has to be copied.
+  fromBefore(friends) {
+    const best = loadBest(), isNew = id => !friends.some(friend => friend.from === id || friend.number === FROM_LEVELS[id][0]);
+    return Object.keys(FROM_LEVELS).filter(id => best[id] && isNew(id)).map(id => ({ ...People.make(...FROM_LEVELS[id]), from: id }));
+  },
+  list(most = 24) {
+    const friends = boxes.class.friends.map(this.whole).filter(Boolean), all = [...friends, ...this.fromBefore(friends), ...CLASSMATES.map(this.whole)];
+    const here = all.slice(0, most), rolls = look => look.legs === "wheels";
+    if (most > 3 && !here.some(rolls)) here[most - 1] = all.find(rolls);       // somebody always comes on wheels, so nobody is the only one who does
+    return here;
+  }
 };
 
 
@@ -145,7 +169,7 @@ const Cartoons = (() => {
       bend(b, [116, 332, 206, 351, 296, 332], 9, MARIGOLD);
       bend(b, [150, 300, 143, 316, 140, 328], 5, light(PLUM, 0.35));
     });
-    // Her apron: as green as her mat, with a pocket for the wooden spoon.
+    // Her apron: a brighter green than her mat, with a pocket for the wooden spoon.
     toy(b, LIME, () => {
       b.moveTo(182, 226);
       b.quadraticCurveTo(214, 236, 246, 226);
@@ -436,15 +460,32 @@ const Cartoons = (() => {
   const ROOM = 110;                                        // empty paper around the page while we paint. Big hair and big bags need it
   const built = {};
 
+  // Where the paint is on a page. The same answer as paintedArea in puppet.js, but much sooner:
+  // it comes in from all four sides, and stops as soon as it meets paint.
+  function paintOn(page) {
+    const { width, height, data } = page.getContext("2d").getImageData(0, 0, page.width, page.height);
+    const hasPaint = (x, y) => data[(y * width + x) * 4 + 3] >= 8;
+    const row = y => { for (let x = 0; x < width; x++) if (hasPaint(x, y)) return true; return false; };
+    const column = x => { for (let y = top; y <= bottom; y++) if (hasPaint(x, y)) return true; return false; };
+    let top = 0, bottom = height - 1, left = 0, right = width - 1;
+    while (top < height && !row(top)) top++;
+    if (top === height) return null;                       // an empty page
+    while (!row(bottom)) bottom--;
+    while (!column(left)) left++;
+    while (!column(right)) right--;
+    return { left, top, wide: right - left + 1, tall: bottom - top + 1 };
+  }
+
   // Paints each part on a big page, and keeps only the piece with paint on it. So a neighbor needs little memory.
   function pieceOf(paint) {
     const big = blankPage(PAGE + ROOM * 2, PAGE + ROOM * 2);
     big.brush.translate(ROOM, ROOM);
     paint(big.brush);
-    const area = paintedArea(big);
+    const area = paintOn(big);
     if (!area) return { image: null, left: 0, top: 0 };
     const small = blankPage(area.wide, area.tall);
     small.brush.drawImage(big, -area.left, -area.top);
+    big.width = big.height = 0;                            // a phone gets the memory back right away
     return { image: small, left: area.left - ROOM, top: area.top - ROOM };
   }
 
@@ -456,6 +497,36 @@ const Cartoons = (() => {
     built[name] = { id: plan.id, name: plan.name, kind: "puppet", size: person.size, parts, bones: person.bones, stats: { ...NORMAL_STATS }, feel: { ...NORMAL_FEEL, openArms: true },
                     headWith: plan.faceless ? null : face => { kit.setFace(face); const piece = pieceOf(person.paint.head); kit.setFace(""); return piece; } };
     return built[name];
+  }
+
+  // A hero lies on big pages, and most of each page is empty paper. A phone has to look at all of it, in every picture.
+  // So each part is cut out of its page, once. Nobody looks different, but it is much faster.
+  function cutOut(hero) {
+    if (hero.kind !== "puppet" || built[hero.id]) return hero;         // a neighbor is cut out already
+    if (hero.cut && hero.cut.words === hero.words) return hero.cut;    // words: a person you made can change
+    const parts = { ...hero.parts }, { head } = parts;
+    for (const { id } of PART_LIST) parts[id] = { ...parts[id], ...scissors(parts[id]) };
+    const headWith = hero.paintHead && (face => {                      // the same head with closed eyes, or with eyes that look at you
+      const page = blankPage(head.image.width, head.image.height);
+      page.brush.translate(-head.left, -head.top);
+      kit.setFace(face);
+      hero.paintHead(page.brush);
+      kit.setFace("");
+      const piece = scissors({ image: page, left: head.left, top: head.top });
+      page.width = page.height = 0;                                    // a phone gets the memory back right away
+      return piece;
+    });
+    return hero.cut = { ...hero, cut: null, gray: null, heads: {}, parts, headWith };
+  }
+
+  // Cuts around the paint, and leaves a little empty paper on every side.
+  const EDGE = 4;
+  function scissors({ image, left, top }) {
+    const area = image && paintOn(image);
+    if (!area) return { image: image && blankPage(1, 1), left, top };
+    const small = blankPage(area.wide + EDGE * 2, area.tall + EDGE * 2);
+    small.brush.drawImage(image, EDGE - area.left, EDGE - area.top);
+    return { image: small, left: left + area.left - EDGE, top: top + area.top - EDGE };
   }
 
   // Everybody can be gray: the same puppet, painted again without colors.
@@ -499,7 +570,7 @@ const Cartoons = (() => {
     return outfits[one.id] = { ...one, top, parts, bones: person.bones, gray: null, heads: {} };
   }
 
-  return { puppet, grayPuppet, dressed, star, flower, has: name => Boolean(PLANS[name]) };
+  return { puppet, cutOut, grayPuppet, dressed, star, flower, has: name => Boolean(PLANS[name]) };
 })();
 
 
@@ -786,11 +857,13 @@ function puppetOf(who, more = {}) {
 
 const onWheels = who => who === "you" ? Boolean(heroNow().rolls) : (lookOf(who) || {}).legs === "wheels";
 
-// more: size, flip, from and blend (glide out of an older pose), gray (0 to 1), socks (a color), holds (a thing),
-//   hand: { x, y } a place in the picture for the holding hand,   reach: -1 holds somebody on the left,
+// more: size, flip, from and blend (glide out of an older pose), gray (0 to 1), socks (a color), holds (a thing),   mat: a # color for the mat they carry, like "#e4572e",
+//   hand: { x, y } a place in the picture for the holding hand,   otherHand: { x, y } a place for the other one, for whoever is held on both sides,   reach: -1 holds somebody on the left,   whistle: false (never on you) or true (always),
 //   hat and over: a hat of HATS and a costume of COSTUMES ("" takes the hat off),   top: another color for the shirt,   older: true (one year taller),
-//   face: "you", "closed" or "up",   back: true (margarita3 only),   still: true (feet stand still, for pushCart and rideBike)
+//   face: "you", "closed", "up", or "serious" (looks at you and does not smile),   back: true (margarita3 only),   still: true (feet stand still, for pushCart and rideBike)
 // Gives back false when nobody was drawn.
+// The very first picture of a founder, or of a person you made, takes longer: they are cut out then (Cartoons.cutOut). Does a room bring in
+// several of them at once? Then its start() can do that early, before anything moves:   headSpot("vanessa", "stand", 0, 0);
 function drawPerson(brush, who, pose, x, y, t, more = {}) {
   if (isFounder(who) && who === heroNow().id) return false;           // she is the player now, so she is not here twice
   if (!CLASS_POSES[pose] && !People.hasPose(pose)) { console.warn("neighbors.js has no pose called", pose); pose = "stand"; }
@@ -810,11 +883,15 @@ const HERO_POSE = { jog: "run", film: "hold", carry: "holdBoth", tree: "reachUp"
 
 function drawPuppetPerson(brush, who, one, pose, x, y, t, more) {
   const name = CLASS_POSES[pose] ? pose : HERO_POSE[pose] || "stand", grow = (more.size || 1) * HERO_SIZE, page = grow * (one.size || 64) / PAGE, side = more.flip ? -1 : 1;
-  const h = { ...actor("stand", t), pose: name, from: CLASS_POSES[more.from] ? more.from : HERO_POSE[more.from], blend: more.blend ?? 1, hands: handsFor(name, more, side, (more.hand && [(more.hand.x - x) * side / page + 200, (more.hand.y - y) / page + PAGE_FLOOR])) };
+  const onPage = spot => spot && [(spot.x - x) * side / page + 200, (spot.y - y) / page + PAGE_FLOOR];
+  const h = { ...actor("stand", t), pose: name, from: CLASS_POSES[more.from] ? more.from : HERO_POSE[more.from], blend: more.blend ?? 1, hands: handsFor(name, more, side, onPage(more.hand), onPage(more.otherHand)) };
   dressUp(h, more, 1);
-  if (more.whistle ?? (who === "you" && hasWhistle())) wearWhistle(h);
-  const paint = thingOf(who, name, more.holds);
+  if (who === "you") h.bag = MatBag.onBack();                                                          // your mat bag (bag.js)
+  const onBag = h.bag && hasWhistle();                                                                 // then your whistle hangs there, and never two of them
+  if (!onBag && (more.whistle ?? (who === "you" && hasWhistle() && MatBag.isYou()))) wearWhistle(h);   // it is yours: not Margarita's, when you play an early chapter again
+  const paint = one.noArms && name === "liftWeight" ? null : thingOf(who, name, more);         // nobody can lift a weight without hands
   if (paint) h.thing = b => paint(b, t);
+  one = Cartoons.cutOut(one);
   if (more.top) one = Cartoons.dressed(one, more.top);
   brush.save();
   brush.translate(x, y);
@@ -829,12 +906,17 @@ function drawPuppetPerson(brush, who, one, pose, x, y, t, more) {
 }
 
 // What is in the hand: what you ask for, or your own mat, or a weight.
-function thingOf(who, pose, holds) {
+function thingOf(who, pose, { holds, mat }) {
+  const isColor = typeof mat === "string" && mat[0] === "#";
+  if (isColor && (holds === "mat" || !holds && pose === "carryMat")) return HOLDS.matOf(mat);
   if (!holds && pose === "carryMat") return HOLDS.matOf(matColor(who));
   if (!holds) return pose === "liftWeight" ? HOLDS.list.weight : null;
   if (!HOLDS.list[holds]) console.warn("neighbors.js has nothing to hold called", holds);
   return HOLDS.list[holds] || null;
 }
+
+// The hats and costumes from above never move, so on a crowd person they are stamps (people.js). What a chapter adds may move.
+const STILL = new Set([...Object.values(HATS), ...Object.values(COSTUMES)]), HAT_PAPER = [-110, -150, 220, 320];
 
 // Hats and costumes are painted for the hero page. For a crowd person they are smaller.
 function dressUp(h, { hat, over }, size) {
@@ -845,12 +927,13 @@ function dressUp(h, { hat, over }, size) {
       if (part === "over" && size === 1) b.translate(202, 296);          // between the hips
       b.scale(size, size);
       b.lineCap = b.lineJoin = "round";
-      list[name](b);
+      if (size !== 1 && STILL.has(list[name])) People.stamp(b, part + " " + name, 0, 0, HAT_PAPER, list[name]);
+      else list[name](b);
     };
   }
 }
 
-// After the fall you wear a small whistle on a string. It hangs over a costume, too.
+// Later in the Story you wear a small whistle on a string. It hangs over a costume, too.
 function hasWhistle() {
   const { done } = typeof boxes === "object" && boxes.story || {};
   return Array.isArray(done) && done.includes("fall");
@@ -861,8 +944,8 @@ function wearWhistle(h) {
   h.whistle = true;
   h.over = b => {
     if (under) { b.save(); under(b); b.restore(); }
-    HeroKit.bend(b, [178, 192, 196, 232, 204, 240], 6, "#e0457b");
-    HeroKit.bend(b, [226, 192, 214, 232, 206, 240], 6, "#e0457b");
+    HeroKit.bend(b, [178, 192, 196, 232, 204, 240], 6, "#17706a");
+    HeroKit.bend(b, [226, 192, 214, 232, 206, 240], 6, "#17706a");
     b.translate(198, 256);
     b.scale(0.72, 0.72);
     HOLDS.list.whistle(b);
@@ -880,34 +963,35 @@ function bikeLayer(brush, one, turn, color, near) {
 }
 
 // Which hand goes where: a hand somebody holds, a thing for two hands, or a face that looks up.
-function handsFor(pose, more, side, hand) {
+function handsFor(pose, more, side, hand, other) {
   const hands = {}, holding = pose === "holdHand" || pose === "walkHand";
   if (more.face === "up") hands.head = -0.42;
-  if (more.face === "you" || more.face === "closed") hands.face = more.face;
+  if (["you", "closed", "serious"].includes(more.face)) hands.face = more.face;
   if (more.still) hands.spin = 0.6;
   if (hand) hands[hand[0] >= 202 ? "front" : "back"] = hand;
   if (hand && hand[0] < 202) hands.front = [264, 288];
   else if (holding && more.reach && more.reach * side < 0) Object.assign(hands, { front: [264, 288], back: [106, 272] });
+  if (other) hands[hand ? hand[0] >= 202 ? "back" : "front" : other[0] >= 202 ? "front" : "back"] = other;
   if (HOLDS.twoHands.includes(more.holds) && ["stand", "walk", "hold", "handOut"].includes(pose)) Object.assign(hands, { front: [286, 250], back: [222, 250], near: true });
   return Object.keys(hands).length ? hands : null;
 }
 
 // A hero with arms does the pose. A flipbook, Xochi or the wooden top has no arms that bend. Then the whole picture does it,
-// and a small chalk person over the head shows the move.
+// and a small chalk person over the head shows the move. Only when they rest nobody floats over them: you see that they lie down.
 function drawWhole(brush, one, h, t, pose) {
   if (!one.noArms) return drawAnyHero(brush, one, h, t);
-  const { wide = 1, tall = 1, turn = 0, up = 0 } = (WHOLE_MOVES[pose] || (() => ({})))(t), part = h.from && h.from !== pose ? Math.min(1, h.blend) : 1;
+  const { wide = 1, tall = 1, turn = 0, up = 0, over = 0 } = (WHOLE_MOVES[pose] || (() => ({})))(t), part = h.from && h.from !== pose ? Math.min(1, h.blend) : 1;
   brush.save();
-  brush.translate(0, -up * part);
+  brush.translate(over * (one.size || 64) * part, -up * part);
   brush.rotate(turn * part);
   brush.scale(1 + (wide - 1) * part, 1 + (tall - 1) * part);
-  drawAnyHero(brush, one, { ...h, pose: "", happy: ["cheer", "dance", "clap"].includes(pose), vx: ["walk", "walkHand", "run", "pushCart"].includes(pose) ? 120 : 0 }, t);
+  drawAnyHero(brush, one, { ...h, hat: null, over: null, face: h.hands && h.hands.face, pose: "", happy: ["cheer", "dance", "clap"].includes(pose), vx: ["walk", "walkHand", "run", "pushCart"].includes(pose) ? 120 : 0 }, t);
   const size = one.size || 64;
   if (h.hat) { brush.save(); brush.translate(0, size * -0.5); brush.scale(size * 0.0047, size * 0.0047); h.hat(brush); brush.restore(); }
   if (h.whistle) { brush.save(); brush.translate(size * -0.03, size * -0.2); brush.scale(0.14, 0.14); HOLDS.list.whistle(brush); brush.restore(); }
   brush.restore();
   if (h.thing) { brush.save(); brush.translate(26, -34); brush.scale(0.2, 0.2); h.thing(brush); brush.restore(); }
-  if (WHOLE_MOVES[pose] && pose !== "rideBike") chalkPerson(brush, pose, 0, (one.size || 64) * -1.25 - 6, t);
+  if (WHOLE_MOVES[pose] && !["rideBike", "rest"].includes(pose)) chalkPerson(brush, pose, 0, (one.size || 64) * -1.25 - 6, t);
 }
 
 const WHOLE_MOVES = {
@@ -916,7 +1000,7 @@ const WHOLE_MOVES = {
   turnOut: () => ({ wide: -1.12, tall: 0.96 }),
   breathe: t => { const air = Math.sin(t * 1.55); return { tall: 1 + air * 0.06, wide: 1 + air * 0.08 }; },
   breatheStand: t => WHOLE_MOVES.breathe(t),
-  rest: () => ({ turn: -1.5, up: 24 }),
+  rest: () => ({ turn: -1.5, up: 24, over: 0.38 }),                     // over: so the middle of the picture lies in the middle of the mat
   rideBike: () => ({ up: 15 })
 };
 
@@ -941,7 +1025,8 @@ function chalkPerson(brush, pose, x, y, t, color = "#fffdf4") {
 function drawCrowdPerson(brush, look, pose, x, y, t, more) {
   if (more.top) look = topped(look, more.top);
   const size = (more.size || 1) * CROWD_SIZE * (more.older ? 1.16 : 1), real = size * look.size, side = more.flip ? -1 : 1;
-  const paint = thingOf(look, pose, more.holds), closed = ["breathe", "breatheStand", "rest"].includes(pose);
+  const onPage = spot => spot && [(spot.x - x) * side / real, (spot.y - y) / real];
+  const paint = thingOf(look, pose, more), both = pose === "liftWeight", closed = ["breathe", "breatheStand", "rest"].includes(pose);
   if (pose === "stand" && HOLDS.twoHands.includes(more.holds)) pose = "holdBoth";
   if (pose === "stand" && paint) pose = "hold";
   const dress = {};
@@ -950,8 +1035,8 @@ function drawCrowdPerson(brush, look, pose, x, y, t, more) {
   if (pose === "pushCart") drawCart(brush, x + side * (32 * real - CART.handle * (more.size || 1)), y, t, { size: more.size, flip: more.flip, roll: more.still ? 0 : t * 3, ...more.cart });
   People.draw(brush, look, pose, x, y, more.still ? 0.1 : t, {
     ...dress, size, flip: more.flip, awake: 1, gray: more.gray ?? (more.awake === undefined ? 0 : 1 - more.awake), from: more.from, blend: more.blend, ink: more.ink ?? true, socks: more.socks, face: more.face || (closed ? "closed" : ""),
-    reach: more.reach && more.reach * side < 0 ? -1 : 1, hand: more.hand && [(more.hand.x - x) * side / real, (more.hand.y - y) / real],
-    thing: paint && (b => { b.scale(PAGE_TO_CROWD, PAGE_TO_CROWD); b.lineCap = b.lineJoin = "round"; paint(b, t); })
+    reach: more.reach && more.reach * side < 0 ? -1 : 1, hand: onPage(more.hand), otherHand: onPage(more.otherHand),
+    both, thing: paint && (b => { b.scale(PAGE_TO_CROWD, PAGE_TO_CROWD); b.lineCap = b.lineJoin = "round"; paint(b, t); })
   });
   if (pose === "rideBike") crowdBike(brush, x, y, real * side, real, more.still ? 0.6 : t * 6, "", true);
 }
@@ -972,6 +1057,25 @@ function crowdBike(brush, x, y, wide, tall, turn, color, near) {
   drawBike(brush, turn, color, near);
   brush.restore();
 }
+
+// Where a head is in the picture, and how big: { x, y, size, turn }. A head is about 104 * size wide and 132 * size tall, and
+// a hat of HATS fits when you paint it at x, y with this size and this turn. more is the same as for drawPerson, and more.t is the time.
+//    const head = headSpot("beto", "sit", x, y, { size: 1.6 });
+// Nobody was drawn? Then there is no head, and you get null. A founder who is the player is only there as "you", so ask for "you".
+// How does it know? It draws the person with a hat that only looks where it is, on a page of one dot.
+// That is as much work as drawing them, so ask once for each pose and keep the answer. Please not for everybody in every picture.
+// puppet.js has a small headSpot(hero) for a place on the hero page. Only one thing between the brackets? Then that one answers.
+const headOnPage = headSpot, ONE_DOT = blankPage(1, 1);
+headSpot = function (who, pose, x, y, more = {}) {
+  if (pose === undefined) return headOnPage(who);
+  let at = null;
+  HATS.looking = b => { at = b.getTransform(); };
+  ONE_DOT.brush.globalAlpha = 0;
+  drawPerson(ONE_DOT.brush, who, pose, x, y, more.t || 0, { ...more, hat: "looking", holds: "", over: "" });
+  delete HATS.looking;
+  const mirror = at && at.a * at.d < at.b * at.c ? -1 : 1;              // somebody who looks to the left is a mirror picture. Then: first scale(-1, 1), then rotate(turn)
+  return at && { x: at.e, y: at.f, size: Math.hypot(at.c, at.d), turn: Math.atan2(at.b, at.a * mirror) };
+};
 
 // Where the reaching hand is, so two people can hold hands. more is the same as for drawPerson.
 function handSpot(who, pose, x, y, more = {}) {

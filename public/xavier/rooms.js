@@ -13,6 +13,7 @@
 // ============================================================
 
 const PATIENCE_ROOM = 12;      // seconds without a touch, then we do it together
+const SHOW_FIRST = 2.5;        // the first time a room wants your hand, the see-through thumb shows how after so many quiet seconds. Later it waits for half of PATIENCE_ROOM
 const TOGETHER = 1.6;          // seconds that "together" takes
 const NOT_BEFORE = 4;          // nothing is done together before this second of a beat
 const ONE_MISS = 1.5;          // taps closer together than this are only one miss
@@ -81,8 +82,9 @@ const Rooms = (() => {
   }
 
   function leave() {
-    const { after } = room;
+    const { id, how, after } = room;
     close();
+    TeachCard.led(id, how);                                // did you lead a class in there? Then it goes on your card (cards.js)
     after();
   }
 
@@ -99,7 +101,11 @@ const Rooms = (() => {
   // ---------- what a room can do ----------
 
   const tools = {
-    say(words, who) { Object.assign(room, { voice: voiceOf(words, who), next: null }); room.voice.said = true; },
+    // say("") takes the words away: no words, no bubble.
+    say(words, who) {
+      Object.assign(room, { voice: words && words.length ? voiceOf(words, who) : null, next: null });
+      if (room.voice) room.voice.said = true;
+    },
     later(seconds, action) { room.timers.push({ at: room.time + seconds, beat: room.beatNow, action }); },
     laterInRoom(seconds, action) { room.timers.push({ at: room.time + seconds, action }); },
     moved(pose) {
@@ -210,7 +216,7 @@ const Rooms = (() => {
     if (same() && hand.step) hand.step(room, beat, dt);
     if (!same()) return;
     const patience = beat.patience || Math.max(PATIENCE_ROOM, readingAll() + 4), longest = beat.most || Math.max(LONGEST_BEAT, (beat.seconds || 0) * 2);
-    if (!room.calm && room.beatTime > longest) return doTogether();
+    if (!room.calm && !room.how.practice && room.beatTime > longest) return doTogether();
     if (!hand.quietIsRight && !beat.gentle && (room.quiet > patience || room.misses >= 3)) doTogether();
   }
 
@@ -259,13 +265,15 @@ const Rooms = (() => {
 
   // ---------- spots: things you can touch ----------
 
-  // A spot with a name is a button with that word on it.
+  // A spot with a name is a button with that word on it. All the buttons of one beat are the same size: no choice looks bigger than another.
   function spots() {
-    const { left, right } = room.box;
-    return (room.beat.spots ? room.beat.spots(room) : []).map(spot => {
-      const words = (inSpanish() && spot.nameEs) || spot.name, size = Math.max(px(FINGER / 2), spot.size || 0);
-      if (!words) return { ...spot, size };
-      const button = buttonSize(words), edge = button.wide / 2 + px(6);
+    const { left, right } = room.box, wordsOf = spot => (inSpanish() && spot.nameEs) || spot.name;
+    const all = room.beat.spots ? room.beat.spots(room) : [], buttons = all.map(spot => wordsOf(spot) ? buttonSize(wordsOf(spot)) : null);
+    const most = side => Math.max(...buttons.map(button => button ? button[side] : 0)), wide = most("wide"), tall = most("tall");
+    return all.map((spot, i) => {
+      const size = Math.max(px(FINGER / 2), spot.size || 0);
+      if (!buttons[i]) return { ...spot, size };
+      const button = { ...buttons[i], wide, tall }, edge = wide / 2 + px(6);
       return { ...spot, ...button, size, round: Boolean(spot.size), x: Math.max(left + edge, Math.min(right - edge, spot.x)) };      // a button never hangs over the edge
     });
   }
@@ -377,18 +385,24 @@ const Rooms = (() => {
 
   function draw(brush) {
     measure();
+    if (scene === "pause") brush.fillText = brush.strokeText = () => {};      // the break page has its own words, so the room says nothing
     if (room.plan.paper) drawPage(brush);
     brush.save();
     if (room.plan.paper) { brush.beginPath(); brush.rect(room.box.left, room.box.top, room.box.wide, room.box.tall); brush.clip(); }
     room.plan.draw(brush, room, room.time);
+    delete brush.fillText;
+    delete brush.strokeText;
     brush.restore();
     if (scene === "pause") return;                         // the break page has its own words
-    if (!room.together && !room.note) spots().forEach((spot, i) => drawSpot(brush, spot, room.byKeys && i === room.glow));
+    if (!room.together && !room.note) spots().forEach((spot, i) => { if (room.holding !== "finger" || spot.id !== "from") drawSpot(brush, spot, room.byKeys ? i === room.glow : isBigButton(spot, i)); });      // it hangs on your finger? Then no ring stays where it was
     if (room.beat.quote || room.note) drawCard(brush);
     else if (noteHere()) drawButton(brush, noteSpot(), false);
     if (!room.note) drawHint(brush);
-    if (!room.together) { if (room.plan.paper) drawPageWords(brush); else drawStrip(brush); }
+    if (room.plan.paper) drawPageWords(brush); else if (!room.together && !room.note) drawStrip(brush);        // on paper nothing covers the words, so they stay
   }
+
+  // On a page of the book the first button is the yellow one, as on every page in game.js.
+  function isBigButton(spot, i) { return Boolean(room.plan.paper && spot.lines && i === 0); }
 
   // Everything you can touch glows. With keys, the bright one is the one that Space picks.
   function drawSpot(brush, spot, picked) {
@@ -433,7 +447,7 @@ const Rooms = (() => {
 
   // Missed once, or quiet for a while? Then the big thumb shows how. On a keyboard it is a key.
   function drawHint(brush) {
-    const hand = handNow(), need = room.misses || room.together || room.quiet > (room.beat.showAfter || Math.min(PATIENCE_ROOM, room.beat.patience || PATIENCE_ROOM) / 2);
+    const hand = handNow(), need = room.misses || room.together || room.quiet > (room.beat.showAfter || (room.beat === firstWithHand() ? SHOW_FIRST : Math.min(PATIENCE_ROOM, room.beat.patience || PATIENCE_ROOM) / 2));
     if (!need) return;
     if (hand.hint) { brush.save(); hand.hint(brush, room, room.beat); return brush.restore(); }
     if (hand.quietIsRight || !hand.shows) return;
@@ -446,6 +460,13 @@ const Rooms = (() => {
     if (room.byKeys) drawKeys(brush, show.keys, now > 0.5 && now < 1.6 ? show.keys : [], spot.x, spot.y + under);
     else drawThumb(brush, show.thumb, now, spot.x, spot.y, size);
     brush.restore();
+  }
+
+  // The first beat of this room where your hand has to do something.
+  function firstWithHand() {
+    const canShow = hand => hand && (hand.hint || hand.shows && !hand.quietIsRight);
+    if (!room.firstBeat) room.firstBeat = room.list.find(beat => canShow(HANDS[beat.hand])) || {};
+    return room.firstBeat;
   }
 
   // ---------- the strip with the words ----------
@@ -585,32 +606,42 @@ const Rooms = (() => {
   // ---------- the cream card: her own words, or a note ----------
 
   function drawCard(brush) {
-    const { middle, top, bottom, wide } = room.box, note = room.note && noteHere(), card = note ? { words: note.ask, under: note.tell[room.note.now] } : room.beat.quote;
-    const letters = note ? type(18, 22) : type(21, 26), most = Math.min(wide * 0.86, Math.max(620, px(520))) - px(44), appear = calmMotion ? 1 : Math.min(1, (note ? room.time - room.note.since : room.beatTime) * 4);
-    const parts = [[card.words, letters, note ? RED : INK], [card.under, type(17, 21), INK], [card.small, type(17, 19), "#6b5a70"]].filter(([words]) => words).map(([words, size, color]) => ({ size, color, lines: wrapWell(words, size, most) }));
-    const button = !note && noteHere() ? noteSpot() : null, gap = px(12), tall = parts.reduce((sum, part) => sum + part.lines.length * part.size * 1.3 + gap, gap * 2) + (button ? button.tall + gap : 0);
-    const y = Math.min((top + bottom) / 2, room.box.safe + px(66) + tall / 2);      // under the Pause button, and high enough that you still see who says it
+    const { top, bottom, wide, right } = room.box, note = room.note && noteHere(), card = note ? { words: note.ask, under: note.tell[room.note.now] } : room.beat.quote;
+    const low = !room.plan.paper && room.window.tall * view.scale < 480, free = low ? wide - px(114) : wide;      // a phone on its side: the card goes all the way up, next to the Pause button
+    const letters = note ? type(18, 22) : type(21, 26), most = Math.min(wide * 0.86, free, Math.max(620, px(520))) - px(44), appear = calmMotion ? 1 : Math.min(1, (note ? room.time - room.note.since : room.beatTime) * 4);
+    const texts = [[card.words, letters, note ? RED : INK], [card.under, type(17, 21), INK], [card.small, type(17, 19), "#6b5a70"]].filter(([words]) => words);
+    const button = !note && noteHere() ? noteSpot() : null, beside = low && button && texts.length > 1, gap = px(low ? 7 : 12), air = px(16);      // beside: in a low window the button stands next to the last words, so the card hides less of the picture
+    const parts = texts.map(([words, size, color], i) => {
+      const next = beside && i === texts.length - 1 ? air + button.wide : 0, lines = wrapWell(words, size, most - next);
+      return { lines, size, color, next, high: Math.max(lines.length * size * 1.3, next && button.tall) };
+    });
+    const tall = parts.reduce((sum, part) => sum + part.high + gap, gap * 2) + (button && !beside ? button.tall + gap : 0);
+    const y = Math.min((top + bottom) / 2, room.box.safe + px(low ? 10 : 66) + tall / 2);      // under the Pause button, and high enough that you still see who says it
+    const middle = low ? Math.min(room.box.middle, right - px(104) - most / 2 - px(22)) : room.box.middle;
     let down = y - tall / 2 + gap * 1.5;
     brush.save();
     brush.globalAlpha = appear;
     box(brush, middle - most / 2 - px(22), y - tall / 2, most + px(44), tall, 0, PAPER, px(4));
     brush.textAlign = "center";
     brush.textBaseline = "alphabetic";
-    for (const { lines, size, color } of parts) {
+    if (button) Object.assign(button, { x: middle, y: y + tall / 2 - gap * 1.5 - button.tall / 2 });
+    for (const { lines, size, color, next, high } of parts) {
       brush.font = "bold " + size + "px " + LETTERS;
       brush.fillStyle = color;
-      for (const line of lines) { brush.fillText(line, middle, down + size); down += size * 1.3; }
-      down += gap;
+      const first = down + (high - lines.length * size * 1.3) / 2 + size;
+      lines.forEach((line, i) => brush.fillText(line, middle - next / 2, first + i * size * 1.3));
+      if (next) Object.assign(button, { x: middle + (widest(lines, size) + air) / 2, y: down + high / 2 });
+      down += high + gap;
     }
     if (!note && !button) drawGoOn(brush, middle + most / 2 + px(4), y + tall / 2 - px(12), px(14));
-    if (button) { button.y = room.noteY = down + button.tall / 2; drawButton(brush, button, false); }
+    if (button) { Object.assign(room, { noteX: button.x, noteY: button.y }); drawButton(brush, button, false); }
     brush.restore();
   }
 
   // The button of a note: on the quote card, or low in the picture.
   function noteSpot() {
     const { middle, bottom } = room.box, size = buttonSize(noteHere().ask);
-    return { ...size, x: middle, y: room.beat.quote ? room.noteY || 0 : bottom - size.tall / 2 - px(18) };
+    return { ...size, x: room.beat.quote ? room.noteX || middle : middle, y: room.beat.quote ? room.noteY || 0 : bottom - size.tall / 2 - px(18) };
   }
 
   // ---------- the break page ----------

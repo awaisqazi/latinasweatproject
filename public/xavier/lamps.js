@@ -4,6 +4,9 @@
 //  shines, and you can play it again as often as you like.
 //  The last lamp is still dark: the story goes on.
 //
+//  Look for the small green mat. It is Doña Meche's. It hangs at the
+//  lamps where you have been, and shows where her mat was back then.
+//
 //  Which lamps there are, and in which order, is in story.js.
 //  Each chapter file brings the small picture on its own lamp.
 // ============================================================
@@ -28,25 +31,78 @@ const Lamps = (() => {
     leaveTheGame();
     const ids = LAMPS.filter(id => CHAPTERS[id]), lamps = ids.map(lampFor);
     if (ids.length < LAMPS.length) lamps.push(lastLamp(ids.length));
-    if (!Story.whereNow()) lamps[lamps.length - 1].querySelector(".swing").append(pictureOfXochi());      // all of them shine: Xochi waits at the last one
+    if (!Story.whereNow()) standHere(lamps[lamps.length - 1].querySelector(".swing"));      // all of them shine: you and Xochi wait at the last one
     page.replaceChildren(...lamps);
+    keepBackInSight();
     setScene("string");
-    showWhereItGoesOn(lamps.find(lamp => lamp.querySelector(".here")));
+    showWhereYouAre(lamps, Math.max(0, ids.indexOf(Story.whereNow()) + 1 || lamps.length) - 1);
     Sound.play("lantern");
   }
 
-  // Many lamps, or a small phone? Then the page slides to the lamp where your story goes on.
-  function showWhereItGoesOn(lamp) {
-    document.getElementById("string").scrollTop = 0;
-    if (lamp && lamp.getBoundingClientRect().bottom > innerHeight) lamp.scrollIntoView({ block: "nearest" });
+  // The page opens at the lamp where your story goes on. It is in the middle of the picture.
+  // The lamps light up one by one, and the first one is the first one you see.
+  function showWhereYouAre(lamps, now) {
+    const glass = page.parentElement.getBoundingClientRect();
+    lamps[now].scrollIntoView({ block: "center" });
+    neverCutTheTop(lamps[now], glass, lamps[now].offsetTop === lamps[0].offsetTop);
+    const first = Math.max(0, lamps.findIndex(lamp => lamp.getBoundingClientRect().bottom > glass.top));
+    lamps.forEach((lamp, i) => { lamp.querySelector(".on").style.animationDelay = Math.max(0, i - first) * LAMP_LOOK.oneByOne + "s"; });
   }
+
+  // You see the big words and their buttons whole, or not at all. The first row of lamps always has them.
+  function neverCutTheTop(lamp, glass, firstRow) {
+    const paper = page.parentElement, top = paper.querySelector("header").getBoundingClientRect();
+    if (top.bottom <= glass.top) return;                   // they are gone already
+    const fits = lamp.getBoundingClientRect().bottom + paper.scrollTop <= glass.bottom, down = paper.scrollTop + top.bottom - glass.top;
+    const tooFar = down > paper.scrollHeight - paper.clientHeight;      // on a big glass the page is too short to roll them away. Then we stay at the top
+    paper.scrollTop = firstRow || fits || tooFar ? 0 : down;
+  }
+
+  // The words and the buttons at the top scroll away with the lamps. Then a small Back button waits in the corner.
+  function keepBackInSight() {
+    const paper = page.parentElement, top = paper.querySelector("header"), back = top.querySelector(".home");
+    if (paper.querySelector(".backAgain")) return;
+    const again = document.createElement("div"), button = document.createElement("button");
+    again.className = "backAgain";
+    button.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 3v6h10v6H12v6L2 12z"/></svg>';      // the arrow of the mirror
+    button.tabIndex = -1;                                  // the keys find the real one
+    button.setAttribute("aria-hidden", "true");
+    button.onclick = () => back.click();
+    again.append(button);
+    paper.prepend(again);
+    new IntersectionObserver(all => { again.hidden = all[all.length - 1].intersectionRatio > 0.9; }, { root: paper, threshold: [0, 0.5, 0.9, 1] }).observe(back);      // half a button is no button
+  }
+
+  // How the small Back button looks. On a phone held sideways nothing hangs under it: the lamps leave a strip free at the right.
+  // --edge is what is dark at the side of the evening: the phone's camera, or the rest of a very wide window (see 2.4 in game.js).
+  const FREE = 54;                                         // how wide that strip is
+  const LOOK = `
+    #string { --edge: max(var(--right), 50vw - 120vh); --inside: max(16px + var(--right), 5vw); }
+    #string > :is(header, .backAgain) { grid-area: 1 / 1; }
+    .backAgain { position: sticky; top: 0; height: 0; z-index: 2; }
+    .backAgain[hidden] { display: none; }
+    .backAgain button { position: absolute; top: -8px; right: calc(6px + var(--edge) - var(--inside)); width: 46px; min-width: 0; min-height: 44px; padding: 2px; display: grid; place-items: center; }
+    .backAgain svg { width: 24px; fill: #2b1b33; }
+    @media (max-height: 560px) and (orientation: landscape) {
+      #lampList { grid-template-columns: repeat(5, 1fr); margin-right: calc(${FREE}px + var(--edge) - var(--inside)); }
+      #string .lamp { padding-inline: 0; }
+    }
+    @media (max-height: 560px) and (max-width: 699px) and (orientation: landscape) {
+      #lampList { grid-template-columns: repeat(4, 1fr); }
+      #string h2 { margin-right: auto; }
+      #string header p { order: 3; flex: 1 0 100%; margin-top: -8px; }
+      #string .lamp b { font-size: 16px; }
+    }`;
+  document.head.append(Object.assign(document.createElement("style"), { textContent: LOOK }));
 
   // A lamp you can tap. Xochi waits at the one where your story goes on.
   function lampFor(id, i) {
     const chapter = CHAPTERS[id], lit = Story.isLit(id), lamp = makeLamp(i, chapter.name, chapter.year, picturesOf(id, i));
     lamp.classList.toggle("lit", lit);
-    if (Story.whereNow() === id) lamp.querySelector(".swing").append(pictureOfXochi());
-    else if (!lit) lamp.querySelector(".swing").append(chalkStar());
+    const here = Story.whereNow() === id, swing = lamp.querySelector(".swing");
+    if (here) standHere(swing);
+    else if (!lit) swing.append(chalkStar());
+    if (chapter.green && (lit || here)) swing.append(greenMat(chapter.green));
     lamp.setAttribute("aria-label", chapter.name + (lit ? ". Play it again" : ""));
     lamp.onclick = () => { if (tooFast()) return; Sound.play("select"); Story.playLamp(id); };
     return lamp;
@@ -67,6 +123,7 @@ const Lamps = (() => {
   function makeLamp(i, name, year, [off, on]) {
     const lamp = document.createElement("button"), swing = document.createElement("span"), title = document.createElement("b"), small = document.createElement("small");
     lamp.innerHTML = '<svg viewBox="0 0 100 20" preserveAspectRatio="none"><path d="M0 1 Q50 34 100 1"/></svg>';      // its piece of the string
+    if (i < LAMPS.length - 1) lamp.firstChild.innerHTML += '<path d="M100 1 Q150 34 200 1"/>';                          // and the next piece, so the string goes on to the edge
     lamp.className = "lamp";
     lamp.style.setProperty("--i", i);
     swing.className = "swing";
@@ -197,6 +254,57 @@ const Lamps = (() => {
     return light;
   }
 
+  // Here the story goes on. Xochi floats at the lamp, and the person the story is about now waves next to it: first Margarita, later you.
+  async function standHere(swing) {
+    swing.append(pictureOfXochi());
+    const one = await Story.findFace();
+    const picture = canvasWith(200, 220, brush => drawHeroOnPage(brush, one, "wave", 100, 214, 196 / (one.size || 64), 0));
+    picture.className = "extra";
+    picture.style.cssText = "left: -3%; right: auto; top: 3%; width: 48%";
+    swing.append(picture);
+  }
+
+  // ---------- the green mat ----------
+  // green in a chapter says where it is: at her window, in her kitchen, on a box, or at one of the four windows of Mural Park.
+
+  function greenMat(where) {
+    const picture = canvasWith(150, 140, brush => {
+      const { box, line } = Art.kit, ink = (color, trace, wide = 6) => inked(brush, trace, color, wide, INK);
+      const glass = (x, y, wide, tall) => {                // a window with a round top
+        ink("#ffffff", () => { brush.moveTo(x - wide / 2, y); brush.lineTo(x - wide / 2, y - tall + wide / 2); brush.arc(x, y - tall + wide / 2, wide / 2, Math.PI, 0); brush.lineTo(x + wide / 2, y); brush.closePath(); });
+        box(brush, x - wide / 2 + 7, y - tall + wide / 2, wide - 14, tall - wide / 2 - 7, "#ffe9a8");
+        line(brush, x, y - tall + 8, x, y - 4, 4, "#ffffff");
+      };
+      brush.lineJoin = brush.lineCap = "round";
+      if (where === "window") glass(75, 104, 66, 92);
+      if (where === "four") for (const x of [22, 57, 92, 127]) glass(x, 100, 28, 58);
+      if (where === "boxes") {
+        ink("#d29a5c", () => brush.rect(34, 50, 82, 56));
+        box(brush, 68, 53, 14, 50, "#f3dcb4");
+      }
+      if (where === "kitchen") {                           // her big pot, and it is warm
+        for (const x of [56, 75, 94]) brush.stroke(new Path2D("M" + x + " 34 q9 -8 0 -15 q-9 -7 0 -14"));
+        ink("#3f8fc2", () => roundBox(brush, 38, 50, 74, 56, 10));
+        ink("#3f8fc2", () => roundBox(brush, 24, 60, 14, 14, 5));
+        ink("#3f8fc2", () => roundBox(brush, 112, 60, 14, 14, 5));
+        ink("#5fb0de", () => roundBox(brush, 32, 40, 86, 15, 7));
+      }
+      paintRoll(brush, { window: [75, 116], four: [106, 112], boxes: [75, 34], kitchen: [75, 116] }[where] || [75, 116]);
+    });
+    picture.className = "extra";
+    picture.style.cssText = "left: -4%; right: auto; top: 62%; width: 38%";
+    return picture;
+  }
+
+  // Her mat, rolled up, with a hair tie around it.
+  function paintRoll(brush, [x, y]) {
+    const color = matColor("meche"), long = 40;
+    inked(brush, () => roundBox(brush, x - long, y - 16, long * 2, 32, 15), color, 6, INK);
+    inked(brush, () => circle(brush, x + long - 13, y, 10), Art.kit.lighter(color, 0.35), 4, INK);
+    brush.fillStyle = "#e0457b";
+    brush.fillRect(x - 18, y - 14, 9, 28);
+  }
+
   // ---------- the evening behind the lamps ----------
 
   function drawSky(brush, t) {
@@ -221,11 +329,11 @@ const Lamps = (() => {
 
   // ---------- somebody who played before there was a Story ----------
 
-  const playedBefore = () => Story.isFresh() && Object.keys(loadBest()).length > 0;
+  const playedBefore = () => Story.isFresh() && hadRoomBefore();
   const saidOnce = name => { if (boxes.story.seen.includes(name)) return true; boxes.story.seen.push(name); keepBox("story"); return false; };
 
   // On the first screen, once.
-  function hello() { if (playedBefore() && !saidOnce("new-story")) toast("New: a Story! Your coins and your room are still here.", "title"); }
+  function hello() { if (playedBefore() && !saidOnce("new-story")) toast("New: a Story, and Quick play. Your coins and your room are still here.", "title"); }
 
   // The first tap on Story, once. Gives back true when Xochi asks something.
   function askStart() {

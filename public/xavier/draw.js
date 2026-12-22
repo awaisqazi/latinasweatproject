@@ -1632,7 +1632,7 @@
     if (!hasPaint()) return say("Draw a part first, then your hero can play!");
     const saved = HeroShelf.save(hero);
     needsSaving = true;                               // once more, to add which pins are yours
-    if (saved && saveNow() && HeroShelf.choose(hero.id)) location.href = "index.html";
+    if (saved && saveNow() && HeroShelf.choose(hero.id)) location.href = "index.html#quick";
     else say("There is no room to save your hero. Delete an old one in All heroes, or tap Save file.", 9);
   }
 
@@ -1907,7 +1907,7 @@
   // ---------- the buttons under a saved hero ----------
 
   function playSaved(id) {
-    if (HeroShelf.choose(id)) location.href = "index.html";
+    if (HeroShelf.choose(id)) location.href = "index.html#quick";
     else say("This browser won't let me save your pick. Try the game's hero page.");
   }
 
@@ -2023,7 +2023,6 @@
     all(".idea").forEach(one => { one.onclick = giveIdea; });
     all(".showMe").forEach(one => { one.onclick = () => { if (demo) stopDemo(); else startDemo(); }; });
     all(".closeSheet").forEach(one => { one.onclick = closeSheets; });
-    all(".toGame").forEach(one => { one.onclick = () => { location.href = "index.html"; }; });
     all(".leftyButton").forEach(one => { one.onclick = () => { lefty = !lefty; write("brinco-lefty", lefty ? "yes" : "no"); showLefty(); fitEverything(); }; });
     all(".open").forEach(one => { one.onchange = () => { if (one.files[0]) openFile(one.files[0]); one.value = ""; }; });
 

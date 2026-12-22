@@ -2071,7 +2071,7 @@
     },
 
     // ---------- sounds of the Story ----------
-    // Never in this file: a knock, a siren, a helicopter, a sharp whistle.
+    // Only kind sounds, please. Nothing loud, nothing sharp, nothing that scares anybody.
 
     // the gray room, every four seconds: a polite bing, bong. It fits its song
     same: function (t) {
@@ -2125,7 +2125,7 @@
       });
     },
 
-    // the hammer behind the wall: low, round and far away, never sharp
+    // a soft thump: low, round and far away, never sharp
     thump: function (t) {
       tone({ time: t, from: 105, to: 58, length: 0.32, loud: 0.42, attack: 0.04 });
       tone({ time: t, wave: "triangle", from: 170, to: 120, length: 0.18, loud: 0.12, attack: 0.04, lowpass: 400 });
@@ -2168,6 +2168,28 @@
     ding: function (t) {
       tone({ time: t, from: pitchOf("E5"), length: 1.6, loud: 0.2, attack: 0.015 });
       tone({ time: t, from: pitchOf("E6"), length: 0.8, loud: 0.05, attack: 0.015 });
+    },
+
+    // somebody sleeps so well: khrrr in, shhh out. One breath, very friendly, and as soft as "breathe".
+    // Not too deep: the small speaker of a phone can not play very low sounds
+    snore: function (t) {
+      for (let i = 0; i < 13; i++) {
+        const swell = Math.sin((i + 1) / 14 * Math.PI);        // it grows, and it goes away again
+        tone({ time: t + i * 0.048, wave: "triangle", from: 118 + i * 2.6, length: 0.055, loud: 0.02 + 0.07 * swell, attack: 0.016, hold: true, lowpass: 900 });
+        puff({ time: t + i * 0.048, from: 540 + i * 16, length: 0.05, loud: 0.09 + 0.36 * swell, attack: 0.016, hold: true });
+      }
+      puff({ time: t + 0.74, from: 900, to: 450, length: 0.78, loud: 0.24, attack: 0.2, hold: true });
+    },
+
+    // hihihi! Two people laugh softly. The second one can not help it
+    giggle: function (t) {
+      [[620, 0, 5], [440, 0.36, 4]].forEach(function (person) {
+        for (let i = 0; i < person[2]; i++) {
+          const start = t + person[1] + i * 0.135, pitch = person[0] * (1.06 - i * 0.045), loud = 0.17 - i * 0.022;
+          puff({ time: start, from: 1500, to: 1100, length: 0.05, loud: loud * 0.5, attack: 0.012 });
+          tone({ time: start + 0.02, wave: "triangle", from: pitch * 1.1, to: pitch * 0.94, length: 0.1, loud: loud, attack: 0.02, hold: true, lowpass: 1600 });
+        }
+      });
     }
   };
 
@@ -2249,7 +2271,7 @@
 
 
   // ==========================================================
-  //  SOFT NOTES AND TUNES: the whistle game
+  //  SOFT NOTES AND TUNES
   //  A tune is a list like [{ long: false, pitch: 2 }, { long: true, pitch: 4 }].
   //  pitch is 0 to 4: five steps of one friendly ladder. Every
   //  tune you make with these five sounds nice.
@@ -2260,7 +2282,7 @@
 
   const TUNE_LADDER = ["C5", "D5", "E5", "G5", "A5"];
   const NOTE_SHORT = 0.26, NOTE_LONG = 0.62;   // seconds
-  const NOTE_REST = 0.1;                       // a little air between two notes
+  const NOTE_REST = 0.2;                       // a little air between two notes
   const WHISTLE_GAP = 0.25;                    // whistle notes never start closer together than this
 
   const VOICES = {
@@ -2272,6 +2294,10 @@
     bell: function (pitch, t, length, bus) {
       tone({ time: t, from: pitch, length: Math.max(0.5, length * 2), loud: 0.17, attack: 0.045, bus: bus });
       tone({ time: t, from: pitch * 2, length: 0.3, loud: 0.03, attack: 0.045, bus: bus });
+    },
+    // one soft note that stays, up to 8 seconds, like somebody who hums. It comes slowly, it goes slowly, and it is one octave lower
+    hold: function (pitch, t, length, bus) {
+      tone({ time: t, wave: "triangle", from: pitch / 2, length: Math.max(1.5, length), loud: 0.1, attack: 0.6, hold: true, lowpass: 1200, bus: bus });
     }
   };
 
@@ -2720,8 +2746,9 @@
   // ---------- soft notes and tunes ----------
 
   let nextWhistleAt = 0;
+  let held = null;         // the pipe of the note that stays. The next song makes it fade out
 
-  // One soft note: note("whistle", 2, 0.3)
+  // One soft note: note("whistle", 2, 0.3), or one that stays: note("hold", 4, 8)
   function note(voice, pitch, seconds) {
     if (!VOICES[voice]) return warnOnce("there is no voice called " + voice);
     if (!canPlayEffects()) return;
@@ -2731,7 +2758,21 @@
       t = Math.max(t, nextWhistleAt);
       nextWhistleAt = t + WHISTLE_GAP;
     }
-    VOICES[voice](ladderPitch(pitch), t, Math.min(2, Number(seconds) || NOTE_SHORT), effects);
+    const stays = voice === "hold";
+    if (stays) {
+      letHeldGo();                                     // only one at a time
+      held = makeBus(EFFECTS_VOLUME, 4);
+      held.once = true;
+    }
+    VOICES[voice](ladderPitch(pitch), t, Math.min(stays ? 8 : 2, Number(seconds) || NOTE_SHORT), stays ? held : effects);
+  }
+
+  function letHeldGo() {
+    const pipe = held;
+    held = null;
+    if (!pipe || !pipe.voices.length) return;
+    pipe.input.gain.setTargetAtTime(0, audio.currentTime, 0.2);
+    setTimeout(function () { throwAway(pipe); }, 1200);
   }
 
   function ladderPitch(pitch) {
@@ -2799,6 +2840,7 @@
       warnOnce("there is no song called " + nextSong + " yet, so you hear the studio song");
       nextSong = "studio";
     }
+    letHeldGo();
     if (nextSong === wantedSong) return;
     wantedSong = nextSong;
     wantedLight = null;    // a new song starts with the whole band

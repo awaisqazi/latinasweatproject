@@ -8,22 +8,24 @@
 
 // What a fresh box looks like. "story" is saved as "brinco-story", and so on.
 const BOX_KEYS = {
-  story:  { me: "", lamp: "opening", step: 0, stepName: "", done: [], seen: [], teams: [], stamps: 0, sentence: "", signature: [] },
+  story:  { me: "", lamp: "opening", step: 0, stepName: "", waits: {}, done: [], seen: [], teams: [], stamps: 0, stampKinds: "", sentences: {}, signature: [] },
   class:  { friends: [] },
-  carry:  { owned: [], bag: [], van: [], outfit: "" },
-  fall:   { tune: [], hat: "", carried: false },
+  carry:  { owned: [], bag: [], van: [], outfit: "", color: 0 },
+  fall:   { tune: [], hat: "", carried: false, chipped: 0 },
   news:   { hung: [] },
   gentle: { on: false },
-  maybe:  { door: "", lines: [] },
-  quick:  { who: "", where: "", how: "play" }
+  maybe:  { door: "", lines: [], pictures: 0 },
+  quick:  { who: "", where: "", how: "play", second: "" }
 };
 
 // Lists that only ever grow. Two open tabs put them together, so nothing gets lost.
 const BOX_JOINS = ["done", "seen", "hung"];
-// These three are one thing, the bookmark. They always come from the same tab.
-const BOOKMARK = ["lamp", "step", "stepName"];
+// These are one thing, the bookmark. They always come from the same tab.
+// waits: you tapped a lamp far ahead. So your old place { lamp, step, stepName } waits here until that lamp is done.
+const BOOKMARK = ["lamp", "step", "stepName", "waits"];
 
-const MOST_FRIENDS = 24, MOST_STAMPS = 25, MOST_NEWS = 13, MOST_POCKETS = 2, MOST_SEATS = 4;
+const MOST_FRIENDS = 24, MOST_STAMPS = 25, MOST_NEWS = 13, MOST_POCKETS = 2, MOST_SEATS = 4, MOST_GIVEN = 50;
+const SENTENCES = ["neighbor", "teacher", "immigrant", "city", "shy", "jump", "me"];      // how "This class is for..." can end. Every person you make has their own
 const READY_TUNE = [{ long: false, pitch: 1 }, { long: true, pitch: 3 }, { long: false, pitch: 1 }];      // short, long, short: your tune until you make one
 
 // ---------- is it good? ----------
@@ -45,7 +47,10 @@ const BOX_TIDY = {
     box.seen = once(box.seen).filter(isId);
     box.teams = once(box.teams).filter(isId);
     box.step = wholeNumber(box.step, 999);
+    box.waits = isId(box.waits.lamp) ? { lamp: box.waits.lamp, step: wholeNumber(box.waits.step, 999), stepName: isId(box.waits.stepName) ? box.waits.stepName : "" } : {};
     box.stamps = wholeNumber(box.stamps, MOST_STAMPS);
+    box.stampKinds = box.stampKinds.replace(/[^tbks]/g, "s").slice(0, MOST_STAMPS);      // one letter for each stamp: which picture is on it (cards.js)
+    box.sentences = Object.fromEntries(Object.entries(box.sentences).filter(([who, ending]) => SENTENCES.includes(ending)));
     box.signature = goodLines(box.signature, 200);
     return box;
   },
@@ -62,11 +67,13 @@ const BOX_TIDY = {
     box.owned = once(box.owned).filter(isId);
     box.bag = once(box.bag).filter(mayCome).slice(0, MOST_POCKETS);
     box.van = once(box.van).filter(mayCome).slice(0, MOST_SEATS);
+    box.color = wholeNumber(box.color, 99);      // which color her outfit has. carry.js knows how many there are
     return box;
   },
   fall(box) {
     box.tune = box.tune.filter(isNote).slice(0, 5);
     if (box.tune.length < 3) box.tune = READY_TUNE.map(note => ({ ...note }));
+    box.chipped = wholeNumber(box.chipped, MOST_GIVEN);      // the coins you gave at the cart, only so that it stops at 50
     return box;
   },
   news(box) {
@@ -75,6 +82,7 @@ const BOX_TIDY = {
   },
   maybe(box) {
     box.lines = goodLines(box.lines, 600);
+    box.pictures = wholeNumber(box.pictures, 3);
     return box;
   },
   quick(box) {

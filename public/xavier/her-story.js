@@ -2,6 +2,7 @@
 //  HER STORY: every sentence about Margarita's own life. TRIMMED FOR THE WEBSITE.
 //  She is a real person. Every sentence here comes from what she said in public, or from the news.
 //  Change one only with a public source.
+//  A few lines are only the picture of this game.
 // ============================================================
 
 const HER = herTable({
@@ -20,6 +21,18 @@ const HER = herTable({
   sameWords: "She ended her classes with the same words.",
   dreamer: "She is a Dreamer. She came here as a kid, and this is home.",
   herBlocks: "Little Village. She grew up on these blocks.",
+  oneBag: "So she brought the class to them. She could bring one bag.",
+  noPapers: "In her class, nobody asks where you are from. Nobody asks for papers.",
+  cameBack: "Same room. She came back.",
+  newBook: "In 2023 there was something new in her bag. A book she wrote herself.",
+  readIt: "She read it to kids who had just arrived.",
+  yourHome: "She wanted them to know: this city can be your home, too.",
+  mothersDay: "It began as a Mother's Day present for her mom. She taught extra yoga classes to pay for it.",
+  bookMoney: "The money from the book was for people who came looking for a safe place.",
+  likeHerStreet: "This room looks like her street.",
+  firstClass: "The first class of new teachers started that summer.",
+  haveARoom: "Now they have a room. She rolls out a mat for each one.",
+  stillYourLight: "She is your teacher now. And I'm still your light.",
   about: "She leads the studio. She is an engineer too, and she wrote a children's book!",
   said: herTable({
     A: {"words":"“You just took a class by an immigrant that lives here in Chicago.”","under":"Margarita, at the end of the classes she taught at a big yoga chain.","small":"The gray room in this game is made up."},

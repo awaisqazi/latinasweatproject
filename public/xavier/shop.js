@@ -1,5 +1,5 @@
 // ============================================================
-//  SHOP: coins furnish the new home at Mural Park.
+//  SHOP: coins furnish My room. It moves with the story, and one day it is the new home at Mural Park.
 //  Everything you buy shows up in the room and gives you a power.
 //  The list of things, with prices and powers, is in home.js.
 // ============================================================
@@ -71,7 +71,7 @@ function payCoins(howMany) {
 
 // Moves new coins from the level into your savings. It remembers what it moved, so nothing counts twice.
 function bankCoins(world) {
-  if (!world || (world.extra && !world.keepsCoins)) return;
+  if (!world || world.practice || (world.extra && !world.keepsCoins)) return;
   lookInPurse();
   savings.coins += world.coinCount - (world.banked || 0);
   world.banked = world.coinCount;
@@ -108,37 +108,290 @@ function buy(item) {
   homePowers = addUpPowers();
   Object.assign(justBought, { id: item.id, at: clock });
   Sound.play("buy");
+  standAtWall(false);                                      // so you see it land
   showHome();
-  const done = savings.owned.length === Home.ITEMS.length;
+  const done = savings.owned.length === Home.ITEMS.length && !["wall", "boxes"].includes(homePlace());       // with a thing in a box it is not ready yet
   tellShop(done ? "The home is ready. Everybody's here!" : item.name + "! " + item.gives);
   document.getElementById("homePicture").scrollIntoView({ block: "nearest", behavior: calmMotion ? "auto" : "smooth" });
 }
 
 function tellShop(words) { document.getElementById("homeWords").textContent = words; }
 
+// ---------- who played before there was a Story? ----------
+
+// Is this the very first visit on this phone? Then My room moves with the Story, also when you play a level first.
+// The word is saved at once, so it stays true when you close the page.
+const FIRST_VISIT = "first-visit";
+addEventListener("DOMContentLoaded", () => {
+  const somethingSaved = ["brinco-best-2", "brinco-home", "brinco-story"].some(name => readSaved(name));
+  if (somethingSaved) return;
+  boxes.story.seen.push(FIRST_VISIT);
+  keepBox("story");
+});
+
+// Somebody who played before there was a Story has a room at Mural Park already. It stays there, just as it is.
+function hadRoomBefore() {
+  const { seen, done, stepName } = boxes.story;
+  if (seen.includes(FIRST_VISIT)) return false;
+  if (seen.includes("new-story")) return true;             // Xochi told an old friend about the Story
+  const hasThings = savings.coins > 0 || savings.owned.length > 0 || Object.keys(loadBest()).length > 0;
+  const storyBegan = done.length > 0 || stepName !== "";
+  return hasThings && !storyBegan;
+}
+
+// ---------- where My room is ----------
+
+// "morgan": the white studio on Morgan Street. "wall": the same one, after the wall came. "boxes": moving day. "mural": the big room at Mural Park.
+// From these lamps of the Story on, My room is there.
+const ROOM_MOVES = { studio: "morgan", wall: "wall", popups: "boxes", muralpark: "mural" };
+const BEHIND_THE_DOOR = ["studioHome:", "room:studioFull"];      // in the chapter "studio" you need the key first. These steps come after it
+
+// Walk along the string of lamps. The last one where you have been says where the room is. "" means: no key yet.
+function storyRoom() {
+  let room = "", place = "";
+  for (const id of LAMPS) {
+    room = ROOM_MOVES[id] || room;
+    if (wasInLamp(id)) place = room;
+  }
+  return place === "wall" && TWEAKS.showWall === false ? "morgan" : place;
+}
+
+function wasInLamp(id) {
+  const { done, lamp, stepName } = boxes.story;
+  if (done.includes(id)) return true;
+  if (lamp !== id) return false;
+  return id === "studio" ? BEHIND_THE_DOOR.includes(stepName) : stepName !== "";
+}
+
+// Before the key you see the big room of one day, as always. The key is a surprise.
+function homePlace() {
+  if (afterHome && Story.now().lamp === "studio") return "morgan";       // the key opened it just now
+  if (hadRoomBefore()) return "mural";
+  return storyRoom() || "mural";
+}
+
+// It is "Our new home" when your Story came to Mural Park. Until then it is one day, so the page says what the button says.
+function homeTitle() { return storyRoom() === "mural" ? "Our new home" : "My room"; }
+
+function homeHello() {
+  const place = homePlace();
+  if (place === "morgan") return "Our own room! What should we put here?";
+  if (place === "wall" && savings.owned.includes("couch")) return "The couch waits in a box.";
+  if (place === "boxes") return "It's all in boxes. Soon!";
+  if (place === "mural" && storyRoom() !== "mural" && !loadBest().popups) return "One day we'll need a new home. Let's get it ready!";
+  return savings.owned.length ? "Pick something for the room." : "The room is empty. Your coins can change that!";
+}
+
 // ---------- the page ----------
 
 const homeTiles = [];
+let afterHome = null;            // the Story opened this room: the last button at the top calls this, once
+const homeFrom = { scene: "", level: "" };      // where you came from: Back goes there again. level: it was the won page of this level
 
-let afterHome = null;             // where Back goes, when it is not the first screen
-
-// openHome(after): the Story waits while you look at your room, and Back calls after().
-function openHome(after = null) {
-  afterHome = after;
+// openHome() from a button. In a chapter: openHome(nextStep), then the Story waits until you press "Go on".
+function openHome(after) {
+  Object.assign(homeFrom, { scene: after ? "" : scene, level: !after && scene === "won" ? LEVELS[levelNumber].id : "" });
   bankCoins(world && scene !== "title" ? world : null);
   Rooms.close();
-  if (!after) Story.leave();
-  document.querySelector("#home h2").textContent = Story.isLit("muralpark") ? "Our new home" : "My room";
+  if (!after && !homeFrom.level) Story.leave();
+  afterHome = after || null;
+  clips.near = false;
+  if (typeof News !== "undefined" && boxes.story.done.includes("villita")) News.hang(1);      // the poster of chapter 2 is the first frame
+  enterHome();
+}
+
+function enterHome() {
   Object.assign(justBought, { id: null, pointing: null });
+  countClasses();
+  document.querySelector("#home h2").textContent = homeTitle();
+  makeStickersButton();
+  document.getElementById("homeMap").hidden = document.getElementById("homeStickers").hidden = Boolean(afterHome);      // in the Story there is one way on
   showHome();
-  tellShop(!loadBest().popups ? "One day we'll need a new home. Let's get it ready!" : savings.owned.length ? "Pick something for the room." : "The room is empty. Your coins can change that!");
+  standAtWall(clips.near);
   setScene("home");
 }
 
-function leaveHome() { if (afterHome) afterHome(); else goToTitle(); }
+// Do you stand at the wall, or in the middle of the room? The words and the last button at the top know it, too.
+// near: "clips", "paper", or false for the middle of the room.
+const NEAR_WORDS = { clips: "Tap a frame to see the moment again." };
+
+function standAtWall(near) {
+  clips.near = near;
+  document.querySelector("#home .home").textContent = afterHome && !near ? "Go on" : "Back";
+  tellShop(NEAR_WORDS[near] || homeHello());
+}
+
+// The Back button of this page. true: it went somewhere. false: there is nothing special, so go to the first screen.
+function goBackFromHome() {
+  if (scene !== "home") return false;
+  const go = clips.near ? () => standAtWall(false) : afterHome || wayBack();
+  if (!go) return false;
+  if (!clips.near) afterHome = null;
+  go();
+  return true;
+}
+
+// From the won page or from the lamps you go back there. From anywhere else: null.
+function wayBack() {
+  const { level } = homeFrom;
+  if (level) return () => showWonPage(level);
+  return homeFrom.scene === "string" ? () => Lamps.open() : null;
+}
+
+// Stickers are at the top of the page. Their Back button brings you here again.
+// Levels, Stickers and Back hold hands: no room beside the title? Then all three go to the next line.
+function makeStickersButton() {
+  if (document.getElementById("homeStickers")) return;
+  const button = document.createElement("button"), levels = document.getElementById("homeMap"), row = document.createElement("div");
+  button.id = "homeStickers";
+  button.textContent = "Stickers";
+  row.className = "row";
+  row.style.flexWrap = "nowrap";
+  levels.before(row);
+  row.append(levels, button, document.querySelector("#home .home"));
+  for (const one of row.children) one.style.paddingInline = "clamp(8px, min(3.4vw, 2.7vh), 20px)";      // a small phone gets smaller buttons
+  onClick("homeStickers", () => { Sound.play("select"); showStickers(enterHome); setScene("stickers"); });
+}
+
+// ---------- your things on the wall ----------
+
+// The clippings, the paper you signed, and the card of 25. A tap on the clippings or on the paper: you step up to the wall.
+// near: what you look at up close. last: the frame a key looked at.
+const clips = { near: false, since: 0, finger: null, last: 0, picture: null };
+const STEP_UP = 0.3;             // seconds
+
+const hasWall = () => homePlace() !== "boxes";
+function clipsHang() { return typeof News !== "undefined" && Boolean(News.look) && boxes.news.hung.length > 0 && hasWall(); }
+function paperHangs() { return boxes.story.signature.length > 0 && Boolean((CHAPTERS.graduation || {}).drawPaper) && hasWall(); }
+function cardHangs() { return Boolean(TeachCard.has) && TeachCard.has() && hasWall(); }
+
+// Every thing on the wall that you can touch has a see-through button, so a finger, the keys and a controller can all press it.
+const WALL_BUTTONS = [
+  { id: "homeClips", what: "clips", name: "LSP in the news", there: clipsHang, press: pressClips },
+  { id: "homePaper", what: "paper", name: "Your paper", there: paperHangs, press: pressPaper },
+  { id: "homeCard", what: "card", name: "Class of 25", there: () => cardHangs() && !afterHome, press: openThreeDoors }      // not while the Story waits for "Go on"
+];
+
+function makeWallButton(canvas, { id, name, press }) {
+  const button = document.createElement("button");
+  button.id = id;
+  button.setAttribute("aria-label", name);
+  button.style.cssText = "position: absolute; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; transform: none; touch-action: pan-y";
+  button.addEventListener("pointerdown", event => { clips.finger = { x: event.clientX, y: event.clientY }; });
+  canvas.parentElement.append(button);
+  onClick(id, press);
+  return button;
+}
+
+// It lies on its thing. Up close it is as big as the whole picture. wide and tall are dots of the picture.
+function placeWallButton(canvas, wide, tall, thing) {
+  const button = document.getElementById(thing.id) || makeWallButton(canvas, thing);
+  button.hidden = clips.near ? clips.near !== thing.what : !thing.there();
+  if (button.hidden) return;
+  const wall = clips.near ? { x: 0, y: 0, wide, tall } : Home.spotOnWall(wide, tall, homePlace(), thing.what), dot = canvas.clientWidth / wide;
+  const width = Math.max(44, wall.wide * dot), height = Math.max(44, wall.tall * dot);       // never too small for a finger
+  const left = canvas.offsetLeft + canvas.clientLeft + (wall.x + wall.wide / 2) * dot - width / 2;
+  const top = canvas.offsetTop + canvas.clientTop + (wall.y + wall.tall / 2) * dot - height / 2;
+  const where = { left, top, width, height }, words = JSON.stringify(where);
+  if (button.dataset.where === words) return;               // it lies there already
+  button.dataset.where = words;
+  for (const side in where) button.style[side] = Math.round(where[side]) + "px";
+}
+
+// A very quick second tap still belongs to the first one. It does not count yet.
+const stillWalking = () => clips.near && clock - clips.since < STEP_UP + 0.1;
+
+function pressPaper() {
+  if (stillWalking()) return;
+  Sound.play("select");
+  if (clips.near) standAtWall(false); else stepUp("paper");
+}
+
+function pressClips() {
+  if (stillWalking()) return;
+  const { finger } = clips;
+  clips.finger = null;
+  Sound.play("select");
+  if (!clips.near) return stepUp("clips");
+  const number = finger ? frameUnder(finger) : nextFrame();
+  if (!number) return standAtWall(false);                    // no frame there? Then you step back
+  clips.last = number;
+  News.look(number, backToMyRoom);
+}
+
+// You were somewhere else for a moment, and My room is still as it was.
+function backToMyRoom() {
+  Sound.place(null);
+  Sound.music("title");
+  enterHome();
+}
+
+// Your card: a park, a school gym or a library room. cards.js does the rest, and then you are back here.
+function openThreeDoors() {
+  Sound.play("select");
+  TeachCard.open(() => { Sound.place(null); Sound.music("title"); openHome(); });
+}
+
+function stepUp(what) {
+  const canvas = document.getElementById("homePicture"), copy = document.createElement("canvas");
+  Object.assign(copy, { width: canvas.width, height: canvas.height });
+  copy.getContext("2d").drawImage(canvas, 0, 0);
+  Object.assign(clips, { since: clock, last: 0, picture: copy });
+  standAtWall(what);
+}
+
+// ---------- what the classes and the training put into the room ----------
+
+// 200 hours of training are twenty candles. After the chapter training twelve of them burn, and the last lesson lights the rest.
+const FIRST_CANDLES = 12, ALL_CANDLES = 20;
+
+function candlesLit() {
+  const { done, lamp, step, signature } = boxes.story, { steps = [] } = CHAPTERS.graduation || {};
+  const lesson = steps.findIndex(([kind, id]) => kind === "room" && id === "gradLesson");
+  if (done.includes("graduation") || signature.length > 0 || lamp === "graduation" && step > lesson) return ALL_CANDLES;
+  return done.includes("training") ? FIRST_CANDLES : 0;
+}
+
+// How many classes did you lead? Is it more than last time? Then the new pair of shoes hops into the cubbies.
+const classes = { led: null, since: -99 };
+
+function countClasses() {
+  const now = TeachCard.count ? TeachCard.count() : boxes.story.stamps;
+  if (classes.led !== null && now > classes.led) classes.since = clock;
+  classes.led = now;
+}
+
+function whatIsYours() {
+  return { clips: clipsHang(), paper: paperHangs(), card: cardHangs(), candles: candlesLit(), pairs: classes.led, sinceClass: clock - classes.since, friends: TeachCard.friends ? TeachCard.friends() : [] };
+}
+
+// ---------- up close ----------
+
+function frameUnder(finger) {
+  const canvas = document.getElementById("homePicture"), box = canvas.getBoundingClientRect();
+  return News.frameAt((finger.x - box.left - canvas.clientLeft) / view.scale, (finger.y - box.top - canvas.clientTop) / view.scale);
+}
+
+// A key has no place on the picture. So it shows one frame after the other, and then you step back.
+function nextFrame() { return [...boxes.news.hung].sort((a, b) => a - b).find(number => number > clips.last); }
+
+// The wall comes closer while the room fades away.
+function drawWallPage(brush, wide, tall, sharp) {
+  const part = (clock - clips.since) / STEP_UP, wall = Home.spotOnWall(wide, tall, homePlace(), clips.near);
+  Home.drawClose(brush, wide, tall, sharp * view.scale, clock, homePlace(), { what: clips.near, candles: candlesLit() });
+  if (part >= 1 || calmMotion) clips.picture = null;
+  if (!clips.picture || !wall) return;
+  const x = wall.x + wall.wide / 2, y = wall.y + wall.tall / 2, grow = 1 + part * 2;
+  brush.save();
+  brush.globalAlpha = 1 - part;
+  brush.translate(x, y);
+  brush.scale(grow, grow);
+  brush.drawImage(clips.picture, -x, -y);
+  brush.restore();
+}
 
 function showHome() {
-  const list = document.getElementById("homeList");
+  const list = document.getElementById("homeList"), inBoxes = homePlace() === "boxes";
   list.textContent = "";
   homeTiles.length = 0;
   document.getElementById("homeCoins").textContent = savings.coins + (savings.coins === 1 ? " coin" : " coins");
@@ -148,7 +401,7 @@ function showHome() {
     picture.width = picture.height = 160;
     name.textContent = item.name;
     gives.textContent = item.gives;
-    price.textContent = mine ? "In the room" : item.cost + " coins";
+    price.textContent = !mine ? item.cost + " coins" : inBoxes ? "" : "In the room";
     words.append(name, gives, price);
     button.append(picture, words);
     button.className = mine ? "mine" : canBuy(item) ? "" : "notYet";
@@ -164,7 +417,9 @@ function drawHomePage() {
   const wide = Math.round(box.width * sharp), tall = Math.round(box.height * sharp);
   if (canvas.width !== wide || canvas.height !== tall) { canvas.width = wide; canvas.height = tall; }
   const brush = canvas.getContext("2d");
-  Home.draw(brush, wide, tall, savings.owned, clock, { newest: justBought.id, since: clock - justBought.at, pointing: justBought.pointing });
+  for (const thing of WALL_BUTTONS) placeWallButton(canvas, wide, tall, thing);
+  if (clips.near) drawWallPage(brush, wide, tall, sharp);
+  else Home.draw(brush, wide, tall, savings.owned, clock, { newest: justBought.id, since: clock - justBought.at, pointing: justBought.pointing, place: homePlace(), yours: whatIsYours() });
   homeTiles.forEach((tile, number) => {
     if (Math.floor(clock * 30) % homeTiles.length !== number && tile.painted) return;       // one at a time is enough
     tile.painted = true;

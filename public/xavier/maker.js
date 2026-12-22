@@ -87,7 +87,7 @@ const Maker = (() => {
   const find = id => document.getElementById(id);
   const page = find("maker"), rowsBox = find("makerRows"), mirror = find("makerMirror"), glass = mirror.getContext("2d");
   let look = null, hero = null, slot = 0, after = null, goBack = null, bye = null;
-  let step = 0, title = "", now = 0;
+  let step = 0, title = "", last = "", now = 0;
   let leaving = 0, whatNext = null;    // when this page closes, and what happens then. Nothing here listens in the meantime
   let asking = false;                  // are we asking "Say bye bye?" right now
   let listensAt = 0;                   // buttons on a fresh page wait a moment, so a second fast tap does nothing
@@ -97,7 +97,7 @@ const Maker = (() => {
   let toPaint = [];                    // round pictures that need new paint. One per frame, so nothing stutters
   let shown = [];                      // which groups each row shows right now
 
-  // look: who to start with.   slot: 0 to 3, which of the saved people this is.   title: the first words on the page.
+  // look: who to start with.   slot: 0 to 3, which of the saved people this is.   title: the first words on the page.   last: the words after "That's me!".
   // after(look, slot): what happens after "That's me!".   back: what happens after Back. false means there is no Back button.
   // keys: true when the page was opened with a key. Then the white ring for the arrow keys is there from the start.
   // bye(slot): this person may leave. It happens after "Bye bye", and you take them off the list. Without it there is no such button.
@@ -109,6 +109,7 @@ const Maker = (() => {
     goBack = wish.back || (() => setScene(cameFrom));
     bye = people[slot] && wish.bye || null;
     title = wish.title || "";
+    last = wish.last ?? "There you are!";                                    // "" says nothing: then somebody else wants to say it
     find("makerBack").hidden = wish.back === false;
     before.length = leaving = 0;
     room.size = "";                                                          // measure the mirror again
@@ -197,8 +198,19 @@ const Maker = (() => {
   // Too many pictures for one row? Then they stand closer or wider, until one is cut in half at the edge. So you see that there is more.
   function airOut() {
     const rows = [...rowsBox.children];
+    fitLines(rows[0]);
     if (rowsBox.dataset.kind === "three") airOutTogether(rows);              // the clothes are like shelves: all three rows move together
     else for (const row of rows) airOutTogether([row]);
+  }
+
+  // Skins and mats stand in lines, and you see all of them at once. On a very small phone the last line would hide behind
+  // the step pictures. Then everybody gets a bit smaller, until as many fit next to each other as the page wants (--many in index.html).
+  function fitLines(row) {
+    rowsBox.style.removeProperty("--pic");
+    if (rowsBox.dataset.kind !== "one" || row.scrollHeight <= row.clientHeight + 1) return;
+    const { columnGap, paddingLeft } = getComputedStyle(row), many = Number(getComputedStyle(rowsBox).getPropertyValue("--many")) || 4;
+    const wide = rowsBox.clientWidth - parseFloat(paddingLeft) * 2 - parseFloat(columnGap) * (many - 1);
+    rowsBox.style.setProperty("--pic", Math.max(44, Math.floor(wide / many) - 1) + "px");
   }
 
   function airOutTogether(rows) {
@@ -865,7 +877,7 @@ const Maker = (() => {
     act("happy", 9);
     copyMe("cheer", 9);
     sparkle(0.6, "#ffd23f", 24);
-    find("makerSays").textContent = "There you are!";
+    find("makerSays").textContent = last;
     now = clock;
     Sound.play("photo");
     setTimeout(() => Sound.play("cheer"), 260);
@@ -1067,21 +1079,6 @@ const Maker = (() => {
     for (const name of fresh) if (scene === "maker") key(name);
   }
 
-  // ---------- on "Pick a hero" ----------
-
-  // The people you made get a small pencil. Everybody else stays the same.
-  function withPencil(tile, id) {
-    if (!id.startsWith("me-")) return tile;
-    const both = document.createElement("div"), pencil = document.createElement("button");
-    both.className = "myself";
-    pencil.className = "pencil";
-    pencil.setAttribute("aria-label", "Change how I look");
-    pencil.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 21l1.5-6L15.5 4l4.5 4.5L9 19.500z"/></svg>';
-    pencil.onclick = event => { Sound.play("select"); makeMe(Number(id.slice(3)) - 1, event); };
-    both.append(tile, pencil);
-    return both;
-  }
-
   // ---------- getting the page ready ----------
 
   STEPS.forEach((one, i) => {
@@ -1103,6 +1100,6 @@ const Maker = (() => {
   }
   paintButtons();
 
-  return { open, draw, key, KEYS, withPencil, paintMat };
+  return { open, draw, key, KEYS, paintMat };
 })();
 window.Maker = Maker;

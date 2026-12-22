@@ -40,16 +40,17 @@
   @supports (height: 100dvh) { body { --tall: 100dvh; } }      /* iPhones: only the part you can really see */
   [hidden] { display: none !important; }
   canvas { display: block; }
-  h1 { font-size: clamp(40px, 7vw, 76px); line-height: 1; text-shadow: 0 5px 0 #2b1b33; }
+  h1 { font-size: clamp(33px, 10vw, 76px); line-height: 1; text-shadow: 0 5px 0 #2b1b33; }
   h2 { font-size: 26px; line-height: 1.15; }
 
-  button, label.button {
+  button, .button {
     font: inherit; font-size: 16px; line-height: 1.15; color: #2b1b33; background: #fff4e1; border: 3px solid #2b1b33;
     border-radius: 12px; min-height: 52px; min-width: 52px; padding: 5px 12px; cursor: pointer; box-shadow: 0 3px 0 #2b1b33;
     display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-align: center;
   }
-  button:active, label.button:active { transform: translateY(2px); box-shadow: 0 1px 0 #2b1b33; }
+  button:active, .button:active { transform: translateY(2px); box-shadow: 0 1px 0 #2b1b33; }
   button:focus-visible, label.button:focus-within, input:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }
+  a.button { text-decoration: none; }
   button.on, button.main { background: #ffd23f; }
   button.main { font-size: 21px; }
   button:disabled { opacity: .45; box-shadow: none; }
@@ -60,6 +61,9 @@
   /* ---------- the first page, and the pages with heroes to pick ---------- */
   .front { min-height: 100%; padding: calc(26px + var(--top)) max(calc(16px + var(--right)), 5vw) calc(26px + var(--bottom)) max(calc(16px + var(--left)), 5vw); display: grid; align-content: center; gap: 22px; }
   .front p { font-size: 20px; max-width: 34em; }
+  #start header { display: flex; align-items: center; gap: 12px; }
+  #start h1 { margin-right: auto; }
+  #start .back { font-size: 18px; padding-inline: 18px; }
   #choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
   #choices button { flex-direction: column; font-size: clamp(20px, 2.4vw, 30px); padding: 14px; border-width: 4px; }
   #choices canvas { width: 100%; height: clamp(150px, 36vh, 340px); }
@@ -358,7 +362,7 @@
 
 <!-- The first page: four big choices -->
 <main id="start" class="front">
-  <h1>Puppet Studio</h1>
+  <header><h1>Draw a hero</h1><a class="button back" href="index.html#quick">Back</a></header>
   <p class="say">Draw each body part once. Then your hero runs, jumps and dances by itself.</p>
   <div id="choices">
     <button id="chooseNew" class="main"><canvas></canvas><span>Draw my own</span></button>
@@ -367,7 +371,6 @@
     <button id="chooseMine"><canvas></canvas><span>My heroes</span></button>
   </div>
   <div class="row">
-    <button class="toGame">Back to the game</button>
     <label class="button">Open file<input type="file" class="open" accept=".json,.png,application/json,image/png"></label>
     <button class="leftyButton">Lefty: off</button>
     <button id="mute">Sound is on</button>
@@ -506,18 +509,18 @@
   });
 </script>
 
-<script src="phone.js?v=38fd292a"></script>
-<script src="tweaks.js?v=38fd292a"></script>
-<script src="sound.js?v=38fd292a"></script>
-<script src="art.js?v=38fd292a"></script>
-<script src="builder.js?v=38fd292a"></script>
-<script src="powers.js?v=38fd292a"></script>
-<script src="puppet.js?v=38fd292a"></script>
-<script src="her-story.js?v=38fd292a"></script>
-<script src="heroes.js?v=38fd292a"></script>
-<script src="wheels.js?v=38fd292a"></script>
-<script src="me.js?v=38fd292a"></script>
-<script src="draw-tools.js?v=38fd292a"></script>
-<script src="draw.js?v=38fd292a"></script>
+<script src="phone.js?v=1d0a052e"></script>
+<script src="tweaks.js?v=1d0a052e"></script>
+<script src="sound.js?v=1d0a052e"></script>
+<script src="art.js?v=1d0a052e"></script>
+<script src="builder.js?v=1d0a052e"></script>
+<script src="powers.js?v=1d0a052e"></script>
+<script src="puppet.js?v=1d0a052e"></script>
+<script src="her-story.js?v=1d0a052e"></script>
+<script src="heroes.js?v=1d0a052e"></script>
+<script src="wheels.js?v=1d0a052e"></script>
+<script src="me.js?v=1d0a052e"></script>
+<script src="draw-tools.js?v=1d0a052e"></script>
+<script src="draw.js?v=1d0a052e"></script>
 </body>
 </html>

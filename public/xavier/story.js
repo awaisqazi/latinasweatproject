@@ -57,9 +57,15 @@ const Story = (() => {
     return found.id === me ? found : null;
   }
 
+  // Did nobody pick another hero yet? Then you are this person on the first screen and in Quick play, too.
   function becomePerson(slot) {
     boxes.story.me = Me.people()[slot].uid || "me-" + (slot + 1);
     keepBox("story");
+    if (chosenHero.id === "margarita") {
+      Me.choose(slot);
+      HeroShelf.choose("me-" + (slot + 1));
+      findHero("me-" + (slot + 1)).then(one => { chosenHero = one; });
+    }
     return Me.hero(Me.people()[slot], "story");
   }
 
@@ -70,9 +76,10 @@ const Story = (() => {
   }
 
   // The mirror. With four people on this phone somebody has to change, so first you say who.
-  function askWho(then) {
+  // wish: { title, last } are the first words and the last words of the mirror (maker.js). last: "" says nothing.
+  function askWho(then, wish = {}) {
     const slot = mySlot(), full = Me.people().length >= ME_NAMES.length;
-    const mirror = at => Maker.open({ slot: at, back: false, after: (look, place) => then(hero = becomePerson(place)) });
+    const mirror = at => Maker.open({ ...wish, slot: at, back: false, after: (look, place) => then(hero = becomePerson(place)) });
     if (slot < 0 && full) return askWhoChanges(mirror);
     mirror(slot < 0 ? undefined : slot);
   }
@@ -95,7 +102,15 @@ const Story = (() => {
   }
 
   // You tapped a lamp on the string. A lit one you play again, and your bookmark stays where it is.
-  function playLamp(id) { openLamp(id, id === whereNow() ? (id === boxes.story.lamp ? bookmark(id) : {}) : { replay: isLit(id) }); }
+  // A dark one that is not your turn yet? You may play it, too. Your place waits, and when that lamp shines you are back there.
+  function playLamp(id) {
+    const { waits } = boxes.story, now = whereNow();
+    if (id !== now && id === waits.lamp) comeBack();
+    else if (id !== now && !isLit(id) && !waits.lamp) { boxes.story.waits = now === boxes.story.lamp ? placeNow() : { lamp: now, step: 0, stepName: "" }; keepBox("story"); }
+    openLamp(id, id === whereNow() ? (id === boxes.story.lamp ? bookmark(id) : {}) : { replay: isLit(id) });
+  }
+  const placeNow = () => { const { lamp, step, stepName } = boxes.story; return { lamp, step, stepName }; };
+  function comeBack() { Object.assign(boxes.story, boxes.story.waits, { waits: {} }); keepBox("story"); }
 
   // done is only full when the bookmark has nothing left to say.
   function finished(lamp) { return boxes.story.done.includes(lamp) && boxes.story.stepName === "done"; }
@@ -163,11 +178,17 @@ const Story = (() => {
   // A room opened in the middle of this level, or it ended and you stand in the level again (no id).
   function visiting(id) { if (on) remember(chapter.id, stepNow, id ? VISIT + id : nameOf(chapter.steps[stepNow])); }
 
-  // This lamp shines from now on, and the bookmark moves to the next one.
+  // This lamp shines from now on, and the bookmark moves to the next one you did not finish yet.
+  // Did your place wait for you? Then the bookmark goes back there, and we give back "": now you see the string.
   function lightLamp() {
-    const { id } = chapter, next = LAMPS[LAMPS.indexOf(id) + 1];
-    if (!boxes.story.done.includes(id)) boxes.story.done.push(id);
+    const { id } = chapter, { done, waits } = boxes.story;
+    if (!done.includes(id)) done.push(id);
     keepBox("story");
+    if (waits.lamp && !replay && !detour) {
+      if (!done.includes(waits.lamp)) { comeBack(); return ""; }
+      boxes.story.waits = {};
+    }
+    const next = LAMPS.slice(LAMPS.indexOf(id) + 1).find(one => !done.includes(one));
     if (next) remember(next, 0, ""); else remember(id, 0, "done");
     return next;
   }
@@ -176,7 +197,8 @@ const Story = (() => {
     const next = lightLamp(), after = detour;
     detour = null;
     if (after) return openLamp(after.id, after.how);
-    if (!next || chapter.stopHere || replay) { leave(); return Lamps.open(); }
+    const skipped = next && !CHAPTERS[next] && whereNow();                  // this was the last chapter there is, but an earlier lamp is still dark
+    if (!next || chapter.stopHere || replay || skipped) { leave(); return Lamps.open(); }
     openLamp(next);
   }
 
@@ -185,7 +207,7 @@ const Story = (() => {
   function moreIsComing() {
     leave();
     Rooms.close();
-    showPages([{ words: MORE_IS_COMING, light: 0.8, crowd: 0, xochi: 1.4, button: "Play the levels" }], goToMap,
+    showPages([{ words: MORE_IS_COMING, light: 0.8, crowd: 0, xochi: 1.4, button: "Quick play" }], goToMap,
       { name: "To be continued", year: "", theme: "dusk", style: "street", seed: 5000, later: { words: "See you soon!", go: () => Lamps.open() } });
     Sound.place(null);
     Sound.setPaused(false);
@@ -231,21 +253,20 @@ const Story = (() => {
   function isFresh() { const { lamp, step, stepName, done } = boxes.story; return !done.length && lamp === LAMPS[0] && !step && !stepName; }
 
   const isWhole = () => LAMPS.every(id => CHAPTERS[id]);      // every chapter is written
+  // The chapter where you are. After the last one there is, it is still that one, so it stays about you.
+  const chapterNow = () => CHAPTERS[whereNow()] || CHAPTERS[[...LAMPS].reverse().find(id => CHAPTERS[id])] || {};
   // Is the Story still about Margarita? Then you are her in it, whoever you picked.
-  const isHers = () => !(CHAPTERS[whereNow()] || {}).you;
+  const isHers = () => !chapterNow().you;
 
   // The small words under the Story button on the first screen.
   function whereWords() {
     const id = whereNow();
     if (isFresh()) return "From the start";
     if (id) return "Go on: " + CHAPTERS[id].name;
-    return isWhole() ? "All the lamps are on!" : "More soon. Play the levels!";
+    return isWhole() ? "All the lamps are on!" : "More soon. Try Quick play!";
   }
   // The face on that button: Margarita, and yours as soon as the Story is about you.
-  async function findFace() {
-    const now = CHAPTERS[whereNow()];
-    return now && now.you && await findMe() || findHero("margarita");
-  }
+  async function findFace() { return !isHers() && await findMe() || findHero("margarita"); }
 
   return { goOn, openLamp, playLamp, whereNow, isFresh, nextStep, goTo, levelAgain, leave, toLamps, visiting, movedUp, askWho, mySlot, isLit, isHers, isLastStep, place, whereWords, findFace,
            isOn: () => on, hero: () => hero, chapter: () => chapter, isCalm: () => on && Boolean(chapter.calm), stopsHere: () => isLastStep() && Boolean(chapter.stopHere),
@@ -273,9 +294,14 @@ addStep("ending", id => {
 });
 addStep("won", id => showWonPage(id));
 addStep("room", id => startRoom(id, nextStep));
-// One true thing, big, on cream paper.
-addStep("card", truth => showPages([{ truth, light: 0.6, crowd: 0, button: "Go on" }], nextStep, Story.place({ skip: false })));
-addStep("maker", () => Story.askWho(nextStep));
+// One true thing, big, on cream paper: ["card", { big, after, small }]. It can have more:
+//   es: { big, after, small }   the same in Spanish, for the pages somebody wants to read in Spanish
+//   link: "grownups"            the small line under it that opens the page for grown-ups
+//   quiet: true                 calm paper: plum letters, no year and no name. The only picture is one it brings: draw(brush, wide, tall, t)
+addStep("card", card => {
+  showPages([{ truth: card, light: card.quiet ? 0 : 0.6, draw: card.draw, crowd: 0, button: "Go on" }], nextStep, Story.place({ skip: false, ...(card.quiet && { name: "", year: "" }) }));
+});
+addStep("maker", wish => Story.askWho(nextStep, wish));
 addStep("mark", () => nextStep());
 addStep("jump", mark => { Story.goTo(mark); nextStep(); });
 addStep("run", action => { action(); nextStep(); });

@@ -10,7 +10,7 @@ const view = { x: 0, y: 0, w: 960, h: 540, zoom: 1, sky: 0, soil: 0 };
 const STEP = 1 / 120;
 const calmMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-let scene = "title";     // title, string, map, heroes, maker, naming, stickers, home, card, play, pause, won, over
+let scene = "title";     // title, string, quick, turn, maker, changing, naming, stickers, home, grownups, bag, card, play, pause, won, over
 let levelNumber = 0;
 let world = null;
 let hero = null;
@@ -69,7 +69,8 @@ function startLevel(number, how = {}) {
   const page = BOOK[level.id];
   if (how.pages === false) return setScene("play");
   if (level.warmup) return showPages(newThumbs() ? [{ ...page.pages[0], words: NEW_THUMBS }] : page.pages, startWarmup);
-  if (page) return showPages(loadBest()[level.id] ? page.pages.slice(-1) : page.pages, () => setScene("play"));
+  const pages = page && page.pages.filter(one => !one.story);      // a page with story: true only makes sense in the Story
+  if (page) return showPages(loadBest()[level.id] ? pages.slice(-1) : pages, () => setScene("play"));
   say(world, 330, 230, level.name);
   setScene("play");
 }
@@ -142,7 +143,9 @@ const book = { pages: [], now: 0, since: 0, after: null, place: null };
 //   place.skip === false hides the Skip button.   place.later = { words, go } makes a second way out of it.
 // A page can have, besides everything in book.js:
 //   button   the word on the button      es     the same words in Spanish
-//   quote    real words somebody said    truth  one true thing: { big, after, small }    note   a small question you can tap
+//   quote    real words somebody said    note   a small question you can tap
+//   truth    one true thing: { big, after, small, es: { big, after, small } }. quiet: true is calm paper: no red, no year, and a picture only when it has a draw
+//   link     "grownups" puts a plain link to the page for grown-ups under the words
 //   draw     its own picture: draw(brush, wide, tall, t)
 function showPages(pages, after, place = LEVELS[levelNumber]) {
   Object.assign(book, { pages, now: 0, after, place });
@@ -163,10 +166,21 @@ function showPage() {
   words("cardText", (Story.spanish && page.es) || page.words);
   words("cardGo", page.button || (last ? "Let's go" : "Next"));
   document.getElementById("cardSkip").hidden = !canSkip(last);
-  words("cardDots", book.pages.length > 1 ? "Page " + (book.now + 1) + " of " + book.pages.length : "");
-  showPaper(page.quote || page.truth && { words: page.truth.big, under: page.truth.after, small: page.truth.small }, Boolean(page.truth));
+  document.getElementById("card").classList.toggle("quietName", book.now > 0 || Boolean(Story.now().step));      // the name of the chapter is only big on its very first page
+  const truth = page.truth && { ...page.truth, ...(Story.spanish && page.truth.es) };
+  showPaper(page.quote || truth && { words: truth.big, under: truth.after, small: truth.small }, truth);
   showNote(page.note);
-  document.querySelector("#card > div").scrollTop = 0;
+  if (hasGrownUps) document.getElementById("cardLink").hidden = (page.link || truth && truth.link) !== "grownups";
+  document.getElementById("card").scrollTop = document.querySelector("#card article").scrollTop = 0;
+}
+
+// The picture is exactly as big as its place on the paper. On a very big screen it gets a bit softer, so it stays fast.
+const MOST_DOTS = 900000;
+function fitPagePicture() {
+  const { canvas } = cardBrush, { clientWidth: wide, clientHeight: tall } = canvas;
+  if (!wide || !tall) return;                              // a quiet card with only words has no picture
+  const sharp = Math.min(sharpest, devicePixelRatio || 1, Math.sqrt(MOST_DOTS / (wide * tall))), size = { width: Math.round(wide * sharp), height: Math.round(tall * sharp) };
+  if (canvas.width !== size.width || canvas.height !== size.height) Object.assign(canvas, size);
 }
 
 // On the last page there is nothing left to skip.
@@ -176,14 +190,20 @@ function canSkip(last) {
 }
 
 // Real words of a real person, and who said them. Or one true thing: then the first line is big and red.
-function showPaper(paper, isTruth) {
-  const box = document.getElementById("cardQuote");
+function showPaper(paper, truth) {
+  const box = document.getElementById("cardQuote"), quiet = Boolean(truth && truth.quiet);
   box.hidden = !paper;
-  box.classList.toggle("truth", isTruth);
-  box.classList.toggle("long", isTruth && paper.words.length > 20);
+  box.classList.toggle("truth", Boolean(truth) && !quiet);
+  box.classList.toggle("long", Boolean(truth) && !quiet && paper.words.length > 20);
+  box.classList.toggle("wide", Boolean(truth) && !quiet && paper.words.length > 8 && paper.words.length <= 20);
+  document.getElementById("card").classList.toggle("quiet", quiet);
+  document.getElementById("card").classList.toggle("bare", quiet && !truth.draw);      // only words, in the middle
   document.getElementById("cardText").hidden = Boolean(paper);
   if (paper) ["words", "under", "small"].forEach((name, i) => { box.children[i].textContent = paper[name] || ""; });
 }
+
+// The page for grown-ups comes with the chapter about the fall. Not there yet? Then no button leads to it.
+const hasGrownUps = typeof GrownUps !== "undefined";
 
 // A small question. Tap it, and it tells you. Tap again, and it folds up. It only shows after a grown-up checked it (checked: true in her-story.js).
 function showNote(note) {
@@ -203,6 +223,25 @@ function showNote(note) {
 // Two fast taps are one tap: a new page does not listen for a moment.
 let justNow = 0;                                         // when this page came
 function tooFast() { return performance.now() - justNow < A_MOMENT; }
+
+// Small fingers tap twice, and not always fast. Did the first tap open this page? Then the next one on the same spot was meant for the page before.
+// The pages of the book are left out, so you can turn them as quickly as you like.
+const DOUBLE_TAP = 700, SAME_SPOT = 40;                  // milliseconds, and pixels on the glass
+const firstTap = { x: 0, y: 0, at: -DOUBLE_TAP, again: false };
+
+addEventListener("pointerdown", event => {
+  const { clientX: x, clientY: y, timeStamp: at } = event;
+  const same = Math.hypot(x - firstTap.x, y - firstTap.y) < SAME_SPOT && at - firstTap.at < DOUBLE_TAP;
+  firstTap.again = same && justNow > firstTap.at && scene !== "card";
+  if (!firstTap.again) Object.assign(firstTap, { x, y, at });
+}, true);
+
+addEventListener("click", event => {
+  if (!firstTap.again) return;
+  firstTap.again = false;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
 
 function nextPage() {
   if (tooFast()) return;
@@ -295,7 +334,8 @@ function gameOver() {
   bankCoins(world);
   Sound.music(null);
   Sound.play("gameover");
-  document.getElementById("overQuit").textContent = Story.isOn() ? "Stop for now" : "Back to the map";
+  if (Quick.heartsOut()) return;                           // you take turns: the other one is next
+  document.getElementById("overQuit").textContent = Story.isOn() ? "Stop for now" : "Quick play";
   setScene("over");
 }
 
@@ -304,9 +344,11 @@ function levelDone() {
   if (everybodyJoined(world) && !world.extra) world.coinCount += FULL_ROOM_COINS;
   const best = saveBest(world), level = LEVELS[levelNumber], ending = (BOOK[level.id] || {}).ending;
   bankCoins(world);
+  if (!world.practice) lastRun = runOf(world);
   checkStickers("won", world, hero);
-  if (level.lessons) movesLearned();
+  if (level.lessons && !world.practice) movesLearned();
   if (Story.isOn()) return nextStep();                      // the Story knows what comes next
+  if (Quick.levelOver()) return;                            // practice, turns or the warm-up
   if (level.extra) return goToMap();                         // somebody only tried it out
   if (level.warmup) return storyDone() === 9 ? goToMap() : startLevel(nextNewLevel());      // warm? Then on with the story
   fillWonPage(level, best);
@@ -317,12 +359,16 @@ function levelDone() {
 const FULL_ROOM_COINS = 25;                                // a thank-you for waking up everybody
 function everybodyJoined(world) { return world.folks > 0 && world.awake === world.folks; }
 
+// What the won page wants to know about a run. The Story keeps it, because a room may come between the bell and that page.
+let lastRun = null;
+function runOf({ id, name, coinCount, marbleCount, marbles, time, folks, awake }) { return { id, name, coinCount, marbleCount, marbles, time, folks, awake }; }
+
 // The won page as a step of the Story. You closed the game right before it? Then it shows your best time, without coins.
 function showWonPage(id) {
   const number = LEVELS.findIndex(level => level.id === id), level = LEVELS[number], best = loadBest()[id] || { time: 0, coins: 0, mats: [] };
-  if (world && world.id === id && world.won) fillWonPage(level, best);
+  levelNumber = number;
+  if (lastRun && lastRun.id === id) fillWonPage(level, best, lastRun);
   else {
-    levelNumber = number;
     fillWonPage(level, best, { name: level.name, coinCount: 0, marbleCount: best.mats.filter(Boolean).length, marbles: [0, 1, 2], time: best.time, folks: 0, awake: 0 });
     document.getElementById("wonCoins").textContent = "";
   }
@@ -334,22 +380,23 @@ function nextLevelNumber(number) { return LEVELS.findIndex((level, i) => i > num
 
 function fillWonPage(level, best, ran = world) {
   const words = (id, text) => { document.getElementById(id).textContent = text; };
-  document.getElementById("nextLevel").classList.toggle("main", level.order !== 9);       // after the story, go and see the new home
-  document.getElementById("wonHome").classList.toggle("main", level.order === 9);
-  words("wonTitle", level.ending || ran.name + " complete!");
+  const theEnd = level.order === 9 && !Story.isOn();                      // after the ninth level, go and see your room. In the Story there is more to come
+  document.getElementById("nextLevel").classList.toggle("main", !theEnd);
+  document.getElementById("wonHome").classList.toggle("main", theEnd);
+  words("wonTitle", !Story.isOn() && level.ending || ran.name + " complete!");
   words("wonCoins", ran.coinCount + (ran.coinCount === 1 ? " coin" : " coins"));
   words("wonMarbles", ran.marbleCount + " of " + ran.marbles.length + (level.order ? " yoga mats" : " marbles"));
   words("wonTime", niceTime(ran.time));
-  words("wonBest", "Best time: " + niceTime(best.time));
+  words("wonBest", Quick.isOn() && ran.time > best.time ? "Good run! Your best is still " + niceTime(best.time) + "." : "Best time: " + niceTime(best.time));
   words("wonJoined", everybodyJoined(ran) ? "Everybody joined in! " + FULL_ROOM_COINS + " extra coins." : "You woke up " + ran.awake + " of " + ran.folks + " people.");
   document.getElementById("wonJoined").hidden = !ran.folks;
   showTruth(BOOK[level.id]);
   const last = !Story.isOn() && nextLevelNumber(LEVELS.indexOf(level)) < 0;
-  words("nextLevel", last ? "Back to the map" : Story.isOn() ? "Next" : "Next level");
-  words("wonMap", Story.isOn() ? "All lamps" : "Levels");
-  document.getElementById("wonHome").hidden = Story.isOn() && !Story.isLit("studio");      // in the Story you have no room before you got the key of Morgan Street
-  document.getElementById("wonMap").hidden = last;
+  words("nextLevel", Quick.isTurns() ? "Next turn" : last ? "Quick play" : Story.isOn() ? "Next" : "Next level");
+  words("wonMap", Story.isOn() ? "All lamps" : "Quick play");
+  document.getElementById("wonMap").hidden = last && !Quick.isTurns();
   document.getElementById("nextLevel").hidden = Story.stopsHere();        // after a heavy chapter nothing hurries you on
+  document.getElementById("wonHome").hidden = Story.isOn() && !hadRoomBefore() && !storyRoom();      // no key to Morgan Street yet: it is a surprise
   nameWonHome();
 }
 
@@ -406,11 +453,11 @@ function keepCameraInside() {
 // ---------- drawing ----------
 
 function draw() {
-  if (scene === "maker") return;                        // the mirror page covers everything
+  if (["maker", "quick", "turn", "grownups"].includes(scene)) return;      // these pages cover everything
   if (scene === "string") return Lamps.drawSky(ctx, clock);
   if (world && world.room && ["play", "pause", "still"].includes(scene)) { if (Rooms.now()) Rooms.draw(ctx); return; }      // between two rooms the last picture stays. "still" is for the test tools
-  if (scene === "card" && (!world || world.id !== book.place.id)) return Art.background(ctx, { x: clock * 12, y: 0, w: view.w, h: view.h, sky: view.sky, soil: view.soil }, book.place.theme, clock);
-  if (!world || world.room || ["title", "map", "heroes", "stickers", "home", "moves", "tinker"].includes(scene)) return drawTitle();
+  if ((scene === "card" || scene === "pause" && pausedFrom === "card") && (!world || world.id !== book.place.id)) return Art.background(ctx, { x: clock * 12, y: 0, w: view.w, h: view.h, sky: view.sky, soil: view.soil }, book.place.theme, clock);
+  if (!world || world.room || ["title", "stickers", "home", "moves", "tinker"].includes(scene)) return drawTitle();
 
   ctx.save();
   leanIn();
@@ -458,6 +505,7 @@ function drawStoryButton(t) {
   const book = document.getElementById("storyPicture").getContext("2d");
   book.clearRect(0, 0, 320, 200);
   drawOpenBook(book, storyButton.face, t);
+  Quick.drawButton(t);
   if (!document.getElementById("toLamps").hidden) Lamps.paintButton(document.getElementById("lampPicture").getContext("2d"), t);
 }
 
@@ -524,9 +572,12 @@ function drawTitle() {
   shade.addColorStop(1, "rgba(43, 18, 48, 0)");
   ctx.fillStyle = shade;
   ctx.fillRect(0, -sky, view.w * 0.62, all);
+  const wall = titleFloor();                                          // the door you drew in the last chapter stands behind your hero
+  if (CHAPTERS.nextpage) CHAPTERS.nextpage.drawDoor(ctx, view.w * (wall.upright ? 0.7 : 0.74), wall.floor, (wall.upright ? 320 : 400) * wall.size);
   const action = SHOW_OFF[Math.floor(clock / 1.6) % SHOW_OFF.length];
   if (FOUNDERS.includes(chosenHero.id)) return drawTitleTrio(action);
-  const spot = titleFloor(), tall = chosenHero.me && spot.upright ? 285 : 380;         // big hair needs room under the words
+  const spot = titleFloor(), room = (spot.floor - titleSpot("#title p", "bottom")) / spot.size;
+  const tall = !chosenHero.me ? 380 : spot.upright ? 285 : Math.min(380, room * 0.86);   // big hair needs room under the words
   const size = Math.min(5.4, tall / (chosenHero.size || 64)) * spot.size;
   ctx.save();
   ctx.translate(spot.from ? (spot.from + view.w) / 2 : view.w * (spot.upright ? 0.5 : 0.74), spot.floor);
@@ -719,7 +770,8 @@ function label(text, x, y, size, align = "left") {
 
 // Hearts, coins and mats sit in the top corners of the window.
 function drawScore() {
-  if (world.warmup || world.extra) return;                               // nothing to count while you learn
+  if (world.warmup || world.extra || world.practice) return;             // nothing to count while you learn
+  if (scene === "card" || scene === "pause" && pausedFrom === "card") return;      // a page of the book is open: the level waits behind it
   ctx.save();
   ctx.translate(0, view.notch - view.sky);
   const hearts = Math.max(startHearts(), world.hearts), apart = Math.min(36, 200 / hearts);            // lots of hearts? Closer together
@@ -772,6 +824,7 @@ async function loadHero() {
 
 function drawHero() {
   const squash = hero.squash || 0;
+  hero.bag = MatBag.onBack();                            // your mat bag, from teacher training on (bag.js)
   ctx.save();
   if (squash > 0) {
     ctx.translate(hero.x, hero.y);
@@ -788,34 +841,24 @@ function drawHero() {
   ctx.restore();
 }
 
-// The page where you pick a hero. Each one gets a small moving picture.
+// You pick a hero on the Quick play page (quick.js). Here are the names, and the tiles with a small moving picture.
 const heroTiles = [];
 const ME_NAMES = ["Me", "Me too", "Me three", "Me four"];      // the people you made, until you give them a name. There is room for four
 
-// The look of somebody who just said bye. They wait at the end of your people until you tap "Done", in case you want them back.
+// The look of somebody who just said bye. They wait at the end of your people until you leave the Quick play page, in case you want them back.
 let whoLeft = null;
 
-async function showHeroes() {
-  const mine = Me.people().map((look, slot) => "me-" + (slot + 1));                      // the people you made stand first
-  const ids = [...mine, ...HEROES.map(one => one.id), "trompo", ...HeroShelf.all().map(one => one.id)];
-  const tiles = [];
-  for (const id of ids) {
-    const one = await findHero(id), tile = heroTile(one, nameOfHero(one));
-    tile.button.onclick = () => pickHero(one);
-    tiles.push(tile);
-  }
-  if (whoLeft && mine.length < ME_NAMES.length) tiles.splice(mine.length, 0, comeBackTile(whoLeft));      // is there still a place?
-  heroTiles.splice(0, heroTiles.length, ...tiles);
-  document.getElementById("heroList").replaceChildren(...tiles.map(tile => Maker.withPencil(tile.button, tile.one.id)));
-  describeHero();
-}
-
-// Four people live on this phone, and the Story needs a new one: which of them may change? then(slot) opens the mirror.
-async function askWhoChanges(then) {
+// Four people live on this phone, and somebody new is coming: which of them may change? then(slot) opens the mirror.
+// back is what the Back button does. The Story has none: it can only go on.
+async function askWhoChanges(then, back) {
+  const backButton = document.getElementById("changingBack");
+  backButton.hidden = !back;
+  backButton.onclick = back;
   document.getElementById("whoChanges").replaceChildren();
   setScene("changing");
   const tiles = [];
   for (const slot of Me.people().keys()) {
+    if (slot === Story.mySlot()) continue;                   // the person of your Story is never replaced
     const one = await findHero("me-" + (slot + 1)), tile = heroTile(one, nameOfHero(one));
     tile.button.onclick = () => { if (!tooFast()) then(slot); };
     tiles.push(tile);
@@ -835,19 +878,18 @@ function heroTile(one, words) {
 function slotOf(one) { return one.id === "story" ? Story.mySlot() : Number(one.id.slice(3)) - 1; }      // "me-2" is slot 1
 function nameOfHero(one) { return one.me ? one.look.name || ME_NAMES[slotOf(one)] || ME_NAMES[0] : one.name || "My hero"; }
 
-// Opens the page. First it does not listen for a moment, so the second half of a double tap does nothing.
+// Opens the page with all heroes. First it does not listen for a moment, so the second half of a double tap does nothing.
 // After "That's me!" that moment is longer: a finger that still taps there would pick somebody else.
 // If it goes on and on in that same spot (or on the Enter key), it has to rest first, but never longer than STILL_TAPPING. All other taps count.
 const A_MOMENT = 350, AFTER_MIRROR = 1000, STILL_TAPPING = 5000, A_REST = 1200;      // in milliseconds
 const mirrorTap = { x: 0, y: 0, last: 0, until: 0 };         // where that finger is, when it last tapped, and until when we wait for it
-let heroesListenAt = 0, tooEarly = false;
+let heroesListenAt = 0;
 
 function openHeroes(wait) {
   const now = performance.now();
-  setScene("heroes");
   heroesListenAt = now + wait;
   mirrorTap.until = wait === AFTER_MIRROR ? now + STILL_TAPPING : 0;
-  return showHeroes();
+  return Quick.open({ gone: true });                       // you pick a hero on the Quick play page
 }
 
 function isTooEarly(sameSpot) {
@@ -860,14 +902,6 @@ function isTooEarly(sameSpot) {
 
 addEventListener("pointerdown", event => {
   if (scene === "maker" || scene === "naming") Object.assign(mirrorTap, { x: event.clientX, y: event.clientY, last: performance.now() });
-}, true);
-document.getElementById("heroes").addEventListener("pointerdown", event => {
-  tooEarly = isTooEarly(Math.hypot(event.clientX - mirrorTap.x, event.clientY - mirrorTap.y) < 60);
-}, true);
-document.getElementById("heroes").addEventListener("click", event => {
-  const isKey = event.isTrusted && event.detail === 0;       // see makeMe
-  if (isKey ? isTooEarly(true) : tooEarly) event.stopPropagation();       // this finger came down before we listened
-  tooEarly = false;
 }, true);
 
 // Opens the mirror (maker.js). slot is the person you want to change, 0 to 3. No slot makes a new one.
@@ -918,16 +952,8 @@ function drawNaming() {
   brush.restore();
 }
 
-// All four places are taken. The pencils wiggle: behind each one somebody can change, or say bye.
-function fullHouse() {
-  document.getElementById("heroName").textContent = "You made four people!";
-  document.getElementById("heroAbout").textContent = "Tap a pencil. One can say bye.";
-  Sound.play("boing");
-  for (const pencil of document.querySelectorAll("#heroList .pencil")) {
-    pencil.animate({ background: ["#ffd23f", "#ffd23f", "#fff4e1"] }, 2200);
-    if (!calmMotion) pencil.animate({ rotate: ["0deg", "-14deg", "14deg", "-14deg", "14deg", "0deg"] }, { duration: 550, iterations: 2 });
-  }
-}
+// All four places are taken. Who should change? In the mirror they can also say bye.
+function fullHouse() { askWhoChanges(slot => makeMe(slot), () => { Sound.play("select"); openHeroes(A_MOMENT); }); }
 
 // Somebody you made leaves. The others move up one place, so you may have a new number.
 async function sayBye(slot) {
@@ -938,38 +964,11 @@ async function sayBye(slot) {
   openHeroes(AFTER_MIRROR);
 }
 
-// A pale picture of the one who left. One tap, and they are back.
-function comeBackTile(look) {
-  const tile = heroTile(Me.hero(look, "gone"), "Come back!");
-  tile.button.className = "gone";
-  tile.button.insertAdjacentHTML("beforeend", document.querySelector("#makerUndo svg").outerHTML);
-  tile.button.onclick = async () => {
-    tile.button.onclick = null;                              // only once
-    whoLeft = null;
-    pickHero(await findHero("me-" + (Me.save(look) + 1)));
-    Sound.play("join");
-    showHeroes();
-  };
-  return tile;
-}
-
 function pickHero(one) {
   chosenHero = one;
   HeroShelf.choose(one.id);
   if (one.me) Me.choose(slotOf(one));      // one of the people you made: that one is you now
   Sound.play("pop");
-  describeHero();
-}
-
-function describeHero() {
-  for (const tile of heroTiles) tile.button.classList.toggle("on", tile.one.id === chosenHero.id);
-  document.getElementById("heroName").textContent = nameOfHero(chosenHero);
-  const nameMe = document.getElementById("nameMe");
-  nameMe.hidden = !chosenHero.me;
-  nameMe.textContent = chosenHero.me && chosenHero.look.name ? "Change name" : "Give a name";
-  const about = chosenHero.kind === "top" ? "A wooden top who can't stop spinning." : chosenHero.about || "Drawn by you!";
-  document.getElementById("heroAbout").textContent = about + " " + statWords(chosenHero.stats);
-  document.getElementById("heroStory").hidden = chosenHero.id === "margarita" || !Story.isHers();
 }
 
 function statWords(stats) {
@@ -1024,8 +1023,8 @@ addEventListener("keydown", event => {
   if (event.target === nameBox) return;                      // you are typing a name. Then M is only an M
   if (event.code === "KeyM") return showMute(Sound.toggleMute());
   if (scene === "maker") { mirrorTap.last = performance.now(); if (Maker.key(Maker.KEYS[event.code], event.repeat)) event.preventDefault(); return; }
-  if (["moves", "tinker"].includes(scene) && event.code === "Escape") return leavePage();
   if (scene === "naming" && event.code === "Escape") return leaveNaming();
+  if (["string", "home", "stickers", "moves", "tinker", "changing"].includes(scene) && event.code === "Escape") return goBackOnePage();
   if (event.code === "KeyP" || event.code === "Escape") return pauseOrPlay();
   if (scene === "card" && (KEY_NAMES[event.code] || enterGoesOn(event))) { event.preventDefault(); return event.repeat ? null : nextPage(); }
   const name = KEY_NAMES[event.code] || inRoom() && enterGoesOn(event) && "jump";
@@ -1039,7 +1038,7 @@ addEventListener("keyup", event => {
   const name = KEY_NAMES[event.code] || inRoom() && isEnter(event) && "jump";
   if (name) press(name, false);
 });
-function takeABreak() { if (scene === "play" || canRestHere()) pauseOrPlay(); }
+function takeABreak() { if (scene === "play" || canRestHere() && isCalmNow()) pauseOrPlay(); }      // you looked away. A lively page just waits
 addEventListener("blur", takeABreak);
 addEventListener("pagehide", () => bankCoins(world));
 let quietBefore = false;
@@ -1121,10 +1120,20 @@ function pressRing() {
   if (here) here.click();
 }
 
+function backButton() { return document.querySelector("#" + scene + " :is(.home, .leavePage, .back)"); }
 function goBackOnePage() {
-  const back = document.querySelector("#" + scene + " :is(.home, .leavePage)");
-  if (back) back.click();
+  const back = backButton();
+  if (back && back.checkVisibility()) back.click();
 }
+
+// On a long page the Back button scrolls away with the words at the top. Then a second one waits in the corner.
+const LONG_PAGES = ["home", "stickers", "moves", "tinker"], cornerBack = document.getElementById("cornerBack");
+function showCornerBack() {
+  const back = LONG_PAGES.includes(scene) && backButton();
+  cornerBack.hidden = !back || back.getBoundingClientRect().top > -20;      // half of it is still there
+  if (!cornerBack.hidden) cornerBack.textContent = back.textContent;
+}
+addEventListener("scroll", showCornerBack, true);
 
 // The nearest button in that direction.
 function moveRing(name) {
@@ -1151,8 +1160,10 @@ function setScene(name) {
   letGoOfEverything();
   document.body.dataset.scene = name;
   if (!inRoom() || name !== "play") document.body.dataset.calm = ["play", "card", "pause"].includes(name) && isCalmNow() ? "yes" : "";
+  document.body.dataset.rest = canRestHere() ? "yes" : "";
   nameThePause();
   for (const menu of document.querySelectorAll(".menu")) menu.hidden = menu.id !== name;
+  showCornerBack();
   const first = document.querySelector("#" + name + " button.main");
   const pressable = first && name !== "moves" && !document.body.classList.contains("touching");      // on "How to play", kids try the keys
   if (pressable) first.focus();
@@ -1162,8 +1173,8 @@ function setScene(name) {
 // In a quiet chapter the button says "Break".
 function nameThePause() { document.getElementById("pauseButton").textContent = document.body.dataset.calm ? "Break" : "Pause"; }
 
-let pausedFrom = "play";                                 // or "card", in a quiet chapter
-function canRestHere() { return scene === "card" && Story.isCalm(); }
+let pausedFrom = "play";                                 // or "card", on a page of the Story
+function canRestHere() { return scene === "card" && Story.isOn(); }
 
 function pauseOrPlay() {
   if (scene === "play" || canRestHere()) {
@@ -1178,17 +1189,19 @@ function pauseOrPlay() {
 
 // In a quiet chapter this page is the Break: breathe, go on, go home, and nothing else.
 function showPauseButtons() {
-  const calm = isCalmNow(), show = (id, yes) => { document.getElementById(id).hidden = !yes; }, words = (id, text) => { document.getElementById(id).textContent = text; };
+  const calm = isCalmNow(), onPage = pausedFrom === "card", standing = !onPage && Boolean(world && world.room), show = (id, yes) => { document.getElementById(id).hidden = !yes; }, words = (id, text) => { document.getElementById(id).textContent = text; };
   words("pauseTitle", calm ? "A little break" : "Paused");
   words("resume", calm ? "Keep going" : "Keep playing");
-  words("quit", Story.isOn() ? "Stop for now" : "Back to the map");
+  words("quit", Story.isOn() ? "Stop for now" : "Quick play");
   words("skipWarmup", world && world.warmup ? "Skip the warm-up" : "I know the moves");
-  show("skipWarmup", !calm && world && world.lessons);
+  words("restart", world && world.room ? "Start again" : "Start level again");
+  show("skipWarmup", !calm && !onPage && world && world.lessons);
   show("breakBreathe", calm);
   show("breakHome", calm);
-  show("restart", !calm);
+  show("restart", !calm && !onPage);                       // on a page nothing has started yet
   show("quit", !calm);
-  for (const button of document.querySelectorAll("#pause .toMoves, #pause .toTinker")) button.hidden = calm;
+  MatBag.showButton(document.getElementById("toBag"), !calm);
+  for (const button of document.querySelectorAll("#pause .toMoves, #pause .toTinker")) button.hidden = calm || standing;      // in a room nobody runs or jumps
   for (const button of document.querySelectorAll("#pause .fullScreen")) button.hidden = calm || !document.documentElement.requestFullscreen;
   stopBreathing();
 }
@@ -1222,6 +1235,8 @@ function leaveTheGame() {
   Rooms.close();
   waitingLevel = null;
   Story.leave();
+  afterHome = null;                                      // My room does not wait for the Story any more
+  homeFrom.level = "";                                   // and that won page is over
   if (world && world.won) saveBest(world);               // left during the party? It still counts
   bankCoins(world);
   Sound.place(null);
@@ -1233,63 +1248,11 @@ function goToTitle() {
   leaveTheGame();
   showStoryButton();
   Lamps.hello();
+  Quick.whoInStory();
   setScene("title");
 }
 
-function goToMap() {
-  leaveTheGame();
-  showMap();
-  setScene("map");
-}
-
-function showMap() {
-  const best = loadBest();
-  const story = document.getElementById("storyLevels"), toys = document.getElementById("toyLevels");
-  story.textContent = toys.textContent = "";
-  LEVELS.forEach((level, number) => {
-    if (level.extra) return;                             // it belongs to a chapter of the Story
-    const button = document.createElement("button"), saved = best[level.id];
-    const top = document.createElement("small"), bottom = document.createElement("small"), name = document.createElement("span");
-    top.textContent = level.year || "";
-    name.textContent = level.name;
-    bottom.textContent = saved ? niceTime(saved.time) + ", " + saved.mats.filter(Boolean).length + " of 3 found" : "New!";
-    button.append(mapPicture(level), top, name, bottom);
-    button.classList.toggle("done", Boolean(saved));
-    button.onclick = () => { Sound.play("select"); startLevel(number); };
-    if (level.warmup) { bottom.textContent = "Learn the moves"; story.prepend(button); }
-    else (level.order ? story : toys).append(button);
-  });
-  document.getElementById("playWhere").textContent = LEVELS[whereToStart()].name;
-  document.getElementById("matCount").textContent = matsFound().length + " of 27 yoga mats found";
-}
-
-// A small picture of each level for the map. We paint one per frame, and keep them.
-const mapPictures = {};
-const picturesToPaint = [];
-
-function mapPicture(level) {
-  if (mapPictures[level.id]) return mapPictures[level.id];
-  const picture = document.createElement("canvas");
-  picture.width = 640;
-  picture.height = 280;
-  mapPictures[level.id] = picture;
-  picturesToPaint.push(level);
-  return picture;
-}
-
-function paintNextMapPicture() {
-  const level = picturesToPaint.shift();
-  if (!level) return;
-  const brush = mapPictures[level.id].getContext("2d"), floor = 440;
-  brush.scale(0.8, 0.8);
-  brush.translate(0, -130);
-  Art.background(brush, { x: 500, y: 0, w: 800, h: 540 }, level.theme, 2);
-  brush.fillStyle = Art.themes[level.theme].cap;
-  brush.fillRect(0, floor, 800, 100);
-  brush.fillStyle = "#2b1b33";
-  brush.fillRect(0, floor - 2, 800, 4);
-  Art.bell(brush, { x: 590, y: floor, ring: 0, onMap: true }, 2);
-}
+function goToMap() { return Quick.open({ back: goToTitle }); }      // all levels are on the Quick play page
 
 // The first level you have not finished yet.
 // Never played before? Then we start with the warm-up.
@@ -1310,8 +1273,10 @@ let quickTip = false;                                    // you skipped it? Then
 function skipWarmup() {
   if (Story.isOn()) { movesLearned(); Sound.setPaused(false); bankCoins(world); return nextStep(); }
   quickTip = newThumbs();
-  movesLearned();
+  if (!world.practice) movesLearned();
   Sound.setPaused(false);
+  bankCoins(world);
+  if (Quick.levelOver()) return;
   startLevel(nextNewLevel());
 }
 
@@ -1322,15 +1287,18 @@ function nextNewLevel() {
 }
 
 // Little messages at the top. If a few come at once, they wait their turn.
-// In a quiet moment of a room they wait until it is over.
+// In a room and in a quiet chapter they wait until it is over, so nothing ever lies on the words there.
 const toasts = [];
 let toastEnd = 0;                                        // 0: the first one waits
 // page: these words belong to one page. You left it? Then they are gone, too.
 function toast(text, page = "") { toasts.push({ text, page }); }
 
+function toastsWait() { return inRoom() || ["play", "card", "pause", "won"].includes(scene) && isCalmNow(); }
+
 function moveToasts() {
+  if (toastEnd && toastsWait()) { document.getElementById("toast").hidden = true; toastEnd = 0; }      // it comes back later
   if (toastEnd && (clock > toastEnd || toasts[0].page && toasts[0].page !== scene)) { toasts.shift(); toastEnd = 0; showToast(); }
-  if (toasts.length && !toastEnd && !Rooms.isQuiet()) showToast();
+  if (toasts.length && !toastEnd && !toastsWait()) showToast();
   placeToast();
 }
 
@@ -1348,7 +1316,7 @@ function placeToast() {
   const box = document.getElementById("toast"), words = toastEnd ? document.querySelector("#" + scene + " .smallWords") : null, spot = words && words.getBoundingClientRect();
   document.body.classList.toggle("message", Boolean(words));
   const away = words && spot.top < 0;                      // you scrolled, and the small words are gone. Then it may be as wide as the page
-  Object.assign(box.style, words ? { left: spot.left + "px", top: Math.max(6, spot.top) + "px", maxWidth: (away ? innerWidth - spot.left * 2 : spot.width) + "px" } : { left: "", top: "", maxWidth: "" });
+  Object.assign(box.style, words ? { left: spot.left + "px", top: Math.max(6, spot.top) + "px", maxWidth: (away ? innerWidth - spot.left * 2 : scene === "title" ? Math.max(spot.width, Math.min(275, innerWidth - spot.left * 2)) : spot.width) + "px" } : { left: "", top: "", maxWidth: "" });
 }
 
 function showMute(muted) {
@@ -1361,12 +1329,8 @@ function onClick(id, action) {
 onClick("playStory", () => { Sound.play("select"); if (!Lamps.askStart()) Story.goOn(); });
 onClick("toLamps", () => Lamps.open());
 onClick("stringHome", () => openHome());
-onClick("playNow", () => { Sound.play("select"); startLevel(whereToStart()); });
-onClick("toMap", goToMap);
-onClick("homeMap", goToMap);
-onClick("toHeroes", () => { whoLeft = null; openHeroes(A_MOMENT); });
-document.getElementById("makeMe").addEventListener("click", event => { Sound.unlock(); Sound.play("select"); makeMe(undefined, event); });
-onClick("nameMe", () => { Sound.play("select"); openNaming(); });
+onClick("toQuick", () => { Sound.play("select"); goToMap(); });
+onClick("homeMap", () => Quick.open({ back: backToMyRoom }));
 onClick("nameDone", keepName);
 onClick("nameLater", () => { Sound.play("select"); leaveNaming(); });
 nameBox.addEventListener("keydown", event => {
@@ -1374,15 +1338,17 @@ nameBox.addEventListener("keydown", event => {
   if (event.key === "Enter") keepName();
   if (event.key === "Escape") leaveNaming();
 });
-onClick("toStickers", () => { showStickers(); setScene("stickers"); });
 onClick("cardGo", nextPage);
 onClick("cardPicture", nextPage);
 onClick("cardSkip", skipPages);
-// A page that just opened does not listen for a moment. So the second half of a double tap never presses what lies under it.
-for (const id of ["title", "string", "map", "won", "over"]) document.getElementById(id).addEventListener("click", event => { if (tooFast()) event.stopPropagation(); }, true);
+if (hasGrownUps) {
+  onClick("cardLink", () => { if (!tooFast()) GrownUps.open(); });      // Back comes back to this card
+  onClick("toGrownups", () => GrownUps.open(goToTitle));
+}
+// A page that just opened does not listen for a moment. So the second half of a double tap never presses what lies under it, and a true card is never skipped.
+for (const id of ["title", "string", "won", "over"]) document.getElementById(id).addEventListener("click", event => { if (tooFast()) event.stopPropagation(); }, true);
 onClick("toHome", () => openHome());
-onClick("wonHome", () => openHome(Story.isOn() ? () => { nameWonHome(); setScene("won"); } : null));      // in the Story, Back goes back to this page
-onClick("mapHome", () => openHome());
+onClick("wonHome", () => openHome());
 // Pages you can open from the first screen or from the pause menu. Back goes to where you came from.
 let cameFrom = "title";
 function openPage(name, fill) {
@@ -1401,6 +1367,7 @@ onClick("tinkerBack", putItBack);
 onClick("tinkerPlay", () => { if (cameFrom === "pause") { setScene("pause"); pauseOrPlay(); } else startLevel(whereToStart()); });
 
 onClick("resume", pauseOrPlay);
+onClick("toBag", () => MatBag.open());
 onClick("skipWarmup", skipWarmup);
 onClick("restart", () => { if (world.won) saveBest(world); Sound.setPaused(false); if (world.again) world.again(); else startLevel(levelNumber, world.how); });
 onClick("quit", () => { if (Story.isOn()) goToTitle(); else goToMap(); });
@@ -1413,13 +1380,25 @@ onClick("breakHome", () => {
 });
 onClick("tryAgain", keepGoing);
 onClick("overQuit", () => { if (Story.isOn()) goToTitle(); else goToMap(); });
-onClick("nextLevel", () => { const next = nextLevelNumber(levelNumber); if (Story.isOn()) nextStep(); else if (next > 0) startLevel(next); else goToMap(); });
-onClick("playAgain", () => { if (Story.isOn()) Story.levelAgain(); else startLevel(levelNumber); });
+onClick("nextLevel", () => { const next = nextLevelNumber(levelNumber); if (Story.isOn()) nextStep(); else if (Quick.isOn()) Quick.next(); else if (next > 0) startLevel(next); else goToMap(); });
+onClick("playAgain", () => { if (Story.isOn()) Story.levelAgain(); else if (world.again) world.again(); else startLevel(levelNumber); });
 onClick("wonMap", () => { if (Story.isOn()) Story.toLamps(); else goToMap(); });
 onClick("mute", () => showMute(Sound.toggleMute()));
-onClick("pauseButton", pauseOrPlay);
+// One thumb rests on the screen and another finger taps Pause? Then a phone makes no click. So we watch that finger itself,
+// and tell the phone that it needs no click any more.
+const pauseButton = document.getElementById("pauseButton");
+let pauseFinger = null, pausedAt = -A_MOMENT;
+pauseButton.addEventListener("pointerdown", event => { pauseFinger = event.pointerId; });
+pauseButton.addEventListener("pointerup", event => {
+  const still = document.elementFromPoint(event.clientX, event.clientY) === pauseButton;      // it did not slide away
+  if (event.pointerId === pauseFinger && still) { pausedAt = performance.now(); Sound.unlock(); pauseOrPlay(); }
+  pauseFinger = null;
+});
+pauseButton.addEventListener("touchend", event => { if (event.cancelable) event.preventDefault(); }, { passive: false });
+onClick("pauseButton", () => { if (performance.now() - pausedAt > A_MOMENT) pauseOrPlay(); });      // the click of a mouse comes right after that
+onClick("cornerBack", goBackOnePage);
 for (const button of document.querySelectorAll(".drawHero")) button.addEventListener("click", () => { location.href = "draw.html"; });
-for (const button of document.querySelectorAll(".home")) button.addEventListener("click", button.closest("#home") ? leaveHome : goToTitle);
+for (const button of document.querySelectorAll(".home")) button.addEventListener("click", () => { if (!goBackFromHome() && !goBackFromStickers()) goToTitle(); });
 for (const button of document.querySelectorAll(".fullScreen")) {
   button.addEventListener("click", fullScreen);
   button.hidden = !document.documentElement.requestFullscreen;      // iPhones can't do this
@@ -1436,7 +1415,7 @@ async function fullScreen() {
 // ---------- saving best scores ----------
 
 function saveBest(w) {
-  if (w.extra) return { time: w.time, coins: 0, mats: [] };                // a level of a chapter is not a race
+  if (w.extra || w.practice) return { time: w.time, coins: 0, mats: [] };  // a level of a chapter is not a race, and practice does not count
   const all = loadBest();
   const old = all[w.id] || { time: Infinity, coins: 0, mats: [] };
   const best = {
@@ -1508,6 +1487,7 @@ function fitWindow() {
   view.soil = extra - view.sky;
   view.scale = scale;
   view.notch = (parseFloat(edges.getPropertyValue("--top")) || 0) / scale;           // room for a phone's camera
+  document.body.style.setProperty("--step", scale + "px");                            // so the pages of the book grow with the window, too
   canvas.style.width = cssWide + "px";
   canvas.style.height = (540 + extra) * scale + "px";
   canvas.width = Math.round(cssWide * sharp);
@@ -1526,7 +1506,7 @@ if (window.ResizeObserver) new ResizeObserver(fitWindow).observe(document.body);
 
 // ---------- the loop ----------
 
-let lastTime = 0;
+let lastTime = 0, tick = 0;
 function loop(now) {
   const passed = Math.min(0.1, (now - lastTime) / 1000 || 0);
   lastTime = now;
@@ -1537,20 +1517,23 @@ function loop(now) {
     keepItSmooth(passed);
     if (!world.room) Thumbs.feelRest(performance.now());
     const slowMotion = world.won && world.wonFor < 0.5 && !calmMotion;      // the big moment at the bell
-    leftover += passed * (slowMotion ? 0.35 : 1);
+    leftover += passed * (slowMotion ? 0.35 : world.practice ? QUICK.slower : 1);
     while (leftover >= STEP && scene === "play") { step(STEP); leftover -= STEP; }
   }
-  draw();
+  if (scene !== "card" || ++tick % 3 === 0) draw();    // behind a page of the book you only see a thin edge of the world. That may move a little slower
   if (scene === "title") drawStoryButton(clock);
-  if (scene === "heroes" || scene === "changing") drawHeroTiles();
-  if (scene === "card") drawBookPage(cardBrush, book.place, book.pages[book.now], clock, clock - book.since);
+  if (scene === "changing") drawHeroTiles();
+  if (scene === "card") {
+    fitPagePicture();
+    drawBookPage(cardBrush, book.place, book.pages[book.now], clock, clock - book.since);
+  }
   if (scene === "home") drawHomePage();
   if (scene === "moves") drawMovesPage(clock);
   if (scene === "tinker") drawTinkerPage(passed);
   if (scene === "maker") Maker.draw(clock);
+  if (scene === "quick" || scene === "turn") Quick.draw(clock);
   if (scene === "naming") drawNaming();
   if (scene === "pause") drawBreathing();
-  if (scene === "map") paintNextMapPicture();
   requestAnimationFrame(loop);
 }
 
@@ -1566,15 +1549,27 @@ document.querySelector("#title h1").textContent = TWEAKS.gameName;
 document.title = TWEAKS.gameName;
 fitWindow();
 showMute(Sound.muted);
-loadHero();
+const heroIsHere = loadHero();                             // it may take a moment
 goToTitle();
-justNow = -A_MOMENT;                                     // the game has just opened, so nobody tapped twice. Your very first tap counts right away
+justNow = -A_MOMENT;                                      // nobody has tapped yet, so the first screen listens at once
 if (location.hash === "#make-me") makeMeFromStudio();
+if (location.hash === "#quick") quickFromStudio();
 requestAnimationFrame(loop);
 
-// "Make me" in the Puppet Studio (draw.html) opens the game right at the mirror. Back goes back there.
-function makeMeFromStudio() {
+function forgetTheMark() {
   try { history.replaceState(null, "", location.pathname + location.search); } catch (error) { /* only the address stays longer */ }
+}
+
+// The Draw a hero page (draw.html) is one of the tiles of Quick play. So its Back button brings you there again.
+async function quickFromStudio() {
+  forgetTheMark();
+  await heroIsHere;
+  if (scene === "title") goToMap();
+}
+
+// "Make me" on the Draw a hero page opens the game right at the mirror. Back goes back there.
+function makeMeFromStudio() {
+  forgetTheMark();
   if (Me.people().length < ME_NAMES.length) return makeMe(undefined, null, () => { location.href = "draw.html"; });
   openHeroes(A_MOMENT).then(fullHouse);
 }

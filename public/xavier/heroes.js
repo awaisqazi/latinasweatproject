@@ -209,10 +209,18 @@ const HEROES = (function () {
 
   function cheek(b, x, y, r = 12, color = "rgba(255, 110, 120, 0.6)") { spot(b, x, y, r, r * 0.75, color); }
 
-  function smile(b, x, y, wide, deep) { bend(b, [x - wide, y, x, y + deep * 2, x + wide, y], 8, INK); }
+  // While somebody says something hard nobody smiles (faceNow, below). Then every mouth is a calm line.
+  function quiet(b, x, y, wide) {
+    if (faceNow !== "serious") return false;
+    bend(b, [x - wide, y, x, y + 1, x + wide, y], 7.5, INK);
+    return true;
+  }
+
+  function smile(b, x, y, wide, deep) { if (!quiet(b, x, y + deep * 0.6, wide * 0.8)) bend(b, [x - wide, y, x, y + deep * 2, x + wide, y], 8, INK); }
 
   // An open mouth. extras can paint teeth inside it.
   function laugh(b, x, y, wide, deep, extras) {
+    if (quiet(b, x, y + deep * 0.4, wide * 0.6)) return;
     toy(b, "#7a1f3d", () => {
       b.moveTo(x - wide, y);
       b.quadraticCurveTo(x, y + 7, x + wide, y);
@@ -262,7 +270,7 @@ const HEROES = (function () {
   }
 
   const mascot = {
-    id: "mascot", name: MASCOT_NAME, size: 84, armsUp: true,
+    id: "mascot", name: MASCOT_NAME, size: 84, armsUp: true, hasFaces: true,
     about: "The LSP logo, wide awake and ready to move.",
     feel: { bounce: 0.75, flop: 0.4, steps: 0.6, arms: 0.8 },
     stats: { run: 1.03, jump: 1.03, float: 1.03, launch: 1.03 },
@@ -302,7 +310,7 @@ const HEROES = (function () {
           cheek(b, x - 40, y - 5, 11);
           cheek(b, x + 47, y - 5, 10);
         }, 10);
-        toy(b, SUN, () => { b.arc(x + 3, y + 8, 38, 0, Math.PI); b.closePath(); },       // the smile
+        if (faceNow !== "serious") toy(b, SUN, () => { b.arc(x + 3, y + 8, 38, 0, Math.PI); b.closePath(); },       // the smile
           () => spot(b, x + 6, y + 48, 22, 14, "#ff8f5e"), 8);
         bend(b, [x - 65, y + 8, x + 65, y + 8], 8, INK);                                // the line from the logo
         buttonEye(b, x - 16, y - 24, 11, 16);
@@ -372,17 +380,19 @@ const HEROES = (function () {
       cheek(b, 246, 140, 11, look.blush);
     });
     b.save();
-    if (faceNow === "you") b.translate(-8, 0);                                                 // a bit to the middle: now she looks at you
+    if (looksAtYou()) b.translate(-8, 0);                                                 // a bit to the middle: now she looks at you
     founderEye(b, 197, 116, 10, 13, -1, look);
-    founderEye(b, 239, 116, faceNow === "you" ? 10 : 9, 13, 1, look);
+    founderEye(b, 239, 116, looksAtYou() ? 10 : 9, 13, 1, look);
     bend(b, [184, 95, 196, 88, 208, 93], 6, look.brow);
     bend(b, [230, 93, 241, 88, 250, 94], 6, look.brow);
-    bend(b, faceNow === "you" ? [213, 131, 218, 136, 223, 131] : [221, 128, 226, 134, 219, 136], 5, dark(look.skin, 0.4));    // nose
+    bend(b, looksAtYou() ? [213, 131, 218, 136, 223, 131] : [221, 128, 226, 134, 219, 136], 5, dark(look.skin, 0.4));    // nose
     b.restore();
   }
 
-  // Which face is painted now: "" is the everyday face, "closed" has the eyes shut, "you" looks out of the picture.
+  // Which face is painted now: "" is the everyday face, "closed" has the eyes shut, "you" looks out of the picture,
+  // and "serious" looks at you, too, and does not smile.
   let faceNow = "";
+  const looksAtYou = () => faceNow === "you" || faceNow === "serious";
 
   function founderEye(b, x, y, wide, tall, side, look) {
     if (faceNow === "closed") {                                                                // a soft, happy line
@@ -398,6 +408,7 @@ const HEROES = (function () {
 
   // A big bright smile, almost all teeth.
   function bigSmile(b, wide) {
+    if (quiet(b, 218, 152, wide * 0.6)) return;
     toy(b, WHITE, () => {
       b.moveTo(218 - wide, 143);
       b.quadraticCurveTo(218, 152, 218 + wide, 143);
@@ -486,7 +497,7 @@ const HEROES = (function () {
           if (look.faceless) return look.hairInFront(b);
           founderFace(b, look);
           b.save();
-          if (faceNow === "you") b.translate(-8, 0);
+          if (looksAtYou()) b.translate(-8, 0);
           mouth(b);
           b.restore();
           look.hairInFront(b);

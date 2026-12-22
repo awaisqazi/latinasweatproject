@@ -57,13 +57,13 @@
   // Xochi sleeps in Margarita's pocket until page 4, as small as a seed. So she is not in the air on the pages before it.
   const ASLEEP = { crowd: 0, xochi: false };
   const PAGES = [
-    { words: HER.herBlocks, hush: 0.45, draw: drawHerBlock, ...ASLEEP },
+    { words: HER.herBlocks, hush: 0.45, draw: drawHerBlock, look: { x: -30, wide: 240 }, ...ASLEEP },
     { ...BOOK.villita.pages[1], xochi: false },
-    { words: "Then, in 2022, three people rolled out a few yoga mats in Little Village: Margarita, Vanessa and Vero.", hush: 0.3, draw: drawNames, ...ASLEEP },
-    { words: "That was the start of the Latina Sweat Project: LSP. And I felt a spark!", draw: drawSpark, ...ASLEEP, button: "Help Xochi grow" }
+    { words: "Then, in 2022, three people rolled out a few yoga mats in Little Village: Margarita, Vanessa and Vero.", hush: 0.3, draw: drawNames, look: { x: 4, wide: 250 }, ...ASLEEP },
+    { words: "That was the start of the Latina Sweat Project: LSP. And I felt a spark!", draw: drawSpark, look: { x: 30, wide: 296 }, ...ASLEEP, button: "Help Xochi grow" }
   ];
   const AFTER = [
-    { words: "How do people find us? A friend tells a friend.", light: 0.6, crowd: 0, draw: drawFriendTellsFriend, button: "Next" }
+    { words: "How do people find us? A friend tells a friend.", light: 0.6, crowd: 0, draw: drawFriendTellsFriend, look: { x: 28, wide: 276 }, button: "Next" }
   ];
 
   addChapter({

@@ -10,6 +10,9 @@
 //    2. brushes              5. the empty room
 //    3. how things look      6. people    7. draw it all
 //
+//  Part 7 also hangs up what the Story gave you: the clippings, the paper
+//  you signed, your twenty candles and the card with 25 small mats.
+//
 //  Try this: change a cost, a power or a color. Save and refresh!
 // ============================================================
 
@@ -46,8 +49,9 @@ window.Home = (function () {
   //  Chalk is how a thing looks before you buy it.
   // ==========================================================
 
-  const CHALK = "#eef4ff";
+  const CHALK = "#eef4ff", PENCIL = "#574a78";      // chalk for the dark brick room, a pencil for the white one
   let chalk = false;          // true while we draw a chalk picture
+  let chalkWide = 2.4;        // how thick its lines are
 
   // A shape with a dark outline. details are painted inside it.
   function shape(b, color, trace, details) {
@@ -63,7 +67,7 @@ window.Home = (function () {
     b.globalCompositeOperation = "destination-out";
     b.fill();
     b.globalCompositeOperation = "source-over";
-    b.lineWidth = 2.4;
+    b.lineWidth = chalkWide;
     b.strokeStyle = CHALK;
     b.stroke();
   }
@@ -173,6 +177,33 @@ window.Home = (function () {
       }
     }
   };
+
+  // One more pair for every class you led. The first six stand on little boards in the cubbies. Then the cubbies are full, and a pile grows on top.
+  const CLASS_SHOES = ["#ffd23f", "#4c86c6", "#e4572e", "#fffaf0", "#17b890", "#d9567a", "#7a5bb0", "#8fc25a"];
+  const PILE = [7, 6, 4, 2];                              // so many pairs in each row of the pile, from the bottom to the top
+
+  function pairSpot(i) {
+    if (i < 6) return { x: -30 + (i % 3) * 28, y: -55.5 + Math.floor(i / 3) * 34, turn: 0 };
+    let row = 0, k = i - 6;
+    while (row < PILE.length - 1 && k >= PILE[row]) k -= PILE[row++];
+    return { x: (k - (PILE[row] - 1) / 2) * 13, y: -77 - row * 9.5, turn: (hash(i, 55) - 0.5) * 0.5 };
+  }
+
+  function classShoe(b, i) {
+    const { x, y, turn } = pairSpot(i);
+    if (i < 6) shape(b, "#e9c48c", block(x - 10, y, 24, 3, 1));
+    b.save();
+    b.translate(x, y);
+    b.rotate(turn);
+    shoe(b, -1, 0, CLASS_SHOES[i % CLASS_SHOES.length]);
+    b.restore();
+  }
+
+  // Two pictures: the pile stands behind the cubbies, the small boards are in front.
+  const classShoes = howMany => ({
+    left: -56, top: -124, right: 56, bottom: 4,
+    parts: [b => { for (let i = 6; i < howMany; i++) classShoe(b, i); }, b => { for (let i = 0; i < Math.min(6, howMany); i++) classShoe(b, i); }]
+  });
 
   // One sneaker. x is its middle, y is the floor.
   function shoe(b, x, y, color) {
@@ -476,17 +507,51 @@ window.Home = (function () {
   };
 
 
+  // ---------- packed! A thing in a box, with its picture on the front ----------
+
+  const CARDBOARD = ["#d9a566", "#cf9858", "#e0b074"];
+  for (const { id } of ITEMS) THINGS["box " + id] = packed(id);
+
+  function packed(id) {
+    const number = ITEMS.findIndex(item => item.id === id), half = 41 + number % 3 * 1.5, tall = 79;
+    return {
+      left: -half, top: -tall, right: half, bottom: 2,
+      parts: [b => {
+        shape(b, CARDBOARD[number % 3], block(-half, -tall, half * 2, tall, 4), () => {
+          box(b, -half, -tall, half * 2, 8, "rgba(255, 240, 200, 0.4)");
+          box(b, half - 11, -tall, 12, tall, "rgba(90, 44, 40, 0.2)");
+          box(b, -8, -tall, 16, 17, "#f6e2b8");
+        });
+        shape(b, PAPER, block(-32, -58, 62, 50, 3));
+        smallPicture(b, id, -1, -13, 52, 40);
+      }]
+    };
+  }
+
+  function smallPicture(b, id, x, y, wide, tall) {
+    const thing = THINGS[id === "floor" ? "floorAlone" : id] || THINGS.surprise, size = Math.min(wide / (thing.right - thing.left), tall / (thing.bottom - thing.top));
+    b.save();
+    b.translate(x - (thing.left + thing.right) / 2 * size, y - thing.bottom * size);
+    b.scale(size, size);
+    chalkWide = 1.3 / size;
+    for (const paint of thing.parts) paint(b);
+    if (thing.live) thing.live(b, 0.4);
+    chalkWide = 2.4;
+    b.restore();
+  }
+
+
   // ---------- stamping: each still picture is painted once, then reused ----------
 
   const PAD = 4;
   const stamps = {};
 
-  // look is "color" or "chalk". sharp is how many screen dots fit in one unit.
+  // look is "color", "chalk" or "pencil". sharp is how many screen dots fit in one unit.
   function stampOf(id, thing, part, look, sharp) {
     const key = id + part + look + sharp;
     if (stamps[key]) return stamps[key];
     const w = thing.right - thing.left + PAD * 2, h = thing.bottom - thing.top + PAD * 2;
-    chalk = look === "chalk";
+    chalk = look !== "color";
     const canvas = kit.hiddenCanvas(w, h, sharp, b => {
       b.save();
       b.translate(PAD - thing.left, PAD - thing.top);
@@ -494,6 +559,7 @@ window.Home = (function () {
       else thing.parts[part](b);
       b.restore();
       if (chalk) crumble(b, w, h);
+      if (look === "pencil") { b.globalCompositeOperation = "source-in"; box(b, 0, 0, w, h, PENCIL); }
     });
     chalk = false;
     return stamps[key] = { canvas, x: thing.left - PAD, y: thing.top - PAD, w, h };
@@ -538,7 +604,8 @@ window.Home = (function () {
 
   const WIDE = {
     wide: 960, tall: 420, ceiling: 78, floor: 272, smallest: 920,
-    posts: [331, 629], windows: [90, 760, 868],
+    posts: [331, 629], windows: [90, 760, 868], clips: [124, 104, 184, 88],
+    paper: [648, 112, 70], card: [128, 197, 78], stay: [[640, 326], [26, 406], [706, 344], [130, 410], [936, 410]],
     spots: {
       board: [[68, 344, 0.95]], desk: [[196, 368, 1]], shoes: [[256, 282, 0.92]],
       mirrors: [[480, 280, 1]], speakers: [[368, 290, 0.86], [592, 290, 0.86]], floor: [[480, 396, 1]],
@@ -550,7 +617,8 @@ window.Home = (function () {
 
   const TALL = {
     wide: 653, tall: 560, ceiling: 88, floor: 292, smallest: 640,
-    posts: [190, 532], windows: [70, 604],
+    posts: [190, 532], windows: [70, 604], clips: [212, 106, 298, 52],
+    paper: [204, 172, 54], card: [111, 112, 62], stay: [[462, 478], [214, 476], [24, 472], [634, 506], [370, 552]],
     spots: {
       shoes: [[80, 304, 0.92]], mirrors: [[361, 302, 1]], speakers: [[234, 312, 0.9], [488, 312, 0.9]], water: [[574, 308, 0.94]],
       board: [[68, 398, 0.95]], desk: [[190, 420, 1]], floor: [[398, 424, 1]], plants: [[584, 426, 1]],
@@ -560,23 +628,113 @@ window.Home = (function () {
     boxes: [[286, 470, 44, 9], [330, 480, 34, 7], [296, 434, 30, 5], [470, 330, 40, 3], [148, 318, 34, 4], [420, 536, 46, 8]]
   };
 
+  // My room moves with the story. Every place has the same two plans: sideways, and for a phone held upright.
+  // posts: where the string lights hang. clips: where the clippings hang [x, y, wide, tall].
+  // paper: the one you signed. card: 25 small mats, one for each class [x, y, wide]. stay: where people stand who liked your class so much that they stay.
+
+  // The studio on Morgan Street. It is smaller, so everything stands closer together.
+  const MORGAN_WIDE = {
+    wide: 860, tall: 420, ceiling: 86, floor: 272, smallest: 820,
+    posts: [286, 574], door: 62, window: [742, 116, 112], letterX: [644, 158, 40], clips: [118, 114, 168, 78],
+    paper: [124, 203, 58], card: [531, 108, 70], stay: [[586, 326], [20, 404], [654, 340], [112, 410], [842, 410]],
+    spots: {
+      board: [[60, 346, 0.95]], desk: [[178, 370, 1]], shoes: [[222, 282, 0.92]],
+      mirrors: [[430, 280, 1]], speakers: [[318, 290, 0.86], [542, 290, 0.86]], floor: [[430, 396, 1]],
+      water: [[634, 286, 0.94]], letters: [[608, 404, 1]], couch: [[742, 378, 1]], plants: [[800, 302, 1]]
+    },
+    dancers: [[262, 402], [302, 410]],
+    boxes: [[282, 406, 38, 9], [694, 290, 46, 8], [700, 256, 34, 6], [382, 330, 44, 3], [412, 336, 30, 2], [664, 326, 38, 7]]
+  };
+  const MORGAN_TALL = {
+    wide: 590, tall: 560, ceiling: 86, floor: 300, smallest: 580,
+    posts: [150, 440], window: [506, 126, 116], clips: [140, 112, 290, 50],
+    paper: [114, 172, 78], card: [12, 108, 94], stay: [[420, 480], [196, 480], [20, 474], [574, 508], [340, 554]],
+    spots: {
+      shoes: [[64, 312, 0.92]], mirrors: [[296, 310, 1]], speakers: [[178, 320, 0.88], [414, 320, 0.88]], water: [[502, 318, 0.94]],
+      board: [[62, 404, 0.95]], desk: [[172, 424, 1]], floor: [[356, 430, 1]], plants: [[532, 432, 1]],
+      couch: [[112, 540, 1.02]], letters: [[486, 540, 1.1]]
+    },
+    dancers: [[240, 508], [306, 532], [372, 510]],
+    boxes: [[252, 474, 44, 9], [294, 484, 34, 7], [262, 438, 30, 5], [420, 336, 40, 3], [120, 326, 34, 4], [370, 538, 46, 8]]
+  };
+
+  // The same room after the wall came. boards: where the new wall starts, at the back and in front. The couch waits in a box.
+  const WALL_WIDE = {
+    wide: 860, tall: 420, ceiling: 86, floor: 272, smallest: 820,
+    posts: [246, 470], door: 50, window: [706, 100, 112], boards: [604, 772], clips: [100, 112, 138, 78],
+    paper: [438, 112, 72], card: [528, 108, 70], stay: [[496, 338], [18, 406], [620, 408], [96, 410], [464, 410]], dog: [540, 340],
+    spots: {
+      board: [[50, 346, 0.95]], desk: [[156, 376, 0.96]], shoes: [[186, 282, 0.84]],
+      mirrors: [[352, 280, 0.88]], speakers: [[254, 290, 0.78], [450, 290, 0.78]], floor: [[352, 398, 0.94]],
+      water: [[514, 286, 0.88]], letters: [[540, 408, 0.98]], couch: [[634, 368, 0.94]], plants: [[574, 312, 0.82]]
+    },
+    dancers: [[232, 408], [474, 372]],
+    boxes: [[222, 408, 38, 9], [566, 290, 40, 8], [560, 340, 38, 7], [306, 330, 44, 3], [336, 336, 30, 2]]
+  };
+  const WALL_TALL = {
+    wide: 590, tall: 560, ceiling: 86, floor: 300, smallest: 580,
+    posts: [130, 350], window: [508, 108, 116], boards: [430, 556], clips: [112, 112, 266, 62],
+    paper: [338, 184, 66], card: [10, 112, 92], stay: [[384, 480], [170, 482], [18, 474], [500, 478], [300, 556]], dog: [250, 540],
+    spots: {
+      shoes: [[56, 312, 0.86]], mirrors: [[242, 310, 0.86]], speakers: [[142, 320, 0.76], [342, 320, 0.76]], water: [[398, 318, 0.84]],
+      board: [[54, 404, 0.9]], desk: [[152, 426, 0.94]], floor: [[322, 432, 0.92]], plants: [[446, 412, 0.84]],
+      couch: [[96, 540, 1.1]], letters: [[432, 540, 1.04]]
+    },
+    dancers: [[196, 512], [262, 530], [330, 512]],
+    boxes: [[214, 476, 44, 9], [256, 486, 34, 7], [224, 440, 30, 5], [386, 340, 36, 3], [104, 326, 34, 4]]
+  };
+
+  // Moving day: a van from behind, with its doors open. Your boxes go in from the bottom to the top. This plan never stretches.
+  const VAN_WIDE = {
+    wide: 960, tall: 420, ceiling: 40, floor: 256, smallest: 900, still: true, dog: [330, 410],
+    van: { y: 352, half: 270, tall: 226 }, spots: {}, stay: [[14, 398], [946, 404], [236, 412], [720, 412], [610, 414]],
+    slots: [...[-208, -104, 0, 104, 208].map(x => [480 + x, 346, 1.16]), ...[-208, -104, 0, 104, 208].map(x => [480 + x, 253, 1.16])]
+  };
+  const VAN_TALL = {
+    wide: 653, tall: 560, ceiling: 60, floor: 352, smallest: 640, still: true, dog: [352, 546],
+    van: { y: 462, half: 214, tall: 300 }, spots: {}, stay: [[22, 548], [632, 548], [224, 540], [432, 534], [290, 520]],
+    slots: [...[-152, -51, 51, 152].map(x => [326 + x, 455, 1.12]), ...[-104, 0, 104].map(x => [326 + x, 365, 1.12]), ...[-104, 0, 104].map(x => [326 + x, 275, 1.12])]
+  };
+
+  // packed: what is still in a box here. high: from how far up a new thing falls. pencil: is the wall white?
+  // ledge: how high the shelf with your candles hangs. 1 is right where the wall ends.
+  const PLACES = {
+    mural:  { sideways: WIDE,        upright: TALL,        paint: paintRoom,   packed: [], high: 320, ledge: 0.86 },
+    morgan: { sideways: MORGAN_WIDE, upright: MORGAN_TALL, paint: paintMorgan, packed: [], high: 320, pencil: true, ledge: 1 },
+    wall:   { sideways: WALL_WIDE,   upright: WALL_TALL,   paint: paintMorgan, packed: ["couch"], high: 320, pencil: true, ledge: 1 },
+    boxes:  { sideways: VAN_WIDE,    upright: VAN_TALL,    paint: paintMovingDay, packed: ITEMS.map(item => item.id), high: 34 }
+  };
+
   // Picks a plan and stretches it, so it fills wide by tall exactly.
-  function planRoom(wide, tall) {
-    const shapeOf = wide / tall, plan = shapeOf < 1.75 ? TALL : WIDE;
+  function planRoom(wide, tall, place = PLACES.mural) {
+    const shapeOf = wide / tall, plan = shapeOf < 1.75 ? place.upright : place.sideways;
     const w = Math.max(plan.smallest, plan.tall * shapeOf), h = w / shapeOf, extra = h - plan.tall;
     const ceiling = plan.ceiling + extra * 0.2, floor = plan.floor + extra * 0.5;
-    const spread = Math.min(1.45, w / plan.wide), deep = (h - floor) / (plan.tall - plan.floor);
+    const spread = plan.still ? 1 : Math.min(1.45, w / plan.wide), deep = plan.still ? 1 : (h - floor) / (plan.tall - plan.floor);
     return {
-      plan, w, h, ceiling, floor, scale: wide / w,
+      place, plan, w, h, ceiling, floor, scale: wide / w,
       x: x => w / 2 + (x - plan.wide / 2) * spread,
       y: y => floor + (y - plan.floor) * deep
     };
   }
 
   function spotsOf(room, id) {
-    const spots = room.plan.spots[id] || [[room.plan.wide * 0.5, room.plan.tall - 14, 0.8]];
+    const slot = room.plan.slots && room.plan.slots[room.order.indexOf(id)];                      // in the van: what came first is at the bottom
+    const spots = slot ? [slot] : room.plan.spots[id] || [[room.plan.wide * 0.5, room.plan.tall - 14, 0.8]];
     return spots.map(([x, y, size]) => ({ x: room.x(x), y: room.y(y), size }));
   }
+
+  // The name of the picture: the thing itself, or a box with the thing in it.
+  const nameOf = (room, id) => room.place.packed.includes(id) ? "box " + id : THINGS[id] ? id : "surprise";
+
+  // Where something hangs on the wall: "clips", "paper" or "card". The clippings stretch with the room, paper does not. In the van there is no wall.
+  function placeOnWall(room, what) {
+    if (!room.plan[what]) return null;
+    const [x, y, wide, tall = wide * tallPart(what)] = room.plan[what], grow = (room.floor - room.ceiling) / (room.plan.floor - room.plan.ceiling);
+    const top = room.ceiling + (y - room.plan.ceiling) * grow, left = room.x(x), right = room.x(x + wide);
+    return what === "clips" ? { x: left, y: top, wide: right - left, tall: tall * grow } : { x: (left + right - wide) / 2, y: top, wide, tall };
+  }
+  const tallPart = what => what === "card" ? TeachCard.tall(1) : 400 / 560;
 
 
   // ==========================================================
@@ -795,14 +953,183 @@ window.Home = (function () {
     }
   }
 
+  // ---------- Morgan Street: white arches, a gray floor and one tall window ----------
+  // The story paints the same studio with paintStudio in rooms.js. Change a color there? Then change it here, too.
+
+  function paintMorgan(pen, room, warm) {
+    const { w, h, ceiling, floor, plan } = room, [x, top, wide] = plan.window, light = warm ? 1 : 0.85;
+    const sill = floor - 44, glass = { x: room.x(x), y: sill, wide, tall: sill - ceiling - (top - plan.ceiling) };
+    box(pen, 0, 0, w, ceiling, "#d3dbe1");
+    window.paintArches(pen, { left: 0, top: 0, wide: w, tall: h, bottom: h }, ceiling);
+    box(pen, 0, ceiling, w, floor - ceiling, "#edf1f2");
+    box(pen, 0, ceiling, w, 6, "#ffffff");
+    box(pen, 0, ceiling + 6, w, 3.5, "#b9c4ce");
+    if (plan.door) paintStreetDoor(pen, room.x(plan.door), room);
+    window.paintTallWindow(pen, glass, light);
+    if (plan.letterX && window.MorganRoom) MorganRoom.paintSmallX(pen, room.x(plan.letterX[0]), plan.letterX[1], plan.letterX[2], INK);
+    box(pen, 0, floor - 8, w, 8, "#c6d0d8");
+    paintGrayFloor(pen, room);
+    pen.beginPath();                                    // the sun comes in and lies down on the floor
+    polygon(pen, [glass.x - wide * 0.5, floor + 10, glass.x + wide * 0.4, floor + 10, glass.x + wide * 0.3, floor + (h - floor) * 0.5, glass.x - wide * 0.95, floor + (h - floor) * 0.5]);
+    pen.fillStyle = "rgba(255, 236, 170, " + 0.7 * light * light + ")";
+    pen.fill();
+    if (plan.boards) paintNewWall(pen, room);
+    if (!warm) dimTheRoom(pen, room, true);
+  }
+
+  function paintGrayFloor(pen, { w, h, floor }) {
+    const deep = h - floor, middle = w / 2;
+    box(pen, 0, floor, w, deep, "#a2abb4");
+    for (let i = 1; i < 6; i++) box(pen, 0, floor + deep * (i / 6) ** 1.7, w, 1.2 + i * 0.4, "rgba(84, 96, 112, 0.2)");
+    for (let i = -7; i <= 7; i++) line(pen, middle + i * w * 0.09, floor, middle + i * w * 0.2, h, 1.4, "rgba(84, 96, 112, 0.18)");
+    box(pen, 0, floor, w, 3, "#7f8893");
+  }
+
+  // The green street door with its round top. It stands open.
+  function paintStreetDoor(pen, x, room) {
+    const y = room.floor, half = 34, tall = 146, hole = more => {
+      pen.beginPath();
+      pen.moveTo(x - half - more, y);
+      pen.lineTo(x - half - more, y - tall + half);
+      pen.arc(x, y - tall + half, half + more, Math.PI, 0);
+      pen.lineTo(x + half + more, y);
+      pen.closePath();
+    };
+    hole(8);
+    Object.assign(pen, { fillStyle: "#fff4e1", strokeStyle: INK, lineWidth: 3 });
+    pen.fill();
+    pen.stroke();
+    hole(0);
+    pen.stroke();
+    pen.save();
+    pen.clip();
+    box(pen, x - half, y - tall, half * 2, tall, "#ffe9b0");
+    box(pen, x - half, y - 74, half * 2, 74, "#dd8260");
+    box(pen, x - half + 8, y - 52, 15, 40, "#2f9d8d");
+    box(pen, x - half, y - 12, half * 2, 12, "#cfc5b4");
+    pen.restore();
+    kit.inked(pen, b => polygon(pen, [x + half, y - tall + half - 8, x + half + 21, y - tall + half + 5, x + half + 21, y + 7, x + half, y]), "#17706a", 3);
+    for (const up of [0.62, 0.24]) box(pen, x + half + 6, y - tall * up - 12, 9, 34, "#2f9d8d");
+  }
+
+  // A pale wall made of boards, from the back of the room to the front. The top of the window still looks over it.
+  function paintNewWall(pen, room) {
+    const { w, h, floor, ceiling } = room, back = room.x(room.plan.boards[0]), front = room.x(room.plan.boards[1]), end = w + 20, top = ceiling + 38, near = top - 24;
+    const topAt = x => top + (near - top) * (x - back) / (end - back), tape = (x1, y1, x2, y2, wide) => { for (const [more, color] of [[2.6, "#d8c6a6"], [0, "#fffaf0"]]) line(pen, x1, y1, x2, y2, wide + more, color); };
+    pen.beginPath();                                    // its shadow on our floor
+    polygon(pen, [back, floor, front, h, front - 30, h, back - 14, floor]);
+    pen.fillStyle = "rgba(43, 27, 51, 0.2)";
+    pen.fill();
+    pen.beginPath();
+    const trace = () => polygon(pen, [back, top, end, near, end, h + 20, front, h, back, floor]);
+    kit.toy(pen, trace, "#f0e4cd", 4, INK, () => {
+      const seams = [0.2, 0.45, 0.76].map(part => back + (end - back) * part), middle = top + (floor - top) * 0.5;
+      box(pen, seams[0], 0, seams[1] - seams[0], h + 20, "#e9dac0");
+      for (const x of seams) tape(x, topAt(x), x, h + 20, 7 + (x - back) * 0.02);
+      tape(back, middle, end, middle + (end - back) * 0.34, 9);
+      for (const x of seams) for (let y = topAt(x) + 14; y < h; y += 34) for (const side of [-1, 1]) line(pen, x + side * 11, y, x + side * 11 + 0.1, y, 2.6, "#bfa985");      // screws
+      const shade = pen.createLinearGradient(back, 0, back + (end - back) * 0.5, 0);
+      shade.addColorStop(0, "rgba(94, 66, 60, 0.36)");
+      shade.addColorStop(1, "rgba(94, 66, 60, 0)");
+      box(pen, back, 0, end - back, h + 20, shade);
+    });
+  }
+
+  // Early in the morning, before anybody put the light on.
+  function dimTheRoom(pen, room, bright) {
+    pen.globalCompositeOperation = "multiply";
+    const dim = pen.createRadialGradient(room.w / 2, room.h * 0.6, room.h * 0.2, room.w / 2, room.h * 0.6, room.w * 0.62);
+    dim.addColorStop(0, bright ? "#fbfbff" : "#d5dcf2");
+    dim.addColorStop(1, bright ? "#dde2f3" : "#a9b2da");
+    pen.fillStyle = dim;
+    pen.fillRect(0, 0, room.w, room.h);
+    pen.globalCompositeOperation = "source-over";
+  }
+
+
+  // ---------- moving day: the street, and a van full of boxes ----------
+
+  function paintMovingDay(pen, room, warm) {
+    paintEveningStreet(pen, room, warm);
+    paintVan(pen, room.w / 2, room.y(room.plan.van.y), room.plan.van, warm);
+    if (!warm) dimTheRoom(pen, room);
+  }
+
+  function paintEveningStreet(pen, { w, h, ceiling, floor }, warm) {
+    const sky = pen.createLinearGradient(0, 0, 0, ceiling), curb = floor + 30;
+    ["#a65c95", "#ef8f7d", "#ffc48a"].forEach((color, i) => sky.addColorStop(i / 2, color));
+    pen.fillStyle = sky;
+    pen.fillRect(0, 0, w, ceiling);
+    box(pen, 0, ceiling, w, floor - ceiling, "#c9a3ae");
+    for (let row = 0; row * 11 < floor - ceiling; row++) for (let x = -(row % 2) * 13; x < w; x += 26) if (hash(row, x) < 0.36) box(pen, x, ceiling + row * 11, 23, 8.5, pick(["#c299a8", "#d3afb6", "#bb92a2"], row, x));
+    box(pen, 0, ceiling - 7, w, 13, "#efd9d3");
+    box(pen, 0, ceiling + 6, w, 4, "#96718a");
+    for (let x = w / 2 - 63 - Math.ceil(w / 280) * 140; x < w; x += 140) paintRoundWindow(pen, x, ceiling + 34, 126, floor - 34, warm);
+    box(pen, 0, floor - 11, w, 11, "#96718a");
+    box(pen, 0, floor, w, curb - floor, "#d8bfc0");
+    for (let x = 30; x < w; x += 74) box(pen, x, floor, 2, curb - floor, "#b99fa9");
+    box(pen, 0, curb, w, 7, "#a78c9a");
+    box(pen, 0, curb + 7, w, h, "#75647f");
+    for (let i = 0; i < 80; i++) box(pen, hash(i, 41) * w, curb + 14 + hash(i, 42) * (h - curb), 4, 1.6, i % 2 ? "#6a5975" : "#85748d");
+    for (let i = 0; i < 20; i++) flat(pen, pick(["#e9973f", "#d8603f", "#f0bd52"], i, 45), egg(hash(i, 43) * w, i % 3 ? curb + 12 + hash(i, 44) * (h - curb) : floor + 6 + hash(i, 44) * 18, 5, 2.4));      // it is fall
+  }
+
+  function paintRoundWindow(pen, x, top, wide, end, warm) {
+    const trace = more => b => {
+      b.moveTo(x - more, end + more);
+      b.lineTo(x - more, top + wide / 2);
+      b.arc(x + wide / 2, top + wide / 2, wide / 2 + more, Math.PI, 0);
+      b.lineTo(x + wide + more, end + more);
+      b.closePath();
+    };
+    flat(pen, "#efd9d3", trace(6));
+    kit.inked(pen, () => trace(0)(pen), warm ? "#ffe2a0" : "#d9b48c", 3);
+    for (const part of [1 / 3, 2 / 3]) line(pen, x + wide * part, top + 8, x + wide * part, end, 3, INK);
+    line(pen, x, top + wide / 2, x + wide, top + wide / 2, 3, INK);
+  }
+
+  // x is its middle and y the floor inside it. half and tall: how big the opening is.
+  function paintVan(pen, x, y, { half, tall }, warm) {
+    const TEAL = "#1f8f84", side = half + 20;
+    flat(pen, "rgba(43, 18, 48, 0.3)", egg(x, y + 40, side + 24, 10));
+    for (const way of [-1, 1]) kit.inked(pen, () => roundBox(pen, x + way * (half - 30) - 22, y + 6, 44, 36, 9), "#3c3244", 3.5);
+    kit.toy(pen, () => roundBox(pen, x - side, y - tall - 32, side * 2, tall + 54, 24), TEAL, 4, INK, () => {
+      box(pen, x - side, y - tall - 32, side * 2, 24, "#fff4e1");
+      box(pen, x + side - 14, y - tall - 32, 16, tall + 60, SHADOW);
+    });
+    kit.toy(pen, () => roundBox(pen, x - half, y - tall, half * 2, tall, 7), "#4a2f4f", 3.5, INK, () => {
+      box(pen, x - half, y - tall, half * 2, 10, "#38223f");
+      for (let i = 0; i < 9; i++) {                     // far in the back: what was packed before
+        const wide = half * 0.27, high = tall * (0.3 + hash(i, 6) * 0.38), left = x - half + 6 + i * (half * 2 - 12 - wide) / 8;
+        box(pen, left, y - high, wide, high, "#6a4650");
+        box(pen, left, y - high, wide, 4, "#7d5556");
+        box(pen, left + wide - 3, y - high, 3, high, "#553548");
+      }
+      box(pen, x - half, y - 7, half * 2, 10, "#8a5f56");
+      if (warm) kit.glow(pen, x, y - tall + 6, half * 0.9, "255, 226, 160", 0.5);
+    });
+    for (const way of [-1, 1]) paintVanDoor(pen, x + way * (half + 10), way, y, tall);
+    kit.inked(pen, () => roundBox(pen, x - side - 6, y + 10, side * 2 + 12, 12, 6), "#d9d3dd", 3.5);
+    for (const way of [-1, 1]) kit.inked(pen, () => roundBox(pen, x + way * (half + 4) - 13, y - 7, 26, 11, 4), "#c8443c", 3);
+  }
+
+  function paintVanDoor(pen, hinge, way, y, tall) {
+    const at = (a, b) => [hinge + way * a * 62, y - tall - 6 - a * 9 + (tall + 8 + a * 18) * b];
+    const piece = (a1, b1, a2, b2) => () => polygon(pen, [...at(a1, b1), ...at(a2, b1), ...at(a2, b2), ...at(a1, b2)]);
+    kit.inked(pen, piece(0, 0, 1, 1), "#24a094", 3.5);
+    kit.inked(pen, piece(0.18, 0.09, 0.84, 0.42), "#bfe3ee", 3);
+    kit.inked(pen, piece(0.7, 0.58, 0.88, 0.63), "#fff4e1", 2.4);
+  }
+
+
   // Remembers the last few rooms, so each size is painted only once.
   const rooms = [];
-  function roomPictures(wide, tall, sharp) {
-    const key = [wide, tall, sharp].join();
+  function roomPictures(wide, tall, sharp, name) {
+    const key = [wide, tall, sharp, name].join();
     let found = rooms.find(r => r.key === key);
     if (!found) {
-      const room = planRoom(wide, tall);
-      const paint = warm => kit.hiddenCanvas(room.w, room.h, Math.min(2, sharp * room.scale), pen => paintRoom(pen, room, warm));
+      const room = planRoom(wide, tall, PLACES[name]);
+      const paint = warm => kit.hiddenCanvas(room.w, room.h, Math.min(2, sharp * room.scale), pen => room.place.paint(pen, room, warm));
       found = { key, room, cold: paint(false), warm: paint(true) };
       rooms.push(found);
       if (rooms.length > 4) rooms.shift();
@@ -853,9 +1180,26 @@ window.Home = (function () {
     { comesFor: "party",    number: 45, dancer: 2, party: "dance" }
   ].map(v => Object.assign(v, { who: People.make(v.number, v.style) }));
 
+  // On moving day everybody helps. stand: where, sideways and upright.
+  const HELPERS = [
+    { comesFor: "water",   number: 4,  stand: [[64, 366], [44, 508]],   flip: false, pose: "film",   party: "cheer", holds: "cup" },
+    { comesFor: "shoes",   number: 23, stand: [[898, 368], [610, 508]], flip: true,  pose: "stand",  party: "dance" },
+    { comesFor: "couch",   number: 26, stand: [[122, 396], [104, 538]], flip: false, pose: "talk",   party: "cheer" },
+    { comesFor: "desk",    number: 16, stand: [[844, 398], [552, 540]], flip: true,  pose: "cheer",  party: "clap" },
+    { comesFor: "floor",   number: 7,  stand: [[184, 372], [164, 510]], flip: false, pose: "clap",   party: "dance" },
+    { comesFor: "letters", number: 19, stand: [[784, 372], [492, 512]], flip: true,  pose: "stand",  party: "cheer" }
+  ].map(v => Object.assign(v, { who: People.make(v.number, v.style) }));
+
+  // Who comes here? On a thing that is still in a box nobody can sit.
+  const whoComes = room => room.plan.van ? HELPERS : VISITORS.filter(v => !room.place.packed.includes(v.comesFor));
+
+  // They came to a class that you led, and they stay. looks: a list from TeachCard.friends(). number: only so they don't all move the same way.
+  const whoStays = (room, looks) => looks.slice(0, room.plan.stay.length).map((who, i) => (
+    { comesFor: "class", who, number: 61 + i * 7, spot: room.plan.stay[i], flip: room.plan.stay[i][0] > room.plan.wide / 2, pose: i % 2 ? "stand" : "wave", party: i % 2 ? "clap" : "dance" }));
+
   // Where is this visitor right now? since is how long their thing has been here.
   function placeVisitor(v, room, party, since, t) {
-    const spot = v.dancer === undefined ? spotsOf(room, v.at || v.comesFor)[0] : { x: room.x(room.plan.dancers[v.dancer][0]), y: room.y(room.plan.dancers[v.dancer][1]), size: 1 };
+    const spot = v.spot ? { x: room.x(v.spot[0]), y: room.y(v.spot[1]), size: 1 } : v.stand ? standOf(v, room) : v.dancer === undefined ? spotsOf(room, v.at || v.comesFor)[0] : { x: room.x(room.plan.dancers[v.dancer][0]), y: room.y(room.plan.dancers[v.dancer][1]), size: 1 };
     const goalX = spot.x + (v.dx || 0) * spot.size, y = spot.y + (v.dy || 0) * spot.size;
     const fromX = goalX > room.w / 2 ? room.w + 40 : -40;
     const walk = Math.min(1, Math.max(0, (since - 0.5) / 1.3)), here = walk >= 1;
@@ -867,6 +1211,11 @@ window.Home = (function () {
       up: here ? (v.up || 0) + (v.bounces ? Math.abs(Math.sin(t * 6)) * 12 : 0) : 0,
       size: 0.92 + 0.14 * (y - room.floor) / (room.h - room.floor)
     };
+  }
+
+  function standOf(v, room) {
+    const [x, y] = v.stand[room.plan === room.place.upright ? 1 : 0];
+    return { x: room.x(x), y: room.y(y), size: 1 };
   }
 
   function drawVisitor(ctx, p, t) {
@@ -942,17 +1291,22 @@ window.Home = (function () {
 
   const smooth = k => k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k);
   const FALL = 0.3;           // seconds until a new thing hits the floor
+  const HOP = 1.1;            // seconds until the shoes of your last class are in the cubbies
 
   // brush: the canvas pen. The room fills wide by tall, starting at 0, 0.
-  // owned: a list of ids. extra: { newest, since, pointing }
+  // owned: a list of ids. extra: { newest, since, pointing, place, yours }
+  // place: "mural", "morgan", "wall" or "boxes".
+  // yours: what the Story gave you: { clips, paper, card: true or false, candles, pairs: how many, friends: looks, sinceClass: seconds since your last class }
   function draw(brush, wide, tall, owned = [], t = 0, extra) {
     extra = extra || {};
     const sharp = sharpnessOf(brush, 1);
-    const { room, cold, warm } = roomPictures(wide, tall, sharp);
+    const { room, cold, warm } = roomPictures(wide, tall, sharp, PLACES[extra.place] ? extra.place : "mural");
+    room.order = [...owned, ...ITEMS.map(item => item.id).filter(id => !owned.includes(id))];
     const newest = owned.includes(extra.newest) ? extra.newest : null, since = newest ? extra.since || 0 : 99;
     const full = ITEMS.every(item => owned.includes(item.id)), party = full && since > 1.6;
     const warmth = Math.min(1, (owned.length - (newest ? 1 - smooth((since - FALL) / 1.2) : 0)) / ITEMS.length);
-    const now = { room, owned, newest, since, party, warmth, t, pointing: extra.pointing, sharp: sharpnessOf(brush, room.scale) };
+    const yours = { pairs: 0, friends: [], sinceClass: 99, ...extra.yours };
+    const now = { room, owned, newest, since, party, warmth, t, pointing: extra.pointing, yours, sharp: sharpnessOf(brush, room.scale) };
 
     brush.save();
     brush.beginPath();
@@ -965,6 +1319,7 @@ window.Home = (function () {
     brush.drawImage(warm, 0, 0, room.w, room.h);
     brush.globalAlpha = 1;
     sunrise(brush, room, warmth);
+    hangYours(brush, now);
     drawStringLights(brush, now);
     drawOutlines(brush, now);
     drawEverybody(brush, now);
@@ -977,7 +1332,7 @@ window.Home = (function () {
   function sunrise(ctx, room, warmth) {
     const golden = warmth * (1 - warmth) * 4;
     if (golden < 0.02) return;
-    ctx.globalAlpha = golden * 0.4;
+    ctx.globalAlpha = golden * (room.place.pencil ? 0.16 : 0.4);      // a white room needs less gold
     ctx.globalCompositeOperation = "multiply";
     box(ctx, 0, 0, room.w, room.h, "#ffd0a0");
     ctx.globalCompositeOperation = "source-over";
@@ -986,25 +1341,28 @@ window.Home = (function () {
 
   // Things, people and boxes, sorted so the closest ones come last.
   function drawEverybody(ctx, now) {
-    const { room, owned, newest, since, party, warmth, t } = now, list = [];
-    const people = VISITORS.filter(v => owned.includes(v.comesFor) || (party && v.comesFor === "party"))
+    const { room, owned, newest, since, party, warmth, t, yours } = now, list = [];
+    const people = whoComes(room).filter(v => owned.includes(v.comesFor) || (party && v.comesFor === "party"))
       .filter(v => v.dancer === undefined || room.plan.dancers[v.dancer])
       .map(v => placeVisitor(v, room, party, v.comesFor === newest ? since : v.comesFor === "party" ? since - 1.2 : 99, t));
+    const fresh = yours.pairs % 5 === 0 ? yours.friends.length - 1 : -1;                      // was it your fifth class, or your tenth? Then somebody walks in right now
+    people.push(...whoStays(room, yours.friends).map((v, i) => placeVisitor(v, room, party, i === fresh ? yours.sinceClass : 99, t)));
 
     for (const id of owned) for (const spot of spotsOf(room, id)) {
       list.push({ key: id === "floor" ? spot.y - 80 : spot.y, draw: () => drawOwned(ctx, now, id, spot, people) });
     }
     for (const p of people) if (since > 0.5 || p.v.comesFor !== newest) list.push({ key: p.key, draw: () => drawVisitor(ctx, p, t) });
-    if (owned.includes("couch") && since > FALL) list.push({ key: spotsOf(room, "couch")[0].y + 1, draw: () => drawDog(ctx, spotsOf(room, "couch")[0], party, t) });
-    for (const [x, y, size, until] of room.plan.boxes) {
+    const bed = room.plan.dog ? { x: room.x(room.plan.dog[0]), y: room.y(room.plan.dog[1]), size: 0 } : spotsOf(room, "couch")[0];
+    if (owned.includes("couch") && since > FALL) list.push({ key: bed.y + 1, draw: () => drawDog(ctx, bed, party, t) });
+    for (const [x, y, size, until] of room.plan.boxes || []) {
       if (warmth * ITEMS.length < until - 0.5) list.push({ key: room.y(y), draw: () => drawBox(ctx, room.x(x), room.y(y), size, warmth) });
     }
     list.sort((a, b) => a.key - b.key).forEach(thing => thing.draw());
   }
 
   function drawOwned(ctx, now, id, spot, people) {
-    const { newest, since, t, sharp, warmth } = now, thing = THINGS[id] || THINGS.surprise;
-    const drop = id === newest ? dropOf(since) : { up: 0, squash: 0 };
+    const { newest, since, t, sharp, warmth } = now, name = nameOf(now.room, id), thing = THINGS[name];
+    const drop = id === newest ? dropOf(since, now.room.place.high) : { up: 0, squash: 0 };
     kit.glow(ctx, spot.x, spot.y - 34, 150 * spot.size, "255, 214, 140", 0.6 * (1 - warmth));    // its own little light
     ctx.beginPath();
     oval(ctx, spot.x + 5, spot.y, (thing.right - thing.left) * 0.47 * spot.size, 7);
@@ -1013,15 +1371,30 @@ window.Home = (function () {
     ctx.save();
     ctx.translate(spot.x, spot.y - drop.up);
     ctx.scale(spot.size * (1 + drop.squash), spot.size * (1 - drop.squash));
-    drawThing(ctx, THINGS[id] ? id : "surprise", thing, sharp, t);
+    if (name === "shoes") drawClassShoes(ctx, now, 0);
+    drawThing(ctx, name, thing, sharp, t);
+    if (name === "shoes") drawClassShoes(ctx, now, 1);
     ctx.restore();
-    if (id === "mirrors" && !drop.up) drawReflections(ctx, now.room, people, t);
+    if (name === "mirrors" && !drop.up) drawReflections(ctx, now.room, people, t);
     if (id === newest && since > FALL && since < 1.5) drawLanding(ctx, spot, thing, since - FALL);
   }
 
+  // part 0 is the pile behind the cubbies, part 1 are the boards in them. The newest pair hops in.
+  function drawClassShoes(ctx, { yours: { pairs, sinceClass }, sharp }, part) {
+    const newest = pairs - 1, hops = pairs > 0 && sinceClass < HOP && !calmMotion, still = hops ? pairs - 1 : pairs;
+    if (still) stamp(ctx, stampOf("pairs " + still + " ", classShoes(still), part, "color", sharp));
+    if (!hops || (newest < 6 ? 1 : 0) !== part) return;
+    const go = Math.max(0, sinceClass - 0.4) / (HOP - 0.4);
+    ctx.save();
+    ctx.translate((1 - go) * 40, -Math.sin(Math.min(1, go) * Math.PI) * 46 - (1 - go) * 20);
+    ctx.globalAlpha *= Math.min(1, go * 5);
+    classShoe(ctx, newest);
+    ctx.restore();
+  }
+
   // How high a new thing still is, and how much it squashes when it lands.
-  function dropOf(since) {
-    if (since < FALL) return { up: (1 - (since / FALL) ** 2) * 320, squash: -0.08 };
+  function dropOf(since, high) {
+    if (since < FALL) return { up: (1 - (since / FALL) ** 2) * high, squash: -0.08 };
     const after = since - FALL;
     return { up: 0, squash: Math.exp(-after * 6) * Math.cos(after * 20) * 0.26 };
   }
@@ -1054,14 +1427,14 @@ window.Home = (function () {
     const { owned, newest, since, pointing, room, sharp, warmth, t } = now;
     for (const { id } of ITEMS) {
       if (owned.includes(id) && !(id === newest && since < FALL)) continue;
-      const thing = THINGS[id] || THINGS.surprise, glowing = id === pointing, breath = 0.5 + Math.sin(t * 4) * 0.5;
+      const name = nameOf(room, id), thing = THINGS[name], glowing = id === pointing, breath = 0.5 + Math.sin(t * 4) * 0.5;
       for (const spot of spotsOf(room, id)) {
         ctx.save();
         ctx.translate(spot.x, spot.y);
         ctx.scale(spot.size, spot.size);
         if (glowing) kit.glow(ctx, (thing.left + thing.right) / 2, thing.top / 2, (thing.right - thing.left + 60) * 0.62, "255, 226, 130", 0.4 + breath * 0.3);
-        ctx.globalAlpha = glowing ? 0.85 + breath * 0.15 : 0.55 + warmth * 0.45;
-        stamp(ctx, stampOf(THINGS[id] ? id : "surprise", thing, 0, "chalk", sharp));
+        ctx.globalAlpha = glowing ? 0.85 + breath * 0.15 : room.place.pencil ? 0.8 : 0.55 + warmth * 0.45;
+        stamp(ctx, stampOf(name, thing, 0, room.place.pencil ? "pencil" : "chalk", sharp));
         ctx.restore();
       }
     }
@@ -1071,7 +1444,8 @@ window.Home = (function () {
   const BULBS = ["#ffd23f", "#ff8a5c", "#7be0c0", "#ff9ec4"];
 
   function drawStringLights(ctx, now) {
-    const { room, party, t } = now, y = room.ceiling + 14;
+    const { room, party, t } = now, y = room.ceiling + (room.place.pencil ? 3 : 14);
+    if (!room.plan.posts) return;                         // on the street there is nothing to hang them on
     const hooks = [-10, ...room.plan.posts.map(room.x), room.w + 10];
     ctx.beginPath();
     for (let i = 0; i < hooks.length - 1; i++) {
@@ -1132,5 +1506,142 @@ window.Home = (function () {
     ctx.restore();
   }
 
-  return { ITEMS, draw, drawItem };
+  // ---------- what the Story gave you hangs on the wall ----------
+
+  function hangYours(ctx, now) {
+    const { room, yours, t } = now, at = what => yours[what] ? placeOnWall(room, what) : null;
+    const paper = at("paper"), card = at("card");
+    if (yours.clips) hangClips(ctx, at("clips"), { floor: room.floor + 3, t, size: 0.8 });
+    if (yours.candles && room.place.ledge) drawCandles(ctx, { x: 0, y: room.ceiling * room.place.ledge, wide: room.w, shelf: true }, yours.candles, t, now.sharp);
+    if (paper) hangSheet(ctx, paper, -0.05, now.sharp, "paper " + inkName(), paintPaper);
+    if (card) hangCard(ctx, card, now);
+  }
+
+  // News keeps the left third of its wall free for other papers. Here the frames may use all of it, so the wall starts further left.
+  function hangClips(ctx, wall, who) {
+    if (wall && typeof News !== "undefined") News.drawWall(ctx, wall.x - wall.wide / 2, wall.y, wall.wide * 1.5, wall.tall, who);
+  }
+
+  // The card has something to do for you. So it glows a little, and now and then it swings.
+  function hangCard(ctx, card, { t, sharp }) {
+    const swing = calmMotion ? 0 : Math.sin(t * 7) * 0.05 * Math.max(0, 1 - (t % 5) * 1.1);
+    kit.glow(ctx, card.x + card.wide / 2, card.y + card.tall / 2, card.wide * 0.95, "255, 226, 130", calmMotion ? 0.6 : 0.6 + Math.sin(t * 2.4) * 0.25);
+    hangSheet(ctx, card, 0.03 + swing, sharp, "card " + TeachCard.count() + boxes.story.stampKinds, (pen, wide) => TeachCard.draw(pen, 0, 0, wide));
+  }
+
+  const inkName = () => boxes.story.signature.length + " " + boxes.story.signature.slice(0, 5);      // another name on the paper? Then it is painted again
+  const paintPaper = (pen, wide, tall) => CHAPTERS.graduation.drawPaper(pen, wide / 2, tall / 2, wide);      // the Story paints it, with your real name on it
+
+  // A sheet of paper on the wall, with a pin in two corners. It is painted once. name says what is on it.
+  const sheets = {};
+  function hangSheet(ctx, { x, y, wide, tall }, turn, sharp, name, paint) {
+    const kind = name.split(" ")[0], key = [name, wide, sharp].join(), edge = wide * 0.06;
+    if (!sheets[kind] || sheets[kind].key !== key) {
+      sheets[kind] = { key, picture: kit.hiddenCanvas(wide + edge * 2, tall + edge * 2, sharp, pen => paintSheet(pen, wide, tall, edge, paint)) };
+    }
+    ctx.save();
+    ctx.translate(x + wide / 2, y);
+    ctx.rotate(turn);
+    ctx.drawImage(sheets[kind].picture, -wide / 2 - edge, -edge, wide + edge * 2, tall + edge * 2);
+    ctx.restore();
+  }
+
+  function paintSheet(pen, wide, tall, edge, paint) {
+    pen.translate(edge, edge);
+    paint(pen, wide, tall);
+    pen.beginPath();
+    roundBox(pen, 0, 0, wide, tall, wide * 0.03);
+    pen.lineWidth = Math.max(2.4, wide * 0.012);            // a small paper far away needs a strong edge
+    pen.strokeStyle = INK;
+    pen.stroke();
+    for (const side of [0, 1]) shape(pen, "#e4572e", ball(wide * (0.04 + side * 0.92), tall * 0.015, Math.max(2.6, wide * 0.016)));
+  }
+
+  // ---------- twenty candles: 200 hours of training, each candle is ten of them ----------
+
+  const CANDLES = 20;
+  const candleAt = (row, i) => {
+    const gap = row.wide / (CANDLES + 0.6), size = Math.min(1.25, gap / 21);
+    return { x: row.x + gap * (i + 0.8), y: row.y, size, tall: (15 + hash(i, 71) * 9) * size };
+  };
+
+  // lit: how many of them burn. The wax and the light are painted once, only the flames move.
+  let wax = null;
+  function drawCandles(ctx, row, lit, t, sharp) {
+    const key = [row.wide, lit, sharp].join(), high = 64;
+    if (!wax || wax.key !== key) wax = { key, picture: kit.hiddenCanvas(row.wide, high + 12, sharp, pen => {
+      if (row.shelf) paintShelf(pen, high, row.wide);
+      for (let i = 0; i < CANDLES; i++) paintCandle(pen, candleAt({ x: 0, y: high, wide: row.wide }, i), i < lit);
+    }) };
+    ctx.drawImage(wax.picture, row.x, row.y - high, row.wide, high + 12);
+    for (const [part, color] of [[1.35, INK], [1, "#ff9f2e"], [0.5, "#fff3b8"]]) {
+      ctx.beginPath();
+      for (let i = 0; i < lit; i++) traceFlame(ctx, candleAt(row, i), part, calmMotion ? 0 : Math.sin(t * 7 + i * 1.7) * 1.6);
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+  }
+
+  function paintShelf(pen, y, wide) {
+    kit.inked(pen, b => roundBox(b, -9, y - 1, wide + 18, 9, 3), "#d9995a", 3);
+    box(pen, 0, y + 1, wide, 2.2, "#f0c48f");
+  }
+
+  function paintCandle(pen, { x, y, tall, size }, lit) {
+    if (lit) kit.glow(pen, x, y - tall - 6, 27 * size, "255, 205, 96", 0.85);
+    kit.inked(pen, b => roundBox(b, x - 5.5 * size, y - tall, 11 * size, tall, 3), lit ? "#ffe9a8" : "#f2dfe0", Math.min(2.6, 3 * size));
+    box(pen, x + 1.5 * size, y - tall + 3, 2.6 * size, tall - 5, SHADOW);
+    line(pen, x, y - tall - 1, x, y - tall - 5, 2, INK);
+  }
+
+  function traceFlame(b, { x, y, tall, size }, part, sway) {
+    const big = size * part, foot = y - tall - 3;
+    b.moveTo(x + sway, foot - 13 * big - 1);
+    b.quadraticCurveTo(x + 7 * big, foot - 3, x, foot + 1.5 * big);
+    b.quadraticCurveTo(x - 7 * big, foot - 3, x + sway, foot - 13 * big - 1);
+  }
+
+  // Where something is on a picture of this size, so you can tap it. what: "clips", "paper" or "card".
+  function spotOnWall(wide, tall, name, what) {
+    const room = planRoom(wide, tall, PLACES[name]), wall = placeOnWall(room, what);
+    return wall && { x: wall.x * room.scale, y: wall.y * room.scale, wide: wall.wide * room.scale, tall: wall.tall * room.scale };
+  }
+
+  // You stepped up to the wall: now the clippings, or your paper, fill the picture. size: how many dots of the picture one step of the wall is.
+  let closeWall = null;
+  function drawClose(brush, wide, tall, size, t, name, { what, candles }) {
+    const w = wide / size, h = tall / size, floor = h - Math.min(64, h * 0.13), key = [wide, tall, size, name].join();
+    if (!closeWall || closeWall.key !== key) closeWall = { key, picture: kit.hiddenCanvas(w, h, Math.min(2, size), pen => paintCloseWall(pen, w, h, floor, name)) };
+    brush.save();
+    brush.scale(size, size);
+    brush.lineJoin = brush.lineCap = "round";
+    brush.drawImage(closeWall.picture, 0, 0, w, h);
+    if (what === "paper") holdPaper(brush, w, floor, size);
+    else hangClips(brush, { x: 12, y: 26, wide: w - 24, tall: floor - 50 }, { floor: floor + 14, t, close: true });      // close: the frames that hang get as big as they can
+    if (candles) drawCandles(brush, { x: 0, y: h - 5, wide: w }, candles, t, Math.min(2, size));
+    brush.restore();
+  }
+
+  // As big as it can be over the candles.
+  function holdPaper(brush, w, floor, size) {
+    const wide = Math.min(w - 40, (floor - 34) / tallPart("paper"));
+    hangSheet(brush, { x: (w - wide) / 2, y: 15, wide, tall: wide * tallPart("paper") }, -0.02, Math.min(2, size), "big " + inkName(), paintPaper);
+  }
+
+  // The same wall as in the room, only closer: white brick at Mural Park, smooth and white on Morgan Street.
+  function paintCloseWall(pen, w, h, floor, name) {
+    const brick = !PLACES[name].pencil;
+    box(pen, 0, 0, w, h, brick ? "#dfd4c1" : "#edf1f2");
+    if (brick) for (let row = 0; row * 27 < floor; row++) for (let x = row % 2 ? -33 : 0, i = 0; x < w; x += 66, i++) box(pen, x + 1.5, row * 27 + 1.5, 63, 24, pick(["#efe6d6", "#e8decc", "#f3ebdd"], row * 90 + i, 71));
+    const light = pen.createRadialGradient(w / 2, h * 0.3, 10, w / 2, h * 0.3, Math.max(w, h) * 0.7);
+    light.addColorStop(0, "rgba(255, 244, 214, 0.5)");
+    light.addColorStop(1, "rgba(94, 76, 110, 0.1)");
+    pen.fillStyle = light;
+    pen.fillRect(0, 0, w, h);
+    box(pen, 0, floor - 14, w, 14, brick ? "#b98350" : "#c6d0d8");
+    box(pen, 0, floor, w, h, brick ? "#cbc1b1" : "#a2abb4");
+    box(pen, 0, floor, w, 4, brick ? "#8f5628" : "#7f8893");
+  }
+
+  return { ITEMS, draw, drawItem, spotOnWall, drawClose };
 })();

@@ -26,13 +26,11 @@
   // ==========================================================
 
   const RUN_LONG = 2.4;         // seconds from her first step to the big hands
-  const SHE_KNOWS_THE_WAY = 6;  // nobody touches for so long? Then she runs by herself
-  const TRY_AGAIN = 2.5;        // the same, when you already helped her a bit
+  const SHE_KNOWS_THE_WAY = 6;  // you had time to read, and then nobody touches for so long? Then she runs by herself
   const NO_WAY_BACK = 0.5;      // from here on she runs on, also when you let go
   const HOLD_ON = 2.5;          // a thumb that never lets go gets its hug, too
   const HUG_LONG = 3.4;         // seconds of hug
-  const PAGE_WAITS = 25;        // nobody turns the page for so long? Then it turns by itself
-  const SHOW_ME = 6;            // after so many quiet seconds you see how to turn it
+  const SHOW_ME = 6;            // after so many quiet seconds you see how to turn a page. It never turns by itself
 
   // ==========================================================
   //  2. COLORS AND SMALL BRUSHES
@@ -1412,8 +1410,8 @@
     quietIsRight: true,                                                  // nothing you do here is wrong
     step(room, beat, dt) {
       const my = room.my, down = Boolean(room.finger);
-      my.idle = down ? 0 : my.idle + dt;
-      if (my.idle > (my.run ? TRY_AGAIN : SHE_KNOWS_THE_WAY)) my.alone = true;
+      my.idle = down || room.beatTime < Rooms.readingAll() ? 0 : my.idle + dt;      // first you read. Then she waits for you
+      if (my.idle > SHE_KNOWS_THE_WAY) my.alone = true;
       const goes = my.run < 1 && (down || my.alone || my.run > NO_WAY_BACK);
       my.speed += ((goes ? 1 : 0) - my.speed) * Math.min(1, dt * 8);
       my.run = Math.min(1, my.run + my.speed * dt / RUN_LONG);
@@ -1431,7 +1429,7 @@
     beats: [
       { hand: "openingHug", say: HER.airplane, done(room) { room.my.run = 1; Sound.play("hug"); } },
       { hand: "watch", seconds: HUG_LONG, slow: true },
-      { hand: "watch", say: HER.magic, start() { Sound.play("airplane"); }, done() { Sound.place(null); } }
+      { ...pageBeat(HER.magic), start() { Sound.play("airplane"); }, done() { Sound.place(null); } }
     ],
     draw(brush, room, t) {
       const { beatNow, beatTime } = room, { left, top, wide, tall } = room.box;
@@ -1450,51 +1448,89 @@
 
   // ==========================================================
   //  11. TURNING THE PAGES
-  //  A tap anywhere, Space or "Next" turns the page. "Skip" goes to the end of this room, and never over a page that says who she is.
+  //  A tap anywhere, Space or "Next" turns the page. A page waits for you, as long as you like.
+  //  "Skip" goes to the next thing your hands do: the hug, or the gray room.
   // ==========================================================
 
   addHand("openingPage", {
     quietIsRight: true,                                                  // read as long as you like
-    step(room) { if (room.quiet > PAGE_WAITS) room.done(); },
     tap(room, beat, x, y) { const spot = room.spotAt(x, y); this.turn(room, spot && spot.id); },
     up(room) { this.turn(room); },                                       // a slide turns the page, too
     key(room, beat, name) {
       const all = room.spots();
-      if (name === "left" || name === "right") room.glow = (room.glow + 1) % all.length;
+      if (name === "left") room.glow = all.length - 1;                   // Skip is on the left, Next is on the right
+      if (name === "right") room.glow = 0;
       if (name === "jump") this.turn(room, all[room.glow].id);
     },
     turn(room, what) {
       if (room.beatTime < 0.35) return;                                  // two fast taps are one tap
       Sound.play(what === "skip" ? "select" : "paper");
-      room.my.skip = what === "skip";
+      if (what !== "skip") return room.done();
+      const { skipTo } = room.my;
+      room.my.skip = true;                                               // every page that is left in this room says "done" at once
+      if (Story.isOn() && skipTo.mark) Story.goTo(skipTo.mark);
       room.done();
+      if (skipTo.lamp) skipToLevel(skipTo.lamp);
     },
-    hint(brush, room) {                                                  // quiet for a while? The thumb, or the key, shows how
-      const next = room.spots()[0], now = room.time % 2.4, down = now > 0.7 && now < 1.1;
-      if (room.byKeys) drawKeys(brush, ["jump"], down ? ["jump"] : [], next.x, next.y - next.tall / 2 - 40);
-      else drawThumb(brush, now => ({ x: 0, y: 0, down: now > 0.7 && now < 1.1 }), now, next.x + next.wide * 0.3, next.y + next.tall * 0.42, Math.max(1.3, 1 / view.scale));      // it never covers the word
+    hint(brush, room) {                                                  // the yellow button. Quiet for a while? Then the thumb, or the key, shows how
+      const next = room.spots()[0], now = room.time % 2.4, down = now > 0.7 && now < 1.1, big = bigButton(next.name);
+      big.tall = Math.max(big.tall, next.tall + 6 / view.scale);         // on a very small phone rooms.js needs two lines for "Be Margarita"
+      yellowButton(brush, next, big, !room.byKeys || room.glow === 0);
+      if (room.quiet < SHOW_ME) return;
+      if (room.byKeys) drawKeys(brush, ["jump"], down ? ["jump"] : [], next.x, next.y - big.tall / 2 - 40);
+      else drawThumb(brush, now => ({ x: 0, y: 0, down: now > 0.7 && now < 1.1 }), now, next.x + big.wide * 0.3, next.y + big.tall * 0.42, Math.max(1.3, 1 / view.scale));      // it never covers the word
     },
     play() { return [["wait", 0.5], ["tap"]]; }
   });
 
-  // The buttons hang on the lower edge of the picture, on the right. On a flat phone they are in the picture.
-  function pageButtons(room, words, skip) {
-    const { right, bottom, upright } = room.box, pixel = 1 / view.scale, flat = !upright && view.h * view.scale < 560, y = bottom - (flat ? 32 * pixel : 0);
-    const next = { id: "next", name: words, x: right - 12 * pixel - wideOf(words) / 2, y };
-    return skip ? [next, { id: "skip", name: "Skip", x: next.x - wideOf(words) / 2 - 10 * pixel - wideOf("Skip") / 2, y }] : [next];
+  // The next lamp opens, but without its pages. (It was going to open with them already. story.js only starts the newest call.)
+  // You play this lamp again? Then the Story is over here, and nothing happens.
+  function skipToLevel(lamp) {
+    const step = CHAPTERS[lamp] ? CHAPTERS[lamp].steps.findIndex(([kind]) => kind === "level") : -1;
+    if (Story.isOn() && step > 0) Story.openLamp(lamp, { step });
   }
-  // About as wide as rooms.js paints a button with these words.
-  function wideOf(words) { const letters = Math.max(17 / view.scale, 24); return Math.max(44 / view.scale, letters * (words.length * 0.6 + 1.6)); }
+
+  // One page: what it says, and its buttons.
+  function pageBeat(say, button = "Next", skip = false) {
+    return { hand: "openingPage", say, most: Infinity,                   // no page is ever too long
+             showAfter: -1, spots: room => pageButtons(room, button, skip) };      // -1: hint() paints from the start
+  }
+
+  // The buttons hang on the lower edge of the picture: Next on the right, Skip far away on the left.
+  // On a flat phone they are in the picture. Somebody stands in the lower corner there? Then Skip goes up: skip: "up".
+  function pageButtons(room, words, skip) {
+    const { left, right, top, bottom, upright } = room.box, pixel = 1 / view.scale, flat = !upright && view.h * view.scale < 560, { wide, tall } = bigButton(words), edge = 12 * pixel;
+    const y = bottom - (flat ? edge + tall / 2 : 0), next = { id: "next", name: words, x: right - edge - wide / 2, y };
+    return skip ? [next, { id: "skip", name: "Skip", x: left, y: flat && skip === "up" ? top + 34 * pixel : y }] : [next];      // rooms.js keeps it inside the picture
+  }
+
+  // Next is bigger than the other buttons in a room, and yellow. So it looks like Next on every other page.
+  function bigButton(words) { const letters = Math.max(21 / view.scale, 27); return { letters, wide: letters * (words.length * 0.6 + 1.7), tall: letters * 2.4 }; }
+  function yellowButton(pen, { x, y, name }, { letters, wide, tall }, picked) {
+    const pixel = 1 / view.scale, box = down => { pen.beginPath(); kit.roundBox(pen, x - wide / 2, y - tall / 2 + down, wide, tall, 12 * pixel); };
+    box(5 * pixel);
+    pen.fillStyle = INK;
+    pen.fill();
+    box(0);
+    pen.fillStyle = picked ? SUN : CREAM;
+    pen.fill();
+    pen.lineWidth = 3.5 * pixel;
+    pen.strokeStyle = INK;
+    pen.stroke();
+    pen.font = "bold " + letters + 'px "Arial Rounded MT Bold", "Trebuchet MS", sans-serif';
+    pen.textAlign = "center";
+    pen.textBaseline = "middle";
+    pen.fillStyle = INK;
+    pen.fillText(name, x, y);
+  }
 
   // A room full of pages. Each page: what it says, how it is painted, and what you see of it on a tall and on a flat screen.
-  function addPages(id, year, pages) {
+  // skipTo: where its Skip button goes, a mark of this chapter or the next lamp.
+  function addPages(id, year, pages, skipTo = {}) {
     addRoom(id, {
       chapter: "opening", name: "Somebody Is Waiting", music: "title", paper: true, year, smallName: id !== "openingHola",      // the first room is the title page
-      start: () => ({ skip: false }),
-      beats: pages.map(({ say, button = "Next", skip = false }) => ({
-        hand: "openingPage", say, showAfter: SHOW_ME, spots: room => pageButtons(room, button, skip),
-        start(room) { if (room.my.skip) room.done(); }
-      })),
+      start: () => ({ skip: false, skipTo }),
+      beats: pages.map(({ say, button, skip }) => ({ ...pageBeat(say, button, skip), start(room) { if (room.my.skip) room.done(); } })),
       draw(brush, room, t) {
         const { left, top, wide, tall } = room.box, dark = 1 - room.beatTime * 2.5;
         paintPage(brush, room, pages[room.beatNow], t);
@@ -1508,14 +1544,14 @@
   addPages("openingHola", "", [
     { say: "Hola! I'm Xochi, a little light.", draw: drawHola, skip: true, tall: { x: 0, foot: 58, wide: 210, tall: 200 }, flat: { x: 0, foot: 38, wide: 230, tall: 178 } },
     { say: "This story is true. I'm made up, and so are a few friends you'll meet.", draw: drawShrug, tall: { x: 0, foot: 20, wide: 226, tall: 262 }, flat: { x: 0, foot: 46, wide: 350, tall: 172 } }
-  ]);
+  ], { mark: "hug" });
   const MOON_PAGE = { say: HER.princess, draw: drawMoonNight, tall: { x: 0, foot: 172, wide: 186, tall: 196 }, flat: { x: 0, foot: 163, wide: 230, tall: 162 } };
   addPages("openingMoon", "1993", [MOON_PAGE]);
   addPages("openingMargarita", "", [
-    { say: HER.herName, draw: drawStoop, skip: true, tall: { x: 118, foot: 168, wide: 186, tall: 200 }, flat: { x: 150, foot: 162, wide: 250, tall: 162 } },
-    { say: HER.officeDoor, draw: drawOffice, skip: true, tall: { x: 215, foot: 178, wide: 192, tall: 200 }, flat: { x: 204, foot: 162, wide: 250, tall: 162 } },
+    { say: HER.herName, draw: drawStoop, skip: "up", tall: { x: 118, foot: 168, wide: 186, tall: 200 }, flat: { x: 150, foot: 162, wide: 250, tall: 162 } },
+    { say: HER.officeDoor, draw: drawOffice, skip: "up", tall: { x: 215, foot: 178, wide: 192, tall: 200 }, flat: { x: 204, foot: 162, wide: 250, tall: 162 } },
     { say: HER.flyer, draw: drawBus, button: "Be Margarita", tall: { x: 203, foot: 184, wide: 192, tall: 200 }, flat: { x: 200, foot: 162, wide: 240, tall: 162 } }
-  ]);
+  ], { lamp: "chain" });
 
 
   // ==========================================================
@@ -1565,6 +1601,6 @@
 
   addChapter({
     id: "opening", name: "Somebody Is Waiting", year: "1993", theme: "openingNight", style: "street", seed: 5000, picture: lampPicture,
-    steps: [["room", "openingHola"], ["room", "openingMoon"], ["room", "openingHug"], ["room", "openingMargarita"]]
+    steps: [["room", "openingHola"], ["room", "openingMoon"], ["mark", "hug"], ["room", "openingHug"], ["room", "openingMargarita"]]
   });
 })();

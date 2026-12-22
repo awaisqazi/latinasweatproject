@@ -210,8 +210,9 @@ const WISH_PICTURES = {
 // ==========================================================
 
 // How close do you have to be? People in FRONT of you wake up sooner, so you can see it happen.
+// moreReach: with a light of your own you reach a little farther. (1.2 = one fifth more)
 function wakeReach(x, h) {
-  return (x - h.x) * h.dir > 0 ? Math.min(420, view.w * 0.42) : 190;
+  return ((x - h.x) * h.dir > 0 ? Math.min(420, view.w * 0.42) : 190) * (world.moreReach || 1);
 }
 
 GADGETS.crowd = {
@@ -259,6 +260,7 @@ function wakeUp(world, g, one) {
   one.hop = 1;
   world.joined++;
   world.awake++;
+  MyClass.meet(one.who, world);                                          // the first new face comes to your class from now on (neighbors.js)
   buddy.joy = 1;
   world.peek = 1;                                                        // the Hush opens one eye. What was that?
   Sound.play("join");
@@ -483,29 +485,34 @@ function drawHushFace(ctx, x, y, t, thick, { smile = 0, peek = 0, watch = 0, siz
 //  XOCHI, THE LITTLE LIGHT WHO FLIES WITH YOU
 // ==========================================================
 
-// speed: how fast Xochi flies.   joy: 1 = somebody just woke up!
-const buddy = { x: 0, y: 0, speed: 0, joy: 0, words: "", left: 0, shown: 0, waiting: [] };
+// speed: how fast Xochi flies.   joy: 1 = somebody just woke up!   list: lines that belong together. Each one gets its full time.
+const buddy = { x: 0, y: 0, speed: 0, joy: 0, words: "", left: 0, shown: 0, waiting: [], list: [] };
+const XOCHI_EDGE = 56;                                                   // Xochi's middle stays this far away from the edge of the picture
+const GO_BACK = "Some people are still asleep. Should we go back?";      // the one line that can not wait: soon the bell rings
 let buddyPuppet = null;
 
 function meetBuddy(world, h) {
   const talk = LEVELS[levelNumber].talk || (BOOK[world.id] || {}).talk || [];      // a level of a chapter brings its own words
   buddyPuppet = buddyPuppet || buildPreset(HEROES.find(one => one.id === "mascot"));
-  Object.assign(buddy, { x: h.x - 60, y: h.y - 90, speed: 0, joy: 0, words: "", left: 0, shown: 0, waiting: [], inARow: false });
+  Object.assign(buddy, { x: h.x - 60, y: h.y - 90, speed: 0, joy: 0, words: "", left: 0, shown: 0, waiting: [], list: [], bellRang: false });
   buddy.talk = talk.map(([at, words]) => ({ at, words: whatToSay(world, at, words), said: false }));
 }
 
 // Some lines change with what you did.
 function whatToSay(world, at, words) {
   const early = ["villita", "parks", "studio"].includes(world.id);
-  if (at === "bell" && early) return () => asleepSoFar(world) > world.folks * 0.4 ? "Some people are still asleep. Should we go back?" : words;
-  if (world.id === "muralpark" && at === "lantern 1" && savings.owned.length) return () => "See? They put your things in here!";
+  if (at === "bell" && early) return () => asleepSoFar(world) > world.folks * 0.4 ? GO_BACK : words;
+  if (world.id === "muralpark" && at === "lantern 1" && savings.owned.length) return () => ["See? They put your things in here!"].concat([].concat(words).slice(1));
+  if (world.id === "villita" && at === "start" && !Story.isOn()) return () => "I'm Xochi! " + words;      // in the Story she said hello in the opening
+  if (words.includes(HER.likeHerStreet) && !Story.isOn()) return () => words[0];          // "her" is Margarita. Only the Story has told you about her street
   return () => words;
 }
 
-// Say something right now.
+// Say something right now. The rest of a list is told after it.
 function xochiSays(words) {
-  buddy.waiting = [words];
-  buddy.inARow = false;
+  const later = linesOfAList();
+  if (later.length) buddy.list.push(words);              // then this line gets its full time, too
+  buddy.waiting = [words, ...later];
   buddy.left = 0;
 }
 function xochiIsDone() { return buddy.left <= 0 && buddy.waiting.length === 0; }
@@ -519,7 +526,7 @@ function asleepSoFar(world) {
 // In a level with lessons also "board 1", "board 2"...: you just did what this board shows.
 function isTime(world, h, at) {
   if (at === "won") return world.won;
-  if (at === "start") return world.time > 0.8;
+  if (at === "start") return world.time > 0.8 && !world.words.some(word => word.text === world.name);      // first you can read the name of the level
   if (at === "lantern 1") return Boolean(world.lanterns[0] && world.lanterns[0].lit);
   if (at === "lantern 2") return Boolean(world.lanterns[1] && world.lanterns[1].lit);
   if (at === "bell") return h.x > world.bell.x - 1500;
@@ -533,33 +540,41 @@ function updateBuddy(world, h, dt) {
   const sign = world.signs.find(s => Math.abs(s.x - buddy.x) < 230 && Math.abs(s.y - h.y) < 150);
   const highest = sign ? Math.min(h.y - 84, sign.y - 124 - 28 * readable(15) / 15) : h.y - 84;      // fly over signs, so you can read them
   const before = buddy.x, board = lessonFor(world, h);                   // in the warm-up, Xochi waits on the next board
-  const inside = x => Math.max(view.x + 44, Math.min(view.x + view.w - 44, x)), goal = inside(board ? board.x + 128 : h.x - h.dir * 56);
+  const inside = x => Math.max(view.x + XOCHI_EDGE, Math.min(view.x + view.w - XOCHI_EDGE, x)), goal = inside(board ? board.x + 128 : h.x - h.dir * 56);
   buddy.x += (goal - buddy.x) * (board ? pull * 0.6 : pull);
-  if (Math.abs(buddy.x - goal) < 160) buddy.x = inside(buddy.x);         // on a narrow phone she stays in the picture, also when you are fast
+  if (!board) buddy.x = inside(buddy.x);                 // on a narrow phone she stays in the picture, also when you are fast
   if (dt > 0) buddy.speed += ((buddy.x - before) / dt - buddy.speed) * Math.min(1, dt * 8);
   buddy.joy = Math.max(0, buddy.joy - dt * 1.6);
   buddy.y += ((board ? board.y - 262 : highest) + Math.sin(world.time * 3) * 7 - buddy.y) * pull;
+  if (world.won && !buddy.bellRang) Object.assign(buddy, { bellRang: true, waiting: [], list: [] });      // the bell rings! What was still waiting is old news now
   for (const line of buddy.talk) {
     if (line.said || !isTime(world, h, line.at)) continue;
     line.said = true;
-    buddy.waiting = [].concat(line.words());             // only the newest. Old news is boring
-    buddy.inARow = false;
+    hearNews(line.words());
   }
   if (world.creeping && !world.warned && world.time > 6) {
     world.warned = true;
-    buddy.waiting = ["The Hush is creeping up. Somebody back there is still asleep!"];
+    hearNews("The Hush is creeping up. Somebody back there is still asleep!");
   }
   if (world.breath) return;                              // shh, we are breathing
   buddy.left -= dt;
   buddy.shown += dt;
-  const hurry = buddy.waiting.length && buddy.shown > 1.8 && !buddy.inARow;      // news! But a list of lines waits, so you can read each one
+  const enough = buddy.shown > 1.8 && !buddy.list.includes(buddy.words);                // a line of a list stays, so you can read it
+  const hurry = buddy.waiting.length && (enough || buddy.waiting[0] === GO_BACK);       // news!
   if (buddy.left <= 0 || hurry) {
     buddy.words = buddy.waiting.shift() || "";
-    buddy.inARow = buddy.waiting.length > 0;
     buddy.shown = 0;
     if (buddy.words) { buddy.left = 2 + buddy.words.length * 0.05; Sound.play("chime"); }
   }
 }
+
+// Only the newest line waits. Old news is boring. But lines that belong together are all told, one after the other.
+function hearNews(words) {
+  const lines = [].concat(words), later = linesOfAList();
+  buddy.waiting = words === GO_BACK ? [words, ...later] : [...later, ...lines];
+  if (lines.length > 1 || words === GO_BACK) buddy.list.push(...lines);
+}
+const linesOfAList = () => buddy.waiting.filter(line => buddy.list.includes(line));      // the ones that still wait
 
 // How bright Xochi is. It starts with the "spark" of the level and grows with every person.
 function buddyLight(world) {

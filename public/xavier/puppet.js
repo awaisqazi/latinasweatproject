@@ -348,7 +348,7 @@ function pedalLeg(hip, turn) {
 }
 const PEDALS = { x: 232, y: 424, r: 26 };                              // under the seat of a bike. The bike itself is in neighbors.js
 
-// Another face for the same head: "closed" eyes, or eyes that look at "you". It is painted once and kept.
+// Another face for the same head: "closed" eyes, eyes that look at "you", or "serious". It is painted once and kept.
 function headFor(hero, face) {
   const head = hero.parts.head;
   if (!face || !hero.paintHead && !hero.headWith) return head;
@@ -531,6 +531,7 @@ function hasNoArms(hero) {
 
 function drawPuppet(ctx, hero, h, t) {
   const p = puppetPose(h, t, hero.feel, hero.rolls, hero.bones);
+  if (h.face) p.face = h.face;
   if (hero.armsUp && !p.class) p.armFront = (p.armBack = Math.max(-0.35, Math.min(0.35, p.armBack * 0.3))) * -1;   // these arms already point up
   const scale = (hero.size || 64) / PAGE;
   const middle = -PAGE_FLOOR + 215;
@@ -547,9 +548,25 @@ function drawPuppet(ctx, hero, h, t) {
   if (!hero.rolls) ctx.scale(p.wide * p.twist, p.tall);
   if (p.sit === "lie") { ctx.translate(0, -70); ctx.rotate(Math.PI / 2); ctx.scale(-1, 1); ctx.translate(0, 190); }    // flat on your back
   ctx.translate(-PAGE / 2, -PAGE_FLOOR);
+  if (!hero.rolls) drawBag(ctx, hero, h, p, "bag");
   if (hero.rolls) drawOnWheels(ctx, hero, h, p);
   else if (p.class) drawInPose(ctx, hero, h, p);
-  else for (const id of paintOrder(hero)) drawPart(ctx, hero, id, p);
+  else for (const id of paintOrder(hero)) {
+    drawPart(ctx, hero, id, p);
+    if (id === "body") drawBag(ctx, hero, h, p, "strap");
+    if (id === "body" && h.over) { ctx.save(); turnAround(ctx, hero.parts.body, p.body); h.over(ctx); ctx.restore(); }
+    if (id === "head" && h.hat) drawHat(ctx, hero, h, p);
+  }
+  ctx.restore();
+}
+
+// h.bag is a paint function, too: your mat bag (bag.js). First the bag, behind everything. Later its strap, right on the shirt.
+function drawBag(ctx, hero, h, p, part) {
+  if (!h.bag) return;
+  ctx.save();
+  if (!hero.rolls) ctx.translate(p.class && p.slide || 0, p.class && p.down || 0);
+  turnAround(ctx, hero.parts.body, p.body || 0);
+  h.bag(ctx, part, hero, h);
   ctx.restore();
 }
 
@@ -574,6 +591,7 @@ function drawInPose(ctx, hero, h, p) {
     else if (id === "thing" || id === "otherThing") drawThing(ctx, hero, h, p, id === "thing" ? "armFront" : "armBack");
     else if (id === "over") { ctx.save(); turnAround(ctx, hero.parts.body, p.body); h.over(ctx); ctx.restore(); }
     else drawPart(ctx, hero, id, p);
+    if (id === "body" && h.bag) { ctx.save(); turnAround(ctx, hero.parts.body, p.body); h.bag(ctx, "strap", hero, h); ctx.restore(); }
     if (id === "head" && h.hat) drawHat(ctx, hero, h, p);
   }
 }
@@ -648,7 +666,7 @@ function drawOnWheels(ctx, hero, h, p) {
   turnAround(ctx, CHAIR.wheel, p.tip);
   if (p.swoosh) drawSwoosh(ctx, p.swoosh, Math.PI);
   drawWheel(ctx, hero.parts.wheelBack, side, -front, roll);
-  sitDown(ctx, hero, p, wide, ["armBack", "legBack", "extra", "body", "legFront", "head"]);
+  sitDown(ctx, hero, p, wide, ["bag", "armBack", "legBack", "extra", "body", "strap", "legFront", "head"], h);
   drawWheel(ctx, hero.parts.wheel, side, front, roll);
   if (h.over) sitDown(ctx, hero, p, wide, ["over"], h);
   if (h.hat) sitDown(ctx, hero, p, wide, ["hat"], h);
@@ -699,6 +717,7 @@ function sitDown(ctx, hero, p, wide, ids, h) {
       ctx.scale(1, p.tall);
     }
     if (id === "thing") drawThing(ctx, hero, h, p);
+    else if (id === "bag" || id === "strap") drawBag(ctx, hero, h, p, id);
     else if (id === "hat") drawHat(ctx, hero, h, p);
     else if (id === "over") { turnAround(ctx, hero.parts.body, p.body); h.over(ctx); }
     else drawPart(ctx, hero, id, p);
@@ -757,9 +776,21 @@ function drawFlipbook(ctx, hero, h, t) {
 // ---------- any hero at all ----------
 
 function drawAnyHero(ctx, hero, h, t) {
+  if (h.bag && !(hero && hero.kind === "puppet")) drawBagBehind(ctx, hero || {}, h);
   if (hero && hero.kind === "puppet") drawPuppet(ctx, hero, h, t);
   else if (hero && hero.kind === "flipbook") drawFlipbook(ctx, hero, h, t);
   else Art.hero(ctx, h, t);
+}
+
+// A flipbook and the wooden top have no parts. Their bag is just behind them, and it stays upright when they spin.
+function drawBagBehind(ctx, hero, h) {
+  const scale = (hero.size || 64) / PAGE;
+  ctx.save();
+  ctx.translate(h.x || 0, h.y || 0);
+  ctx.scale((h.dir || 1) * scale, scale);
+  ctx.translate(-PAGE / 2, -PAGE_FLOOR);
+  h.bag(ctx, "bag", hero, h);
+  ctx.restore();
 }
 
 // A pretend hero doing one thing, for movies and menus.
@@ -800,7 +831,7 @@ function buildPreset(preset) {
     brush.restore();
   }
   if (hero.rolls) buildWheels(hero, preset);
-  Object.assign(hero, { bones: preset.bones, plan: preset.plan, paintHead: preset.founder === undefined ? null : preset.paint.head });
+  Object.assign(hero, { bones: preset.bones, plan: preset.plan, paintHead: preset.founder === undefined && !preset.hasFaces ? null : preset.paint.head });
   hero.noArms = hasNoArms(hero);
   builtPresets[preset.id] = hero;
   return hero;

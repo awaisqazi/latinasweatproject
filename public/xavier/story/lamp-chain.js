@@ -28,9 +28,13 @@
   const DUCKS = 62;             // the high wall gets this much lower when you jump twice next to it
   const FIRST_WALL = 58;        // how high the very first wall is. Even the shortest press on Space gets over it
   // So far each Screen stands closer to its wall, its crates or its curtain than in the warm-up. Then you see both at the same time.
-  const CLOSER = { jump: 100, whirl: 140, spin: 180, drill: 100, breathe: 90, launch: 100 };
-  // You stand still at a wall? After so many seconds the picture moves back until you see the whole Screen. ahead: so much stays free in front of you.
-  const LOOK_BACK = { after: 0.25, ahead: 130 };
+  const CLOSER = { jump: 100, whirl: 140, spin: 180, drill: 100, breathe: 210, launch: 100 };
+  // You stand still at a wall? After so many seconds the picture moves back until you see the whole Screen. ahead: so much stays free in front of you. margin: and so much behind the Screen.
+  const LOOK_BACK = { after: 0.25, ahead: 84, margin: 40 };
+  // Three friends stand next to the curtain where you breathe together: so far before it, and so far from each other.
+  const FRIENDS = { before: 138, apart: 68 };
+  // There you only have to let go. Xochi says so when you stand still, but first you can read her last words. Still holding on? Then she says it again.
+  const LET_GO = { after: 0.4, read: 3.4, again: 8 };
   const CRATES_WAIT = 6;        // all seven moves are done, and you still stand in front of the last crates? After so many seconds they make room
   const COPY_LATER = 0.32;      // seconds until the next row copies you
   const YOUR_MOVES = 3;         // so many moves the room copies
@@ -38,7 +42,11 @@
   const COPIED = 1.4;           // and so long after your last move, so everybody can do that one, too
   const SAY_HOW = 8;            // no move yet? Then the words say how, after so many seconds
   const CARD_LONG = 12;         // so long her card stays when nobody taps
+  // In a low window her card lies on the left, beside her. needs: so wide it has to be. most: and never wider. edge: so far from the edge. All in real pixels.
+  // A small button on the card (her note) needs more room.
+  const CARD_BESIDE = { needs: 280, most: 350, edge: 10 }, WITH_BUTTON = { needs: 330, most: 480, edge: 10 };
   const SHORT = 4;              // and so long a short line
+  const WALK_ASIDE = 0.9;       // so long she walks when her card needs more room
   // The end of the class, in seconds: they roll up, they go. One rolls out her mat next to yours and says hola.
   const END = { roll: 0.3, go: 1, arrive: 3.2, out: 3.9, hola: 4.1 };
   const SIT = 1.3;              // you wave back. So long later you two sit down
@@ -55,8 +63,8 @@
   // ==========================================================
 
   const BEFORE = [
-    { words: HER.grayPlant, crowd: 0, xochi: false, draw: drawFrontDoor },
-    { words: HER.foundYoga + " Do what the Screen does!", crowd: 0, xochi: false, draw: drawFirstClass, button: "Let's go" }
+    { words: HER.grayPlant, crowd: 0, xochi: false, draw: drawFrontDoor, look: { x: -40, wide: 252 } },
+    { words: HER.foundYoga + " Do what the Screen does!", crowd: 0, xochi: false, draw: drawFirstClass, look: { x: 60, wide: 240 }, button: "Let's go" }
   ];
   const A_CARD = [{ words: HER.daca, crowd: 0, xochi: false, draw: drawSmallCard, button: "Next" }];
 
@@ -458,7 +466,7 @@
     const [low, wall] = world.boxes.filter(one => one.kind === "wall");
     low.y += low.h - FIRST_WALL;
     low.h = FIRST_WALL;
-    world.chain = { door, hook, since: CHIME - 1.6, pose: "jog", did: null, was: {}, hung: null, outside: null, looked: 0, wall, wallTop: wall.y, still: 0, back: 0, waits: 0 };
+    world.chain = { door, hook, since: CHIME - 1.6, pose: "jog", did: null, was: {}, hung: null, outside: null, looked: 0, wall, wallTop: wall.y, still: 0, back: 0, waits: 0, letGo: 0 };
     const put = (kind, x, more) => { const y = groundAt(world, x); world.gadgets.push({ kind, x, y, homeX: x, homeY: y, clock: 0, ...more }); };
     put("chainRoom", 120);
     put("chainDoorIn", 104);
@@ -470,9 +478,11 @@
     put("chainHooks", door - 270);
     put("chainDoorOut", door);
     put("chainStreet", door);
+    const breathe = boards.find(g => g.move === "breathe"), curtain = breathe.x + breathe.gate;
     for (const group of world.gadgets.filter(g => g.kind === "crowd")) {
-      group.half = 140;                                                  // room for three bubbles
-      group.folks.forEach((one, i) => Object.assign(one, { wish: "Stay?", dx: (i - 1) * 106, up: 3 }));
+      group.x = group.homeX = curtain - FRIENDS.before;                  // right beside you when you stand at the curtain
+      group.half = 140;
+      group.folks.forEach((one, i) => Object.assign(one, { wish: "Stay?", dx: (i - 1) * FRIENDS.apart, up: 3 }));
     }
   }
 
@@ -499,8 +509,9 @@
       room.was = now;
       duck(room, h, dt);
       lookBack(room, h, lesson, dt);
+      if (lesson && lesson.move === "breathe") waitForBreath(world, room, lesson);
       lastCrates(world, room, h, lesson, dt);
-      if (lesson && view.sky > HIGH_SKY) buddy.y -= OVER_SCREEN * Math.min(1, dt * 7);         // on a tall phone Xochi sits on top of the Screen, not on its words
+      if (lesson && view.sky > HIGH_SKY && view.scale > TINY) buddy.y -= OVER_SCREEN * Math.min(1, dt * 7);         // on a tall phone Xochi sits on top of the Screen, not on its words
       world.words = world.words.filter(one => one.text !== "That feels good!");                // in here nobody says so. Xochi says why
       if (!room.looked && boardDone(world, "drill")) room.looked = world.time;
       if (!room.hung && (h.x > room.hook - 60 || (h.x > room.hook - 520 && Math.abs(h.vx) > 480 && !lesson))) hangItUp(world, room, h);
@@ -517,19 +528,30 @@
   };
 
   const HIGH_SKY = 130, OVER_SCREEN = 40;                                // so much sky is a tall phone, and so much higher she flies there
+  const TINY = 0.6;                                                      // on a tiny phone she stays low, or four lines of words go under the Pause button
 
   // On a narrow phone the Screen is behind your back when you stand at its wall. So the picture moves back a little.
   // The camera in game.js pulls the other way, just as hard. That is why it stops at the right place.
   function lookBack(room, h, lesson, dt) {
-    const here = lesson && lesson.move !== "breathe" && h.x > lesson.x - 60 && h.x < lesson.x + 560 && Math.abs(h.vx) < 40;
+    const here = lesson && h.x > lesson.x - 60 && h.x < lesson.x + 560 && Math.abs(h.vx) < 40;
     room.still = here ? room.still + dt : 0;
     let want = 0;
     if (room.still > LOOK_BACK.after) {
-      const camera = cameraGoal().x, screenBegins = lesson.x - 188, free = view.w - LOOK_BACK.ahead - (h.x - camera);
+      const camera = cameraGoal().x, screenBegins = lesson.x - 175 - LOOK_BACK.margin, free = view.w - LOOK_BACK.ahead - (h.x - camera);
       want = Math.max(0, Math.min(camera - screenBegins, free));
     }
     room.back += (want - room.back) * Math.min(1, dt * 4);
     view.x -= room.back * Math.min(1, dt * 6);
+  }
+
+  // Leaning on the curtain with your thumb down is not enough: the friends get their colors when everybody breathes.
+  function waitForBreath(world, room, lesson) {
+    for (const group of world.gadgets) if (group.kind === "crowd") for (const one of group.folks) one.waited = 0;
+    if (world.breath || world.calmFor || room.still < LET_GO.after || world.time < room.letGo) return;           // calmFor: you let go already
+    if (buddy.left > 0 && buddy.shown < LET_GO.read) return;
+    room.letGo = world.time + LET_GO.again;
+    lesson.told = true;                                                  // so the board does not say it, too
+    xochiSays(onTouch() ? MOVES.breathe.touch : MOVES.breathe.how);
   }
 
   // Nobody gets stuck in here. Not at a Screen, and not at the crates before the door.
@@ -719,7 +741,7 @@
 
   addRoom("chainFront", {
     chapter: "chain", name: "The front of the room", music: "gray", place: "gray", quiet: true,
-    start: () => ({ heard: 0, over: 0, aside: 0, moved: 0, back: 0 }),
+    start: () => ({ heard: 0, over: 0, aside: 0, steps: 0, moved: 0, back: 0 }),
     beats: [
       { start: watchThem, hand: "move", move: "any", times: 99, showAfter: 2.5, patience: 14, say: HER.engineer, each: theyCopy },
       { hand: "breathe", breaths: 1, say: "In, and out. Class is over." },
@@ -779,9 +801,10 @@
                    : { floor: bottom - tall * 0.56, eye: bottom - tall * 0.7, front: bottom - tall * 0.3, sizes: [1.5, 1.06, 0.76], you: { x: middle, y: bottom - (low ? 16 : 30), size: low ? 1.5 : 1.8 }, next: low ? 170 : 200, ring: [40, 20] };
   }
 
+  const rowGap = ({ wide }) => Math.min(225, (wide / 2 - 160) / 1.5);     // in a wide window: from one to the next
   // Every seat: who sits there and how far away it is. In a wide window the second row stands in the gaps of the first one.
   function seatsIn({ box }, { eye, front, sizes }) {
-    const { middle, wide, upright } = box, seats = [], wideGap = Math.min(225, (wide / 2 - 160) / 1.5);
+    const { middle, wide, upright } = box, seats = [], wideGap = rowGap(box);
     sizes.forEach((size, away) => {
       const gap = upright ? Math.min(106 * size, wide / 2 - 160) : wideGap, shift = (away % 2 === 0) === upright ? 0 : 0.5, y = eye + (front - eye) * size / sizes[0];
       for (let k = 0; k < 7; k++) {
@@ -795,23 +818,42 @@
   // The one who hears it sits on the right side of you, in the first row.
   function listenerIn(room, seats) { return seats.findIndex((seat, i) => i > 0 && seat.x > room.box.middle); }
 
-  // In a low window her card would lie on her face. Then she takes two steps to the side, or she sits down when there is no room.
-  function stepAside(room, dt) {
-    const { my } = room, want = room.beatNow === CARD && underCard(room) ? 1 : 0;
-    my.aside += Math.max(-dt / 0.9, Math.min(dt / 0.9, want - my.aside));
-    my.walks = besideCard(room) && Math.abs(want - my.aside) > 0.02 ? Math.sign(want - my.aside) : 0;
+  // ---------- her card, and where it lies ----------
+
+  // In a tall window her card lies in the middle, above everybody. In a low one it would lie on their faces. Then it lies on the left:
+  // you see her, and the row beside her, and the one who hears it. Too narrow for the words? Then she walks into the next gap of the row.
+  function placeForCard(room) {
+    const { box, list } = room, { left, middle, upright } = box, { front, sizes } = frontPlaces(box), { note } = list[CARD], withButton = Boolean(note && note.checked !== false);
+    if (upright || endOfCard(box, withButton) < front - 75 * sizes[0]) return null;
+    const { needs, most, edge } = withButton ? WITH_BUTTON : CARD_BESIDE, pixels = 1 / view.scale, letters = Math.max(1, view.scale * 26 / 21);     // on a big screen the letters are bigger, so the card is, too
+    const gap = rowGap(box), someone = 27 * sizes[0], from = left + edge * pixels, to = middle - gap / 2 - someone, steps = to - from < needs * letters * pixels ? gap : 0;
+    return { steps, middle: (from + to + steps) / 2, wide: Math.min(most * letters * pixels, to + steps - from) };
   }
-  function underCard(room) { const { you } = frontPlaces(room.box); return 250 / view.scale > you.y - 78 * you.size; }
-  function besideCard(room) {
-    const { wide } = room.box, free = (wide - Math.min(wide * 0.86, Math.max(620, 520 / view.scale))) / 2;
-    return underCard(room) && free > 150 ? free / 2 + 12 : 0;
+  // Where a card in the middle ends. (rooms.js draws it: two lines, two lines, one line, and maybe a button.)
+  function endOfCard({ safe, top, bottom }, withButton) {
+    const pixels = 1 / view.scale, letters = 2 * Math.max(21 * pixels, 26) + 2 * Math.max(17 * pixels, 21) + Math.max(17 * pixels, 19), tall = letters * 1.3 + (withButton ? 116 : 60) * pixels;
+    return Math.min((top + bottom) / 2, safe + 66 * pixels + tall / 2) + tall / 2;
+  }
+  // rooms.js puts a card in the middle of room.box. So for this beat the box is only the place on the left. The next picture starts with the whole box again.
+  function putCardBeside({ box, beatNow, my }) {
+    if (beatNow === CARD && my.card) Object.assign(box, { middle: my.card.middle, wide: my.card.wide / 0.86 });
+  }
+
+  // She is on her way before the card is there, so it never lies on her.
+  function stepAside(room, dt) {
+    const { my, beatNow, beatTime } = room, soon = beatNow === CARD - 1 && beatTime > SHORT - WALK_ASIDE, steps = my.card ? my.card.steps : 0;
+    const want = steps && (soon || beatNow === CARD) ? 1 : 0, way = want - my.aside;
+    my.walks = Math.abs(way) > 0.02 ? Math.sign(way) : 0;
+    my.aside += Math.max(-dt / WALK_ASIDE, Math.min(dt / WALK_ASIDE, way));
+    if (steps) my.steps = steps;
   }
 
   // ---------- the picture ----------
 
   function drawFront(brush, room, t) {
     const { my, box } = room, places = frontPlaces(box), { you } = places, seats = seatsIn(room, places), over = my.over ? room.time - my.over : -1;
-    const listener = listenerIn(room, seats), her = { ...you, x: you.x + ((besideCard(room) || you.x) - you.x) * soft(my.aside) };
+    const listener = listenerIn(room, seats), her = { ...you, x: you.x + my.steps * soft(my.aside) };
+    my.card = placeForCard(room);
     brush.save();
     leanCloser(brush, closeness(room));
     room.painted(brush, "gray room", (pen, all) => paintFront(pen, all, places, false));
@@ -827,6 +869,7 @@
     if (over >= 0) drawStaying(brush, seats[listener], her, places.next, t, over, sits - 0.2);
     drawTeacher(brush, room, her, places.ring, t, sits);
     brush.restore();
+    putCardBeside(room);
   }
 
   // When only the two of them are left, the picture leans in. In a wide window only a bit, so that you still see her street.
@@ -894,16 +937,16 @@
 
   // She stands at the front. There is something small and warm in her pocket.
   function drawTeacher(brush, room, you, [small, grows], t, sits) {
-    const { beat, my } = room, down = my.aside > 0 && !besideCard(room), breathing = beat && beat.hand === "breathe", air = breathing ? roomBreath(room) : 0, { before, since } = room.you;
-    const pose = my.walks ? "walk" : down || sits > 0 ? "sit" : my.back ? "wave" : room.you.pose;
-    const from = down ? "stand" : sits > 0 ? "wave" : my.back ? "stand" : before ? before.pose : "", blend = down ? soft(my.aside) : sits > 0 ? sits * 3 : my.back ? (room.time - my.back) * 5 : (room.time - since) * 6;
+    const { beat, my } = room, breathing = beat && beat.hand === "breathe", air = breathing ? roomBreath(room) : 0, { before, since } = room.you;
+    const pose = my.walks ? "walk" : sits > 0 ? "sit" : my.back ? "wave" : room.you.pose;
+    const from = sits > 0 ? "wave" : my.back ? "stand" : before ? before.pose : "", blend = sits > 0 ? sits * 3 : my.back ? (room.time - my.back) * 5 : (room.time - since) * 6;
     if (breathing) {
       const reach = you.size * (small + air * grows), y = you.y - 50 * you.size;
       glow(brush, you.x, y, reach * 1.8, "255, 236, 180", 0.35 + air * 0.4);
       drawRing(brush, you.x, y, reach, 1, CREAM);
     }
     People.mat(brush, you.x, you.y + 5, you.size, matColor("you"));
-    drawHer(brush, pose, you.x, you.y, you.size * (1 + air * 0.025), t, { flip: my.walks > 0, from, blend: Math.min(1, blend), glows: my.heard ? 1 : 0.4 });
+    drawHer(brush, pose, you.x, you.y, you.size * (1 + air * 0.025), t, { flip: my.walks < 0, from, blend: Math.min(1, blend), glows: my.heard ? 1 : 0.4 });
   }
 
   // ---------- her ----------

@@ -240,6 +240,7 @@ window.People = (function () {
 
   // Every color this person needs. awake goes from 0 (gray) to 1 (bright).
   // air is a little of the background color, so people stay behind the game.
+  let howManyColors = 0;
   function colorsOf(who, awake, air, howMuchAir) {
     const step = Math.round(awake * 6), key = step + air + howMuchAir;
     if (who.colors[key]) return who.colors[key];
@@ -250,6 +251,7 @@ window.People = (function () {
     };
     const skin = paint(who.skin);
     who.colors[key] = {
+      id: ++howManyColors,                                                 // so a stamp knows whose colors it has
       skin, skinDark: mix(skin, "#2b1230", 0.16), hair: paint(who.hair), top: paint(who.top), topDark: paint(mix(who.top, "#2b1230", 0.22)),
       bottom: paint(who.bottom), bottomDark: paint(mix(who.bottom, "#2b1230", 0.25)), shoes: who.shoes ? paint(who.shoes) : skin,
       frame: paint(who.frame), tire: paint("#3f3850"), steel: paint("#a9aec0"),
@@ -275,15 +277,17 @@ window.People = (function () {
   //   size, flip, awake (0 to 1), air and howMuchAir (a tint), from and blend (coming out of an older pose)
   // And for rooms (drawPerson in neighbors.js asks for these):
   //   ink: a dark line around everything, like the heroes have.    gray: 0 to 1, only the colors go gray. The pose stays
-  //   socks: a color.    reach: -1 holds somebody on the left.    thing: (brush) => paints what the right hand holds
+  //   socks: a color.    reach: -1 holds somebody on the left.    thing: (brush) => paints what the right hand holds.    both: true (the left hand holds one, too)
   //   over: (brush) => paints a costume on the body.    hat: (brush) => paints on the head, 0, 0 is the middle of the head.    face: "closed" for eyes shut.    hand: [x, y] where the holding hand goes
   function draw(ctx, who, pose, x, y, t = 0, more = {}) {
     const awake = more.awake ?? 1, size = (more.size || 1) * who.size;
+    people++;
     let joints = poseOf(who, pose, t);
     if (more.from && more.blend < 1) joints = between(poseOf(who, more.from, t), joints, more.blend);
     if (awake < 1) joints = between(who.legs === "wheels" ? onSeat(lonely("stand")) : lonely(pose), joints, awake);
     if (more.reach === -1) joints = otherSide(joints);
     if (more.hand) joints = handTo(joints, more.hand);
+    if (more.otherHand) joints = handTo(joints, more.otherHand, more.hand && (more.hand[0] < joints.chest[0] ? "R" : "L"));
     const c = colorsOf(who, more.gray === undefined ? awake : 1 - more.gray, more.air || "", more.howMuchAir || 0);
     ctx.save();
     ctx.translate(x, y);
@@ -317,9 +321,56 @@ window.People = (function () {
     ctx.stroke();
   }
 
+  // ---------- stamps ----------
+  // A head is the most work of a whole person, and it looks the same in every picture. So when a room needs it for the
+  // second time, it is painted on a small page, and from then on it is a stamp. That is much faster, and nobody can see it.
+  const STAMPS = new Map(), MOST_DOTS = 1500000, BIGGEST = 256;    // 1500000 dots are 6 megabytes. Whatever is bigger than 256 is painted by hand
+  let allDots = 0, people = 0;                                     // people counts everybody who was drawn. It is the clock for "nobody needed this for a while"
+
+  // name: what it is, and in which colors.   box: left, top, wide and tall, how much paper it needs around x, y.
+  // paint: (pen, x, y) => ... It paints the thing by hand.
+  function stamp(ctx, name, x, y, box, paint) {
+    const m = ctx.getTransform(), size = Math.max(Math.hypot(m.a, m.b), Math.hypot(m.c, m.d)), step = Math.ceil(Math.log2(size * 1.25) * 2);
+    const sharp = 2 ** (step / 2), key = name + " " + step, [left, top, wide, tall] = box;    // in steps: who comes closer gets a new stamp only now and then
+    if (ctx.globalAlpha < 1 || size < 0.1 || Math.max(wide, tall) * sharp > BIGGEST) return paint(ctx, x, y);
+    const one = STAMPS.get(key) || { page: null };
+    STAMPS.delete(key);                                            // back in line, at the very end. So the first ones are the oldest
+    STAMPS.set(key, one);
+    const isNew = !one.last;
+    one.last = people;
+    if (isNew) forgetOldStamps();
+    if (!one.page && (isNew || allDots > MOST_DOTS)) return paint(ctx, x, y);                 // new, or no more room: painted by hand
+    if (!one.page) Object.assign(one, stampPage(box, sharp, paint));
+    ctx.drawImage(one.page, x + one.left, y + one.top, one.page.width / sharp, one.page.height / sharp);
+  }
+
+  // Paints it on a big page, and keeps only the piece with paint on it. blankPage and paintedArea live in puppet.js.
+  function stampPage([left, top, wide, tall], sharp, paint) {
+    const big = blankPage(Math.ceil(wide * sharp), Math.ceil(tall * sharp)), pen = big.brush;
+    pen.scale(sharp, sharp);
+    pen.translate(-left, -top);
+    paint(pen, 0, 0);
+    const area = paintedArea(big) || { left: 0, top: 0, wide: 1, tall: 1 }, page = blankPage(area.wide + 2, area.tall + 2);
+    page.brush.drawImage(big, 1 - area.left, 1 - area.top);
+    big.width = big.height = 0;                                    // a phone gets the memory back right away
+    allDots += page.width * page.height;
+    return { page, left: left + (area.left - 1) / sharp, top: top + (area.top - 1) / sharp };
+  }
+
+  // Nobody needed it while 2000 people were drawn? Then it goes away.
+  function forgetOldStamps() {
+    for (const [key, { page, last }] of STAMPS) {
+      if (people - last < 2000) return;
+      STAMPS.delete(key);
+      if (!page) continue;
+      allDots -= page.width * page.height;
+      page.width = page.height = 0;
+    }
+  }
+
   // Puts the hand that is nearer to this place right there, and the elbow halfway.
-  function handTo(j, [x, y]) {
-    const side = x < j.chest[0] ? "L" : "R", from = [j.chest[0] + (side === "L" ? -8 : 8), j.chest[1] + 3];
+  function handTo(j, [x, y], side = x < j.chest[0] ? "L" : "R") {
+    const from = [j.chest[0] + (side === "L" ? -8 : 8), j.chest[1] + 3];
     return { ...j, ["hand" + side]: [x, y], ["elbow" + side]: [(from[0] + x) / 2 + (side === "L" ? -3 : 3), (from[1] + y) / 2 + 4] };
   }
 
@@ -345,7 +396,7 @@ window.People = (function () {
 
     const farArm = () => { limb(ctx, shoulderL, j.elbowL, j.handL, 6.5, sleeve); if (inkColor) dot(ctx, j.handL[0], j.handL[1], 3.6, c.skin); };
 
-    atHead(ctx, who, j, () => group(() => backHair(ctx, who, j, c)));
+    atHead(ctx, who, j, () => hairBehind(ctx, who, j, c));
     if (j.floor) group(farArm);
     if (rolls) chair(ctx, who, j, c);
     else legs(ctx, who, j, c);
@@ -371,10 +422,11 @@ window.People = (function () {
     }
     group(() => limb(ctx, [j.chest[0], j.chest[1]], [(j.chest[0] + j.head[0]) / 2, (j.chest[1] + j.head[1]) / 2], j.head, 7, c.skinDark));
     if (inkColor) limb(ctx, j.chest, j.chest, [j.chest[0], j.chest[1] + 1], 15, c.top);                    // no line across the collar
+    if (extra.both && extra.thing) inHand(ctx, j.handL);
     if (!j.floor) group(farArm);
     atHead(ctx, who, j, () => head(ctx, who, j, c, asleep));
     if (rolls) wheel(ctx, -3, j, c);
-    if (extra.thing) inHand(ctx, j);
+    if (extra.thing) inHand(ctx, j.handR);
     group(() => {
       limb(ctx, shoulderR, j.elbowR, j.handR, 6.5, sleeve);
       if (!inkColor) dot(ctx, j.handL[0], j.handL[1], 3.6, c.skin);
@@ -395,9 +447,9 @@ window.People = (function () {
     ctx.restore();
   }
 
-  function inHand(ctx, j) {
+  function inHand(ctx, [x, y]) {
     ctx.save();
-    ctx.translate(j.handR[0], j.handR[1]);
+    ctx.translate(x, y);
     extra.thing(ctx);
     ctx.restore();
   }
@@ -469,6 +521,15 @@ window.People = (function () {
 
   function wheel(ctx, x, j, c) {
     const y = -14.5 - j.up[1], roll = j.roll || 0;
+    if (!inkColor) return paintWheel(ctx, x, y, roll, c);
+    ctx.save();                                            // in a room it is a stamp, and it turns
+    ctx.translate(x, y);
+    ctx.rotate(roll);
+    stamp(ctx, "wheel " + c.id, 0, 0, [-18, -18, 36, 36], (pen, x, y) => paintWheel(pen, x, y, 0, c));
+    ctx.restore();
+  }
+
+  function paintWheel(ctx, x, y, roll, c) {
     ctx.beginPath();
     for (let i = 0; i < 3; i++) {
       const turn = roll + i * TAU / 6, dx = Math.cos(turn) * 10, dy = Math.sin(turn) * 10;
@@ -513,9 +574,17 @@ window.People = (function () {
     ctx.fill();
   }
 
-  // Hair that hangs down behind the shoulders.
-  function backHair(ctx, who, j, c) {
-    const [x, y] = j.head;
+  // Hair that hangs down behind the shoulders. In a room it is a stamp.
+  const BEHIND = ["long", "curls", "puffs", "tail", "braids"];
+  function hairBehind(ctx, who, j, c) {
+    if (!BEHIND.includes(who.hairdo)) return;
+    const [x, y] = j.head, bent = inkColor && ["tail", "braids"].includes(who.hairdo) ? Math.round(x / 3) * 3 : 0;          // these hang a little differently when you lean
+    const paint = (pen, dx, dy) => group(() => backHair(pen, who, dx + bent, dy, c));
+    if (inkColor) stamp(ctx, "hair " + c.id + who.hairdo + bent, x - bent, y, [bent - 30, -24, 56, 56], paint);
+    else paint(ctx, x, y);
+  }
+
+  function backHair(ctx, who, x, y, c) {
     ctx.strokeStyle = ctx.fillStyle = c.hair;
     if (who.hairdo === "long") {
       ctx.beginPath();
@@ -532,10 +601,13 @@ window.People = (function () {
   }
 
   function head(ctx, who, j, c, asleep) {
-    const [x, y] = j.head, r = 13;
-    group(() => headAndHair(ctx, who, x, y, r, c));
-    face(ctx, x, y, c, asleep);
-    if (who.glasses) glasses(ctx, x, y);
+    const [x, y] = j.head, r = 13, paint = (pen, x, y) => {
+      group(() => headAndHair(pen, who, x, y, r, c));
+      face(pen, x, y, c, asleep);
+      if (who.glasses) glasses(pen, x, y);
+    };
+    if (inkColor) stamp(ctx, ["head", c.id, who.hairdo, who.glasses, who.crown, who.beard, asleep, extra.face === "closed", extra.face === "serious", extra.gray > 0.5].join(), x, y, [-22, -28, 48, 48], paint);
+    else paint(ctx, x, y);
     if (extra.hat) {                                     // paint function of a hat (HATS in neighbors.js)
       ctx.save();
       ctx.translate(x, y);
@@ -568,8 +640,13 @@ window.People = (function () {
     ctx.quadraticCurveTo(x - 6, y + 4, x - 1, y + 4);
     ctx.quadraticCurveTo(x + 4, y + 2, x + 9, y + 4);
     ctx.closePath();
+    if (edge) return;
     ctx.fillStyle = c.hair;
-    if (!edge) ctx.fill();
+    ctx.fill();
+    ctx.beginPath();                                   // the mouth stays free, so you can see him smile
+    ctx.ellipse(x + 4.2, y + 7, 5, 2.9, 0, 0, TAU);
+    ctx.fillStyle = c.skin;
+    ctx.fill();
   }
 
   function glasses(ctx, x, y) {
@@ -596,7 +673,7 @@ window.People = (function () {
       ctx.stroke();
     } else for (const eye of [0.5, 8]) dot(ctx, x + eye, y + 1.5, 1.7, c.ink);
     ctx.beginPath();
-    if (extra.gray > 0.5) { ctx.moveTo(x + 2, y + 7.2); ctx.lineTo(x + 6.4, y + 7.2); }              // not sad, only somewhere else
+    if (extra.gray > 0.5 || extra.face === "serious") { ctx.moveTo(x + 2, y + 7.2); ctx.lineTo(x + 6.4, y + 7.2); }              // not sad, only somewhere else
     else ctx.arc(x + 4.2, y + 4.4, 3.4, 0.25, Math.PI - 0.25);
     ctx.stroke();
   }
@@ -667,5 +744,5 @@ window.People = (function () {
   const hasPose = name => Boolean(POSES[name] || MORE_POSES[name]);
   const handOf = (who, pose, reach) => { const j = poseOf(who, pose, 0); return reach === -1 ? [-j.handR[0], j.handR[1]] : j.handR; };
 
-  return { make, draw, paintRow, mat, addPose, hasPose, handOf, jointsOf: (pose, t) => poseOf(NOTHING, pose, t), gray: grayOf, poses: Object.keys(POSES) };
+  return { make, draw, paintRow, mat, stamp, addPose, hasPose, handOf, jointsOf: (pose, t) => poseOf(NOTHING, pose, t), gray: grayOf, poses: Object.keys(POSES) };
 })();

@@ -17,7 +17,7 @@ window.TWEAKS = {
   woodColor:  "#c98a4b",   // wooden top and tip
   scarfColor: "#17b890",   // the string that trails behind
 
-  // Want a different hero? Tap "Pick a hero" or "Draw a hero" in the game.
+  // Want a different hero? Tap "Quick play" in the game. There you can pick one, make one or draw one.
 
   // ---------- moving ----------
   runSpeed:   430,   // top running speed
@@ -44,5 +44,5 @@ window.TWEAKS = {
   startLevel:  0,      // 1 to 9 jumps right to that level. 0 = where you left off
 
   // ---------- the story ----------
-  showWall:   true     // false leaves out the chapter with the wall in the middle of the room
+  showWall:   true     // false tells the chapter without the wall in the middle of the room. Then it is called "Full House"
 };

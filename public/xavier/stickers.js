@@ -24,9 +24,9 @@ const STICKERS = [
   { id: "big-breath",   name: "Big breath",      how: "Stand still with a group and breathe",  now: w => w.breaths > 0 },
   { id: "deep-calm",    name: "Deep calm",       how: "Breathe with 4 groups in one level",    now: w => w.breaths >= 4 },
   { id: "everybody",    name: "Everybody up",    how: "Wake up everybody in one level",        won: w => everybodyJoined(w) },
-  { id: "furnished",    name: "Welcome home",    how: "Put all ten things in the new home",    won: () => savings.owned.length >= Home.ITEMS.length },
+  { id: "furnished",    name: "Welcome home",    how: "Put all ten things in My room",    won: () => savings.owned.length >= Home.ITEMS.length },
   { id: "new-friend",   name: "New friend",      how: "Finish a level as somebody new",         won: () => !Story.isOn() && chosenHero.id !== FIRST_HERO },
-  { id: "my-own",       name: "I made this",     how: "Finish a level as a hero you drew",     won: () => !heroNow().preset && heroNow().kind !== "top" }
+  { id: "my-own",       name: "I made this",     how: "Finish a level as a hero you drew",     won: () => heroNow().me || !heroNow().preset && heroNow().kind !== "top" }
 ];
 
 function stickersWon() {
@@ -42,7 +42,7 @@ function giveSticker(sticker) {
 
 // when = "now" or "won"
 function checkStickers(when, world, h) {
-  if (world.extra || world.room) return;                                 // chapters of the Story are not a race for stickers
+  if (world.extra || world.room || world.practice) return;                                 // chapters of the Story are not a race for stickers
   const have = world.stickersHave || (world.stickersHave = stickersWon());
   for (const sticker of STICKERS) {
     if (world.warmup && sticker.id !== "warmed-up") continue;            // the warm-up is only practice
@@ -54,10 +54,22 @@ function checkStickers(when, world, h) {
 
 const STICKER_COLORS = ["#ff5d8f", "#ffd23f", "#17b890", "#4cc9f0", "#ff8c42", "#8f5bd6"];
 
-function showStickers() {
+// after: where the Back button of this page goes. Without it, it goes to the first screen.
+let afterStickers = null;
+
+function goBackFromStickers() {
+  if (scene !== "stickers" || !afterStickers) return false;
+  const go = afterStickers;
+  afterStickers = null;
+  go();
+  return true;
+}
+
+function showStickers(after) {
+  afterStickers = after || null;
   const have = stickersWon(), box = document.getElementById("stickerList");
   box.textContent = "";
-  document.getElementById("stickerCount").textContent = have.length + " of " + STICKERS.length + " so far";
+  document.getElementById("stickerCount").textContent = have.length + " of " + STICKERS.length + " so far. " + matsFound().length + " of 27 yoga mats found.";
   STICKERS.forEach((sticker, number) => {
     const item = document.createElement("div"), picture = document.createElement("canvas"), words = document.createElement("p");
     const name = document.createElement("b"), got = have.includes(sticker.id);

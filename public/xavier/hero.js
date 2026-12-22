@@ -356,7 +356,7 @@ function slowDown(value, amount) {
 function hurtHero(h, world, fromX) {
   if (h.safeTime > 0 || world.won || TWEAKS.cantGetHurt) return;
   if (Powers.saves(world, h, fromX)) return;       // a power-up took the hit
-  if (!world.extra) world.hearts--;                // a level of a chapter has no hearts to lose
+  if (!world.extra && !world.practice) world.hearts--;      // a level of a chapter has no hearts to lose, and practice neither
   world.tally.hits++;
   Sound.play("hurt");
   leaveGround(h);
@@ -377,7 +377,7 @@ function heroFell(h, world) {
   const times = ++hole.times;
   world.tally.hits++;
   Sound.play("fall");
-  if (times < 3 && !world.extra && !TWEAKS.cantGetHurt && !Powers.saves(world, h, null)) world.hearts--;
+  if (times < 3 && !world.extra && !world.practice && !TWEAKS.cantGetHurt && !Powers.saves(world, h, null)) world.hearts--;
   if (world.hearts <= 0) return;
 
   const spot = placeAfterFall(h, world, times);
