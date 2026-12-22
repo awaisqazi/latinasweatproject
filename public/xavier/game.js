@@ -37,6 +37,7 @@ function startLevel(number) {
     tally: { bops: 0, bopsInARow: 0, crates: 0, powers: 0, hits: 0 }
   });
   for (const p of world.platforms) p.dx = p.dy = 0;
+  addFriends(world, level, chosenHero.id);
   hero = newHero(120, groundAt(world, 120), chosenHero.stats);
   snapCamera();
   Sound.music(world.music);
@@ -46,10 +47,13 @@ function startLevel(number) {
 }
 
 // The story card before a level.
+const cardBrush = document.getElementById("cardPicture").getContext("2d");
 function showCard(level) {
   document.getElementById("cardYear").textContent = level.year || "";
   document.getElementById("cardName").textContent = level.name;
-  document.getElementById("cardText").textContent = level.card;
+  const page = BOOK[level.id];
+  document.getElementById("cardText").textContent = page ? page.before : level.card;
+  document.getElementById("cardPicture").hidden = !page;
   setScene("card");
 }
 
@@ -108,9 +112,20 @@ function levelDone() {
   document.getElementById("wonMarbles").textContent = world.marbleCount + " of " + world.marbles.length + (LEVELS[levelNumber].order ? " yoga mats" : " marbles");
   document.getElementById("wonTime").textContent = niceTime(world.time);
   document.getElementById("wonBest").textContent = "Best time: " + niceTime(best.time);
+  showTruth(BOOK[level.id]);
   const last = levelNumber === LEVELS.length - 1;
   document.getElementById("nextLevel").textContent = last ? "Back to the map" : "Next level";
   setScene("won");
+}
+
+// One true thing about the story, after each story level.
+function showTruth(page) {
+  const box = document.getElementById("wonTrue");
+  box.hidden = !page;
+  if (!page) return;
+  box.querySelector("b").textContent = page.big;
+  box.querySelector("span").textContent = page.after;
+  box.classList.toggle("quote", page.big.length > 20);
 }
 
 // ---------- camera ----------
@@ -159,7 +174,7 @@ function draw() {
 // The title picture shows whichever hero you picked.
 const SHOW_OFF = ["stand", "run", "jump", "spin", "dance", "happy"];
 function drawTitle() {
-  if (chosenHero.kind === "brinco") return Art.portrait(ctx, view.w, view.h, clock);
+  if (chosenHero.kind === "top") return Art.portrait(ctx, view.w, view.h, clock);
   Art.background(ctx, { x: clock * 40, y: 0, w: view.w, h: view.h }, "dusk", clock);
   const shade = ctx.createLinearGradient(0, 0, view.w * 0.62, 0);     // darker behind the menu, then fading away
   shade.addColorStop(0, "rgba(43, 18, 48, 0.78)");
@@ -168,11 +183,40 @@ function drawTitle() {
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, view.w * 0.62, view.h);
   const action = SHOW_OFF[Math.floor(clock / 1.6) % SHOW_OFF.length];
+  if (FOUNDERS.includes(chosenHero.id)) return drawTitleTrio(action);
+  const spot = titleFloor(), size = Math.min(5.4, 380 / (chosenHero.size || 64)) * spot.size;
   ctx.save();
-  ctx.translate(view.w * 0.74, view.h * 0.86);
-  ctx.scale(5.4, 5.4);
+  ctx.translate(view.w * (spot.upright ? 0.5 : 0.74), spot.floor);
+  ctx.scale(size, size);
   drawAnyHero(ctx, chosenHero, actor(action, clock), clock);
   ctx.restore();
+}
+
+// All three founders. The one you picked stands in the middle.
+function drawTitleTrio(action) {
+  const others = FOUNDERS.filter(id => id !== chosenHero.id);
+  const { upright, size, floor } = titleFloor();
+  const spots = upright ? [0.17, 0.52, 0.86, 0.345] : [0.55, 0.76, 0.915, 0.655];
+  drawFounder(ctx, others[0], "stand", view.w * spots[0], floor - 10, 2.9 * size, clock + 0.5);
+  drawFounder(ctx, others[1], "stand", view.w * spots[2], floor - 10, 2.9 * size, clock + 1.1);
+  drawFounder(ctx, chosenHero.id, action, view.w * spots[1], floor, 3.8 * size, clock);
+  // The mascot bounces along in front.
+  const hop = Math.abs(Math.sin(clock * 3.2));
+  drawFounder(ctx, "mascot", hop > 0.25 ? "jump" : "stand", view.w * spots[3], floor + 12 * size - hop * 26 * size, 1.75 * size, clock);
+}
+
+// Where the heroes stand on the title page, and how big they are.
+// On a phone held upright, they fit between the words and the Play button.
+function titleFloor() {
+  if (view.w >= 700) return { upright: false, size: Math.min(1, view.w / 960), floor: view.h * 0.9 };
+  const top = titleSpot("#title p", "bottom"), floor = Math.min(view.h * 0.96, titleSpot("#playNow", "top") - 16);
+  return { upright: true, size: Math.max(0.35, Math.min(0.86, (floor - top) / 330)), floor };
+}
+
+// Where something on the title page is, measured in picture steps.
+function titleSpot(name, side) {
+  const picture = ctx.canvas.getBoundingClientRect();
+  return (document.querySelector(name).getBoundingClientRect()[side] - picture.top) * view.h / picture.height;
 }
 
 function onScreen(x, extra = 120) {
@@ -318,10 +362,11 @@ function drawHeart(x, y, full) {
 // ---------- which hero ----------
 // Ready-made heroes are in heroes.js. Ones you drew are on the shelf in puppet.js.
 
-let chosenHero = { id: "brinco", name: TWEAKS.heroName, kind: "brinco", stats: {} };
+let chosenHero = buildPreset(HEROES.find(one => one.id === FIRST_HERO));
 
 async function loadHero() {
   chosenHero = await findHero(HeroShelf.chosenId());
+  if (await HeroShelf.rescue()) chosenHero = await findHero(HeroShelf.chosenId());   // the second copy had it
 }
 
 function drawHero() {
@@ -343,7 +388,7 @@ async function showHeroes() {
   const box = document.getElementById("heroList");
   box.textContent = "";
   heroTiles.length = 0;
-  const ids = ["brinco", ...HEROES.map(one => one.id), ...HeroShelf.all().map(one => one.id)];
+  const ids = [...HEROES.map(one => one.id), "trompo", ...HeroShelf.all().map(one => one.id)];
   for (const id of ids) {
     const one = await findHero(id);
     const button = document.createElement("button"), picture = document.createElement("canvas"), name = document.createElement("span");
@@ -367,13 +412,13 @@ function pickHero(one) {
 function describeHero() {
   for (const tile of heroTiles) tile.button.classList.toggle("on", tile.one.id === chosenHero.id);
   document.getElementById("heroName").textContent = chosenHero.name || "My hero";
-  const about = chosenHero.kind === "brinco" ? "A wooden top who can't stop spinning." : chosenHero.about || "Drawn by you!";
+  const about = chosenHero.kind === "top" ? "A wooden top who can't stop spinning." : chosenHero.about || "Drawn by you!";
   document.getElementById("heroAbout").textContent = about + " " + statWords(chosenHero.stats);
 }
 
 function statWords(stats) {
   const words = { run: "Fast runner.", jump: "High jumper.", float: "Floats down slowly.", launch: "Mighty launcher." };
-  return Object.keys(words).filter(name => (stats[name] || 1) > 1.03).map(name => words[name]).join(" ");
+  return Object.keys(words).filter(name => (stats[name] || 1) > 1.05).map(name => words[name]).join(" ");
 }
 
 function drawHeroTiles() {
@@ -381,8 +426,9 @@ function drawHeroTiles() {
     const brush = tile.brush, picked = tile.one.id === chosenHero.id;
     brush.clearRect(0, 0, 180, 180);
     brush.save();
+    const size = Math.min(2.2, 146 / (tile.one.size || 64));       // tall heroes have to fit, too
     brush.translate(90, 164);
-    brush.scale(2.2, 2.2);
+    brush.scale(size, size);
     drawAnyHero(brush, tile.one, actor(picked ? "dance" : "stand", clock), clock);
     brush.restore();
   }
@@ -553,7 +599,7 @@ function showMap() {
     button.onclick = () => { Sound.play("select"); startLevel(number); };
     (level.order ? story : toys).append(button);
   });
-  document.getElementById("matCount").textContent = matsFound().length + " of 18 yoga mats found";
+  document.getElementById("matCount").textContent = matsFound().length + " of 27 yoga mats found";
 }
 
 // A small picture of each level for the map. We paint one per frame, and keep them.
@@ -753,6 +799,7 @@ function loop(now) {
   }
   draw();
   if (scene === "heroes") drawHeroTiles();
+  if (scene === "card" && BOOK[world.id]) drawBookPage(cardBrush, LEVELS[levelNumber], clock);
   if (scene === "map") paintNextMapPicture();
   requestAnimationFrame(loop);
 }
@@ -765,8 +812,8 @@ function checkTweaks() {
 }
 
 checkTweaks();
-document.querySelector("#title h1").textContent = TWEAKS.heroName;
-document.title = TWEAKS.heroName;
+document.querySelector("#title h1").textContent = TWEAKS.gameName;
+document.title = TWEAKS.gameName;
 fitWindow();
 showMute(Sound.muted);
 loadHero();

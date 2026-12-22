@@ -1,4 +1,4 @@
-// Copies the Brinco game from ~/Documents/Brinco Game into public/xavier, which
+// Copies the LSP Quest game (once called Brinco) from ~/Documents/Brinco Game into public/xavier, which
 // is served at latinasweatproject.com/xavier (unlisted, noindex, shared by link).
 //
 //   node scripts/sync-brinco.mjs
@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const game = process.env.BRINCO_DIR || resolve(root, '../../Brinco Game');
-const out = join(root, 'public/xavier');
+const out = process.env.BRINCO_OUT || join(root, 'public/xavier');
 const url = 'https://latinasweatproject.com/xavier/';
 const KEEP = ['share.png', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
@@ -38,30 +38,31 @@ function swap(text, old, fresh) {
   return text.replace(old, () => fresh);
 }
 
-const about = 'Run, jump, spin and draw your own hero. Play it on a phone, tablet or computer.';
+const gameName = readFileSync(join(game, 'tweaks.js'), 'utf8').match(/gameName:\s*"([^"]+)"/)[1];
+const about = 'Run, jump and spin through the true story of the Latina Sweat Project. Play it on a phone, tablet or computer.';
 const head = (title) => `<title>${title}</title>
 <meta name="description" content="${about}">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#2b1b33">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Brinco">
+<meta name="apple-mobile-web-app-title" content="${gameName}">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="game.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta property="og:type" content="website">
 <meta property="og:url" content="${url}">
-<meta property="og:title" content="Brinco: run, jump and spin">
+<meta property="og:title" content="${gameName}: run, jump and spin">
 <meta property="og:description" content="${about}">
 <meta property="og:image" content="${url}share.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Brinco, a smiling wooden spinning top, leaps among gold coins at sunset">
+<meta property="og:image:alt" content="Cartoon founders of the Latina Sweat Project at sunset with the LSP logo as a smiling mascot">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="${url}share.png">`;
 
-for (const [name, title] of [['index.html', 'Brinco'], ['draw.html', 'Puppet Studio']]) {
+for (const [name, title] of [['index.html', gameName], ['draw.html', 'Puppet Studio']]) {
   let page = readFileSync(join(game, name), 'utf8');
   page = swap(page, `<title>${title}</title>`, head(title));
   page = swap(page, 'That happens to every coder. Copy this message, paste it to Claude, and ask it to help you fix it.',
@@ -71,7 +72,7 @@ for (const [name, title] of [['index.html', 'Brinco'], ['draw.html', 'Puppet Stu
 }
 
 writeFileSync(join(out, 'game.webmanifest'), JSON.stringify({
-  name: 'Brinco', short_name: 'Brinco', description: about,
+  name: gameName, short_name: gameName, description: about,
   start_url: './', scope: './', display: 'fullscreen', orientation: 'any',
   background_color: '#2b1b33', theme_color: '#2b1b33',
   icons: [192, 512].map((size) => ({ src: `icon-${size}.png`, sizes: `${size}x${size}`, type: 'image/png' })),

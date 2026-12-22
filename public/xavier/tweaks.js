@@ -6,8 +6,12 @@
 
 window.TWEAKS = {
 
-  // ---------- the hero ----------
-  heroName:   "Brinco",
+  // ---------- names ----------
+  gameName:   "LSP Quest", // the big words on the first screen
+  mascotName: "Xochi",     // the LSP logo, come to life. Say it "SO-chee"
+
+  // ---------- the wooden top ----------
+  heroName:   "Trompo",
   bodyColor:  "#e4572e",   // main paint color
   stripeColor:"#ffd23f",   // painted stripe
   woodColor:  "#c98a4b",   // wooden top and tip

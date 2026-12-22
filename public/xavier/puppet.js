@@ -165,6 +165,7 @@ function poseDance(p, t, f) {
 
 function drawPuppet(ctx, hero, h, t) {
   const p = puppetPose(h, t, hero.feel);
+  if (hero.armsUp) p.armFront = (p.armBack = Math.max(-0.35, Math.min(0.35, p.armBack * 0.3))) * -1;   // these arms already point up
   const scale = (hero.size || 64) / PAGE;
   const middle = -PAGE_FLOOR + 215;
 
@@ -183,6 +184,7 @@ function drawPuppet(ctx, hero, h, t) {
 
 function paintOrder(hero) {
   const order = PART_LIST.map(part => part.id);
+  if (hero.armsUp) return ["extra", "armBack", "armFront", "legBack", "legFront", "body", "head"];   // arms grow out from behind
   if (!hero.extraInFront) return order;
   return [...order.filter(id => id !== "extra"), "extra"];
 }
@@ -273,7 +275,7 @@ function buildPreset(preset) {
   if (builtPresets[preset.id]) return builtPresets[preset.id];
   const hero = newPuppet(preset.name);
   Object.assign(hero, { id: preset.id, about: preset.about, preset: true, size: preset.size || 64,
-                        extraInFront: Boolean(preset.extraInFront),
+                        extraInFront: Boolean(preset.extraInFront), armsUp: Boolean(preset.armsUp),
                         feel: { ...NORMAL_FEEL, ...preset.feel }, stats: { ...NORMAL_STATS, ...preset.stats } });
   for (const part of PART_LIST) {
     const joint = preset.joints && preset.joints[part.id];
@@ -305,8 +307,8 @@ function paintedArea(canvas) {
 }
 
 function packHero(hero) {
-  const { id, name, kind, size, extraInFront, feel, stats } = hero;
-  const packed = { id, name, kind, size, extraInFront, feel, stats };
+  const { id, name, kind, size, extraInFront, armsUp, feel, stats } = hero;
+  const packed = { id, name, kind, size, extraInFront, armsUp, feel, stats };
   if (kind === "flipbook") return { ...packed, strip: hero.strip.toDataURL("image/png") };
   packed.parts = {};
   for (const part of PART_LIST) {
@@ -355,16 +357,62 @@ function pictureToPage(address) {
   });
 }
 
+// ---------- a second copy of your heroes ----------
+// The browser has two places to save things. We use both, in case one gets lost.
+
+const HeroBackup = {
+  asked: false,
+
+  open() {
+    return new Promise((done, failed) => {
+      const box = indexedDB.open("brinco", 1);
+      box.onupgradeneeded = () => box.result.createObjectStore("copies");
+      box.onsuccess = () => done(box.result);
+      box.onerror = box.onblocked = () => failed(box.error);
+    });
+  },
+  async keep(words, hasHeroes) {
+    if (hasHeroes) this.askToStay();
+    try { (await this.open()).transaction("copies", "readwrite").objectStore("copies").put(words, "shelf"); }
+    catch (error) { /* the first copy is still there */ }
+  },
+  async find() {
+    try {
+      const look = (await this.open()).transaction("copies").objectStore("copies").get("shelf");
+      return await new Promise(done => { look.onsuccess = () => done(look.result); look.onerror = () => done(null); });
+    } catch (error) { return null; }
+  },
+  // Browsers sometimes tidy up old saves. This asks them to leave ours alone.
+  askToStay() {
+    if (this.asked || !navigator.storage || !navigator.storage.persist) return;
+    this.asked = true;
+    navigator.storage.persist().catch(() => {});
+  }
+};
+
 // ---------- the hero shelf: saved in this browser ----------
+
+const FIRST_HERO = "margarita";                  // who you play as until you pick somebody
 
 const HeroShelf = {
   read() {
-    try { return JSON.parse(localStorage.getItem("brinco-shelf")) || { chosen: "brinco", heroes: [] }; }
-    catch (error) { return { chosen: "brinco", heroes: [] }; }
+    try { return JSON.parse(localStorage.getItem("brinco-shelf")) || { chosen: FIRST_HERO, heroes: [] }; }
+    catch (error) { return { chosen: FIRST_HERO, heroes: [] }; }
   },
   write(shelf) {
-    try { localStorage.setItem("brinco-shelf", JSON.stringify(shelf)); return true; }
+    const words = JSON.stringify(shelf);
+    HeroBackup.keep(words, shelf.heroes.length > 0);
+    try { localStorage.setItem("brinco-shelf", words); return true; }
     catch (error) { return false; }              // full, or saving is blocked
+  },
+  // If the shelf is gone or broken, bring back the second copy. Do this before reading it.
+  async rescue() {
+    try { if (JSON.parse(localStorage.getItem("brinco-shelf")).heroes) return false; }
+    catch (error) { /* missing or broken: look for the copy */ }
+    const words = await HeroBackup.find();
+    if (!words) return false;
+    try { localStorage.setItem("brinco-shelf", words); return true; }
+    catch (error) { return false; }
   },
   all() { return this.read().heroes; },          // packed heroes
   save(hero) {                                   // adds it, or replaces the one with the same id
@@ -376,19 +424,21 @@ const HeroShelf = {
   remove(id) {
     const shelf = this.read();
     shelf.heroes = shelf.heroes.filter(hero => hero.id !== id);
-    if (shelf.chosen === id) shelf.chosen = "brinco";
+    if (shelf.chosen === id) shelf.chosen = FIRST_HERO;
     return this.write(shelf);
   },
   choose(id) { const shelf = this.read(); shelf.chosen = id; return this.write(shelf); },
   chosenId() { return this.read().chosen; }
 };
 
-// Finds a hero by id: a ready-made one, a saved one, or Brinco.
+// Finds a hero by id: a ready-made one, a saved one, or the wooden top.
+// If it is not there any more, you get the first hero.
 async function findHero(id) {
   const presets = typeof HEROES === "undefined" ? [] : HEROES;
   const preset = presets.find(one => one.id === id);
   if (preset) return buildPreset(preset);
   const saved = HeroShelf.all().find(one => one.id === id);
-  if (saved) { try { return await unpackHero(saved); } catch (error) { /* use Brinco */ } }
-  return { id: "brinco", name: TWEAKS.heroName, kind: "brinco", stats: { ...NORMAL_STATS } };
+  if (saved) { try { return await unpackHero(saved); } catch (error) { /* use the first hero */ } }
+  if (id === "trompo") return { id, name: TWEAKS.heroName, kind: "top", stats: { ...NORMAL_STATS } };
+  return buildPreset(presets.find(one => one.id === FIRST_HERO) || presets[0]);
 }

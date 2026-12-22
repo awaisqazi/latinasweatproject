@@ -2329,7 +2329,7 @@
 
 
   // ==========================================================
-  //  BRINCO, THE HERO
+  //  TROMPO, THE WOODEN TOP
   //
   //  A carved wooden spinning top. From top to bottom:
   //    the knob, the wooden crown, the painted belly with the face,
@@ -2486,7 +2486,7 @@
     pose.lean = -me.dir * 0.2 + Math.sin(t * 9) * 0.06;
   }
 
-  // ---------- Brinco on his feet ----------
+  // ---------- the top on its feet ----------
 
   function drawStandingHero(ctx, t) {
     const d = me.dir;
@@ -2510,7 +2510,7 @@
     if (me.hurt) drawDizzyStars(ctx, t);
   }
 
-  // ---------- Brinco spinning ----------
+  // ---------- the top spinning ----------
 
   function drawWhirlingHero(ctx, t) {
     const d = me.dir;

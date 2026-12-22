@@ -7,10 +7,10 @@
 
 const STICKERS = [
   { id: "first-bell",   name: "First bell",      how: "Finish any level",                      won: () => true },
-  { id: "story",        name: "Story time",      how: "Finish all six story levels",           won: () => storyDone() === 6 },
+  { id: "story",        name: "Story time",      how: "Finish all nine story levels",           won: () => storyDone() === 9 },
   { id: "first-mat",    name: "Mat finder",      how: "Find a hidden yoga mat or marble",      now: w => w.marbleCount > 0 },
   { id: "all-mats",     name: "Roll call",       how: "Find all 3 treasures in one level",     won: w => w.marbleCount === 3 },
-  { id: "full-room",    name: "Full class",      how: "Find all 18 yoga mats",                 won: () => matsFound().length === 18 },
+  { id: "full-room",    name: "Full class",      how: "Find all 27 yoga mats",                 won: () => matsFound().length === 27 },
   { id: "coins-100",    name: "Pocket jingle",   how: "Hold 100 coins in one level",           now: w => w.coinCount >= 100 },
   { id: "no-ouch",      name: "Smooth moves",    how: "Finish a level without an ouch",        won: w => w.tally.hits === 0 },
   { id: "speedy",       name: "Zoom",            how: "Finish a level in under 50 seconds",    won: w => w.time < 50 },
@@ -20,8 +20,8 @@ const STICKERS = [
   { id: "peaceful",     name: "Peaceful",        how: "Finish without bopping anybody",        won: w => w.tally.bops === 0 },
   { id: "super-fast",   name: "Whoosh",          how: "Go faster than 1000",                   now: (w, h) => Math.abs(h.vx) > 1000 },
   { id: "sky-high",     name: "Sky high",        how: "Get 420 above your last safe step",     now: (w, h) => h.safeY - h.y > 420 },
-  { id: "new-friend",   name: "New friend",      how: "Finish a level as a different hero",    won: () => chosenHero.id !== "brinco" },
-  { id: "my-own",       name: "I made this",     how: "Finish a level as a hero you drew",     won: () => !chosenHero.preset && chosenHero.kind !== "brinco" }
+  { id: "new-friend",   name: "New friend",      how: "Finish a level as somebody new",         won: () => chosenHero.id !== FIRST_HERO },
+  { id: "my-own",       name: "I made this",     how: "Finish a level as a hero you drew",     won: () => !chosenHero.preset && chosenHero.kind !== "top" }
 ];
 
 function stickersWon() {

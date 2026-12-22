@@ -1,5 +1,5 @@
 // ============================================================
-//  HERO: how Brinco runs, jumps, whirls, spins and drills.
+//  HERO: how the hero runs, jumps, whirls, spins and drills.
 //  Each step here happens 120 times every second.
 // ============================================================
 

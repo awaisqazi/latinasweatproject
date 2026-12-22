@@ -1,5 +1,5 @@
 // ============================================================
-//  STUDIO STORY 5: POP-UP WEEKS (October 2026)
+//  STUDIO STORY 7: POP-UP WEEKS (October 2026)
 //  Time to move! Classes pop up around the neighborhood.
 //
 //  In this file:
@@ -863,7 +863,7 @@
   // ==========================================================
 
   addLevel({
-    id: "popups", world: "Studio Story", order: 5, name: "Pop-Up Weeks", year: "October 2026",
+    id: "popups", world: "Studio Story", order: 7, name: "Pop-Up Weeks", year: "October 2026",
     card: "Time to move. We kept teaching, with pop-up classes around the neighborhood.",
     theme: "popups", music: "popups",
 

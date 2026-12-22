@@ -12,6 +12,8 @@
 
 const HEROES = (function () {
 
+  const MASCOT_NAME = TWEAKS.mascotName;
+
   const INK = "#2b1b2e";                         // the dark outline
   const LINE = 12;                               // how thick the outline is
   const SHADOW = "rgba(43, 27, 46, 0.25)";       // the side away from the light
@@ -217,6 +219,355 @@ const HEROES = (function () {
       if (extras) extras();
     }, 8);
   }
+
+
+  // ==========================================================
+  //  THE MASCOT: the LSP logo, come to life
+  //  The X has two arms and two legs. The circle is its face,
+  //  and the yellow half circle was a big smile all along!
+  // ==========================================================
+
+  const COAL = "#2a2533", COAL_LIGHT = "#4d465c", RIM = "#fff3d6", SUN = "#ffbf5e";
+
+  const CROWN = [217, 60, 240, 20, 265, 63];
+
+  // The corners are measured on the real logo, which is 480 wide. This moves them onto our page.
+  const onPage = dots => dots.map((dot, i) => i % 2 === 0 ? 17 + dot * 0.76 : 77 + dot * 0.76);
+
+  function logoShape(b, dots) {
+    zigzag(b, onPage(dots));
+    b.closePath();
+  }
+
+  // A black arm or leg with a light rim, so you can see it at night.
+  function logoLimb(b, dots, bright) {
+    stroke(b, RIM, 26, () => logoShape(b, dots));
+    stroke(b, INK, 12, () => logoShape(b, dots));
+    fill(b, COAL, () => logoShape(b, dots));
+    fill(b, COAL_LIGHT, () => logoShape(b, bright));
+  }
+
+  // The two round sides, with the little gap in the middle.
+  function logoSides(b, grow) {
+    for (const [x, from] of [[128, Math.PI / 2], [354, -Math.PI / 2]]) {
+      const [px, py] = onPage([x, 211]);
+      b.moveTo(px, py);
+      b.arc(px, py, 43 + grow, from, from + Math.PI);
+      b.closePath();
+    }
+  }
+
+  const mascot = {
+    id: "mascot", name: MASCOT_NAME, size: 84, armsUp: true,
+    about: "The LSP logo, wide awake and ready to move.",
+    feel: { bounce: 0.75, flop: 0.4, steps: 0.6, arms: 0.8 },
+    stats: { run: 1.03, jump: 1.03, float: 1.03, launch: 1.03 },
+    joints: {
+      armBack: { x: 118, y: 172 }, armFront: { x: 282, y: 172 }, legBack: { x: 146, y: 296 }, legFront: { x: 256, y: 296 },
+      extra: { x: 200, y: 240 }, body: { x: 200, y: 300 }, head: { x: 200, y: 240 }
+    },
+    paint: {
+      armBack(b) { logoLimb(b, [0, 0, 182, 0, 219, 57, 236, 140, 150, 190, 110, 157], [12, 7, 60, 7, 156, 146, 122, 158]); },
+      legBack(b) { logoLimb(b, [10, 407, 110, 268, 200, 230, 246, 322, 193, 407], [34, 400, 122, 276, 146, 276, 62, 400]); },
+      armFront(b) { logoLimb(b, [479, 0, 305, 0, 265, 60, 244, 140, 330, 190, 367, 157], [312, 7, 352, 7, 296, 88, 276, 66]); },
+      legFront(b) {
+        const [middle] = onPage([240]);
+        b.beginPath();
+        b.rect(middle - 2, 0, 400, 400);            // no rim on top of the other leg
+        b.clip();
+        logoLimb(b, [472, 407, 290, 407, 236, 326, 236, 230, 372, 268], [306, 400, 268, 340, 290, 330, 336, 400]);
+      },
+
+      // The little crown and the round sides. They peek out from behind everything.
+      extra(b) {
+        stroke(b, RIM, 26, () => { logoShape(b, CROWN); logoSides(b, 0); });
+        stroke(b, INK, 12, () => logoSides(b, 0));
+        fill(b, COAL, () => logoSides(b, 0));
+      },
+      body(b) {
+        stroke(b, INK, 12, () => zigzag(b, onPage(CROWN)));
+        fill(b, COAL, () => logoShape(b, [...CROWN, 330, 110, 367, 157, 372, 268, 310, 312, 240, 336, 170, 312, 110, 268, 110, 157, 150, 110]));
+        fill(b, COAL, () => logoSides(b, -5));
+        for (const x of [100, 382]) stroke(b, RIM, 5, () => zigzag(b, onPage([x - 24, 211, x + 24, 211])));
+      },
+
+      head(b) {
+        const [x, y] = onPage([241, 213]);
+        toy(b, RIM, () => oval(b, x, y, 66), () => {
+          shade(b, x - 9, y - 9, 66, 66);
+          cheek(b, x - 40, y - 5, 11);
+          cheek(b, x + 47, y - 5, 10);
+        }, 10);
+        toy(b, SUN, () => { b.arc(x + 3, y + 8, 38, 0, Math.PI); b.closePath(); },       // the smile
+          () => spot(b, x + 6, y + 48, 22, 14, "#ff8f5e"), 8);
+        bend(b, [x - 65, y + 8, x + 65, y + 8], 8, INK);                                // the line from the logo
+        buttonEye(b, x - 16, y - 24, 11, 16);
+        buttonEye(b, x + 26, y - 24, 11, 16);
+      }
+    }
+  };
+
+
+  // ==========================================================
+  //  THE FOUNDERS: Margarita, Vanessa and Vero
+  //  Three real people who started a real yoga studio. Be kind!
+  //  They share arms, legs and a face. Hair and clothes are their own.
+  // ==========================================================
+
+  function founderArm(look) {
+    return b => {
+      limb(b, [240, 206, 270, 236, 262, 284], 22, look.sleeve);
+      if (look.sleeve === look.skin) bend(b, [236, 204, 252, 214], 20, look.top);   // a short strap
+      hand(b, 262, 288, 17, look.skin);
+    };
+  }
+
+  function founderLeg(look) {
+    return b => {
+      limb(b, [220, 292, 226, 322, 220, 356], 28, look.leggings);
+      shoe(b, 220, look.shoes, WHITE);
+    };
+  }
+
+  function founderBody(b, look) {
+    toy(b, look.skin, () => roundBox(b, 184, 160, 34, 44, 12), () => shadeSide(b, 204), 10);   // neck
+    toy(b, look.top, () => {
+      b.moveTo(158, 206);
+      b.quadraticCurveTo(162, 188, 184, 186);
+      b.quadraticCurveTo(202, 200, 220, 186);
+      b.quadraticCurveTo(242, 188, 246, 206);
+      b.quadraticCurveTo(240, 250, 246, 306);
+      b.quadraticCurveTo(202, 322, 158, 306);
+      b.quadraticCurveTo(166, 250, 158, 206);
+      b.closePath();
+    }, () => {
+      fill(b, look.leggings, () => b.rect(140, 268, 130, 60));
+      bend(b, [150, 270, 202, 278, 254, 270], 7, look.trim);
+      shadeSide(b, 224);
+      bend(b, [172, 208, 170, 226, 173, 246], 6, SHINE);
+      if (look.onTop) look.onTop(b);
+    });
+  }
+
+  // The face. Hair goes behind it first, and in front of it after.
+  function founderFace(b, look) {
+    toy(b, look.skin, () => oval(b, 164, 126, 11, 14), null, 9);                               // ear
+    toy(b, look.skin, () => {
+      b.moveTo(158, 106);
+      b.bezierCurveTo(158, 44, 262, 44, 262, 106);
+      b.bezierCurveTo(262, 152, 240, 176, 212, 176);
+      b.bezierCurveTo(182, 176, 158, 152, 158, 106);
+      b.closePath();
+    }, () => {
+      shade(b, 202, 104, 58, 66);
+      cheek(b, 182, 142, 13);
+      cheek(b, 246, 140, 11);
+    });
+    founderEye(b, 197, 116, 10, 13, -1);
+    founderEye(b, 239, 116, 9, 13, 1);
+    bend(b, [184, 95, 196, 88, 208, 93], 6, look.brow);
+    bend(b, [230, 93, 241, 88, 250, 94], 6, look.brow);
+    bend(b, [221, 128, 226, 134, 219, 136], 5, dark(look.skin, 0.4));                          // nose
+  }
+
+  function founderEye(b, x, y, wide, tall, side) {
+    buttonEye(b, x, y, wide, tall);
+    bend(b, [x + side * wide * 0.7, y - tall * 0.7, x + side * (wide + 8), y - tall - 3], 5, INK);   // lashes
+  }
+
+  // A big bright smile, almost all teeth.
+  function bigSmile(b, wide) {
+    toy(b, WHITE, () => {
+      b.moveTo(218 - wide, 143);
+      b.quadraticCurveTo(218, 152, 218 + wide, 143);
+      b.bezierCurveTo(218 + wide * 0.8, 175, 218 - wide * 0.8, 175, 218 - wide, 143);
+      b.closePath();
+    }, () => spot(b, 220, 172, wide * 0.6, 9, "#e8606b"), 7);
+  }
+
+  // Founders have big heads, so you can see who is who from far away.
+  function bigger(paintHair) {
+    return b => {
+      b.translate(204, 178);
+      b.scale(1.16, 1.16);
+      b.translate(-204, -178);
+      paintHair(b);
+    };
+  }
+
+  // Puts one founder together from a list of colors and a few hair brushes.
+  function founder(look) {
+    return {
+      id: look.id, name: look.name, size: 80, founder: true, about: look.about, feel: look.feel, stats: look.stats,
+      joints: {
+        armBack: { x: 164, y: 208 }, armFront: { x: 240, y: 208 }, legBack: { x: 186, y: 296 }, legFront: { x: 220, y: 296 },
+        extra: { x: 204 + (look.hairPin.x - 204) * 1.16, y: 178 + (look.hairPin.y - 178) * 1.16 }, body: { x: 202, y: 300 }, head: { x: 204, y: 176 }
+      },
+      paint: {
+        armBack: farArm(founderArm(look)), armFront: founderArm(look),
+        legBack: farLeg(founderLeg(look), -36), legFront: founderLeg(look),
+        extra: bigger(look.swingingHair),
+        body(b) { founderBody(b, look); },
+        head: bigger(b => {
+          look.hairBehind(b);
+          founderFace(b, look);
+          bigSmile(b, look.smile);
+          look.hairInFront(b);
+        })
+      }
+    };
+  }
+
+  // ---------- Margarita: she leads the way ----------
+
+  const HONEY = "#8f5a33", HONEY_GLOW = "#cf9458", RIBBON = "#e23b3b";
+
+  const margarita = founder({
+    id: "margarita", name: "Margarita",
+    about: "She leads the studio. She is an engineer too, and she wrote a children's book!",
+    feel: { bounce: 0.55, flop: 0.8, steps: 0.75, arms: 0.7 },
+    stats: { run: 1.05, jump: 1.05, float: 1, launch: 1.05 },
+    skin: "#f0b78f", brow: "#6d4326", top: "#453d63", sleeve: "#453d63", trim: "#ffd23f",
+    leggings: "#bd7430", shoes: "#ff6b57", smile: 25,
+
+    // a high ponytail, tied with a red ribbon
+    hairPin: { x: 160, y: 84 },
+    swingingHair(b) {
+      toy(b, HONEY, () => {
+        b.moveTo(168, 62);
+        b.bezierCurveTo(104, 40, 62, 104, 82, 172);
+        b.bezierCurveTo(88, 206, 70, 226, 52, 234);
+        b.bezierCurveTo(108, 250, 140, 208, 134, 166);
+        b.bezierCurveTo(130, 132, 146, 112, 172, 100);
+        b.closePath();
+      }, () => {
+        bend(b, [146, 72, 100, 88, 102, 150, 102, 204, 80, 230], 11, HONEY_GLOW);
+        bend(b, [158, 92, 122, 112, 122, 166, 116, 206], 6, dark(HONEY));
+      });
+      limb(b, [150, 84, 128, 118, 142, 150], 9, RIBBON);
+      toy(b, RIBBON, () => {
+        b.moveTo(158, 78);
+        b.bezierCurveTo(136, 34, 100, 48, 112, 80);
+        b.bezierCurveTo(102, 110, 138, 118, 158, 84);
+        b.closePath();
+      }, () => shade(b, 124, 70, 28, 24), 10);
+    },
+    hairBehind(b) { toy(b, HONEY, () => oval(b, 200, 98, 60, 58), () => shade(b, 188, 88, 60, 58)); },
+    hairInFront(b) {
+      toy(b, HONEY, () => {                                    // swept back to one side
+        b.moveTo(152, 116);
+        b.bezierCurveTo(138, 34, 230, 18, 262, 72);
+        b.quadraticCurveTo(270, 90, 264, 108);
+        b.bezierCurveTo(256, 80, 236, 68, 212, 66);
+        b.bezierCurveTo(188, 74, 170, 88, 166, 118);
+        b.closePath();
+      }, () => {
+        bend(b, [160, 90, 178, 56, 222, 46], 9, HONEY_GLOW);
+        bend(b, [170, 98, 188, 72, 216, 60], 5, dark(HONEY));
+      });
+      toy(b, "#ffd23f", () => oval(b, 163, 148, 6), null, 6);  // a small gold earring
+    }
+  });
+
+  // ---------- Vanessa: calm, strong, first to help ----------
+
+  const NIGHT = "#2f2a38", NIGHT_GLOW = "#69708f", SAGE = "#78ab9d";
+
+  const vanessa = founder({
+    id: "vanessa", name: "Vanessa",
+    about: "She helped start the studio. She is a school social worker who teaches yoga, too.",
+    feel: { bounce: 0.5, flop: 0.9, steps: 0.7, arms: 0.75 },
+    stats: { run: 1, jump: 1.12, float: 1, launch: 1 },
+    skin: "#dc9c72", brow: NIGHT, top: SAGE, sleeve: "#dc9c72", trim: "#d8efe4",
+    leggings: "#5f9488", shoes: "#ff8fa3", smile: 22,
+
+    // very long, very straight black hair
+    hairPin: { x: 176, y: 104 },
+    swingingHair(b) {
+      toy(b, NIGHT, () => {
+        b.moveTo(214, 78);
+        b.bezierCurveTo(130, 60, 118, 130, 122, 190);
+        b.quadraticCurveTo(122, 240, 112, 282);
+        b.quadraticCurveTo(146, 296, 184, 282);
+        b.quadraticCurveTo(206, 200, 214, 120);
+        b.closePath();
+      }, () => {
+        bend(b, [150, 104, 140, 170, 142, 230, 134, 276], 10, NIGHT_GLOW);
+        bend(b, [172, 120, 162, 190, 162, 278], 5, INK);
+      });
+    },
+    hairBehind(b) { toy(b, NIGHT, () => oval(b, 202, 98, 62, 60)); },
+    hairInFront(b) {
+      toy(b, NIGHT, () => {                                    // parted in the middle, one side in front
+        b.moveTo(222, 48);
+        b.bezierCurveTo(160, 30, 134, 84, 142, 150);
+        b.quadraticCurveTo(144, 190, 138, 226);
+        b.quadraticCurveTo(158, 236, 174, 226);
+        b.bezierCurveTo(180, 180, 158, 130, 178, 100);
+        b.quadraticCurveTo(200, 84, 222, 48);
+        b.closePath();
+      }, () => {
+        bend(b, [198, 54, 158, 74, 156, 130, 160, 180, 156, 222], 9, NIGHT_GLOW);
+      });
+      toy(b, NIGHT, () => {
+        b.moveTo(220, 48);
+        b.bezierCurveTo(262, 40, 280, 90, 270, 160);
+        b.quadraticCurveTo(262, 168, 256, 156);
+        b.bezierCurveTo(264, 112, 246, 88, 220, 48);
+        b.closePath();
+      }, () => bend(b, [244, 60, 264, 88, 263, 130], 6, NIGHT_GLOW));
+    }
+  });
+
+  // ---------- Vero: glasses on, music up ----------
+
+  const COCOA = "#5a3524", COCOA_GLOW = "#9a6242", FOREST = "#3f7a5c";
+
+  const vero = founder({
+    id: "vero", name: "Vero",
+    about: "She helped start the studio. She grew up in La Villita and teaches Banda Sculpt.",
+    feel: { bounce: 0.7, flop: 0.75, steps: 0.85, arms: 0.9 },
+    stats: { run: 1.1, jump: 1.03, float: 1, launch: 1 },
+    skin: "#eab08a", brow: COCOA, top: FOREST, sleeve: "#eab08a", trim: "#ffd23f",
+    leggings: "#4a4258", shoes: "#ffd23f", smile: 22,
+
+    // long brown waves down the back
+    hairPin: { x: 176, y: 104 },
+    swingingHair(b) {
+      toy(b, COCOA, () => {
+        b.moveTo(212, 78);
+        b.bezierCurveTo(130, 58, 116, 120, 126, 160);
+        b.bezierCurveTo(136, 196, 104, 214, 112, 262);
+        b.quadraticCurveTo(140, 280, 172, 262);
+        b.bezierCurveTo(200, 210, 206, 170, 212, 120);
+        b.closePath();
+      }, () => {
+        bend(b, [152, 100, 140, 146, 152, 186, 130, 222, 136, 258], 10, COCOA_GLOW);
+        bend(b, [174, 120, 166, 180, 154, 256], 5, dark(COCOA));
+      });
+    },
+    hairBehind(b) { toy(b, COCOA, () => oval(b, 202, 98, 61, 59), () => shade(b, 190, 88, 60, 58)); },
+    hairInFront(b) {
+      for (const [x, r] of [[196, 22], [241, 20]]) {           // big round glasses
+        stroke(b, "#8a5a2b", 8, () => oval(b, x, 117, r));
+        stroke(b, "#ffe08a", 4, () => oval(b, x, 117, r));
+      }
+      bend(b, [173, 114, 162, 112], 7, "#8a5a2b");
+      toy(b, COCOA, () => {                                    // a deep side part
+        b.moveTo(150, 128);
+        b.bezierCurveTo(134, 40, 214, 24, 250, 54);
+        b.quadraticCurveTo(272, 74, 268, 112);
+        b.bezierCurveTo(258, 84, 244, 76, 230, 68);
+        b.bezierCurveTo(200, 82, 178, 86, 168, 128);
+        b.closePath();
+      }, () => {
+        bend(b, [158, 98, 176, 58, 226, 48], 9, COCOA_GLOW);
+        bend(b, [170, 104, 186, 78, 222, 62], 5, dark(COCOA));
+      });
+      stroke(b, INK, 13, () => oval(b, 162, 156, 11));         // gold hoops
+      stroke(b, "#ffd23f", 6, () => oval(b, 162, 156, 11));
+    }
+  });
 
 
   // ==========================================================
@@ -790,5 +1141,5 @@ const HEROES = (function () {
 
 
   // Everyone on this list shows up in the game.
-  return [enrolla, nanaPesa, cuenco, chiqui, liga, retumbo, abani];
+  return [margarita, vanessa, vero, mascot, enrolla, nanaPesa, cuenco, chiqui, liga, retumbo, abani];
 })();

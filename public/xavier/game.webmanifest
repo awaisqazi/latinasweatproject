@@ -1,7 +1,7 @@
 {
-  "name": "Brinco",
-  "short_name": "Brinco",
-  "description": "Run, jump, spin and draw your own hero. Play it on a phone, tablet or computer.",
+  "name": "LSP Quest",
+  "short_name": "LSP Quest",
+  "description": "Run, jump and spin through the true story of the Latina Sweat Project. Play it on a phone, tablet or computer.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

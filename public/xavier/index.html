@@ -3,25 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Brinco</title>
-<meta name="description" content="Run, jump, spin and draw your own hero. Play it on a phone, tablet or computer.">
+<title>LSP Quest</title>
+<meta name="description" content="Run, jump and spin through the true story of the Latina Sweat Project. Play it on a phone, tablet or computer.">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#2b1b33">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Brinco">
+<meta name="apple-mobile-web-app-title" content="LSP Quest">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="game.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://latinasweatproject.com/xavier/">
-<meta property="og:title" content="Brinco: run, jump and spin">
-<meta property="og:description" content="Run, jump, spin and draw your own hero. Play it on a phone, tablet or computer.">
+<meta property="og:title" content="LSP Quest: run, jump and spin">
+<meta property="og:description" content="Run, jump and spin through the true story of the Latina Sweat Project. Play it on a phone, tablet or computer.">
 <meta property="og:image" content="https://latinasweatproject.com/xavier/share.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Brinco, a smiling wooden spinning top, leaps among gold coins at sunset">
+<meta property="og:image:alt" content="Cartoon founders of the Latina Sweat Project at sunset with the LSP logo as a smiling mascot">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://latinasweatproject.com/xavier/share.png">
 <style>
@@ -40,12 +40,13 @@
   canvas { display: block; }
   [hidden] { display: none !important; }
 
-  .menu { position: fixed; inset: 0; display: grid; align-content: center; gap: 14px; padding: calc(24px + var(--top)) calc(24px + var(--right)) calc(24px + var(--bottom)) calc(24px + var(--left)); overflow-y: auto; }
+  .menu { position: fixed; inset: 0; display: grid; grid-auto-rows: max-content; align-content: safe center; gap: 14px; padding: calc(24px + var(--top)) calc(24px + var(--right)) calc(24px + var(--bottom)) calc(24px + var(--left)); overflow-y: auto; }
   #pause, #won, #over { background: rgba(43, 27, 51, .82); justify-items: center; text-align: center; }
   #title { justify-items: start; padding-left: max(calc(20px + var(--left)), 7vw); }
   h1 { font-size: clamp(52px, 10vw, 112px); line-height: 1; text-shadow: 0 5px 0 #2b1b33; }
   h2 { font-size: clamp(32px, 5vw, 52px); line-height: 1.1; }
   #title p { max-width: 24em; text-shadow: 0 2px 0 #2b1b33; }
+  .scores { display: flex; flex-wrap: wrap; gap: 4px 26px; justify-content: center; }
   .score { font-size: 24px; }
   .choices { display: grid; gap: 14px; justify-items: center; }
   #turnIt { display: none; }
@@ -67,7 +68,7 @@
   .page h2 { margin-right: auto; }
   h3 { font-size: 26px; margin-top: 10px; }
   .levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(200px, 28%), 1fr)); gap: 16px; }
-  .levels button { min-height: 104px; text-align: left; font-size: 20px; line-height: 1.2; padding: 0 0 10px; overflow: hidden; }
+  .levels button { display: flex; flex-direction: column; min-height: 104px; text-align: left; font-size: 20px; line-height: 1.2; padding: 0 0 10px; overflow: hidden; }
   .levels button canvas { display: block; width: 100%; border-bottom: 3px solid #2b1b33; margin-bottom: 8px; background: #2b1b33; }
   .levels small, .levels span { display: block; padding-inline: 16px; }
   .levels button.done { background: #ffd23f; }
@@ -85,12 +86,20 @@
   #stickerList canvas { width: 72px; flex: none; }
 
   #card { justify-items: center; background: rgba(43, 18, 48, .35); }
-  #card div { background: #fff4e1; color: #2b1b33; border: 4px solid #2b1b33; padding: clamp(22px, 4vw, 44px); max-width: 620px; display: grid; gap: 12px; justify-items: start; }
-  #cardText { font-size: 24px; }
+  #card div { background: #fff4e1; color: #2b1b33; border: 4px solid #2b1b33; padding: clamp(18px, 2.6vw, 30px); max-width: 700px; display: grid; gap: 14px; }
+  #card h2 { font-size: clamp(30px, 4vw, 44px); }
+  #card article { display: grid; gap: 10px; justify-items: start; align-content: center; }
+  #cardPicture { display: block; width: 100%; border: 3px solid #2b1b33; background: #2b1b33; }
+  #cardText { font-size: 22px; line-height: 1.35; }
+  #wonTrue { background: #fff4e1; color: #2b1b33; border: 4px solid #2b1b33; padding: 14px 22px; max-width: 560px; text-align: center; font-size: 19px; line-height: 1.35; }
+  #wonTrue b { display: block; font-size: 30px; line-height: 1.15; color: #b3261e; }
+  #wonTrue.quote b { font-size: 22px; }
+  #wonTrue b, #cardText { text-wrap: balance; }
   #toast {
     position: fixed; top: 74px; left: 50%; transform: translateX(-50%); background: #ffd23f; color: #2b1b33;
     border: 3px solid #2b1b33; padding: 8px 20px; font-size: 20px; pointer-events: none; z-index: 5; white-space: nowrap;
   }
+  body[data-scene="won"] #toast { top: auto; bottom: calc(18px + var(--bottom)); }      /* not on top of the words */
 
   #touch, #pauseButton { display: none; }
   body[data-scene="play"] #pauseButton {
@@ -127,10 +136,13 @@
     button.main { font-size: 20px; }
     #playNow { min-width: 200px; }
     .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 640px; }
-    .scores { display: flex; gap: 26px; justify-content: center; }
     .score { font-size: 20px; }
-    #card div { padding: 16px 24px; gap: 8px; }
-    #cardText { font-size: 18px; }
+    #card div { padding: 12px 16px; gap: 16px; max-width: 800px; grid-template-columns: 1.15fr 1fr; align-items: center; }
+    #card article { gap: 6px; }
+    #cardText { font-size: 16px; line-height: 1.3; }
+    #wonTrue { padding: 6px 16px; font-size: 15px; line-height: 1.25; }
+    #wonTrue b { display: inline; font-size: 19px; }
+    #wonTrue.quote b { font-size: 16px; }
     #heroes p { min-height: 0; font-size: 16px; }
     #heroList { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
     .levels { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
@@ -147,6 +159,14 @@
     #title .row button { flex: 1 1 auto; padding-inline: 8px; white-space: nowrap; }
     #title h1 { font-size: 60px; }
     #howTo, #title .fullScreen { display: none; }
+    #won { align-content: start; gap: 12px; padding-top: calc(6vh + var(--top)); }
+    #won .score { font-size: 19px; }
+    #won .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 320px; }
+    #won .choices button { min-width: 0; flex: 1 1 auto; padding-inline: 10px; white-space: nowrap; }
+    #won .choices .main { flex-basis: 100%; }
+    #title p { align-self: start; }
+    #wonTrue { padding: 12px 16px; font-size: 17px; }
+    #cardText { font-size: 19px; }
     .page h2 { font-size: 28px; }
     .levels { grid-template-columns: 1fr 1fr; gap: 12px; }
     .levels button { font-size: 16px; }
@@ -171,8 +191,8 @@
 <button id="pauseButton" tabindex="-1">Pause</button>
 
 <section id="title" class="menu">
-  <h1>Brinco</h1>
-  <p>Run, jump, spin and roll out every mat.</p>
+  <h1>LSP Quest</h1>
+  <p>The true story of the Latina Sweat Project. Run, jump, spin and roll out every mat!</p>
   <button id="playNow" class="main">Play</button>
   <div class="row"><button id="toMap">Levels</button><button id="toHeroes">Pick a hero</button></div>
   <div class="row"><button class="drawHero">Draw a hero</button><button id="toStickers">Stickers</button><button class="fullScreen">Full screen</button></div>
@@ -202,10 +222,13 @@
 
 <section id="card" class="menu" hidden>
   <div>
-    <p id="cardYear"></p>
-    <h2 id="cardName"></h2>
-    <p id="cardText"></p>
-    <button id="cardGo" class="main">Let's go</button>
+    <canvas id="cardPicture" width="840" height="380"></canvas>
+    <article>
+      <p id="cardYear"></p>
+      <h2 id="cardName"></h2>
+      <p id="cardText"></p>
+      <button id="cardGo" class="main">Let's go</button>
+    </article>
   </div>
 </section>
 
@@ -228,6 +251,7 @@
     <p class="score" id="wonTime"></p>
   </div>
   <p id="wonBest"></p>
+  <p id="wonTrue"><b></b> <span></span></p>
   <div class="choices">
     <button id="nextLevel" class="main">Next level</button>
     <button id="playAgain">Play it again</button>
@@ -275,41 +299,49 @@
   }
 </script>
 
-<script src="tweaks.js?v=bd60557f"></script>
+<script src="tweaks.js?v=c58e3862"></script>
 <script>check("tweaks.js", window.TWEAKS);</script>
-<script src="sound.js?v=bd60557f"></script>
+<script src="sound.js?v=c58e3862"></script>
 <script>check("sound.js", window.Sound);</script>
-<script src="art.js?v=bd60557f"></script>
+<script src="art.js?v=c58e3862"></script>
 <script>check("art.js", window.Art);</script>
-<script src="builder.js?v=bd60557f"></script>
+<script src="builder.js?v=c58e3862"></script>
 <script>check("builder.js", typeof Track !== "undefined");</script>
-<script src="powers.js?v=bd60557f"></script>
+<script src="powers.js?v=c58e3862"></script>
 <script>check("powers.js", window.Powers);</script>
-<script src="puppet.js?v=bd60557f"></script>
+<script src="puppet.js?v=c58e3862"></script>
 <script>check("puppet.js", typeof drawAnyHero !== "undefined");</script>
-<script src="heroes.js?v=bd60557f"></script>
+<script src="heroes.js?v=c58e3862"></script>
 <script>check("heroes.js", typeof HEROES !== "undefined");</script>
-<script src="levels.js?v=bd60557f"></script>
+<script src="levels.js?v=c58e3862"></script>
 <script>check("levels.js", LEVELS.length === 3);</script>
-<script src="story/1-villita.js?v=bd60557f"></script>
+<script src="story/1-villita.js?v=c58e3862"></script>
 <script>check("story/1-villita.js", LEVELS.length === 4);</script>
-<script src="story/2-parks.js?v=bd60557f"></script>
+<script src="story/2-parks.js?v=c58e3862"></script>
 <script>check("story/2-parks.js", LEVELS.length === 5);</script>
-<script src="story/3-studio.js?v=bd60557f"></script>
+<script src="story/3-studio.js?v=c58e3862"></script>
 <script>check("story/3-studio.js", LEVELS.length === 6);</script>
-<script src="story/4-sweatfest.js?v=bd60557f"></script>
-<script>check("story/4-sweatfest.js", LEVELS.length === 7);</script>
-<script src="story/5-popups.js?v=bd60557f"></script>
-<script>check("story/5-popups.js", LEVELS.length === 8);</script>
-<script src="story/6-muralpark.js?v=bd60557f"></script>
-<script>check("story/6-muralpark.js", LEVELS.length === 9);</script>
-<script src="hero.js?v=bd60557f"></script>
+<script src="story/4-graduation.js?v=c58e3862"></script>
+<script>check("story/4-graduation.js", LEVELS.length === 7);</script>
+<script src="story/5-sweatfest.js?v=c58e3862"></script>
+<script>check("story/5-sweatfest.js", LEVELS.length === 8);</script>
+<script src="story/6-gala.js?v=c58e3862"></script>
+<script>check("story/6-gala.js", LEVELS.length === 9);</script>
+<script src="story/7-popups.js?v=c58e3862"></script>
+<script>check("story/7-popups.js", LEVELS.length === 10);</script>
+<script src="story/8-ddlm.js?v=c58e3862"></script>
+<script>check("story/8-ddlm.js", LEVELS.length === 11);</script>
+<script src="story/9-muralpark.js?v=c58e3862"></script>
+<script>check("story/9-muralpark.js", LEVELS.length === 12);</script>
+<script src="book.js?v=c58e3862"></script>
+<script>check("book.js", typeof BOOK !== "undefined");</script>
+<script src="hero.js?v=c58e3862"></script>
 <script>check("hero.js", typeof updateHero !== "undefined");</script>
-<script src="things.js?v=bd60557f"></script>
+<script src="things.js?v=c58e3862"></script>
 <script>check("things.js", typeof updateThings !== "undefined");</script>
-<script src="stickers.js?v=bd60557f"></script>
+<script src="stickers.js?v=c58e3862"></script>
 <script>check("stickers.js", typeof STICKERS !== "undefined");</script>
-<script src="game.js?v=bd60557f"></script>
+<script src="game.js?v=c58e3862"></script>
 <script>check("game.js", typeof startLevel !== "undefined" && document.body.dataset.scene);</script>
 </body>
 </html>

@@ -110,8 +110,91 @@
       const x = i * 1600 / 14 + 30;
       kit.wrapped(x, 70, px => paintStreetHouse(pen, px, 190, w, h, kit.pick(walls, i, 23), i));
       if (kit.hash(i, 24) < 0.6) {
-        kit.wrapped(x + 56, 50, px => kit.paintRoundTree(pen, px, 196, 19 + kit.hash(i, 25) * 8, "#b0879f", "#a56c8e"));
+        kit.wrapped(x + 56, 50, px => kit.paintRoundTree(pen, px, 106, 19 + kit.hash(i, 25) * 8, "#b0879f", "#a56c8e"));
       }
+    }
+    paintRailWall(pen);
+  }
+
+  // The long railroad wall along the street. Neighbors have painted all of it.
+  // These paintings are made up. Try your own!
+  const WALL_TOP = 112;
+  const WALL_PAINTS = ["#e8896f", "#64a8a5", "#edbd6b", "#8c69ab", "#d56a94", "#f3dcb6"];
+
+  function paintRailWall(pen) {
+    kit.box(pen, 0, WALL_TOP, 1604, 240, "#c1a3b5");
+    for (let i = 0; i < 8; i++) paintWallPicture(pen, i * 200 + 5, i);
+    kit.box(pen, 0, WALL_TOP - 9, 1604, 12, "#dcbfc6");       // the concrete edge on top
+    kit.box(pen, 0, WALL_TOP + 3, 1604, 4, "#a5849f");
+    for (let i = 0; i < 80; i++) kit.box(pen, i * 20 + 2, WALL_TOP - 27, 2, 18, "#a5849f");   // the railing
+    kit.box(pen, 0, WALL_TOP - 28, 1604, 2.5, "#a5849f");
+  }
+
+  function paintWallPicture(pen, left, number) {
+    const color = k => WALL_PAINTS[(number * 2 + k) % WALL_PAINTS.length];
+    const middle = left + 95, floor = WALL_TOP + 116;
+    pen.save();
+    pen.beginPath();
+    pen.rect(left, WALL_TOP, 190, 230);
+    pen.clip();
+    kit.box(pen, left, WALL_TOP, 190, 230, color(0));
+    if (number % 4 === 0) paintBigSun(pen, middle, floor, color);
+    if (number % 4 === 1) paintWings(pen, middle, WALL_TOP + 62, color);
+    if (number % 4 === 2) paintSteps(pen, left, floor, color);
+    if (number % 4 === 3) paintLeaves(pen, middle, floor + 14, color);
+    pen.restore();
+  }
+
+  function fillShape(pen, color, trace) {
+    pen.beginPath();
+    trace();
+    pen.fillStyle = color;
+    pen.fill();
+  }
+
+  function paintBigSun(pen, x, y, color) {
+    for (let i = 0; i < 9; i++) {
+      const turn = Math.PI + (i + 0.5) * Math.PI / 9;
+      fillShape(pen, color(i % 2 + 1), () => kit.polygon(pen, [x, y, x + Math.cos(turn - 0.12) * 150, y + Math.sin(turn - 0.12) * 150,
+                                                               x + Math.cos(turn + 0.12) * 150, y + Math.sin(turn + 0.12) * 150]));
+    }
+    [64, 48, 30].forEach((size, i) => fillShape(pen, color(i + 2), () => kit.circle(pen, x, y, size)));
+  }
+
+  function paintWings(pen, x, y, color) {
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 4; i++) {
+        fillShape(pen, color(i + 1), () => {
+          pen.moveTo(x, y + 22);
+          pen.quadraticCurveTo(x + side * (92 - i * 20), y - 70 + i * 20, x + side * (88 - i * 19), y + 6 + i * 4);
+          pen.quadraticCurveTo(x + side * (56 - i * 12), y + 44, x, y + 22);
+        });
+      }
+    }
+    fillShape(pen, color(5), () => kit.oval(pen, x, y + 14, 8, 30));
+  }
+
+  function paintSteps(pen, left, floor, color) {
+    for (let i = 0; i < 5; i++) {
+      const inset = i * 19;
+      kit.box(pen, left + inset, floor - 18 - i * 21, 190 - inset * 2, 130, color(i + 1));
+    }
+    fillShape(pen, color(3), () => kit.star(pen, left + 95, floor - 62, 8, 15, 8, 0));
+  }
+
+  function paintLeaves(pen, x, floor, color) {
+    for (let i = 0; i < 7; i++) {
+      const lean = (i - 3) * 0.36;
+      pen.save();
+      pen.translate(x, floor);
+      pen.rotate(lean);
+      fillShape(pen, color(i % 3 + 1), () => {
+        pen.moveTo(0, 0);
+        pen.quadraticCurveTo(-24, -70, 0, -122);
+        pen.quadraticCurveTo(24, -70, 0, 0);
+      });
+      kit.box(pen, -1.2, -104, 2.4, 100, color(4));
+      pen.restore();
     }
   }
 
@@ -141,7 +224,7 @@
     const tents = [[400, 118, 76], [520, 104, 92], [636, 122, 70], [800, 110, 84], [1200, 120, 80], [1324, 106, 66], [1446, 116, 88]];
     tents.forEach(function (tent, i) {
       const cloth = cloths[i % cloths.length];
-      kit.wrapped(tent[0], 80, x => paintTent(pen, x, tent[1], tent[2], cloth[0], cloth[1]));
+      kit.wrapped(tent[0], 80, x => { paintTent(pen, x, tent[1], tent[2], cloth[0], cloth[1]); paintGoods(pen, x, i % 4); });
     });
     [718, 890, 1132, 1540].forEach(function (x, i) {
       kit.wrapped(x, 50, px => paintBalloonBunch(pen, px, 84 + (i % 2) * 14, i));
@@ -175,6 +258,35 @@
     kit.polygon(pen, [x + 1, peak - 15, x + 14, peak - 10, x + 1, peak - 5]);
     pen.fillStyle = light;
     pen.fill();
+  }
+
+  // What is on each table: singing bowls, bracelets, pink exercise balls or plants.
+  function paintGoods(pen, x, kind) {
+    const table = 216;
+    if (kind === 0) {
+      for (const [dx, size] of [[-30, 13], [2, 17], [33, 11]]) {
+        fillShape(pen, "#e3b25f", () => { pen.arc(x + dx, table - size * 0.75, size, 0, Math.PI); pen.closePath(); });
+        fillShape(pen, "#f7d995", () => kit.oval(pen, x + dx, table - size * 0.75, size, 3));
+      }
+    }
+    if (kind === 1) {
+      for (let i = 0; i < 5; i++) {
+        kit.box(pen, x - 40 + i * 18, table - 34, 3, 34, "#f0d3b4");
+        for (let k = 0; k < 4; k++) fillShape(pen, WALL_PAINTS[(i + k) % 5], () => kit.oval(pen, x - 38.5 + i * 18, table - 30 + k * 7.5, 6.5, 2.6));
+      }
+    }
+    if (kind === 2) {
+      for (const [dx, up] of [[-26, 13], [0, 13], [26, 13], [-13, 35], [13, 35]]) {
+        fillShape(pen, "#ec6fa4", () => kit.circle(pen, x + dx, table - up, 12.5));
+        fillShape(pen, "#f7a8c8", () => kit.circle(pen, x + dx - 4, table - up - 4, 4));
+      }
+    }
+    if (kind === 3) {
+      for (const dx of [-30, 0, 30]) {
+        kit.box(pen, x + dx - 8, table - 14, 16, 14, "#cf8168");
+        for (const lean of [-7, 0, 7]) fillShape(pen, "#6fa383", () => kit.oval(pen, x + dx + lean, table - 23 - (lean ? 0 : 5), 4.5, 11));
+      }
+    }
   }
 
   // A stage: an arched roof, two posts, speakers and an empty dance floor.
@@ -1109,7 +1221,7 @@
   }
 
   addLevel({
-    id: "sweatfest", world: "Studio Story", order: 4, name: "Sweat Fest", year: "August 2026",
+    id: "sweatfest", world: "Studio Story", order: 5, name: "Sweat Fest", year: "August 2026",
     card: "Sweat Fest: a sunrise run, sweat sessions, a market and a pachanga.",
     theme: "sweatfest", music: "sweatfest",
     build(t) {

@@ -169,7 +169,7 @@
   // A real copy with its own pages, so the first one can never be changed by mistake.
   function copyOfHero(from, name) {
     const copy = newPuppet(name.slice(0, 20));
-    Object.assign(copy, { id: newId(), size: from.size || 64, extraInFront: Boolean(from.extraInFront),
+    Object.assign(copy, { id: newId(), size: from.size || 64, extraInFront: Boolean(from.extraInFront), armsUp: Boolean(from.armsUp),
                           feel: { ...NORMAL_FEEL, ...from.feel }, stats: { ...NORMAL_STATS, ...from.stats } });
     for (const part of PART_LIST) {
       const mine = copy.parts[part.id], theirs = from.parts[part.id];
@@ -1906,6 +1906,6 @@
   if (window.Sound) Sound.music("draw");
   if (window.ResizeObserver) new ResizeObserver(() => fitEverything()).observe(get("paper"));
   showStart();
-  bringOldHero().then(() => { if (screen === "start") showStart(); });
+  HeroShelf.rescue().then(bringOldHero).then(() => { if (screen === "start") showStart(); });
   requestAnimationFrame(everyFrame);
 })();

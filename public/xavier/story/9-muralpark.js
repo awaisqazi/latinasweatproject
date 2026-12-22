@@ -1,5 +1,5 @@
 // ============================================================
-//  STORY 6: RIBBON DAY AT MURAL PARK
+//  STORY 9: RIBBON DAY AT MURAL PARK
 //
 //  A victory lap! Hills, walls, movers and launches, then a
 //  happy run through the new studio to the door.
@@ -1019,8 +1019,10 @@
       if (!canSee(g.x)) return;
       begin(ctx, g.x, g.y);
       drawRoomWall(ctx);
-      if (g.part % 2) drawStudioMural(ctx, g.part);
+      if (g.part % 2) { drawBricks(ctx); drawStudioMural(ctx, g.part); }
+      else if (g.part === 4) drawWelcomeBoard(ctx);
       else drawStudioWindow(ctx);
+      drawTimber(ctx);
       if (g.part === 0) drawEntrance(ctx);
       ctx.restore();
     }
@@ -1056,6 +1058,55 @@
     paintMural(ctx, -88, -245, 176, 120, part + 1, 0.22);
   }
 
+  // Old bricks, like the ones in the real building.
+  function drawBricks(ctx) {
+    box(ctx, -120, -400, 241, 381, "#D9A084");
+    ctx.beginPath();
+    for (let row = 0; row < 24; row++) {
+      const y = -396 + row * 16;
+      ctx.rect(-120, y, 241, 1.6);
+      for (let i = 0; i < 7; i++) ctx.rect(-120 + i * 34 + (row % 2) * 17, y, 1.6, 16);
+    }
+    ctx.fillStyle = "#C68A6E";
+    ctx.fill();
+    for (let i = 0; i < 9; i++) {
+      const row = Math.floor(hash(i, 811) * 23), column = Math.floor(hash(i, 812) * 6);
+      box(ctx, -118 + column * 34 + (row % 2) * 17, -394 + row * 16, 32, 14, i % 2 ? "#CF9075" : "#E3AE93");
+    }
+  }
+
+  // Thick wooden posts and beams hold up the ceiling.
+  function drawTimber(ctx) {
+    box(ctx, -120, -322, 241, 26, "#C4864F");
+    box(ctx, -120, -322, 241, 5, "#E0AB74");
+    box(ctx, -120, -301, 241, 5, "#9A6236");
+    for (let i = 0; i < 4; i++) {                            // the ends of the small beams above
+      box(ctx, -96 + i * 60, -348, 18, 26, "#A96C3C");
+      box(ctx, -96 + i * 60, -348, 18, 4, "#D09A62");
+    }
+    box(ctx, -132, -322, 25, 305, "#C98B54");
+    box(ctx, -132, -322, 6, 305, "#E3B07B");
+    box(ctx, -114, -322, 7, 305, "#A06838");
+    box(ctx, -138, -300, 37, 9, "#A96C3C");
+  }
+
+  // Somebody wrote this by hand for the first night.
+  function drawWelcomeBoard(ctx) {
+    toy(ctx, function () { roundBox(ctx, -78, -232, 156, 92, 4); }, "#FFFDF4", 3, NAVY, function () {
+      box(ctx, -78, -148, 156, 10, SHADOW);
+    });
+    ctx.font = 'bold 31px "Bradley Hand", "Marker Felt", "Segoe Print", "Comic Sans MS", cursive';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = NAVY;
+    ctx.save();
+    ctx.translate(0, -186);
+    ctx.rotate(-0.05);
+    ctx.fillText("Welcome", -4, -16);
+    ctx.fillText("home!", 12, 18);
+    ctx.restore();
+  }
+
   // The brick edge you run past on the way in.
   function drawEntrance(ctx) {
     toy(ctx, function () { ctx.rect(-120, -452, 34, 456); }, "#C4705C", 3, NAVY, function () {
@@ -1069,21 +1120,24 @@
 
   // ---------- matParade ----------
   // Every hidden mat you ever found is unrolled here, with a tin toy
-  // stretching on it. There are 6 story levels with 3 mats each: 18!
-  // One gadget draws one column: a mat in front and a mat behind it.
+  // stretching on it. There are 9 story levels with 3 mats each: 27!
+  // One gadget draws one column: a mat in front and two more behind it.
 
   const MAT_LEVELS = [
     { theme: "villita",    color: CORAL },
     { theme: "parks",      color: "#4FA36C" },
     { theme: "studio",     color: "#F4C95D" },
+    { theme: "graduation", color: "#F2A0C0" },
     { theme: "sweatfest",  color: "#E63E8C" },
+    { theme: "gala",       color: "#D9A441" },
     { theme: "popups",     color: PURPLE },
+    { theme: "ddlm",       color: "#F07F13" },
     { theme: "muralpark",  color: BLUE }
   ];
   const ALL_MATS = MAT_LEVELS.length * 3;
-  const COLUMNS = ALL_MATS / 2;
+  const COLUMNS = ALL_MATS / 3;
   const COLUMN = 100;              // how wide one column is
-  const LOW = 18, HIGH = 70;       // how tall the two wooden steps are
+  const LOW = 18, MIDDLE = 64, HIGH = 110;   // how tall the three wooden steps are
 
   GADGETS.matParade = {
     layer: "back",
@@ -1103,14 +1157,15 @@
       begin(ctx, g.x, g.y);
       drawRoomFlags(ctx, column, isFull, t);
       drawSteps(ctx, column);
-      drawMatSpot(ctx, -HIGH, column + COLUMNS, found, t);
+      drawMatSpot(ctx, -HIGH, column + COLUMNS * 2, found, t);
+      drawMatSpot(ctx, -MIDDLE, column + COLUMNS, found, t);
       drawMatSpot(ctx, -LOW, column, found, t);
       if (column === Math.floor(COLUMNS / 2)) drawMatCount(ctx, countMats(found));
       ctx.restore();
     }
   };
 
-  // A list of 18 spots, true for every mat that has been found.
+  // A list of 27 spots, true for every mat that has been found.
   function findMats() {
     const spots = new Array(ALL_MATS).fill(false);
     for (const mat of matsFound()) {
@@ -1134,10 +1189,10 @@
     say(world, g.x, g.y - 130, "The whole class is here!");
   }
 
-  // Two wide wooden steps, like a little stage.
+  // Three wide wooden steps, like a little stage.
   function drawSteps(ctx, column) {
     const half = COLUMN / 2 + 0.5;
-    const steps = [[HIGH, "#E7C493"], [LOW, "#D9AC72"]];
+    const steps = [[HIGH, "#EBCB9E"], [MIDDLE, "#E2BA85"], [LOW, "#D9AC72"]];
     for (const [tall, color] of steps) {
       box(ctx, -half, -tall, half * 2, tall, color);
       box(ctx, -half, -tall, half * 2, 5, "#FFE7BF");
@@ -1286,12 +1341,30 @@
     },
     // a wind-up key
     function (ctx) { ctx.scale(0.62, 0.62); windUpKey(ctx, 0, 2, 0, 0.4); },
+    // a graduation cap
+    function (ctx) {
+      box(ctx, -4.5, -3, 9, 4, NAVY);
+      inked(ctx, function () { polygon(ctx, [-10, -4, 0, -8, 10, -4, 0, 0]); }, "#3B4A6B", 1.6, NAVY);
+      line(ctx, 8, -4, 9, 3, 1.8, SUNNY);
+    },
     // a small sun
     function (ctx) { inked(ctx, function () { star(ctx, 0, -4, 8, 6.5, 3.6, 0); }, "#FF8A4C", 1.8, NAVY); },
+    // a fancy top hat
+    function (ctx) {
+      inked(ctx, function () { roundBox(ctx, -5, -11, 10, 11, 1.5); }, "#3B2A4A", 1.8, NAVY);
+      box(ctx, -4.5, -4, 9, 2.4, SUNNY);
+      line(ctx, -9, 0, 9, 0, 3, NAVY);
+    },
     // a tiny tent
     function (ctx) {
       inked(ctx, function () { polygon(ctx, [-7, 1, 0, -10, 7, 1]); }, CREAM, 1.8, NAVY);
       box(ctx, -1.5, -5, 3, 6, CORAL);
+    },
+    // a marigold
+    function (ctx) {
+      for (const [size, color] of [[7, "#E8650F"], [5, "#FF9A1F"], [2.6, "#FFC94D"]]) {
+        inked(ctx, function () { star(ctx, 0, -4, 9, size, size * 0.78, 0.2); }, color, size > 6 ? 1.6 : 0.6, NAVY);
+      }
     },
     // a bow
     function (ctx) { drawBow(ctx, 0, -2, 8, CORAL, 0); }
@@ -1306,7 +1379,7 @@
 
   // ---------- flags and the counting board ----------
 
-  // The flags are plain paper until all 18 mats are here. Then they light up!
+  // The flags are plain paper until all 27 mats are here. Then they light up!
   function drawRoomFlags(ctx, column, isFull, t) {
     const half = COLUMN / 2;
     if (isFull) {
@@ -1341,7 +1414,7 @@
   // ==========================================================
 
   addLevel({
-    id: "muralpark", world: "Studio Story", order: 6, name: "Ribbon Day at Mural Park", year: "November 2026",
+    id: "muralpark", world: "Studio Story", order: 9, name: "Ribbon Day at Mural Park", year: "November 2026",
     card: "We cut the ribbon at Mural Park, our new home. Classes began the next day.",
     ending: "You finished the story!",
     theme: "muralpark", music: "muralpark",
