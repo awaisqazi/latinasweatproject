@@ -60,7 +60,7 @@
   /* ---------- the first page, and the pages with heroes to pick ---------- */
   .front { min-height: 100%; padding: calc(26px + var(--top)) max(calc(16px + var(--right)), 5vw) calc(26px + var(--bottom)) max(calc(16px + var(--left)), 5vw); display: grid; align-content: center; gap: 22px; }
   .front p { font-size: 20px; max-width: 34em; }
-  #choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  #choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
   #choices button { flex-direction: column; font-size: clamp(20px, 2.4vw, 30px); padding: 14px; border-width: 4px; }
   #choices canvas { width: 100%; height: clamp(150px, 36vh, 340px); }
   #pick { align-content: start; }
@@ -195,9 +195,8 @@
     #sideButtons .main { grid-column: auto; font-size: 19px; }
     #studio.book[data-step=try] #tryout, .lefty #studio.book[data-step=try] #tryout { grid-column: 1 / -1; }
     #studio.book #finish { grid-column: 1 / -1; }
-    #choices { grid-template-columns: 1fr; }
-    #choices button { flex-direction: row; justify-content: flex-start; gap: 26px; }
-    #choices canvas { width: 42%; height: 21vh; }
+    #choices { grid-template-columns: 1fr 1fr; }
+    #choices canvas { height: 23vh; }
   }
 
   /* ---------- an unfolded phone held upright: the same, with a bigger page ---------- */
@@ -214,9 +213,9 @@
   /* ---------- a phone held upright: one column, tools slide sideways, nothing scrolls while you draw ---------- */
   @media (max-width: 639px) and (orientation: portrait) {
     .word { display: none; }
-    #choices { grid-template-columns: 1fr; gap: 12px; }
-    #choices button { flex-direction: row; justify-content: flex-start; gap: 16px; }
-    #choices canvas { width: 40%; height: 120px; }
+    #choices { grid-template-columns: 1fr 1fr; gap: 12px; }
+    #choices button { padding: 8px; }
+    #choices canvas { height: 17vh; }
     #heroes { grid-template-columns: 1fr 1fr; gap: 20px 12px; }
     #heroes canvas { height: 150px; }
     #heroes button { font-size: 14px; padding: 4px; }
@@ -357,12 +356,13 @@
 </head>
 <body>
 
-<!-- The first page: three big choices -->
+<!-- The first page: four big choices -->
 <main id="start" class="front">
   <h1>Puppet Studio</h1>
   <p class="say">Draw each body part once. Then your hero runs, jumps and dances by itself.</p>
   <div id="choices">
     <button id="chooseNew" class="main"><canvas></canvas><span>Draw my own</span></button>
+    <button id="chooseMe"><canvas></canvas><span>Make me</span></button>
     <button id="chooseRemix"><canvas></canvas><span>Remix a hero</span></button>
     <button id="chooseMine"><canvas></canvas><span>My heroes</span></button>
   </div>
@@ -506,15 +506,17 @@
   });
 </script>
 
-<script src="phone.js?v=de00eb2f"></script>
-<script src="tweaks.js?v=de00eb2f"></script>
-<script src="sound.js?v=de00eb2f"></script>
-<script src="art.js?v=de00eb2f"></script>
-<script src="builder.js?v=de00eb2f"></script>
-<script src="powers.js?v=de00eb2f"></script>
-<script src="puppet.js?v=de00eb2f"></script>
-<script src="heroes.js?v=de00eb2f"></script>
-<script src="draw-tools.js?v=de00eb2f"></script>
-<script src="draw.js?v=de00eb2f"></script>
+<script src="phone.js?v=22d87f4d"></script>
+<script src="tweaks.js?v=22d87f4d"></script>
+<script src="sound.js?v=22d87f4d"></script>
+<script src="art.js?v=22d87f4d"></script>
+<script src="builder.js?v=22d87f4d"></script>
+<script src="powers.js?v=22d87f4d"></script>
+<script src="puppet.js?v=22d87f4d"></script>
+<script src="heroes.js?v=22d87f4d"></script>
+<script src="wheels.js?v=22d87f4d"></script>
+<script src="me.js?v=22d87f4d"></script>
+<script src="draw-tools.js?v=22d87f4d"></script>
+<script src="draw.js?v=22d87f4d"></script>
 </body>
 </html>

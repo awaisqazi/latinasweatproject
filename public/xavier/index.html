@@ -81,7 +81,18 @@
   #heroList canvas { width: 100%; max-width: 210px; margin: 0 auto; }
   #heroList span { display: block; }
   #heroes p { min-height: 2.8em; font-size: 20px; }
-  #heroName { font-size: 26px; }
+  #heroName { font-size: 26px; margin-right: 14px; overflow-wrap: anywhere; }
+  #nameMe { min-height: 44px; min-width: 0; padding: 4px 14px; font-size: 17px; vertical-align: middle; }
+  #heroList span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* The page where you say your name. The words are on top, so a phone's keyboard never covers them. */
+  #naming { justify-items: center; }
+  #naming > div { display: grid; gap: 12px; width: min(100%, 420px); order: -1; }
+  #naming p { font-size: 17px; }
+  #naming .row button { flex: 1; }
+  #nameBox { font: inherit; font-size: 26px; width: 100%; min-width: 0; min-height: 58px; padding: 4px 14px; color: #2b1b33; background: #fff4e1; border: 4px solid #2b1b33; border-radius: 14px; user-select: text; -webkit-user-select: text; touch-action: auto; }
+  #nameBox:focus { outline: 4px solid #ffd23f; }
+  #namePicture { width: min(82vw, 42vh, 360px); }
   #stickerList { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px 22px; }
   #stickerList div { display: flex; align-items: center; gap: 12px; opacity: .75; }
   #stickerList .got { opacity: 1; }
@@ -184,6 +195,11 @@
     #wonTrue b { display: inline; font-size: 19px; }
     #wonTrue.quote b { font-size: 16px; }
     #heroes p { min-height: 0; font-size: 16px; }
+    #naming { grid-template-columns: auto minmax(0, 420px); justify-content: center; align-items: start; column-gap: 26px; }
+    #naming > div { order: 0; gap: 8px; }
+    #naming p { font-size: 15px; }
+    #namePicture { width: min(34vw, 78vh, 360px); }
+    #nameBox { min-height: 50px; }
     #heroList { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
     .levels { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
     #act span:last-child { margin-bottom: 26px; }
@@ -425,8 +441,18 @@
 
 <section id="heroes" class="menu page" hidden>
   <header><h2>Pick a hero</h2><button id="makeMe">Make me</button><button class="drawHero">Draw a hero</button><button class="home main">Done</button></header>
-  <p><b id="heroName"></b><br><span id="heroAbout"></span></p>
+  <p><b id="heroName"></b><button id="nameMe" hidden></button><br><span id="heroAbout"></span></p>
   <div id="heroList"></div>
+</section>
+
+<section id="naming" class="menu page" hidden>
+  <canvas id="namePicture" width="360" height="360"></canvas>
+  <div>
+    <h2><label for="nameBox">What's your name?</label></h2>
+    <input id="nameBox" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done">
+    <div class="row"><button id="nameLater">Not now</button><button id="nameDone" class="main">Done</button></div>
+    <p>Your name stays on this device.</p>
+  </div>
 </section>
 
 <section id="maker" class="menu page" hidden>
@@ -552,77 +578,77 @@
   }
 </script>
 
-<script src="phone.js?v=de00eb2f"></script>
+<script src="phone.js?v=22d87f4d"></script>
 <script>check("phone.js", window.Phone);</script>
-<script src="tweaks.js?v=de00eb2f"></script>
+<script src="tweaks.js?v=22d87f4d"></script>
 <script>check("tweaks.js", window.TWEAKS);</script>
-<script src="sound.js?v=de00eb2f"></script>
+<script src="sound.js?v=22d87f4d"></script>
 <script>check("sound.js", window.Sound);</script>
-<script src="art.js?v=de00eb2f"></script>
+<script src="art.js?v=22d87f4d"></script>
 <script>check("art.js", window.Art);</script>
-<script src="people.js?v=de00eb2f"></script>
+<script src="people.js?v=22d87f4d"></script>
 <script>check("people.js", window.People);</script>
-<script src="builder.js?v=de00eb2f"></script>
+<script src="builder.js?v=22d87f4d"></script>
 <script>check("builder.js", typeof Track !== "undefined");</script>
-<script src="powers.js?v=de00eb2f"></script>
+<script src="powers.js?v=22d87f4d"></script>
 <script>check("powers.js", window.Powers);</script>
-<script src="puppet.js?v=de00eb2f"></script>
+<script src="puppet.js?v=22d87f4d"></script>
 <script>check("puppet.js", typeof drawAnyHero !== "undefined");</script>
-<script src="heroes.js?v=de00eb2f"></script>
+<script src="heroes.js?v=22d87f4d"></script>
 <script>check("heroes.js", typeof HEROES !== "undefined");</script>
-<script src="wheels.js?v=de00eb2f"></script>
+<script src="wheels.js?v=22d87f4d"></script>
 <script>check("wheels.js", window.Wheels);</script>
-<script src="me.js?v=de00eb2f"></script>
+<script src="me.js?v=22d87f4d"></script>
 <script>check("me.js", window.Me);</script>
-<script src="levels.js?v=de00eb2f"></script>
+<script src="levels.js?v=22d87f4d"></script>
 <script>check("levels.js", LEVELS.length > 0);</script>
-<script src="story/1-villita.js?v=de00eb2f"></script>
+<script src="story/1-villita.js?v=22d87f4d"></script>
 <script>check("story/1-villita.js", LEVELS.some(level => level.id === "villita"));</script>
-<script src="story/2-parks.js?v=de00eb2f"></script>
+<script src="story/2-parks.js?v=22d87f4d"></script>
 <script>check("story/2-parks.js", LEVELS.some(level => level.id === "parks"));</script>
-<script src="story/3-studio.js?v=de00eb2f"></script>
+<script src="story/3-studio.js?v=22d87f4d"></script>
 <script>check("story/3-studio.js", LEVELS.some(level => level.id === "studio"));</script>
-<script src="story/4-graduation.js?v=de00eb2f"></script>
+<script src="story/4-graduation.js?v=22d87f4d"></script>
 <script>check("story/4-graduation.js", LEVELS.some(level => level.id === "graduation"));</script>
-<script src="story/5-sweatfest.js?v=de00eb2f"></script>
+<script src="story/5-sweatfest.js?v=22d87f4d"></script>
 <script>check("story/5-sweatfest.js", LEVELS.some(level => level.id === "sweatfest"));</script>
-<script src="story/6-gala.js?v=de00eb2f"></script>
+<script src="story/6-gala.js?v=22d87f4d"></script>
 <script>check("story/6-gala.js", LEVELS.some(level => level.id === "gala"));</script>
-<script src="story/7-popups.js?v=de00eb2f"></script>
+<script src="story/7-popups.js?v=22d87f4d"></script>
 <script>check("story/7-popups.js", LEVELS.some(level => level.id === "popups"));</script>
-<script src="story/8-ddlm.js?v=de00eb2f"></script>
+<script src="story/8-ddlm.js?v=22d87f4d"></script>
 <script>check("story/8-ddlm.js", LEVELS.some(level => level.id === "ddlm"));</script>
-<script src="story/9-muralpark.js?v=de00eb2f"></script>
+<script src="story/9-muralpark.js?v=22d87f4d"></script>
 <script>check("story/9-muralpark.js", LEVELS.some(level => level.id === "muralpark"));</script>
-<script src="book.js?v=de00eb2f"></script>
+<script src="book.js?v=22d87f4d"></script>
 <script>check("book.js", typeof BOOK !== "undefined");</script>
-<script src="crowd.js?v=de00eb2f"></script>
+<script src="crowd.js?v=22d87f4d"></script>
 <script>check("crowd.js", typeof claim !== "undefined");</script>
-<script src="front.js?v=de00eb2f"></script>
+<script src="front.js?v=22d87f4d"></script>
 <script>check("front.js", typeof FrontRow !== "undefined");</script>
-<script src="life.js?v=de00eb2f"></script>
+<script src="life.js?v=22d87f4d"></script>
 <script>check("life.js", window.addLife);</script>
-<script src="moments.js?v=de00eb2f"></script>
+<script src="moments.js?v=22d87f4d"></script>
 <script>check("moments.js", window.addMoments);</script>
-<script src="home.js?v=de00eb2f"></script>
+<script src="home.js?v=22d87f4d"></script>
 <script>check("home.js", window.Home);</script>
-<script src="hero.js?v=de00eb2f"></script>
+<script src="hero.js?v=22d87f4d"></script>
 <script>check("hero.js", typeof updateHero !== "undefined");</script>
-<script src="things.js?v=de00eb2f"></script>
+<script src="things.js?v=22d87f4d"></script>
 <script>check("things.js", typeof updateThings !== "undefined");</script>
-<script src="moves.js?v=de00eb2f"></script>
+<script src="moves.js?v=22d87f4d"></script>
 <script>check("moves.js", window.drawMovesPage);</script>
-<script src="tinker.js?v=de00eb2f"></script>
+<script src="tinker.js?v=22d87f4d"></script>
 <script>check("tinker.js", window.drawTinkerPage);</script>
-<script src="shop.js?v=de00eb2f"></script>
+<script src="shop.js?v=22d87f4d"></script>
 <script>check("shop.js", typeof buy !== "undefined");</script>
-<script src="stickers.js?v=de00eb2f"></script>
+<script src="stickers.js?v=22d87f4d"></script>
 <script>check("stickers.js", typeof STICKERS !== "undefined");</script>
-<script src="thumbs.js?v=de00eb2f"></script>
+<script src="thumbs.js?v=22d87f4d"></script>
 <script>check("thumbs.js", typeof Thumbs !== "undefined");</script>
-<script src="maker.js?v=de00eb2f"></script>
+<script src="maker.js?v=22d87f4d"></script>
 <script>check("maker.js", window.Maker);</script>
-<script src="game.js?v=de00eb2f"></script>
+<script src="game.js?v=22d87f4d"></script>
 <script>check("game.js", typeof startLevel !== "undefined" && document.body.dataset.scene);</script>
 </body>
 </html>

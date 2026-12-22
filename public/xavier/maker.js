@@ -833,7 +833,7 @@ const Maker = (() => {
   function mix() {
     if (leaving || asking) return;
     before.push(look);
-    changeAll(Me.tidy(Me.mix()));
+    changeAll(Me.tidy({ ...Me.mix(), name: look.name }));                   // a new look, but still the same person
     Sound.play("whoosh");
     if (!calmMotion) find("makerUndo").animate({ transform: ["none", "translateY(-7px) scale(1.2)", "none"] }, 340);      // look, you can go back!
   }

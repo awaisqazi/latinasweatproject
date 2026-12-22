@@ -13,7 +13,7 @@
 //    Me.start()  Me.mix()  Me.tidy(look)     a look
 //    Me.hero(look, "me-1")                   a hero for drawAnyHero
 //    Me.face(b, look, x, y, size)            only the head, for small pictures. x, y is the middle of the face
-//    Me.people()  Me.save(look, slot)  Me.remove(slot)
+//    Me.people()  Me.save(look, slot)  Me.remove(slot)  Me.rename(slot, name)
 //    Me.now()  Me.choose(slot)               which person is you: 0 to 3
 //    Me.look()                               the look of that person, or null when nobody is made yet
 // ============================================================
@@ -841,7 +841,7 @@ window.Me = (function () {
     const me = made[id] || (made[id] = freshPages()), plan = planFor(look), body = kit.founder(plan);
     const rolls = look.legs === "wheels" && typeof Wheels !== "undefined";
     if (rolls) Object.assign(body.paint, Wheels.parts(look, kit));
-    Object.assign(me, { id, name: "Me", about: plan.about, preset: true, me: true, look, words, size: body.size, rolls,
+    Object.assign(me, { id, name: look.name || "Me", about: plan.about, preset: true, me: true, look, words, size: body.size, rolls,
                         feel: { ...NORMAL_FEEL, ...body.feel }, stats: { ...NORMAL_STATS, ...body.stats } });
     for (const { id: name } of PART_LIST) {
       Object.assign(me.parts[name], body.joints[name]);
@@ -889,6 +889,12 @@ window.Me = (function () {
   // A tail with a red tie belongs to Margarita. Yours gets a yellow one. (These count along ME.cover.)
   const RED = 5, YELLOW = 4;
 
+  // A name may be anything you can type, but short enough for the hero page. No name is fine, too.
+  const NAME_LETTERS = 12;
+  function cleanName(name) {
+    return typeof name === "string" ? [...name.replace(/\s+/g, " ").trim()].slice(0, NAME_LETTERS).join("").trim() : "";
+  }
+
   // Repairs a look: anything missing or strange turns into the first friendly look.
   function tidy(look) {
     const first = start(), from = look && typeof look === "object" ? look : {};
@@ -897,6 +903,7 @@ window.Me = (function () {
     const hairdo = word("hairdo", Object.keys(HAIRDOS)), cover = number("cover", ME.cover.length);
     const extras = EXTRAS.filter(extra => Array.isArray(from.extras) && from.extras.includes(extra));
     return {
+      name: cleanName(from.name),
       skin: number("skin", ME.skin.length), hairdo, hair: number("hair", ME.hair.length), cover: hairdo === "tail" && cover === RED ? YELLOW : cover,
       smile: word("smile", SMILES), extras: extras.includes("roundGlasses") ? extras.filter(extra => extra !== "squareGlasses") : extras,
       tall: number("tall", SIZE.length), build: number("build", WIDE.length), legs: word("legs", LEGS),
@@ -981,6 +988,14 @@ window.Me = (function () {
     return place;
   }
 
+  // Names stay in this browser, like everything else about you.
+  function rename(slot, name) {
+    const saved = read();
+    if (!saved.people[slot]) return;
+    saved.people[slot].name = cleanName(name);
+    write(saved);
+  }
+
   function remove(slot) {
     const saved = read();
     if (!saved.people[slot]) return;
@@ -999,7 +1014,7 @@ window.Me = (function () {
 
   return {
     ME, HAIRDOS, EXTRAS, SMILES, LEGS, TOPS, BOTTOMS, SIZE,
-    start, mix: mixUp, tidy, hero, face, save, remove, choose,
+    NAME_LETTERS, start, mix: mixUp, tidy, hero, face, save, rename, remove, choose,
     people: () => read().people,
     now: () => read().now,
     look: () => { const saved = read(); return saved.people[saved.now] || null; },

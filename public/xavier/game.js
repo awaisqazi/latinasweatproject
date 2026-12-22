@@ -10,7 +10,7 @@ const view = { x: 0, y: 0, w: 960, h: 540, zoom: 1, sky: 0, soil: 0 };
 const STEP = 1 / 120;
 const calmMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-let scene = "title";     // title, map, heroes, maker, stickers, home, card, play, pause, won, over
+let scene = "title";     // title, map, heroes, maker, naming, stickers, home, card, play, pause, won, over
 let levelNumber = 0;
 let world = null;
 let hero = null;
@@ -549,7 +549,7 @@ function drawHero() {
 
 // The page where you pick a hero. Each one gets a small moving picture.
 const heroTiles = [];
-const ME_NAMES = ["Me", "Me too", "Me three", "Me four"];      // the people you made, in a row. There is room for four
+const ME_NAMES = ["Me", "Me too", "Me three", "Me four"];      // the people you made, until you give them a name. There is room for four
 
 // The look of somebody who just said bye. They wait at the end of your people until you tap "Done", in case you want them back.
 let whoLeft = null;
@@ -577,7 +577,8 @@ function heroTile(one, words) {
   return { one, button, brush: picture.getContext("2d") };
 }
 
-function nameOfHero(one) { return one.me ? ME_NAMES[one.id.slice(3) - 1] : one.name || "My hero"; }
+function slotOf(one) { return Number(one.id.slice(3)) - 1; }      // "me-2" is slot 1
+function nameOfHero(one) { return one.me ? one.look.name || ME_NAMES[slotOf(one)] : one.name || "My hero"; }
 
 // Opens the page. First it does not listen for a moment, so the second half of a double tap does nothing.
 // After "That's me!" that moment is longer: a finger that still taps there would pick somebody else.
@@ -603,7 +604,7 @@ function isTooEarly(sameSpot) {
 }
 
 addEventListener("pointerdown", event => {
-  if (scene === "maker") Object.assign(mirrorTap, { x: event.clientX, y: event.clientY, last: performance.now() });
+  if (scene === "maker" || scene === "naming") Object.assign(mirrorTap, { x: event.clientX, y: event.clientY, last: performance.now() });
 }, true);
 document.getElementById("heroes").addEventListener("pointerdown", event => {
   tooEarly = isTooEarly(Math.hypot(event.clientX - mirrorTap.x, event.clientY - mirrorTap.y) < 60);
@@ -615,14 +616,50 @@ document.getElementById("heroes").addEventListener("click", event => {
 }, true);
 
 // Opens the mirror (maker.js). slot is the person you want to change, 0 to 3. No slot makes a new one.
-// click is what opened it. A click without a finger or a mouse (detail 0) was a key, so the mirror shows its keyboard cursor.
-function makeMe(slot, click) {
+// back is what happens after Back. click is what opened it. A click without a finger or a mouse (detail 0) was a key, so the mirror shows its keyboard cursor.
+function makeMe(slot, click, back = () => openHeroes(A_MOMENT)) {
   if (slot === undefined && Me.people().length >= ME_NAMES.length) return fullHouse();
   const keys = Boolean(click) && click.isTrusted && click.detail === 0;      // isTrusted: not one of the clicks phone.js makes
-  Maker.open({ slot, keys, bye: sayBye, back: () => openHeroes(A_MOMENT), after: async (look, place) => {
+  Maker.open({ slot, keys, bye: sayBye, back, after: async (look, place) => {
     pickHero(await findHero("me-" + (place + 1)));
-    openHeroes(AFTER_MIRROR);
+    if (slot === undefined) openNaming(); else openHeroes(AFTER_MIRROR);
   } });
+}
+
+// Somebody new needs a name! Skipping is fine: then they are "Me". The name never leaves this device.
+const nameBox = document.getElementById("nameBox"), namePicture = document.getElementById("namePicture").getContext("2d");
+
+function openNaming() {
+  setScene("naming");
+  nameBox.maxLength = Me.NAME_LETTERS;
+  nameBox.value = chosenHero.look.name;
+  if (matchMedia("(pointer: fine)").matches) nameBox.focus();      // with a real keyboard you can type right away
+}
+
+async function keepName() {
+  const slot = slotOf(chosenHero), named = nameBox.value.trim() !== "";
+  Me.rename(slot, nameBox.value);
+  pickHero(await findHero("me-" + (slot + 1)));
+  if (named) Sound.play("sticker");
+  leaveNaming();
+}
+
+function leaveNaming() {
+  nameBox.blur();                                            // the phone puts its keyboard away
+  mirrorTap.last = performance.now();
+  openHeroes(AFTER_MIRROR);
+}
+
+// You on your mat, dancing, while you think of a name.
+function drawNaming() {
+  const brush = namePicture, size = 300 / (chosenHero.size + 22);
+  brush.clearRect(0, 0, 360, 360);
+  brush.save();
+  brush.translate(180, 326);
+  Maker.paintMat(brush, Me.matColor(chosenHero.look), 230, 36);
+  brush.scale(size, size);
+  drawAnyHero(brush, chosenHero, actor("dance", clock), clock);
+  brush.restore();
 }
 
 // All four places are taken. The pencils wiggle: behind each one somebody can change, or say bye.
@@ -662,7 +699,7 @@ function comeBackTile(look) {
 function pickHero(one) {
   chosenHero = one;
   HeroShelf.choose(one.id);
-  if (one.me) Me.choose(Number(one.id.slice(3)) - 1);      // one of the people you made: that one is you now
+  if (one.me) Me.choose(slotOf(one));      // one of the people you made: that one is you now
   Sound.play("pop");
   describeHero();
 }
@@ -670,6 +707,9 @@ function pickHero(one) {
 function describeHero() {
   for (const tile of heroTiles) tile.button.classList.toggle("on", tile.one.id === chosenHero.id);
   document.getElementById("heroName").textContent = nameOfHero(chosenHero);
+  const nameMe = document.getElementById("nameMe");
+  nameMe.hidden = !chosenHero.me;
+  nameMe.textContent = chosenHero.me && chosenHero.look.name ? "Change name" : "Give a name";
   const about = chosenHero.kind === "top" ? "A wooden top who can't stop spinning." : chosenHero.about || "Drawn by you!";
   document.getElementById("heroAbout").textContent = about + " " + statWords(chosenHero.stats);
 }
@@ -717,9 +757,11 @@ function letGoOfEverything() {
 
 addEventListener("keydown", event => {
   Sound.unlock();
+  if (event.target === nameBox) return;                      // you are typing a name. Then M is only an M
   if (event.code === "KeyM") return showMute(Sound.toggleMute());
   if (scene === "maker") { mirrorTap.last = performance.now(); if (Maker.key(Maker.KEYS[event.code], event.repeat)) event.preventDefault(); return; }
   if (["moves", "tinker"].includes(scene) && event.code === "Escape") return leavePage();
+  if (scene === "naming" && event.code === "Escape") return leaveNaming();
   if (event.code === "KeyP" || event.code === "Escape") return pauseOrPlay();
   if (scene === "card" && KEY_NAMES[event.code]) { event.preventDefault(); return event.repeat ? null : nextPage(); }
   const name = KEY_NAMES[event.code];
@@ -938,6 +980,14 @@ onClick("toMap", goToMap);
 onClick("homeMap", goToMap);
 onClick("toHeroes", () => { whoLeft = null; openHeroes(A_MOMENT); });
 document.getElementById("makeMe").addEventListener("click", event => { Sound.unlock(); Sound.play("select"); makeMe(undefined, event); });
+onClick("nameMe", () => { Sound.play("select"); openNaming(); });
+onClick("nameDone", keepName);
+onClick("nameLater", () => { Sound.play("select"); leaveNaming(); });
+nameBox.addEventListener("keydown", event => {
+  if (event.isComposing) return;                             // still putting a letter together, for example an accent
+  if (event.key === "Enter") keepName();
+  if (event.key === "Escape") leaveNaming();
+});
 onClick("toStickers", () => { showStickers(); setScene("stickers"); });
 onClick("cardGo", nextPage);
 onClick("cardPicture", nextPage);
@@ -1100,6 +1150,7 @@ function loop(now) {
   if (scene === "moves") drawMovesPage(clock);
   if (scene === "tinker") drawTinkerPage(passed);
   if (scene === "maker") Maker.draw(clock);
+  if (scene === "naming") drawNaming();
   if (scene === "map") paintNextMapPicture();
   requestAnimationFrame(loop);
 }
@@ -1118,4 +1169,12 @@ fitWindow();
 showMute(Sound.muted);
 loadHero();
 goToTitle();
+if (location.hash === "#make-me") makeMeFromStudio();
 requestAnimationFrame(loop);
+
+// "Make me" in the Puppet Studio (draw.html) opens the game right at the mirror. Back goes back there.
+function makeMeFromStudio() {
+  try { history.replaceState(null, "", location.pathname + location.search); } catch (error) { /* only the address stays longer */ }
+  if (Me.people().length < ME_NAMES.length) return makeMe(undefined, null, () => { location.href = "draw.html"; });
+  openHeroes(A_MOMENT).then(fullHouse);
+}

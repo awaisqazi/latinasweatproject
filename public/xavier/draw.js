@@ -1791,9 +1791,10 @@
   function showStart() {
     showScreen("start");
     get("start").querySelector(".say").textContent = "Draw each body part once. Then your hero runs, jumps and dances by itself.";
-    const [mine, remix, saved] = all("#choices canvas");
+    const [mine, me, remix, saved] = all("#choices canvas");
     previews = [
       { canvas: mine, who: dottedPuppet(), action: "happy" },
+      { canvas: me, who: Me.hero(Me.look() || Me.start(), "me-card"), action: "happy" },      // you, if you made yourself already
       { canvas: remix, list: presets(), action: "run" },
       { canvas: saved, packed: HeroShelf.all().slice(-1)[0], action: "dance" }
     ];
@@ -2004,7 +2005,7 @@
     }
 
     const clicks = {
-      chooseNew: startNewHero, chooseRemix: showRemix, chooseMine: showMine, pickBack: showStart, bringBack,
+      chooseNew: startNewHero, chooseMe: () => { location.href = "index.html#make-me"; }, chooseRemix: showRemix, chooseMine: showMine, pickBack: showStart, bringBack,
       home: goHome, undo: () => timeTravel(past, future), redo: () => timeTravel(future, past),
       next: goNext, other: makeOtherDifferent, again: startOver, copyBefore: copyFrameBefore,
       swap: openSwap, mixUp: mixItUp, pinsBack: putPinsBack, play: playAsMyHero, saveFile, everyFrame: drawEveryFrame,
