@@ -71,7 +71,7 @@ function showPages(pages, after) {
   document.getElementById("cardYear").textContent = level.year || "";
   document.getElementById("cardName").textContent = level.name;
   document.getElementById("cardSkip").hidden = pages.length < 2 && !level.warmup;
-  document.getElementById("cardSkip").textContent = level.warmup && !newThumbs() ? "I know the moves" : "Skip";
+  document.getElementById("cardSkip").textContent = level.warmup && !newThumbs() ? "I know the moves" : level.warmup ? "Not now" : "Skip";
   showPage();
   setScene("card");
 }
@@ -95,6 +95,7 @@ function closeBook() {
   const after = book.after;
   book.after = null;
   if (after) after();
+  if (quickTip && scene === "play") { quickTip = false; toast("Slide to run. Tap to jump!"); }
 }
 
 // The music and the sounds of the place grow with Xochi's light.
@@ -171,6 +172,7 @@ function levelDone() {
   const best = saveBest(world), level = LEVELS[levelNumber], ending = (BOOK[level.id] || {}).ending;
   bankCoins(world);
   checkStickers("won", world, hero);
+  if (level.warmup) thumbsLearned();
   if (level.warmup) return storyDone() === 9 ? goToMap() : startLevel(nextNewLevel());      // warm? Then on with the story
   fillWonPage(level, best);
   if (ending) showPages(ending, () => setScene("won"));
@@ -795,14 +797,14 @@ const NEW_THUMBS = "New! Now your thumbs can play anywhere on the screen: slide,
 function newThumbs() { return document.body.classList.contains("touching") && !isBrandNew() && !readSaved("brinco-thumbs"); }
 function whereToStart() { return TWEAKS.startLevel === 0 && (isBrandNew() || newThumbs()) ? warmupNumber() : nextNewLevel(); }
 
-function startWarmup() {
-  setScene("play");
-  if (document.body.classList.contains("touching")) writeSaved("brinco-thumbs", "1");
-}
+function startWarmup() { setScene("play"); }
+function thumbsLearned() { if (document.body.classList.contains("touching")) writeSaved("brinco-thumbs", "1"); }
 
+let quickTip = false;                                    // you skipped it? Then you get it in one line
 function skipWarmup() {
+  quickTip = newThumbs();
   writeSaved("brinco-warm", "1");
-  if (document.body.classList.contains("touching")) writeSaved("brinco-thumbs", "1");
+  thumbsLearned();
   Sound.setPaused(false);
   startLevel(nextNewLevel());
 }

@@ -35,7 +35,7 @@ const Thumbs = (() => {
     const { clientX: x, clientY: y, timeStamp: time } = event, key = buttonUnder(x, y);
     const finger = { x, y, time, startX: x, startY: y, key, run: 0, far: x, path: [{ x, y, time }], jump: false, pull: false, used: Boolean(key) };
     if (key === "left" || key === "right") finger.run = key === "left" ? -1 : 1;
-    if (key === "jump") finger.jumpedAt = time;
+    if (key === "jump") jumpButton(finger, time);
     fingers.set(event.pointerId, finger);
     lastOnButton = Boolean(key);
     document.body.classList.toggle("sliding", !key);         // the buttons step back when you don't need them
@@ -48,7 +48,7 @@ const Thumbs = (() => {
     const x = finger.x = event.clientX, y = finger.y = event.clientY, time = event.timeStamp;
     finger.path.push({ x, y, time });
     if (finger.path.length > 24) finger.path.shift();
-    if (finger.key === "jump" || finger.key === "spin") finger.key = otherButton(x, y) || finger.key;
+    if (finger.key === "jump" || finger.key === "spin") rollOver(finger, otherButton(x, y) || finger.key, time);
     else slide(finger, x, y, time);
     pressKeys(time);
   }
@@ -57,9 +57,28 @@ const Thumbs = (() => {
     const finger = fingers.get(event.pointerId);
     if (!finger) return;
     fingers.delete(event.pointerId);
-    if (finger.jumpedAt) tapUntil = Math.max(tapUntil, finger.jumpedAt + FEEL.tapJump);
+    if (finger.jump || finger.key === "jump") endJump(finger);
+    if (finger.run) freshStart();
     if (event.type === "pointerup" && scene === "play") letGo(finger, event.timeStamp);
     pressKeys(event.timeStamp);
+  }
+
+  // The big Jump button. It counts every time, even if the last jump is still going.
+  function jumpButton(finger, time) {
+    finger.jumpedAt = time;
+    keys.jumpHit = true;
+  }
+
+  // A thumb can roll from one round button to the other one.
+  function rollOver(finger, key, time) {
+    if (key === finger.key) return;
+    finger.key = key;
+    if (key === "jump") jumpButton(finger, time);
+  }
+
+  // The thumb that made you run is gone. The others start counting from where they are now.
+  function freshStart() {
+    for (const other of fingers.values()) Object.assign(other, { startX: other.x, startY: other.y, far: other.x });
   }
 
   function slide(finger, x, y, time) {
@@ -69,17 +88,48 @@ const Thumbs = (() => {
     if (someoneElseRuns(finger) && !finger.run) {            // the other thumb runs, so this one jumps and spins
       if (across && Math.abs(swipe.x) > FEEL.flick) return flick(finger, Math.sign(swipe.x), time);
     } else if (!finger.run && !finger.pull) {
-      if (Math.abs(dx) > FEEL.slide && Math.abs(dx) > Math.abs(dy)) Object.assign(finger, { run: Math.sign(dx), far: x, used: true });
+      if (Math.abs(dx) > (finger.jump ? FEEL.turn : FEEL.slide) && Math.abs(dx) > Math.abs(dy)) Object.assign(finger, { run: Math.sign(dx), far: x, used: true });
     } else if (finger.run) {
       finger.far = finger.run > 0 ? Math.max(finger.far, x) : Math.min(finger.far, x);
       if ((finger.far - x) * finger.run > FEEL.turn) Object.assign(finger, { run: -finger.run, far: x });
     }
 
     if (across) return;
-    if (swipe.y < -FEEL.flick && !finger.jump) jump(finger, time);                                      // up!
-    if (swipe.y > FEEL.pull && !finger.pull) Object.assign(finger, { pull: true, jump: false, used: true, low: y });    // down!
+    if (swipe.y < -FEEL.flick && !finger.jump) flickUp(finger, y - swipe.y, time);                      // up!
+    if (finger.jump && finger.home) comeBack(finger, y);
+    if (pullsDown(finger, swipe, dx, dy, y) && !finger.pull) Object.assign(finger, { pull: true, jump: false, used: true, low: y });    // down!
     if (finger.pull) finger.low = Math.max(finger.low, y);
-    if (finger.pull && finger.low - y > FEEL.pull) finger.pull = false;                           // pushed back up: never mind
+    if (finger.pull && finger.low - y > FEEL.pull) neverMind(finger);
+  }
+
+  // home: how high the finger was before it flicked. Back there, it is ready for the next flick.
+  function flickUp(finger, home, time) {
+    finger.home = home;
+    finger.top = finger.y;
+    jump(finger, time);
+  }
+
+  function comeBack(finger, y) {
+    finger.top = Math.min(finger.top, y);
+    if (y - finger.top > FEEL.slide + 2) endJump(finger);
+  }
+
+  // Down, quick or slow. (A thumb that only comes home after a flick up is not pulling.)
+  function pullsDown(finger, swipe, dx, dy, y) {
+    if (finger.home && y < finger.home + FEEL.pull / 2) return false;
+    return swipe.y > FEEL.pull || (!finger.run && !finger.jump && dy > FEEL.pull && dy > Math.abs(dx) * 1.2);
+  }
+
+  // Pushed back up: you changed your mind, so there is no launch.
+  function neverMind(finger) {
+    Object.assign(finger, { pull: false, startX: finger.x, startY: finger.y });
+    Object.assign(hero, { winding: false, charge: 0 });
+  }
+
+  // Even a very short jump gets its full tapJump.
+  function endJump(finger) {
+    finger.jump = false;
+    tapUntil = Math.max(tapUntil, finger.jumpedAt + FEEL.tapJump);
   }
 
   function letGo(finger, time) {
@@ -109,8 +159,10 @@ const Thumbs = (() => {
   // A finger that rests on the screen: is it a long, high jump?
   function feelRest(now) {
     for (const finger of fingers.values()) {
-      if (finger.used || Math.hypot(finger.x - finger.startX, finger.y - finger.startY) > FEEL.slide / 2) continue;
+      if (finger.jump && finger.home && hero.onGround && now - finger.jumpedAt > 250) finger.jump = false;      // you landed: ready for the next flick
       const runs = someoneElseRuns(finger), rightSide = finger.startX > innerWidth * 0.5;
+      const rolled = Math.hypot(finger.x - finger.startX, finger.y - finger.startY);                            // thumbs are round, so they roll a bit
+      if (finger.used || rolled > (runs ? FEEL.slide + 4 : FEEL.slide / 2) || !liesStill(finger, now)) continue;
       if (runs || rightSide) if (now - finger.time > (runs ? FEEL.rest : FEEL.restAlone)) jump(finger, now);
     }
     pressKeys(now);
@@ -146,8 +198,15 @@ const Thumbs = (() => {
   }
 
   function count() { return fingers.size; }
+  function running() { return [...fingers.values()].some(finger => finger.run); }
   function onButtons() { return lastOnButton; }              // do you like the buttons better?
   function someoneElseRuns(finger) { return [...fingers.values()].some(other => other !== finger && (other.run || other.pull)); }
+
+  // Did it stop moving? (Or is this the start of a flick?)
+  function liesStill(finger, now) {
+    const before = finger.path.findLast(spot => now - spot.time > 40) || finger.path[0];
+    return Math.hypot(finger.x - before.x, finger.y - before.y) < 4;
+  }
 
   // How far did this finger move just now?
   function lastBit(finger, time) {
@@ -211,5 +270,5 @@ const Thumbs = (() => {
     }
   }
 
-  return { down, move, up, feelRest, forget, draw, count, onButtons };
+  return { down, move, up, feelRest, forget, draw, count, running, onButtons };
 })();

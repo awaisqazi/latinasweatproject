@@ -322,7 +322,8 @@ function spreadLight(world, h, dt) {
 const BREATH = { wait: 0.8, takeIn: 1.5, letOut: 1.7, coins: 10 };       // seconds, and a thank-you
 
 function breatheTogether(world, h, dt) {
-  const calm = h.onGround && Math.abs(h.speed) < 8 && !h.winding && !h.hurt && !world.won;
+  const handsOff = !keys.left && !keys.right && !keys.jump && !keys.spin && Thumbs.count() === 0;                // really let go!
+  const calm = handsOff && h.onGround && Math.abs(h.speed) < 8 && !h.winding && !h.hurt && !world.won;
   const group = calm && world.gadgets.find(g => g.kind === "crowd" && !g.breathed && !g.atBell && Math.abs(g.x - h.x) < g.half + 200
     && Math.abs(g.y - h.y) < 60 && g.folks.every(one => one.awake === 1 || one.wish));
   if (!group) { world.calmFor = 0; world.breath = null; return; }

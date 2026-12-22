@@ -33,7 +33,8 @@ const POWER_SETTINGS = {
   beatEvery: 0.5,          // seconds between ticks when no song is playing. Songs bring their own beat
   beatWindow: 0.13,        // how close to the tick you have to jump
   beatJump: 1.15,          // how much better a jump on the beat is
-  beatPrize: 8             // coins for four good jumps in a row
+  beatPrize: 8,            // coins for four good jumps in a row
+  beatMost: 40             // the most coins the sticks give you in one level
 };
 
 window.Powers = (function () {
@@ -575,7 +576,9 @@ window.Powers = (function () {
     const prize = box.streak >= 4;
     Sound.play("chime", box.streak / 4);
     say(world, h.x, h.y - 74, prize ? "Super beat!" : "On the beat!");
-    dropCoins(world, h.x, h.y - 40, prize ? S.beatPrize : 1);
+    const coins = Math.min(prize ? S.beatPrize : 1, S.beatMost - (world.beatCoins || 0));
+    world.beatCoins = (world.beatCoins || 0) + coins;
+    dropCoins(world, h.x, h.y - 40, coins);
     burst(world, h.x, h.y - 10, prize ? 24 : 8, ["#ffb35a", "#ffe27a", "#ff5d8f"]);
     if (prize) box.streak = 0;
   }

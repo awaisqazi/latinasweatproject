@@ -46,7 +46,10 @@ function bankCoins(world) {
 
 function addUpPowers() {
   const powers = {};
-  for (const item of Home.ITEMS) if (savings.owned.includes(item.id)) Object.assign(powers, item.power);
+  for (const item of Home.ITEMS) {
+    if (!savings.owned.includes(item.id)) continue;
+    for (const name in item.power) powers[name] = Math.max(powers[name] || 0, item.power[name]);      // two things with the same power? The stronger one counts
+  }
   return powers;
 }
 
