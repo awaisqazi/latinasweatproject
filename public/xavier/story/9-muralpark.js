@@ -14,8 +14,8 @@
 
   // The brushes we borrow from art.js.
   const { TAU, SHADOW, hash, pick, begin, mix, lighter, darker, roundBox, circle, oval, polygon, star, inked, toy,
-          roundShadow, box, line, rivet, glow, makeStrip, layerY, wrapped, eachTile, paintRoundTree, windUpKey,
-          grumpyEye } = Art.kit;
+          roundShadow, box, line, rivet, glow, makeStrip, layerY, wrapped, eachTile, windUpKey,
+          grumpyEye, gradient } = Art.kit;
 
 
   // ==========================================================
@@ -29,22 +29,21 @@
   const BLUE = "#3F8FD2";
   const CREAM = "#FFF4DC";
   const NAVY = "#1D2433";          // the dark outline color here
-  const AIR = "#D8EBF2";           // far away things fade into this color
   const PARTY = [CORAL, SUNNY, TEAL, PURPLE, BLUE];
   const HIDDEN = "rgba(0, 0, 0, 0)";    // see-through: no grass grows indoors
 
   const COLORS = {
     ink: NAVY,
-    sky: "#BFE3F2",
-    skyStops: ["#8CCBEA", "#BFE3F2", "#DFF2F8", "#FDF5E0"],
-    sun: "#FFF9E3", sunX: 0.8, sunY: 112, sunSize: 38,
-    haze: "rgba(226, 243, 250, 0.16)",
-    // ground: pale pavers on top, warm brick below
-    cap: "#EAD3B4", capLight: "#FFF3DA", capDark: HIDDEN, trim: "#D3AF8A",
-    groundTop: "#B9634F", groundMid: "#A05147", groundDeep: "#864141",
-    buried: "#CB7C64", plant: HIDDEN, flower: HIDDEN,     // "paving" adds its own sprouts
-    // blocks are bricks with fresh teal paint
-    stone: "#4FB3A5", stoneLight: "#8DD6C9", stoneDark: "#2F8B80", mortar: "#1F5F5B",
+    sky: "#223A78",
+    skyStops: ["#223A78", "#2B4488", "#3A5298", "#4A64AC"],
+    sun: "#FFF6D8", sunX: 0.13, sunY: 82, sunSize: 17,          // tonight it is the moon
+    haze: "rgba(255, 226, 180, 0.07)",
+    // ground: a pale concrete floor on top, old brick and shadow below
+    cap: "#D9CDB8", capLight: "#FBF4E6", capDark: HIDDEN, trim: "#BCAE96",
+    groundTop: "#8F5148", groundMid: "#7A4344", groundDeep: "#63383F",
+    buried: "#A5685A", plant: HIDDEN, flower: HIDDEN,
+    // blocks are bricks with fresh white paint
+    stone: "#EADFCB", stoneLight: "#FFFBF0", stoneDark: "#C9B898", mortar: "#8C7760",
     plank: "#E6B566", clothA: CREAM, clothB: CORAL
   };
 
@@ -124,261 +123,682 @@
 
 
   // ==========================================================
-  //  2. THE WORLD: a blue morning, brick lofts, painted walls
+  //  2. THE WORLD: a November night in a big old loft
+  //
+  //  First the street at blue hour, where friends carry in the
+  //  boxes. Then through the door, and you are inside: wooden
+  //  ceiling, thick posts, brick, and everybody is there.
+  //
+  //  From far to near:
+  //    far      the city at night, seen through the windows
+  //    middle   the ceiling, the back wall and the crowd
+  //    beams    the ceiling beams. They move, so the room feels deep
+  //    near     thick posts, the front desk, the sofa, the plants
+  //    front    the long red ribbon, the candles, and the street
   // ==========================================================
 
-  // ---------- murals ----------
-  // Every mural is made up for this game: big flat shapes in one rectangle.
-  // pen is already moved to its corner. c is the list of six paints.
+  const WOOD = "#C4843F";          // honey colored ceiling boards
+  const BRICK = "#BC7A58";
+  const PANEL = "#F3EFE6";         // white wall panels
+  const FLOOR = "#DCCFB8";         // pale, worn concrete
+  const BLACK = "#2B2933";
+  const SHAPE_BLACK = "#4A4344";    // black things in the back are a bit softer, so the hero stays in front
+  const NIGHT = "#1B2850";
+  const LIT_AIR = "#EBCFA2";       // warm light in the air. Far things fade into it
+  const LAMP = "255, 236, 190";    // the color of the glow, for kit.glow
 
-  const MURALS = [
-    // a big sun waking up behind a wave
-    function (pen, w, h, c) {
-      box(pen, 0, 0, w, h, c[4]);
-      [c[1], c[0], c[5], c[1]].forEach(function (color, ring) {
-        pen.beginPath();
-        circle(pen, w * 0.36, h * 0.86, h * (0.78 - ring * 0.18));
-        pen.fillStyle = color;
-        pen.fill();
-      });
-      wave(pen, w, h, h * 0.76, h * 0.07, 1, c[2]);
-      wave(pen, w, h, h * 0.89, h * 0.05, 3, c[3]);
-      pen.beginPath();
-      circle(pen, w * 0.82, h * 0.26, h * 0.11);
-      pen.fillStyle = c[5];
-      pen.fill();
-    },
-    // stacked waves
-    function (pen, w, h, c) {
-      box(pen, 0, 0, w, h, c[5]);
-      [c[1], c[0], c[3], c[4], c[2]].forEach(function (color, i) {
-        wave(pen, w, h, h * (0.2 + i * 0.165), h * 0.08, i * 1.7, color);
-      });
-    },
-    // leaves that open like a fan
-    function (pen, w, h, c) {
-      box(pen, 0, 0, w, h, c[5]);
-      pen.beginPath();
-      circle(pen, w * 0.5, h * 0.42, h * 0.34);
-      pen.fillStyle = c[1];
-      pen.fill();
-      const paints = [c[2], c[3], c[4], c[2], c[0], c[4], c[3]];
-      for (let i = 0; i < 7; i++) leaf(pen, w * 0.5, h * 1.08, h * 0.98, (i - 3) * 0.42, paints[i]);
-    },
-    // a quilt of squares, half circles and triangles
-    function (pen, w, h, c) {
-      const across = 5, down = 3, tw = w / across, th = h / down;
-      for (let i = 0; i < across * down; i++) {
-        const x = (i % across) * tw, y = Math.floor(i / across) * th;
-        const back = i % 6, front = (i + 2 + Math.floor(i / across)) % 6;
-        box(pen, x, y, tw + 1, th + 1, c[back]);
-        pen.beginPath();
-        if (i % 3 === 0) pen.arc(x + tw / 2, y + th, Math.min(tw / 2, th) * 0.92, Math.PI, TAU);
-        else if (i % 3 === 1) polygon(pen, [x, y, x + tw, y, x, y + th]);
-        else circle(pen, x + tw / 2, y + th / 2, Math.min(tw, th) * 0.32);
-        pen.fillStyle = c[front === back ? 5 : front];
-        pen.fill();
-      }
-    },
-    // stripes that turn a corner together
-    function (pen, w, h, c) {
-      box(pen, 0, 0, w, h, c[2]);
-      [c[5], c[0], c[1], c[5], c[3], c[4]].forEach(function (color, i) {
-        pen.beginPath();
-        circle(pen, w, h, w * (0.92 - i * 0.14));
-        pen.fillStyle = color;
-        pen.fill();
-      });
-      pen.beginPath();
-      star(pen, w * 0.13, h * 0.24, 8, h * 0.17, h * 0.09, 0);
-      pen.fillStyle = c[1];
-      pen.fill();
-    }
-  ];
+  const WALL_TOP = 104, WALL_FOOT = 262;     // where the back wall starts and ends on the screen
+  const FAR_SPEED = 0.16, NEAR_SPEED = 0.32;
+  const POST_EVERY = 400;                    // steps from one thick post to the next
 
-  // Everything under a wavy line, filled with one color.
-  function wave(pen, w, h, y, high, turn, color) {
+  function soft(color, howMuch) { return mix(color, LIT_AIR, howMuch); }
+
+  // Like makeStrip, but the painter can use plain screen numbers.
+  function strip(top, height, speed, below, paint) {
+    return makeStrip(top, height, speed, below, function (pen) {
+      pen.translate(0, -top);
+      paint(pen);
+    });
+  }
+
+  function shape(pen, points, color) {
     pen.beginPath();
-    pen.moveTo(0, h);
-    for (let i = 0; i <= 16; i++) pen.lineTo(w * i / 16, y + Math.sin(i * 0.62 + turn) * high);
-    pen.lineTo(w, h);
+    polygon(pen, points);
+    pen.fillStyle = color;
+    pen.fill();
+  }
+
+  // ---------- the city at night, far behind the glass ----------
+
+  function paintNightCity(pen) {
+    box(pen, 0, 90, 1604, 160, NIGHT);
+    box(pen, 0, 175, 1604, 80, "#26366A");
+    for (let i = 0; i < 40; i++) {
+      const w = 26 + hash(i, 611) * 26, top = 218 - 20 - hash(i, 612) * 66;
+      wrapped(i * 40 + 12, 40, function (x) {
+        box(pen, x - w / 2, top, w, 140, i % 3 ? "#131D40" : "#182449");
+        for (let k = 0; k < 7; k++) {
+          if (hash(i * 9 + k, 613) > 0.5) continue;
+          const lit = hash(i * 9 + k, 614) > 0.3 ? "#FFCE7D" : "#BFD6FF";
+          box(pen, x - w / 2 + 4 + (k % 3) * (w - 8) / 3, top + 7 + Math.floor(k / 3) * 12, 3.4, 4.6, lit);
+        }
+      });
+    }
+  }
+
+  // ---------- the back of the room ----------
+
+  function paintRoom(pen) {
+    paintCeilingBoards(pen);
+    paintBackWall(pen);
+    paintFloor(pen);
+    paintGuests(pen);
+  }
+
+  // Long boards. They get thinner as they go away from you.
+  function paintCeilingBoards(pen) {
+    let y = WALL_TOP, high = 3;
+    for (let row = 0; y > -50; row++, y -= high, high *= 1.22) {
+      const dark = Math.min(0.42, 0.04 + row * 0.03);
+      box(pen, 0, y - high, 1604, high + 1, darker(WOOD, dark));
+      for (let k = 0; k < 9; k++) {
+        const w = 70 + hash(row * 9 + k, 621) * 110, tint = hash(row * 9 + k, 622);
+        wrapped(k * 178 + hash(row, 623) * 170, 190, function (x) {
+          box(pen, x, y - high, w, high, tint > 0.5 ? darker(WOOD, dark + 0.1) : darker(WOOD, Math.max(0, dark - 0.08)));
+        });
+      }
+      box(pen, 0, y - high, 1604, Math.max(1, high * 0.09), darker(WOOD, dark + 0.26));
+    }
+    // light from the lamps bounces off the wood
+    for (let i = 0; i < 6; i++) wrapped(i * 267 + 120, 190, function (x) { glow(pen, x, 72, 150, "255, 214, 140", 0.5); });
+  }
+
+  // Eight pieces of wall, 200 wide: white panels, brick, elevators, windows.
+  function paintBackWall(pen) {
+    const pieces = ["panel", "panel", "brick", "lift", "brick", "window", "window", "window"];
+    paintBrickWall(pen, 0, WALL_TOP, 1604, WALL_FOOT - WALL_TOP, 0.24);
+    for (let i = 0; i < 8; i++) {
+      const x = i * 200 + 100;
+      if (pieces[i] === "panel") paintPanel(pen, x);
+      if (pieces[i] === "lift") paintElevators(pen, x);
+      if (pieces[i] === "window") for (const way of [-1, 1]) paintNightWindow(pen, x + way * 45, 128, 66, 90);
+      if (i === 2) paintPoster(pen, x - 30, 150, 38, 48, 0, 0.3);
+      if (i === 4) paintPoster(pen, x + 34, 146, 40, 50, 1, 0.3);
+    }
+    for (let i = 0; i <= 8; i++) paintPost(pen, i * 200, WALL_TOP + 12, WALL_FOOT, 15, 0.34);
+    box(pen, 0, WALL_TOP - 2, 1604, 15, soft(darker(WOOD, 0.12), 0.24));       // the beam along the wall
+    box(pen, 0, WALL_TOP - 2, 1604, 3, soft(lighter(WOOD, 0.3), 0.24));
+    box(pen, 0, WALL_TOP + 10, 1604, 3, soft(darker(WOOD, 0.4), 0.24));
+  }
+
+  // Old bricks in rows, a few of them darker or lighter. fade: 0 is close, 1 is lost in the light.
+  function paintBrickWall(pen, x, y, w, h, fade) {
+    const wide = 20, high = 8;
+    box(pen, x, y, w, h, soft(BRICK, fade));
+    for (let row = 0; row * high < h; row++) {
+      for (let k = 0; k * wide < w; k++) {
+        const luck = hash(row * 83 + k, 631);
+        if (luck < 0.62) continue;
+        const shift = row % 2 ? wide / 2 : 0;
+        const color = luck > 0.86 ? darker(BRICK, 0.13) : lighter(BRICK, 0.13);
+        box(pen, x + k * wide + shift, y + row * high, Math.min(wide, w - k * wide - shift), high, soft(color, fade));
+      }
+    }
+    pen.beginPath();
+    for (let row = 0; row * high < h; row++) {
+      pen.rect(x, y + row * high, w, 0.9);
+      for (let k = 0; k * wide < w; k++) pen.rect(x + k * wide + (row % 2 ? wide / 2 : 0), y + row * high, 0.9, high);
+    }
+    pen.fillStyle = soft(darker(BRICK, 0.2), fade + 0.1);
+    pen.fill();
+  }
+
+  // A white wall that stands in front of the bricks, with a light above it.
+  function paintPanel(pen, x) {
+    box(pen, x - 101, WALL_TOP + 22, 202, WALL_FOOT - WALL_TOP - 22, PANEL);
+    box(pen, x - 101, WALL_TOP + 22, 202, 4, "#FFFFFF");
+    box(pen, x - 1, WALL_TOP + 24, 1.4, WALL_FOOT - WALL_TOP - 24, "#DDD6C8");
+    glow(pen, x, 150, 120, "255, 255, 255", 0.6);
+  }
+
+  // Two black elevator doors.
+  function paintElevators(pen, x) {
+    for (const way of [-1, 1]) {
+      const left = x + way * 44 - 26;
+      box(pen, left - 4, 154, 60, WALL_FOOT - 154, soft("#8F8A8A", 0.2));
+      box(pen, left, 158, 52, WALL_FOOT - 158, soft(BLACK, 0.1));
+      box(pen, left + 3, 158, 5, WALL_FOOT - 158, soft(BLACK, 0.26));
+      box(pen, left + 25, 158, 2, WALL_FOOT - 158, soft("#8F8A8A", 0.2));
+      box(pen, left + 19, 147, 14, 4, "#FFD27A");               // "it is here!"
+    }
+    box(pen, x - 4, 204, 8, 14, soft("#D9D4CC", 0.1));
+  }
+
+  // Tall windows. The glass is really a hole, so you see the city behind it.
+  function paintNightWindow(pen, x, y, w, h) {
+    const frame = soft("#5B4A48", 0.22);
+    box(pen, x - w / 2 - 4, y - 7, w + 8, 7, soft(darker(BRICK, 0.2), 0.2));
+    box(pen, x - w / 2 - 3, y, w + 6, h + 3, frame);
+    for (let i = 0; i < 6; i++) {
+      const across = w / 3, down = h / 2;
+      pen.clearRect(x - w / 2 + (i % 3) * across + 1.5, y + Math.floor(i / 3) * down + 1.5, across - 3, down - 3);
+    }
+    shape(pen, [x - w * 0.3, y, x - w * 0.12, y, x - w * 0.4, y + h, x - w * 0.5, y + h, x - w * 0.5, y + h * 0.6], "rgba(255, 224, 170, 0.16)");
+    box(pen, x - w / 2 - 6, y + h + 2, w + 12, 5, soft("#E8DCC6", 0.2));
+  }
+
+  // A thick square post with a chunky bracket on top.
+  function paintPost(pen, x, top, foot, w, fade) {
+    const wood = soft(WOOD, fade), shade = soft(darker(WOOD, 0.3), fade), light = soft(lighter(WOOD, 0.35), fade);
+    box(pen, x - w / 2, top, w, foot - top, wood);
+    box(pen, x - w / 2, top, w * 0.2, foot - top, light);
+    box(pen, x + w * 0.24, top, w * 0.26, foot - top, shade);
+    pen.beginPath();
+    pen.rect(x - w * 0.12, top + w * 1.4, 1.2, (foot - top) * 0.35);        // cracks in the old wood
+    pen.rect(x + w * 0.08, top + (foot - top) * 0.5, 1.2, (foot - top) * 0.3);
+    pen.fillStyle = shade;
+    pen.fill();
+    shape(pen, [x - w * 1.5, top, x + w * 1.5, top, x + w * 1.3, top + w * 0.5, x + w * 0.62, top + w * 0.8,
+                x - w * 0.62, top + w * 0.8, x - w * 1.3, top + w * 0.5], wood);
+    box(pen, x - w * 1.45, top, w * 2.9, w * 0.14, light);
+    shape(pen, [x - w * 1.3, top + w * 0.5, x + w * 1.3, top + w * 0.5, x + w * 0.62, top + w * 0.8, x - w * 0.62, top + w * 0.8], shade);
+  }
+
+  // Bright paper posters, painted by hand. Only shapes and squiggles, no words.
+  const POSTER_PAINTS = [["#F6C431", "#D8392F", "#2F4FA8"], ["#F6C431", "#2F4FA8", "#D8392F"], ["#FF8A5C", "#2A7F78", "#D8392F"]];
+
+  function paintPoster(pen, x, y, w, h, kind, fade) {
+    const paints = POSTER_PAINTS[kind % 3].map(function (color) { return soft(color, fade); });
+    box(pen, x - w / 2, y, w, h, paints[0]);
+    wavyBand(pen, x - w / 2 + w * 0.05, y + h * 0.07, w * 0.9, h * 0.86, soft("#FFFBEF", fade * 0.6));
+    // three blocks of color, a fat wave, and a row of short sticks
+    for (let k = 0; k < 3; k++) box(pen, x - w * 0.34 + k * w * 0.24, y + h * (0.2 + (k % 2) * 0.03), w * 0.2, h * 0.17, paints[1 + k % 2]);
+    pen.beginPath();
+    pen.moveTo(x - w * 0.32, y + h * 0.53);
+    for (let k = 0; k < 3; k++) pen.quadraticCurveTo(x - w * (0.22 - k * 0.21), y + h * (k % 2 ? 0.66 : 0.4), x - w * (0.11 - k * 0.21), y + h * 0.53);
+    pen.lineWidth = h * 0.09;
+    pen.strokeStyle = paints[2];
+    pen.stroke();
+    pen.beginPath();
+    for (let k = 0; k < 5; k++) {
+      pen.moveTo(x - w * 0.3 + k * w * 0.15, y + h * 0.68);
+      pen.lineTo(x - w * 0.3 + k * w * 0.15 + (k % 2 ? 1 : -1) * w * 0.02, y + h * 0.8);
+    }
+    pen.lineWidth = h * 0.06;
+    pen.strokeStyle = paints[1];
+    pen.stroke();
+  }
+
+  function wavyBand(pen, x, y, w, h, color) {
+    pen.beginPath();
+    pen.moveTo(x, y);
+    for (let i = 0; i <= 12; i++) pen.lineTo(x + w * i / 12, y + (i % 2) * h * 0.3);
+    for (let i = 12; i >= 0; i--) pen.lineTo(x + w * i / 12, y + h - (i % 2) * h * 0.3);
     pen.closePath();
     pen.fillStyle = color;
     pen.fill();
   }
 
-  function leaf(pen, x, y, long, turn, color) {
-    pen.save();
-    pen.translate(x, y);
-    pen.rotate(turn);
-    for (const way of [-1, 1]) {
-      pen.beginPath();
-      pen.moveTo(0, 0);
-      pen.quadraticCurveTo(way * long * 0.3, -long * 0.5, 0, -long);
-      pen.closePath();
-      pen.fillStyle = way < 0 ? color : darker(color, 0.14);
-      pen.fill();
-    }
-    pen.restore();
-  }
-
-  // fade: 0 is fresh paint, 1 is lost in the morning air.
-  function paintMural(pen, x, y, w, h, kind, fade) {
-    const paints = [CORAL, SUNNY, TEAL, PURPLE, BLUE, CREAM].map(function (color) { return mix(color, AIR, fade); });
-    pen.save();
-    pen.beginPath();
-    pen.rect(x, y, w, h);
-    pen.clip();
-    pen.translate(x, y);
-    MURALS[kind % MURALS.length](pen, w, h, paints);
-    pen.restore();
-  }
-
-  // ---------- the still layers, far to near ----------
-
-  function paintClouds(pen) {
-    for (let i = 0; i < 7; i++) {
-      const y = 70 + hash(i, 601) * 150;
-      const size = 15 + hash(i, 602) * 15;
-      wrapped(i * 228 + hash(i, 603) * 80, size * 5, function (x) {
+  // Smooth, pale and a little stained. Lamps and windows leave soft light on it.
+  function paintFloor(pen) {
+    box(pen, 0, WALL_FOOT, 1604, 90, FLOOR);
+    box(pen, 0, WALL_FOOT, 1604, 3, darker(FLOOR, 0.24));
+    for (let i = 0; i < 26; i++) {
+      const y = WALL_FOOT + 12 + hash(i, 651) * 62, wide = 40 + hash(i, 652) * 80;
+      wrapped(i * 62, 130, function (x) {
         pen.beginPath();
-        circle(pen, x - size, y, size * 0.8);
-        circle(pen, x + size * 0.3, y - size * 0.4, size * 1.1);
-        circle(pen, x + size * 1.5, y, size * 0.7);
-        roundBox(pen, x - size * 2.2, y, size * 4.8, size * 0.8, size * 0.4);
-        pen.fillStyle = "rgba(255, 255, 255, 0.82)";
+        oval(pen, x, y, wide, 3 + (y - WALL_FOOT) * 0.09);
+        pen.fillStyle = i % 2 ? "rgba(255, 250, 236, 0.35)" : "rgba(150, 126, 98, 0.13)";
         pen.fill();
       });
     }
   }
 
-  // A pale city, far away. Just plain made-up blocks.
-  function paintSkyline(pen) {
-    const tones = ["#A8D1E6", "#B3D8EA", "#9ECAE1"];
-    for (let i = 0; i < 32; i++) {
-      const w = 36 + hash(i, 611) * 30;
-      const h = 60 + hash(i, 612) * 115;
-      const roof = Math.floor(hash(i, 613) * 3);
-      wrapped(i * 50 + 10, 50, function (x) {
-        const top = 190 - h, left = x - w / 2;
-        const tone = pick(tones, i, 614);
-        box(pen, left, top, w, h + 120, tone);
-        if (roof === 0) box(pen, left + w * 0.2, top - 10, w * 0.6, 12, tone);
-        if (roof === 1) {
-          pen.beginPath();
-          polygon(pen, [left, top + 1, left + w, top - 16, left + w, top + 1]);
-          pen.fillStyle = tone;
-          pen.fill();
-        }
-        box(pen, left + w * 0.78, top, w * 0.22, h + 120, "rgba(120, 170, 200, 0.18)");
-      });
+  // Everybody came! They stand along the wall, and more of them sit on the floor.
+  const STANDING = ["clap", "film", "talk", "stand", "clap", "film", "cheer"];
+  const SEATED = ["sit", "sway", "sit", "reach"];
+
+  function paintGuests(pen) {
+    const look = { style: "street", air: LIT_AIR };
+    People.paintRow(pen, Object.assign({ from: 26, to: 1580, y: 266, every: 21, size: 0.47, howMuchAir: 0.56, seed: 3, poses: STANDING }, look));
+    People.paintRow(pen, Object.assign({ from: 34, to: 1572, y: 274, every: 33, size: 0.53, howMuchAir: 0.46, seed: 5, poses: STANDING }, look));
+    People.paintRow(pen, Object.assign({ from: 60, to: 1550, y: 288, every: 40, size: 0.6, howMuchAir: 0.4, seed: 8, poses: SEATED }, look));
+  }
+
+  // ---------- the beams under the ceiling ----------
+  // Each beam starts at the back wall and comes toward you, over your head.
+  // The front end moves faster than the back end. That trick makes the room deep.
+
+  function drawBeams(ctx, view) {
+    const middle = view.w / 2, yBack = WALL_TOP - 2 + layerY(view, FAR_SPEED), yFront = -34 + layerY(view, 0.42);
+    eachTile(view, FAR_SPEED, 100, function (i, x) {
+      const far = x + 50, near = middle + (far - middle) * 2.7;
+      const side = far < middle ? 1 : -1;                         // the side that looks at you
+      shape(ctx, [far + side * 4, yBack - 3, far + side * 4, yBack + 5, near + side * 13, yFront + 26, near + side * 13, yFront], "#7A4A28");
+      shape(ctx, [far - 4, yBack + 5, far + 4, yBack + 5, near + 13, yFront + 26, near - 13, yFront + 26], i % 2 ? "#AC6D33" : "#A3652E");
+    });
+  }
+
+  // ---------- close to you: posts, lamps and furniture ----------
+
+  function paintLoft(pen) {
+    for (const [x, long] of [[300, 150], [700, 190], [1100, 150], [1500, 120]]) paintLightTube(pen, x, 74, long);
+    paintLetters(pen, 240, 304);
+    paintPlant(pen, 372, 306, 128, 3);
+    paintFrontDesk(pen, 660, 304);
+    paintSofa(pen, 1090, 306);
+    paintPhotoTable(pen, 1452, 304);
+    for (let i = 0; i < 4; i++) {
+      const x = i * POST_EVERY + 100;
+      paintPostShadow(pen, x);
+      paintPost(pen, x, 52, 306, 27, 0.12);
     }
-    box(pen, 0, 200, 1604, 100, "#B3D8EA");
+    box(pen, 0, 24, 1604, 29, soft(WOOD, 0.1));                   // the big beam that the posts hold up
+    box(pen, 0, 24, 1604, 5, soft(lighter(WOOD, 0.35), 0.1));
+    box(pen, 0, 46, 1604, 7, soft(darker(WOOD, 0.34), 0.1));
+    for (let i = 0; i < 4; i++) for (const way of [-1, 1]) rivetDot(pen, i * POST_EVERY + 100 + way * 16, 38);
   }
 
-  // Old brick lofts. Some have big windows, some have a painted side.
-  function paintLofts(pen) {
-    const walls = ["#DDB3A6", "#D3A6A2", "#E3C0AC", "#CFADB0"];
-    for (let i = 0; i < 8; i++) {
-      const w = 150 + hash(i, 621) * 34;
-      const top = 12 + hash(i, 622) * 90;
-      wrapped(i * 200 + 96, 110, function (x) { paintLoft(pen, x - w / 2, top, w, pick(walls, i, 623), i); });
+  function rivetDot(pen, x, y) {
+    pen.beginPath();
+    circle(pen, x, y, 2.4);
+    pen.fillStyle = soft(darker(WOOD, 0.6), 0.1);
+    pen.fill();
+  }
+
+  function paintPostShadow(pen, x) {
+    shape(pen, [x - 12, 304, x + 14, 304, x + 70, 324, x + 26, 324], "rgba(120, 92, 66, 0.22)");
+  }
+
+  // A long white light tube on two thin wires.
+  function paintLightTube(pen, x, y, long) {
+    glow(pen, x, y, long * 0.85, LAMP, 0.62);
+    for (const way of [-1, 1]) box(pen, x + way * long * 0.4, y - 30, 1.2, 30, "#6E4A2C");
+    box(pen, x - long / 2, y - 3, long, 3, "#E6DCCB");
+    box(pen, x - long / 2, y, long, 5.5, "#FFFFFF");
+  }
+
+  // LSP's own shape: a big black X with something like an egg in the middle.
+  function paintBigX(pen, x, foot, tall, color) {
+    const s = tall / 100;
+    pen.save();
+    pen.translate(x, foot - 50 * s);
+    pen.scale(s, s);
+    shape(pen, [-53, -50, -14, -50, -5, -35, 0, -44, 5, -35, 14, -50, 53, -50, 30, -13, 35, -4, 35, 4, 30, 13, 50, 50,
+                12, 50, 0, 32, -12, 50, -50, 50, -30, 13, -35, 4, -35, -4, -30, -13], color);
+    pen.beginPath();
+    circle(pen, 0, 2, 14);
+    pen.fillStyle = "#FFF9E8";
+    pen.fill();
+    pen.beginPath();
+    pen.arc(0, 3, 8, 0, Math.PI);
+    pen.fillStyle = "#F2A93B";
+    pen.fill();
+    box(pen, -14, 1, 28, 1.8, color);
+    pen.restore();
+  }
+
+  // The white front desk, the "Welcome home!" board, the posters and the plants.
+  function paintFrontDesk(pen, x, foot) {
+    paintPlant(pen, x + 118, foot - 2, 150, 1);
+    paintPlant(pen, x + 170, foot, 118, 2);
+    const guests = [[-96, "clap"], [-58, "talk"], [34, "cheer"], [74, "clap"]];
+    guests.forEach(function (one, i) {
+      People.draw(pen, People.make(40 + i, "street"), one[1], x + one[0], foot - 14, i, { size: 0.8, air: LIT_AIR, howMuchAir: 0.3 });
+    });
+    box(pen, x - 126, foot - 52, 232, 52, soft("#F7F3EA", 0.05));        // the desk
+    box(pen, x - 130, foot - 57, 240, 7, "#FFFFFF");
+    box(pen, x + 70, foot - 50, 36, 50, soft("#DAD2C2", 0.1));
+    for (const [left, color] of [[74, "#C7A15F"], [90, "#7E9A6D"]]) box(pen, x + left, foot - 40, 11, 16, soft(color, 0.3));
+    paintWelcome(pen, x - 118, foot);
+    paintBigX(pen, x + 14, foot + 3, 82, SHAPE_BLACK);
+    paintPoster(pen, x + 82, foot - 44, 38, 45, 0, 0.12);
+    paintPoster(pen, x - 152, foot - 40, 34, 41, 1, 0.12);
+  }
+
+  // Somebody wrote this by hand for the first night.
+  function paintWelcome(pen, x, foot) {
+    box(pen, x, foot - 50, 92, 50, "#FFFDF4");
+    box(pen, x, foot - 50, 92, 1.6, "#D9CFBC");
+    box(pen, x + 90.5, foot - 50, 1.6, 50, "#D9CFBC");
+    writeWelcome(pen, x + 45, foot - 27, 18.5, BLACK);
+  }
+
+  function writeWelcome(pen, x, y, size, color) {
+    pen.save();
+    pen.translate(x, y);
+    pen.rotate(-0.05);
+    pen.font = "bold " + size + 'px "Bradley Hand", "Marker Felt", "Segoe Print", "Comic Sans MS", cursive';
+    pen.textAlign = "center";
+    pen.textBaseline = "middle";
+    pen.fillStyle = color;
+    pen.fillText("Welcome", -size * 0.13, -size * 0.52);
+    pen.fillText("home!", size * 0.39, size * 0.58);
+    pen.restore();
+  }
+
+  // Big, green and spiky, in a clay pot.
+  function paintPlant(pen, x, foot, tall, seed) {
+    const top = foot - tall * 0.52;
+    for (let i = 0; i < 15; i++) {
+      const lean = -1.45 + i * 0.207 + (hash(i, 660 + seed) - 0.5) * 0.2, long = tall * (0.42 + hash(i, 670 + seed) * 0.2);
+      const tipX = x + Math.sin(lean) * long, tipY = top - Math.cos(lean) * long * 0.92 + Math.abs(lean) * tall * 0.08;
+      const midX = x + Math.sin(lean) * long * 0.5, midY = top - Math.cos(lean) * long * 0.62;
+      pen.beginPath();
+      pen.moveTo(x - 3, top + 4);
+      pen.quadraticCurveTo(midX - 4, midY - 5, tipX, tipY);
+      pen.quadraticCurveTo(midX + 4, midY + 5, x + 3, top + 4);
+      pen.fillStyle = soft(["#3F7A4B", "#2F6A48", "#5C9355"][i % 3], 0.2);
+      pen.fill();
     }
-    box(pen, 0, 240, 1604, 170, "#B9CFD6");
+    box(pen, x - 3, top, 6, tall * 0.4, soft("#8A6A46", 0.2));
+    shape(pen, [x - 19, foot - 26, x + 19, foot - 26, x + 14, foot, x - 14, foot], soft("#B9653F", 0.15));
+    box(pen, x - 21, foot - 30, 42, 7, soft("#CE7B50", 0.15));
   }
 
-  function paintLoft(pen, left, top, w, wall, seed) {
-    box(pen, left + w * 0.62, top - 22, 30, 24, darker(wall, 0.12));       // the stairs up to the roof
-    box(pen, left, top, w, 320, wall);
-    paintBricks(pen, left, top + 14, w, 190, darker(wall, 0.07), seed);
-    if (seed % 2 === 0) paintMural(pen, left + 12, top + 20, w - 44, 96, seed / 2 + 1, 0.55);
-    else paintLoftWindows(pen, left + 12, top + 22, w - 40, wall);
-    box(pen, left + w - 20, top, 20, 320, darker(wall, 0.12));
-    box(pen, left - 3, top - 3, w + 6, 8, lighter(wall, 0.35));
+  // A soft brown leather sofa on a green rug, with candles and the standing X.
+  function paintSofa(pen, x, foot) {
+    pen.beginPath();
+    oval(pen, x + 10, foot + 2, 170, 11);
+    pen.fillStyle = soft("#4F8468", 0.2);
+    pen.fill();
+    pen.beginPath();
+    oval(pen, x + 10, foot + 1, 140, 7);
+    pen.fillStyle = soft("#79A584", 0.2);
+    pen.fill();
+    paintBigX(pen, x - 122, foot - 6, 100, SHAPE_BLACK);
+    const leather = soft("#A8623A", 0.1);
+    pen.beginPath();
+    roundBox(pen, x - 68, foot - 58, 156, 44, 12);
+    pen.fillStyle = leather;
+    pen.fill();
+    for (const left of [-58, 11]) {
+      pen.beginPath();
+      roundBox(pen, x + left, foot - 32, 67, 18, 6);
+      pen.fillStyle = lighter(leather, 0.16);
+      pen.fill();
+    }
+    for (const left of [-78, 76]) {
+      pen.beginPath();
+      roundBox(pen, x + left, foot - 44, 22, 38, 9);
+      pen.fillStyle = darker(leather, 0.14);
+      pen.fill();
+    }
+    box(pen, x - 60, foot - 14, 140, 9, darker(leather, 0.28));
+    paintCandleTable(pen, x + 134, foot);
   }
 
-  function paintBricks(pen, left, top, w, h, color, seed) {
-    for (let i = 0; i < 26; i++) {
-      const row = Math.floor(hash(seed * 40 + i, 631) * h / 9);
-      box(pen, left + 4 + hash(seed * 40 + i, 632) * (w - 22), top + row * 9, 13, 4.5, color);
+  function paintCandleTable(pen, x, foot) {
+    glow(pen, x, foot - 60, 60, "255, 196, 110", 0.8);
+    box(pen, x - 2.5, foot - 42, 5, 40, "#EFE7DA");
+    shape(pen, [x - 14, foot, x, foot - 6, x + 14, foot], "#EFE7DA");
+    box(pen, x - 22, foot - 45, 44, 4, "#FFFFFF");
+    for (const [at, tall] of [[-10, 16], [2, 22], [12, 12]]) {
+      box(pen, x + at - 4, foot - 45 - tall, 8, tall, "#FFE9BC");
+      pen.beginPath();
+      oval(pen, x + at, foot - 50 - tall, 2.6, 5);
+      pen.fillStyle = "#FFB43B";
+      pen.fill();
     }
   }
 
-  function paintLoftWindows(pen, left, top, w, wall) {
-    const each = w / 3;
-    for (let i = 0; i < 9; i++) {
-      const x = left + (i % 3) * each + 4, y = top + Math.floor(i / 3) * 46;
-      box(pen, x - 2, y - 2, each - 6, 36, lighter(wall, 0.3));
-      box(pen, x, y, each - 10, 32, "#A9D3E4");
-      box(pen, x, y, each - 10, 9, "#CDE8F1");
-      for (let k = 1; k < 3; k++) box(pen, x + (each - 10) * k / 3 - 0.8, y, 1.6, 32, lighter(wall, 0.3));
-      box(pen, x, y + 15, each - 10, 1.6, lighter(wall, 0.3));
-    }
-  }
+  // Family photos on a striped woven cloth.
+  const CLOTH = ["#C8313C", "#F2B134", "#2E7F78", "#7B3F86", "#E8622E", "#2F4FA8", "#E94F86", "#3F9A57"];
 
-  // The closest layer: four painted walls and a few trees behind a calm, low garden wall.
-  // The low wall is plain on purpose. The hero runs in front of it.
-  function paintMuralWalls(pen) {
-    const walls = ["#C99A90", "#D3A996", "#BF9396"];
+  function paintPhotoTable(pen, x, foot) {
+    for (let i = 0; i < 26; i++) box(pen, x - 78 + i * 6, foot - 46, 6.4, 38, soft(CLOTH[i % 8], 0.14));
+    box(pen, x - 80, foot - 48, 160, 5, soft("#F4E3C0", 0.1));
+    for (let i = 0; i < 26; i++) box(pen, x - 77 + i * 6, foot - 9, 2, 6, soft(CLOTH[(i + 3) % 8], 0.14));
     for (let i = 0; i < 5; i++) {
-      const top = 14 + hash(i, 641) * 46;
-      wrapped(i * 320 + 150, 160, function (x) {
-        if (i === 3) return paintTreeRow(pen, x);          // room to see the lofts and the sky
-        const wall = pick(walls, i, 642);
-        box(pen, x - 112, top, 224, 260, wall);
-        paintMural(pen, x - 100, top + 16, 190, 150 - top, i, 0.34);
-        box(pen, x + 96, top, 16, 260, darker(wall, 0.14));
-        box(pen, x - 117, top - 4, 234, 10, lighter(wall, 0.4));
-      });
-      wrapped(i * 320 + 304, 40, function (x) {
-        paintRoundTree(pen, x, 176, 19 + hash(i, 643) * 6, "#86BFAE", "#A48E80");
-      });
+      const left = x - 68 + i * 28, tall = 22 + (i % 2) * 5;
+      box(pen, left, foot - 48 - tall, 22, tall, i % 2 ? "#4A3A34" : "#FFFFFF");
+      box(pen, left + 3, foot - 45 - tall, 16, tall - 6, soft(["#9DB6C4", "#D8B38E", "#B7C39B"][i % 3], 0.2));
+      pen.beginPath();
+      circle(pen, left + 8, foot - 32 - tall * 0.4, 3);
+      circle(pen, left + 14, foot - 32 - tall * 0.4, 3);
+      pen.fillStyle = "#6B4A3C";
+      pen.fill();
     }
-    box(pen, 0, 166, 1604, 260, "#9DC0CC");
-    box(pen, 0, 166, 1604, 5, "#C4DDE5");
-    box(pen, 0, 214, 1604, 3, "#8DB3C1");
+    glow(pen, x + 56, foot - 74, 36, "255, 200, 120", 0.7);
   }
 
-  function paintTreeRow(pen, x) {
-    paintRoundTree(pen, x - 66, 176, 22, "#8FC6B4", "#A48E80");
-    paintRoundTree(pen, x + 58, 176, 20, "#8FC6B4", "#A48E80");
-    paintRoundTree(pen, x - 4, 176, 28, "#7FB9A8", "#A48E80");
+  // Letters full of little light bulbs. L S P!
+  const LETTERS = [
+    [[-9, -34], [-9, 0], [10, 0]],
+    [[9, -29], [2, -34], [-7, -31], [-8, -23], [0, -17], [8, -11], [7, -3], [-2, 0], [-9, -5]],
+    [[-8, 0], [-8, -34], [3, -34], [9, -26], [3, -17], [-8, -17]]
+  ];
+
+  function paintLetters(pen, x, foot) {
+    drawLetterShapes(pen, x, foot);
+    for (const way of [-1, 1]) paintFloorCandle(pen, x + way * 82, foot);
   }
 
-  function buildLayers() {
-    return {
-      clouds: makeStrip(0, 270, 0.03, null, paintClouds),
-      far: makeStrip(90, 300, 0.09, "#B3D8EA", paintSkyline),
-      middle: makeStrip(110, 400, 0.2, "#B9CFD6", paintLofts),
-      near: makeStrip(130, 420, 0.42, "#9DC0CC", paintMuralWalls)
-    };
-  }
-
-  // ---------- the moving bits ----------
-
-  // Bunches of balloons that bob behind the painted walls.
-  function drawBalloonBunches(ctx, view, t) {
-    const slide = layerY(view, 0.3);
-    eachTile(view, 0.3, 430, function (i, x) {
-      const px = x + 60 + hash(i, 651) * 260 + Math.sin(t * 0.6 + i) * 8;
-      const py = 120 + hash(i, 652) * 60 + Math.sin(t * 0.9 + i * 2) * 7 + slide;
-      for (let k = 0; k < 3; k++) {
-        const bx = px + (k - 1) * 25, by = py + Math.abs(k - 1) * 14;
-        line(ctx, bx, by + 24, px, py + 230, 1.2, "rgba(255, 255, 255, 0.8)");
-        drawBalloon(ctx, bx, by, 17, mix(pick(PARTY, i * 3 + k, 653), AIR, 0.38));
+  function drawLetterShapes(pen, x, foot) {
+    glow(pen, x, foot - 18, 100, "255, 206, 110", 0.8);
+    LETTERS.forEach(function (points, i) {
+      for (const [wide, color] of [[13, "#A8662E"], [8, "#FFFBEA"]]) {
+        pen.beginPath();
+        points.forEach(function (p, n) { pen[n ? "lineTo" : "moveTo"](x - 38 + i * 38 + p[0] * 1.15, foot - 6 + p[1] * 1.15); });
+        pen.lineWidth = wide;
+        pen.strokeStyle = color;
+        pen.stroke();
       }
     });
   }
 
-  // Strings of paper flags, from pole to pole, high above the walls.
-  function drawFlagStrings(ctx, view, t) {
-    const slide = layerY(view, 0.42);
-    eachTile(view, 0.42, 320, function (i, x) {
-      const y1 = 70 + hash(i, 661) * 36 + slide;
-      const y2 = 70 + hash(i + 1, 661) * 36 + slide;
-      box(ctx, x - 2.5, y1 - 8, 5, 306 + slide - y1, "#7FA3B2");
-      hangFlags(ctx, x, y1, x + 320, y2, 26, 9, t + i, function (k) { return mix(PARTY[(i * 2 + k + 500) % 5], AIR, 0.26); });
+  function paintFloorCandle(pen, x, foot) {
+    glow(pen, x, foot - 18, 34, "255, 190, 100", 0.8);
+    box(pen, x - 5, foot - 15, 10, 15, "#FFE9BC");
+    pen.beginPath();
+    oval(pen, x, foot - 20, 2.6, 5);
+    pen.fillStyle = "#FFB43B";
+    pen.fill();
+  }
+
+  // ---------- the long red ribbon ----------
+  // It hangs from post to post in front of the desk and moves a little.
+
+  function drawLongRibbon(ctx, view, t) {
+    const y = 214 + layerY(view, NEAR_SPEED);
+    eachTile(view, NEAR_SPEED, 1600, function (i, x) {
+      const from = x + 500, to = x + 900;
+      if (to < -20 || from > view.w + 20) return;
+      const sag = 74 + Math.sin(t * 1.1) * 5, twist = Math.sin(t * 1.7) * 3;
+      ctx.beginPath();
+      ctx.moveTo(from, y);
+      ctx.quadraticCurveTo((from + to) / 2 + twist * 4, y + sag, to, y - 4);
+      ctx.lineTo(to, y + 6);
+      ctx.quadraticCurveTo((from + to) / 2 + twist * 4, y + sag + 14, from, y + 11);
+      ctx.closePath();
+      ctx.fillStyle = "#D5303F";
+      ctx.fill();
+      line(ctx, from + 4, y + 12, from - 5 + twist, y + 46, 7, "#B92536");
+      line(ctx, to - 4, y + 7, to + 6 + twist, y + 42, 7, "#B92536");
     });
+  }
+
+  // People hold up phones. Now and then one of them flashes.
+  function drawPhoneFlashes(ctx, view, t) {
+    const y = 236 + layerY(view, FAR_SPEED);
+    ctx.fillStyle = "#FFFFFF";
+    eachTile(view, FAR_SPEED, 230, function (i, x) {
+      const moment = (t * 0.5 + hash(i, 681) * 7) % 2.6;
+      if (moment > 0.16) return;
+      ctx.beginPath();
+      star(ctx, x + hash(i, 682) * 200, y - hash(i, 683) * 6, 4, 15, 3, 0);
+      ctx.fill();
+    });
+  }
+
+  // ---------- outside: blue hour in November ----------
+
+  const DOOR = 1480;                // the street ends here, and the room begins
+  const STREET_SPEED = 0.3;
+  const STREET = "#97A3CB";         // cool evening light on the ground
+  let streetPicture = null;         // painted in buildLayers
+
+  function dusky(color, howMuch) { return mix(color, "#5E6DA6", howMuch); }
+
+  function paintStreet(pen) {
+    paintBareTree(pen, 70, 296, 150);
+    paintWarehouse(pen, 300, 58, 1310, 298);
+    paintWaterTower(pen, 470, 58);
+    paintVan(pen, 178, 300);
+    paintBareTree(pen, 268, 298, 120);
+    box(pen, 0, 296, 1604, 60, STREET);
+    box(pen, 0, 296, 1604, 4, "#C3CBE6");
+    for (const x of [390, 640, 890, 1140, 1390]) shape(pen, [x - 34, 300, x + 34, 300, x + 62, 350, x - 62, 350], "rgba(255, 214, 140, 0.3)");
+    const helpers = [[236, 11], [318, 14], [404, 17], [462, 23], [560, 29], [830, 31], [872, 37]];
+    helpers.forEach(function (one, i) {                       // friends carry in the boxes
+      const resting = i === 3 || i === 6, foot = 308 + (i % 2) * 4;
+      People.draw(pen, People.make(one[1], "street"), resting ? "talk" : "carry", one[0], foot, i, { size: 0.66, air: "#5E6DA6", howMuchAir: 0.3 });
+      if (!resting) paintMovingBox(pen, one[0] + 3, foot - 24, i % 3 === 1 ? 2 : 1);
+    });
+  }
+
+  // One or two paper boxes, held in front of the tummy.
+  function paintMovingBox(pen, x, y, howMany) {
+    for (let i = 0; i < howMany; i++) {
+      const w = 27 - i * 6, h = 18 - i * 3, top = y - (i + 1) * 17 + i * 2 + 10;
+      box(pen, x - w / 2, top, w, h, "#D9A263");
+      box(pen, x - w / 2, top, w, 3, "#F0C48A");
+      box(pen, x + w * 0.24, top, w * 0.26, h, "#B27D4C");
+      box(pen, x - 3, top, 5, h, "#F6E3C2");
+    }
+  }
+
+  // Four floors of old brick with big warm windows.
+  function paintWarehouse(pen, x, top, w, foot) {
+    const wall = dusky("#9A5548", 0.34);
+    box(pen, x, top, w, foot - top, wall);
+    pen.beginPath();
+    for (let i = 0; i < 420; i++) pen.rect(x + 6 + hash(i, 691) * (w - 30), top + 12 + Math.floor(hash(i, 692) * (foot - top - 20) / 7) * 7, 13, 3);
+    pen.fillStyle = darker(wall, 0.12);
+    pen.fill();
+    box(pen, x - 8, top - 8, w + 16, 12, lighter(wall, 0.24));
+    box(pen, x - 4, top + 4, w + 8, 5, darker(wall, 0.24));
+    for (let i = 0; i * 84 + 70 < w; i++) {
+      for (let row = 0; row < 3; row++) paintWarmWindow(pen, x + 16 + i * 84, top + 22 + row * 72, 58, 52, i * 3 + row, wall);
+    }
+  }
+
+  function paintWarmWindow(pen, x, y, w, h, seed, wall) {
+    const lit = hash(seed, 693) > 0.22;
+    box(pen, x - 4, y - 7, w + 8, 7, lighter(wall, 0.16));
+    box(pen, x - 3, y, w + 6, h + 3, darker(wall, 0.4));
+    box(pen, x, y, w, h, lit ? "#FFC772" : "#3A4A83");
+    if (lit) {
+      box(pen, x, y, w, h * 0.24, "#D99A52");                  // you can see the wooden ceiling!
+      box(pen, x + 6, y + h * 0.3, w - 12, 3, "#FFFFFF");
+      if (seed % 3 === 0) People.draw(pen, People.make(seed, "street"), "talk", x + w * 0.6, y + h + 6, seed, { size: 0.5, air: "#C8803F", howMuchAir: 0.7 });
+    }
+    pen.beginPath();
+    for (let k = 1; k < 4; k++) pen.rect(x + w * k / 4 - 1, y, 2, h);
+    pen.rect(x, y + h * 0.5, w, 2);
+    pen.fillStyle = darker(wall, 0.4);
+    pen.fill();
+    box(pen, x - 5, y + h + 2, w + 10, 5, lighter(wall, 0.2));
+  }
+
+  function paintWaterTower(pen, x, foot) {
+    const wood = dusky("#5B4650", 0.4);
+    for (const leg of [-20, -7, 7, 20]) box(pen, x + leg - 1.5, foot - 34, 3, 34, wood);
+    box(pen, x - 24, foot - 36, 48, 4, wood);
+    box(pen, x - 21, foot - 70, 42, 34, lighter(wood, 0.12));
+    box(pen, x + 8, foot - 70, 13, 34, wood);
+    shape(pen, [x - 25, foot - 69, x, foot - 88, x + 25, foot - 69], wood);
+  }
+
+  function paintBareTree(pen, x, foot, tall) {
+    const bark = dusky("#3A2E48", 0.3);
+    function branch(x1, y1, long, lean, wide) {
+      const x2 = x1 + Math.sin(lean) * long, y2 = y1 - Math.cos(lean) * long;
+      line(pen, x1, y1, x2, y2, wide, bark);
+      if (wide < 1.4) return;
+      branch(x2, y2, long * 0.7, lean - 0.45, wide * 0.6);
+      branch(x2, y2, long * 0.72, lean + 0.36, wide * 0.6);
+    }
+    branch(x, foot, tall * 0.36, 0.03, 7);
+  }
+
+  // A plain white van with its back door open. More boxes!
+  function paintVan(pen, x, foot) {
+    const white = "#C9D2EC";
+    pen.beginPath();
+    roundBox(pen, x - 88, foot - 66, 128, 58, 9);
+    pen.fillStyle = white;
+    pen.fill();
+    box(pen, x - 80, foot - 56, 26, 20, "#4A5B94");
+    box(pen, x - 88, foot - 24, 128, 5, "#A9B5DA");
+    box(pen, x + 14, foot - 60, 26, 46, "#3C4678");
+    box(pen, x + 18, foot - 34, 19, 20, "#C99255");
+    box(pen, x + 21, foot - 50, 14, 16, "#DBA768");
+    for (const wheel of [-60, 14]) {
+      pen.beginPath();
+      circle(pen, x + wheel, foot - 7, 11);
+      pen.fillStyle = "#333B63";
+      pen.fill();
+    }
+  }
+
+  // Draws the street over everything on the left side of the door.
+  // Only in the real game: the map and the story book always show the room.
+  function drawStreet(ctx, view) {
+    const door = DOOR - view.x;
+    if (door < -30 || ctx.canvas.id !== "screen") return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, Math.max(0, door), view.h);
+    ctx.clip();
+    ctx.fillStyle = gradient(ctx, "blue-hour", 0, 0, 0, 300, ["#223A78", "#4A64AC", "#8E90C8", "#F0B7A6"]);
+    ctx.fillRect(0, 0, view.w, view.h);
+    ctx.beginPath();
+    circle(ctx, view.w * 0.13, 82, 17);
+    ctx.fillStyle = "#FFF6D8";
+    ctx.fill();
+    const y = streetPicture.top + layerY(view, STREET_SPEED);
+    ctx.drawImage(streetPicture.canvas, -view.x * STREET_SPEED, y, 1604, streetPicture.height);
+    box(ctx, 0, y + streetPicture.height - 1, view.w, view.h, STREET);
+    glow(ctx, door - 10, 240 - view.y, 170, "255, 206, 120", 0.7);
+    ctx.restore();
+    drawDoorWall(ctx, door, 340 - view.y);
+  }
+
+  // The brick wall, cut open like a doll house, with the doorway you run through.
+  function drawDoorWall(ctx, x, floor) {
+    const high = floor - 138;                                   // the top of the doorway
+    box(ctx, x - 20, -20, 40, high + 20, "#A2604E");
+    ctx.beginPath();
+    for (let row = 0; row * 13 < high + 20; row++) {
+      ctx.rect(x - 20, high - row * 13, 40, 1.6);
+      ctx.rect(x + (row % 2 ? -8 : 7), high - row * 13, 1.6, 13);
+    }
+    ctx.fillStyle = "#7E4740";
+    ctx.fill();
+    box(ctx, x + 12, -20, 8, high + 20, "rgba(40, 24, 50, 0.25)");
+    box(ctx, x - 28, high, 56, 15, "#8A5A33");
+    box(ctx, x - 28, high, 56, 4, "#C98E50");
+    box(ctx, x - 20, high + 15, 9, 138, "#8A5A33");
+    box(ctx, x + 11, high + 15, 9, 138, "#6F4628");
+  }
+
+  function buildLayers() {
+    streetPicture = strip(-40, 390, STREET_SPEED, STREET, paintStreet);
+    return {
+      clouds: makeStrip(0, 4, 0, null, function () {}),          // no clouds in here!
+      far: strip(100, 150, 0.09, NIGHT, paintNightCity),
+      middle: strip(-44, 396, FAR_SPEED, FLOOR, paintRoom),
+      near: strip(20, 310, NEAR_SPEED, null, paintLoft)
+    };
+  }
+
+  function drawBehindLoft(ctx, view) { drawBeams(ctx, view); }
+
+  function drawInFrontOfLoft(ctx, view, t) {
+    drawLongRibbon(ctx, view, t);
+    drawPhoneFlashes(ctx, view, t);
+    drawStreet(ctx, view);
   }
 
   // A string that sags in the middle, with flags hanging from it.
@@ -388,7 +808,7 @@
     ctx.moveTo(x1, y1);
     ctx.quadraticCurveTo(midX, midY, x2, y2);
     ctx.lineWidth = 1.8;
-    ctx.strokeStyle = "#7FA3B2";
+    ctx.strokeStyle = "#8A6A4A";
     ctx.stroke();
     for (let k = 0; k < howMany; k++) {
       const u = (k + 0.5) / howMany;
@@ -556,9 +976,12 @@
     const time = t || 0;
     const ring = Math.max(0, Math.min(1, b.ring || 0));
     begin(ctx, b.x, b.y);
-    if (!b.onMap) drawRoomWall(ctx);          // the little picture on the map has no room
+    if (!b.onMap) {                           // the little picture on the map has no room
+      drawRoomWall(ctx);
+      drawCeilingBeam(ctx);
+    }
     glow(ctx, 0, -100, 118, "255, 226, 140", 0.6 + ring * 0.35);
-    toy(ctx, function () { traceArch(ctx, 74, -112); }, CORAL, 3.4, NAVY, paintArchBlocks);
+    toy(ctx, function () { traceArch(ctx, 74, -112); }, "#C4705C", 3.4, NAVY, paintArchBlocks);
     toy(ctx, function () { traceArch(ctx, 51, -112); }, "#FFE9A8", 3, NAVY, function () { paintDoorLight(ctx, time); });
 
     ctx.save();
@@ -572,7 +995,9 @@
     ctx.restore();
   }
 
-  // Blocks of paint all the way around the arch.
+  // Old bricks all the way around the arch.
+  const ARCH_BRICKS = ["#C97A62", "#B5634F", "#D68F72"];
+
   function paintArchBlocks(ctx) {
     for (let i = 0; i < 9; i++) {
       const from = Math.PI + i * Math.PI / 9, to = from + Math.PI / 9;
@@ -581,12 +1006,12 @@
       ctx.lineTo(Math.cos(from) * 90, -112 + Math.sin(from) * 90);
       ctx.lineTo(Math.cos(to) * 90, -112 + Math.sin(to) * 90);
       ctx.closePath();
-      ctx.fillStyle = PARTY[i % 5];
+      ctx.fillStyle = ARCH_BRICKS[i % 3];
       ctx.fill();
     }
-    for (let i = 0; i < 4; i++) {
-      box(ctx, -76, -112 + i * 28, 152, 28, PARTY[(i + 3) % 5]);
-      box(ctx, -76, -112 + i * 28, 152, 2, SHADOW);
+    for (let i = 0; i < 7; i++) {
+      box(ctx, -76, -112 + i * 16, 152, 16, ARCH_BRICKS[(i + 1) % 3]);
+      box(ctx, -76, -112 + i * 16, 152, 2, SHADOW);
     }
     box(ctx, 62, -190, 14, 190, SHADOW);
     ctx.beginPath();
@@ -612,7 +1037,7 @@
     for (const way of [-1, 1]) {
       ctx.beginPath();
       polygon(ctx, [way * 53, 2, way * 53, -160, way * 35, -128, way * 35, -8]);
-      ctx.fillStyle = way < 0 ? TEAL : darker(TEAL, 0.2);
+      ctx.fillStyle = way < 0 ? "#A8703F" : "#8A5A33";
       ctx.fill();
       line(ctx, way * 35, -128, way * 35, -8, 2.4, NAVY);
       ctx.beginPath();
@@ -674,7 +1099,7 @@
     ctx.restore();
   }
 
-  Art.addTheme("muralpark", COLORS, buildLayers, { back: drawBalloonBunches, front: drawFlagStrings }, {
+  Art.addTheme("muralpark", COLORS, buildLayers, { back: drawBehindLoft, front: drawInFrontOfLoft }, {
     platform: scaffoldPlank, spring: matStack, crate: welcomeBox, marble: rolledMat, bell: brightDoorway
   });
 
@@ -878,7 +1303,7 @@
   }
 
   // ---------- paving ----------
-  // Paints the ground: courtyard stones outside, wooden boards inside.
+  // Paints the ground: evening paving stones outside, pale concrete inside.
   // Each piece is at most 240 wide, so the game only draws what you see.
 
   GADGETS.paving = {
@@ -888,7 +1313,7 @@
       if (!g.tops || !canSee(g.x)) return;
       ctx.save();
       ctx.lineCap = "butt";
-      if (g.inside) drawFloorboards(ctx, g.tops);
+      if (g.inside) drawConcrete(ctx, g.tops);
       else drawPavers(ctx, g.tops);
       ctx.restore();
     }
@@ -916,9 +1341,13 @@
   // A stripe that follows the ground, from "high" to "low" pixels under it.
   function groundStripe(ctx, tops, high, low, color) {
     ctx.beginPath();
-    ctx.moveTo(tops[0].x, tops[0].y + high);
+    const last = tops[tops.length - 1], tuck = 0.5;      // a tiny overlap hides the joint to the next piece
+    ctx.moveTo(tops[0].x - tuck, tops[0].y + high);
     for (const p of tops) ctx.lineTo(p.x, p.y + high);
+    ctx.lineTo(last.x + tuck, last.y + high);
+    ctx.lineTo(last.x + tuck, last.y + low);
     for (let i = tops.length - 1; i >= 0; i--) ctx.lineTo(tops[i].x, tops[i].y + low);
+    ctx.lineTo(tops[0].x - tuck, tops[0].y + low);
     ctx.closePath();
     ctx.fillStyle = color;
     ctx.fill();
@@ -939,77 +1368,86 @@
   }
 
   function drawPavers(ctx, tops) {
-    groundStripe(ctx, tops, 1.5, 32, "#E8D0B0");
+    groundStripe(ctx, tops, 1.5, 32, "#A9B0CF");
     paintSomeStones(ctx, tops);
-    drawSprouts(ctx, tops);
-    groundStripe(ctx, tops, 1.5, 5, "#FFF3DA");
-    groundStripe(ctx, tops, 15, 17, "#B9936F");
-    groundJoints(ctx, tops, 40, 0, 2, 16, "#B9936F");
-    groundJoints(ctx, tops, 40, 20, 16, 31, "#B9936F");
-    groundStripe(ctx, tops, 29, 33, "#8F5A48");
+    groundStripe(ctx, tops, 1.5, 5, "#DDE2F5");
+    groundStripe(ctx, tops, 15, 17, "#7580AB");
+    groundJoints(ctx, tops, 40, 0, 2, 16, "#7580AB");
+    groundJoints(ctx, tops, 40, 20, 16, 31, "#7580AB");
+    groundStripe(ctx, tops, 29, 33, "#4E4A70");
   }
 
-  // A few stones have a splash of mural color.
+  // The warm windows shine on some of the stones, and a few leaves are left from fall.
   function paintSomeStones(ctx, tops) {
     const end = tops[tops.length - 1].x;
     for (let n = Math.ceil(tops[0].x / 40); n * 40 + 40 <= end; n++) {
-      if (hash(n, 671) > 0.34) continue;
+      if (hash(n, 671) > 0.4) continue;
       const x = n * 40;
       ctx.beginPath();
       polygon(ctx, [x, topAt(tops, x) + 2, x + 40, topAt(tops, x + 40) + 2,
                     x + 40, topAt(tops, x + 40) + 16, x, topAt(tops, x) + 16]);
-      ctx.fillStyle = pick(["#F3B4A2", "#F6D590", "#A9D6CB", "#C9B4DC"], n, 672);
+      ctx.fillStyle = pick(["#C9C3D2", "#E0C6B4", "#98A1C6"], n, 672);
+      ctx.fill();
+      if (hash(n, 673) > 0.4) continue;
+      ctx.beginPath();
+      ctx.ellipse(x + 14, topAt(tops, x + 14) - 1, 7, 2.6, -0.3, 0, TAU);
+      ctx.fillStyle = pick(["#D9853B", "#C25A3A", "#E2A93F"], n, 674);
       ctx.fill();
     }
   }
 
-  // Tiny leaves that found a way up between the stones.
-  function drawSprouts(ctx, tops) {
+  // One thick slab of pale concrete, worn smooth by a hundred years of feet.
+  function drawConcrete(ctx, tops) {
+    groundStripe(ctx, tops, 1.5, 32, "#A99C86");
+    groundStripe(ctx, tops, 1.5, 23, "#DACEB9");
+    paintWornSpots(ctx, tops);
+    groundStripe(ctx, tops, 1.5, 5, "#FBF4E6");
+    groundJoints(ctx, tops, 240, 60, 3, 23, "#B3A58D");
+    groundStripe(ctx, tops, 21, 24, "#BCAE96");
+    groundStripe(ctx, tops, 30, 33, "#5E3A3C");
+  }
+
+  function paintWornSpots(ctx, tops) {
     const end = tops[tops.length - 1].x;
     ctx.beginPath();
-    for (let n = Math.ceil(tops[0].x / 40); n * 40 < end; n++) {
-      if (hash(n, 673) > 0.22) continue;
-      const x = n * 40, y = topAt(tops, x);
-      for (const way of [-1, 0, 1]) {
-        ctx.moveTo(x - 2, y);
-        ctx.quadraticCurveTo(x + way * 3 - 2, y - 6, x + way * 6, y - 11 + Math.abs(way) * 3);
-        ctx.quadraticCurveTo(x + way * 3 + 2, y - 4, x + 2, y);
-      }
+    for (let n = Math.ceil(tops[0].x / 34); n * 34 + 30 < end; n++) {
+      if (hash(n, 675) > 0.5) continue;
+      const x = n * 34 + 14, y = topAt(tops, x) + 9 + hash(n, 676) * 9;
+      ctx.moveTo(x + 13, y);
+      ctx.ellipse(x, y, 5 + hash(n, 677) * 9, 1.6, 0, 0, TAU);
     }
-    ctx.fillStyle = TEAL;
+    ctx.fillStyle = "#C6B89F";
     ctx.fill();
   }
 
-  function drawFloorboards(ctx, tops) {
-    groundStripe(ctx, tops, 1.5, 32, "#A8693C");
-    groundStripe(ctx, tops, 1.5, 15, "#DFA765");
-    groundStripe(ctx, tops, 1.5, 4.5, "#FFDDA6");
-    groundStripe(ctx, tops, 9, 10.2, "#C58B4B");
-    groundJoints(ctx, tops, 120, 0, 2, 15, "#8A5430");
-    groundStripe(ctx, tops, 15, 18, "#6E4027");
-    groundJoints(ctx, tops, 60, 30, 18, 31, "#8A5430");
-    groundStripe(ctx, tops, 29, 33, "#6E4027");
-  }
-
-  // Lay paving on every piece of ground. Things after "roomStart" are indoors.
-  function paveTheWay(t, roomStart) {
+  // Lay paving on every piece of ground: stones up to the door, concrete after it.
+  function paveTheWay(t, door) {
     t.pieces.forEach(function (piece, n) {
       if (piece.kind === "gap") return;
       const edge = (other) => !other || other.kind === "gap" ? 1.5 : 0;     // leave the cliff outline alone
       const from = piece.x0 + edge(t.pieces[n - 1]);
       const to = piece.x1 - edge(t.pieces[n + 1]);
-      const howMany = Math.ceil((to - from) / 240);
-      const each = (to - from) / howMany;
-      for (let i = 0; i < howMany; i++) {
-        const left = from + i * each;
-        t.gadgets.push({ kind: "paving", x: left + each / 2, up: 0, edgeY: piece.y0, clock: 0,
-                         from: left, to: left + each, flat: piece.kind === "flat", inside: left >= roomStart });
+      if (from < door && to > door) {
+        paveOnePiece(t, piece, from, door, false);
+        paveOnePiece(t, piece, door, to, true);
+      } else {
+        paveOnePiece(t, piece, from, to, from >= door);
       }
     });
   }
 
+  function paveOnePiece(t, piece, from, to, inside) {
+    const howMany = Math.ceil((to - from) / 240);
+    const each = (to - from) / howMany;
+    for (let i = 0; i < howMany; i++) {
+      const left = from + i * each;
+      t.gadgets.push({ kind: "paving", x: left + each / 2, up: 0, edgeY: piece.y0, clock: 0,
+                       from: left, to: left + each, flat: piece.kind === "flat", inside: inside });
+    }
+  }
+
   // ---------- studioWall ----------
-  // The inside of the new studio: windows, murals and a wooden ceiling.
+  // The big wall at the end: bricks, night windows, posters and thick timber.
   // One piece is 240 wide. "part" counts them from the left.
 
   GADGETS.studioWall = {
@@ -1019,102 +1457,117 @@
       if (!canSee(g.x)) return;
       begin(ctx, g.x, g.y);
       drawRoomWall(ctx);
-      if (g.part % 2) { drawBricks(ctx); drawStudioMural(ctx, g.part); }
-      else if (g.part === 4) drawWelcomeBoard(ctx);
-      else drawStudioWindow(ctx);
+      if (g.part === 4) drawWelcomeBoard(ctx);
+      else drawBricks(ctx);
+      if (g.part === 0 || g.part === 2) drawNightWindow(ctx, g.part);
+      if (g.part === 1) drawPosterRow(ctx);
+      if (g.part === 3) drawBulbLetters(ctx);
       drawTimber(ctx);
       if (g.part === 0) drawEntrance(ctx);
       ctx.restore();
     }
   };
 
-  // 240 wide: cream paint, a teal board along the floor, a wooden ceiling, the roof.
+  // 240 wide: a white wall panel, and the wooden ceiling above it.
   function drawRoomWall(ctx) {
-    box(ctx, -120, -420, 241, 430, "#F5E6CD");
-    box(ctx, -120, -420, 241, 110, "#EBD6B7");
-    box(ctx, -120, -17, 241, 27, TEAL);
-    box(ctx, -120, -19, 241, 3, "#FFFFFF");
-    box(ctx, -120, -420, 241, 20, "#B97F4D");
-    box(ctx, -120, -400, 241, 4, "#8E5B38");
-    box(ctx, -120, -452, 241, 34, "#C98A7A");
-    box(ctx, -120, -456, 241, 8, "#F0C9B4");
+    box(ctx, -120, -290, 241, 300, PANEL);
+    box(ctx, -120, -9, 241, 19, "#D8D0C2");
+    box(ctx, -120, -700, 241, 412, darker(WOOD, 0.4));
+    let y = -290;
+    for (let row = 0; row < 11; row++) {
+      const high = 6 + row * 2.8;
+      y -= high;
+      box(ctx, -120, y, 241, high - 1.4, darker(WOOD, 0.04 + row * 0.028 + (row % 3) * 0.04));
+    }
+    glow(ctx, 0, -326, 110, LAMP, 0.7);
+    box(ctx, -66, -330, 132, 7, "#FFFFFF");
+    box(ctx, -66, -333, 132, 3, "#E6DCCB");
   }
 
-  function drawStudioWindow(ctx) {
-    box(ctx, -84, -246, 168, 122, "#FFFFFF");
-    box(ctx, -78, -240, 156, 110, "#BFE3F2");
-    ctx.beginPath();
-    polygon(ctx, [-60, -240, -20, -240, -58, -130, -78, -130, -78, -188]);
-    polygon(ctx, [20, -240, 38, -240, 0, -130, -18, -130]);
-    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
-    ctx.fill();
-    for (let i = 1; i < 4; i++) box(ctx, -80 + i * 40, -240, 3, 110, "#FFFFFF");
-    box(ctx, -78, -187, 156, 3, "#FFFFFF");
-    box(ctx, -90, -126, 180, 6, "#E0C7A4");
+  // The city goes to sleep, but nobody in here does.
+  function drawNightWindow(ctx, part) {
+    box(ctx, -80, -250, 160, 130, "#5B4148");
+    box(ctx, -74, -244, 148, 118, NIGHT);
+    for (let i = 0; i < 6; i++) {
+      const tall = 26 + hash(i + part * 6, 821) * 48;
+      box(ctx, -74 + i * 25, -126 - tall, 23, tall, "#131D40");
+      for (let k = 0; k < 3; k++) {
+        box(ctx, -70 + i * 25 + (k % 2) * 9, -120 - tall + k * 11, 4, 5, hash(i * 3 + k + part, 822) > 0.35 ? "#FFCE7D" : "#26366A");
+      }
+    }
+    shape(ctx, [-50, -244, -26, -244, -56, -126, -74, -126, -74, -160], "rgba(255, 224, 170, 0.14)");
+    for (let i = 1; i < 4; i++) box(ctx, -76 + i * 37, -244, 4, 118, "#5B4148");
+    box(ctx, -74, -188, 148, 4, "#5B4148");
+    box(ctx, -86, -122, 172, 7, "#E8DCC6");
   }
 
-  function drawStudioMural(ctx, part) {
-    box(ctx, -93, -250, 186, 130, "#E0C7A4");
-    paintMural(ctx, -88, -245, 176, 120, part + 1, 0.22);
+  function drawPosterRow(ctx) {
+    for (let i = 0; i < 3; i++) {
+      ctx.save();
+      ctx.translate(-54 + i * 62, -248 + (i % 2) * 8);
+      ctx.rotate((i - 1) * 0.03);
+      paintPoster(ctx, 0, 0, 52, 68, i, 0);
+      ctx.restore();
+    }
+  }
+
+  function drawBulbLetters(ctx) {
+    ctx.save();
+    ctx.translate(6, -176);
+    ctx.scale(1.25, 1.25);
+    drawLetterShapes(ctx, 0, 6);
+    ctx.restore();
   }
 
   // Old bricks, like the ones in the real building.
   function drawBricks(ctx) {
-    box(ctx, -120, -400, 241, 381, "#D9A084");
+    box(ctx, -120, -290, 241, 281, "#CC8E6C");
     ctx.beginPath();
-    for (let row = 0; row < 24; row++) {
-      const y = -396 + row * 16;
+    for (let row = 0; row < 18; row++) {
+      const y = -290 + row * 16;
       ctx.rect(-120, y, 241, 1.6);
       for (let i = 0; i < 7; i++) ctx.rect(-120 + i * 34 + (row % 2) * 17, y, 1.6, 16);
     }
-    ctx.fillStyle = "#C68A6E";
+    ctx.fillStyle = "#B47656";
     ctx.fill();
     for (let i = 0; i < 9; i++) {
-      const row = Math.floor(hash(i, 811) * 23), column = Math.floor(hash(i, 812) * 6);
-      box(ctx, -118 + column * 34 + (row % 2) * 17, -394 + row * 16, 32, 14, i % 2 ? "#CF9075" : "#E3AE93");
+      const row = Math.floor(hash(i, 811) * 17), column = Math.floor(hash(i, 812) * 6);
+      box(ctx, -118 + column * 34 + (row % 2) * 17, -288 + row * 16, 32, 14, i % 2 ? "#BD7D5B" : "#D8A07E");
     }
   }
 
   // Thick wooden posts and beams hold up the ceiling.
   function drawTimber(ctx) {
-    box(ctx, -120, -322, 241, 26, "#C4864F");
-    box(ctx, -120, -322, 241, 5, "#E0AB74");
-    box(ctx, -120, -301, 241, 5, "#9A6236");
-    for (let i = 0; i < 4; i++) {                            // the ends of the small beams above
-      box(ctx, -96 + i * 60, -348, 18, 26, "#A96C3C");
-      box(ctx, -96 + i * 60, -348, 18, 4, "#D09A62");
-    }
-    box(ctx, -132, -322, 25, 305, "#C98B54");
-    box(ctx, -132, -322, 6, 305, "#E3B07B");
-    box(ctx, -114, -322, 7, 305, "#A06838");
-    box(ctx, -138, -300, 37, 9, "#A96C3C");
+    drawCeilingBeam(ctx);
+    box(ctx, -134, -270, 28, 261, "#C48748");
+    box(ctx, -134, -270, 6, 261, "#E0AC72");
+    box(ctx, -114, -270, 8, 261, "#98602F");
+    shape(ctx, [-158, -270, -82, -270, -88, -258, -106, -250, -134, -250, -152, -258], "#B37335");      // the chunky bracket
+    box(ctx, -158, -270, 76, 4, "#DDA468");
   }
 
-  // Somebody wrote this by hand for the first night.
+  function drawCeilingBeam(ctx) {
+    box(ctx, -120, -296, 241, 27, "#BE7D3E");
+    box(ctx, -120, -296, 241, 5, "#DDA468");
+    box(ctx, -120, -274, 241, 5, "#8F5729");
+  }
+
+  // The same words as on the front desk, but big.
   function drawWelcomeBoard(ctx) {
-    toy(ctx, function () { roundBox(ctx, -78, -232, 156, 92, 4); }, "#FFFDF4", 3, NAVY, function () {
-      box(ctx, -78, -148, 156, 10, SHADOW);
+    toy(ctx, function () { roundBox(ctx, -78, -240, 156, 96, 4); }, "#FFFDF4", 3, NAVY, function () {
+      box(ctx, -78, -152, 156, 10, SHADOW);
     });
-    ctx.font = 'bold 31px "Bradley Hand", "Marker Felt", "Segoe Print", "Comic Sans MS", cursive';
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = NAVY;
-    ctx.save();
-    ctx.translate(0, -186);
-    ctx.rotate(-0.05);
-    ctx.fillText("Welcome", -4, -16);
-    ctx.fillText("home!", 12, 18);
-    ctx.restore();
+    writeWelcome(ctx, 0, -192, 32, NAVY);
   }
 
-  // The brick edge you run past on the way in.
+  // The brick edge of the last room. You run past it.
   function drawEntrance(ctx) {
-    toy(ctx, function () { ctx.rect(-120, -452, 34, 456); }, "#C4705C", 3, NAVY, function () {
-      for (let i = 0; i < 26; i++) {
-        box(ctx, -120, -440 + i * 18, 34, 2, "#9C5146");
-        box(ctx, i % 2 ? -110 : -96, -440 + i * 18, 2, 18, "#9C5146");
+    toy(ctx, function () { ctx.rect(-120, -700, 34, 704); }, "#C4705C", 3, NAVY, function () {
+      for (let i = 0; i < 39; i++) {
+        box(ctx, -120, -692 + i * 18, 34, 2, "#9C5146");
+        box(ctx, i % 2 ? -110 : -96, -692 + i * 18, 2, 18, "#9C5146");
       }
-      box(ctx, -96, -452, 12, 460, SHADOW);
+      box(ctx, -96, -700, 12, 708, SHADOW);
     });
   }
 
@@ -1531,7 +1984,6 @@
 
       // ---------- inside the new studio ----------
       t.flat(1440);
-      const roomStart = t.start;
       for (let part = 0; part < 5; part++) t.gadget("studioWall", 120 + part * 240, 0, { part });
       for (let column = 0; column < COLUMNS; column++) t.gadget("matParade", 210 + column * COLUMN, 0, { column });
       t.coinArc(5, 190, 260, 30, 135);
@@ -1539,7 +1991,7 @@
       t.gadget("ribbon", 1150, 0, { big: true });
       t.goal(1320);              // the doorway paints the last piece of wall
 
-      paveTheWay(t, roomStart);
+      paveTheWay(t, DOOR);
     }
   });
 })();

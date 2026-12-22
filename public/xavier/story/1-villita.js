@@ -1,6 +1,6 @@
 // ============================================================
 //  STORY 1: POP-UP EN LA VILLITA
-//  A hopeful early morning in a neighborhood park.
+//  A hopeful early morning on a brick street in Little Village.
 //  This is the very first level, so it teaches every move.
 //
 //  In this file:  1. colors   2. the world behind you
@@ -16,9 +16,8 @@
   //  1. COLORS
   // ==========================================================
 
-  const PEACH = "#F6C9A8";
+  const PEACH = "#f7e3c6";
   const CORAL = "#E8705A";
-  const PLUM = "#7A3B69";
   const TEAL = "#2F8F83";
   const GOLD = "#F2B84B";
   const DARK = "#2B2233";
@@ -26,317 +25,487 @@
   const STRIP = 1600;            // how long each background picture is
 
   // Far away things have more morning air in front of them.
-  // 0 = right here, 1 = lost in the peach sky.
+  // 0 = right here, 1 = lost in the light.
   function misty(color, howFar) { return mix(color, PEACH, howFar); }
 
   const colors = {
     ink: DARK,
-    sky: PEACH,
-    skyStops: ["#eeb1a4", "#F6C9A8", "#fbdcb6", "#fff0d2"],
-    sun: "#fff8e2", sunX: 0.7, sunY: 206, sunSize: 44,
-    haze: "rgba(255, 238, 214, 0.14)",
-    // park grass on top, sidewalk and earth below
-    cap: "#58ad83", capLight: "#bfe5a0", capDark: "#2F8F83", trim: "#358f76",
-    groundTop: "#8d5074", groundMid: "#7A3B69", groundDeep: "#66305a",
-    buried: "#9a5c80", plant: "#3f9d7c", flower: "#ffe3a0",
-    stone: "#d98a70", stoneLight: "#f0b190", stoneDark: "#b96a5e", mortar: "#7d4256",
+    sky: "#a9d5e6",
+    skyStops: ["#74b9e0", "#bfe0e6", "#fbe6bd", "#ffd79c", "#ffd79c"],   // blue up high, gold down low
+    sun: "#fffbe8", sunX: 0.14, sunY: 118, sunSize: 36,
+    haze: "rgba(255, 244, 222, 0.1)",
+    // concrete sidewalk on top, brown earth below, and weeds in the cracks
+    marks: "none",
+    cap: "#d8cdbd", capLight: "#fdf5e4", capDark: "#a99b8c", trim: "#d8cdbd",
+    groundTop: "#8d5f4c", groundMid: "#7a5043", groundDeep: "#66423a",
+    buried: "#a0705a", plant: "#6aa254", flower: "#ffd75e",
+    stone: "#c4694f", stoneLight: "#e39a78", stoneDark: "#9d4f40", mortar: "#e0c3a4",
     plank: "#d99a5c", clothA: CREAM, clothB: TEAL
   };
 
 
   // ==========================================================
   //  2. THE WORLD BEHIND YOU
+  //  A street in Little Village, early in the morning. The sun is
+  //  low on the left, so walls glow and every shadow points right.
   // ==========================================================
 
-  // Long thin clouds, still half asleep.
-  function paintClouds(pen) {
-    for (let i = 0; i < 8; i++) {
-      const y = 34 + hash(i, 1) * 150;
-      const w = 170 + hash(i, 2) * 200;
-      kit.wrapped(i * STRIP / 8 + hash(i, 3) * 70, w, function (x) {
-        pen.fillStyle = i % 2 === 0 ? "rgba(255, 246, 226, 0.6)" : "rgba(255, 226, 205, 0.6)";
-        pen.beginPath();
-        oval(pen, x, y, w / 2, 7);
-        oval(pen, x + w * 0.12, y - 6, w * 0.28, 7);
-        oval(pen, x - w * 0.2, y + 7, w * 0.26, 5);
-        pen.fill();
-      });
-    }
-  }
+  const SHADE = "rgba(78, 44, 78, 0.2)";       // the color of a morning shadow
 
-  // ---------- the far skyline: every tower is made up ----------
-
-  function paintTowerTop(pen, x, top, w, kind) {
+  function shape(pen, color, trace) {
     pen.beginPath();
-    if (kind === 0) {                                   // a round hat
-      oval(pen, x, top + 1, w / 2, w * 0.36);
-    } else if (kind === 1) {                            // a slanted roof
-      polygon(pen, [x - w / 2, top + 1, x + w / 2, top - w * 0.5, x + w / 2, top + 1]);
-    } else if (kind === 2) {                            // two small steps
-      pen.rect(x - w * 0.34, top - 9, w * 0.68, 10);
-      pen.rect(x - w * 0.18, top - 17, w * 0.36, 9);
-    } else if (kind === 3) {                            // a water tank on legs
-      pen.rect(x - w * 0.22, top - 8, 2, 9);
-      pen.rect(x + w * 0.22 - 2, top - 8, 2, 9);
-      roundBox(pen, x - w * 0.3, top - 22, w * 0.6, 15, 4);
-    }
-    pen.fill();
-  }
-
-  function paintTowerRow(pen, howMany, base, short, tall, color, salt) {
-    for (let i = 0; i < howMany; i++) {
-      const w = 34 + hash(i, salt) * 30;
-      const h = short + hash(i, salt + 1) * (tall - short);
-      const kind = Math.floor(hash(i, salt + 2) * 5);
-      kit.wrapped((i + hash(i, salt + 3) * 0.5) * STRIP / howMany, 60, function (x) {
-        box(pen, x - w / 2, base - h, w, h + 4, color);
-        paintTowerTop(pen, x, base - h, w, kind);
-        box(pen, x + w * 0.2, base - h, w * 0.3, h + 4, darker(color, 0.05));
-        for (let y = base - h + 10; y < base - 14; y += 11) {      // sleepy windows
-          box(pen, x - w * 0.36, y, w * 0.48, 2.4, lighter(color, 0.24));
-        }
-      });
-    }
-  }
-
-  function paintSkyline(pen) {
-    const back = misty(CORAL, 0.8);
-    const front = misty(PLUM, 0.76);
-    paintTowerRow(pen, 22, 220, 70, 150, back, 11);
-    paintTowerRow(pen, 26, 220, 30, 88, front, 21);
-    box(pen, 0, 216, STRIP + 4, 110, front);
-  }
-
-  // ---------- a street of brick two-flats with stoops ----------
-
-  function paintHouseWindow(pen, x, y, awake, brick) {
-    box(pen, x - 2, y - 3, 13, 3, misty(CREAM, 0.35));           // stone above
-    box(pen, x, y, 9, 15, awake ? "#fbdf9f" : darker(brick, 0.22));
-    box(pen, x, y + 7, 9, 1.2, lighter(brick, 0.3));
-    box(pen, x - 2, y + 15, 13, 2.4, misty(CREAM, 0.35));        // sill
-  }
-
-  // Front steps: the best seat on the block.
-  function paintStoop(pen, x, base, brick) {
-    const stone = misty(CREAM, 0.42);
-    box(pen, x - 6, base - 38, 12, 26, misty(TEAL, 0.42));       // door
-    box(pen, x - 4, base - 35, 8, 9, "#fbdf9f");
-    for (let step = 0; step < 4; step++) {
-      const half = 9 + step * 2.6;
-      box(pen, x - half, base - 12 + step * 3.4, half * 2, 3.6, step % 2 ? stone : lighter(stone, 0.2));
-    }
-    line(pen, x + 11, base - 22, x + 18, base - 4, 1.6, darker(brick, 0.3));
-  }
-
-  function paintTwoFlat(pen, x, base, w, h, brick, seed) {
-    const left = x - w / 2;
-    const top = base - h;
-    const stone = misty(CREAM, 0.42);
-    box(pen, left, top, w, h + 30, brick);
-    for (let y = top + 12; y < base; y += 6) box(pen, left, y, w, 0.8, darker(brick, 0.07));
-    box(pen, left + w * 0.8, top, w * 0.2, h + 30, darker(brick, 0.1));     // shady side
-    box(pen, left + 5, top + 14, w * 0.52, h - 18, lighter(brick, 0.09));   // the part that sticks out
-    // a flat roof with a little raised middle
-    box(pen, x - w * 0.22, top - 8, w * 0.44, 9, brick);
-    box(pen, x - w * 0.22 - 2, top - 10, w * 0.44 + 4, 3, stone);
-    box(pen, left - 3, top, w + 6, 6, stone);
-    box(pen, left - 3, top + 6, w + 6, 2, darker(brick, 0.2));
-    // upstairs and downstairs
-    for (let floor = 0; floor < 2; floor++) {
-      const y = top + 22 + floor * (h - 26) * 0.48;
-      paintHouseWindow(pen, left + 10, y, hash(seed * 5 + floor, 31) < 0.5, brick);
-      paintHouseWindow(pen, left + w * 0.34, y, hash(seed * 5 + floor, 32) < 0.4, brick);
-      if (floor === 0) paintHouseWindow(pen, left + w * 0.7, y, hash(seed, 33) < 0.5, brick);
-    }
-    paintStoop(pen, left + w * 0.76, base, brick);
-  }
-
-  function paintStreet(pen) {
-    const bricks = [misty(CORAL, 0.42), misty("#c9675c", 0.42), misty(PLUM, 0.58), misty("#d98f58", 0.45)];
-    const base = 196;
-    const howMany = 19;
-    for (let i = 0; i < howMany; i++) {
-      const x = (i + 0.5) * STRIP / howMany;
-      kit.wrapped(x, 60, function (px) {
-        if (i % 5 === 3) {                                       // a small yard with a tree
-          paintParkTree(pen, px, base + 4, 21, misty(TEAL, 0.5), misty(PLUM, 0.5));
-        } else {
-          paintTwoFlat(pen, px, base, 66 + hash(i, 35) * 12, 98 + hash(i, 36) * 26, pick(bricks, i, 37), i);
-        }
-      });
-    }
-    box(pen, 0, base, STRIP + 4, 8, misty(CREAM, 0.5));          // sidewalk
-    box(pen, 0, base + 8, STRIP + 4, 140, misty(PLUM, 0.62));    // street
-  }
-
-  // ---------- the park: trees, a welcome arch and a paleta cart ----------
-
-  function paintParkTree(pen, x, base, size, leaf, trunk) {
-    pen.beginPath();
-    polygon(pen, [x - size * 0.2, base, x - size * 0.09, base - size * 2, x + size * 0.09, base - size * 2, x + size * 0.2, base]);
-    pen.fillStyle = trunk;
-    pen.fill();
-    paintLeafBall(pen, x, base - size * 2.1, size, darker(leaf, 0.1));
-    paintLeafBall(pen, x - size * 0.16, base - size * 2.24, size * 0.84, leaf);
-    paintLeafBall(pen, x - size * 0.44, base - size * 2.56, size * 0.34, lighter(leaf, 0.16));
-  }
-
-  function paintLeafBall(pen, x, y, size, color) {
-    pen.beginPath();
-    circle(pen, x - size * 0.72, y + size * 0.12, size * 0.62);
-    circle(pen, x, y - size * 0.4, size * 0.86);
-    circle(pen, x + size * 0.76, y + size * 0.1, size * 0.6);
-    circle(pen, x, y + size * 0.3, size * 0.66);
+    trace();
     pen.fillStyle = color;
     pen.fill();
   }
 
-  // One big hoop of clay blocks with a fan of tiles on top. No words on it.
-  function paintWelcomeArch(pen, x, base) {
-    const clay = misty(CORAL, 0.34);
-    const middle = base - 82;
-    pen.save();
-    pen.lineCap = "butt";
-    for (let i = 0; i < 9; i++) {                                // the fan of tiles
-      const angle = Math.PI * (1.18 + i * 0.08);
-      pen.beginPath();
-      pen.arc(x, middle, 98, angle - 0.1, angle + 0.1);
-      pen.lineWidth = i % 2 === 0 ? 26 : 18;
-      pen.strokeStyle = i % 2 === 0 ? misty(GOLD, 0.35) : misty(TEAL, 0.42);
-      pen.stroke();
-    }
-    traceHoop(pen, x, base, middle, 74, Math.PI);
-    pen.lineWidth = 30;
-    pen.strokeStyle = clay;
-    pen.stroke();
-    traceHoop(pen, x, base, middle, 74, Math.PI * 1.55);         // the shady half
-    pen.strokeStyle = darker(clay, 0.1);
-    pen.stroke();
-    for (let i = 1; i < 12; i++) {                               // lines between the blocks
-      const angle = Math.PI * (1 + i / 12);
-      const c = Math.cos(angle), s = Math.sin(angle);
-      line(pen, x + c * 59, middle + s * 59, x + c * 89, middle + s * 89, 1.6, darker(clay, 0.16));
-    }
-    traceHoop(pen, x, base, middle, 87, Math.PI);
-    pen.lineWidth = 3;
-    pen.strokeStyle = lighter(clay, 0.28);
-    pen.stroke();
-    pen.restore();
-    for (const way of [-1, 1]) {                                 // a flower pot at each foot
-      kit.paintBush(pen, x + way * 74, base - 24, 13, misty(TEAL, 0.32));
-      box(pen, x + way * 74 - 20, base - 19, 40, 22, misty(GOLD, 0.4));
-      box(pen, x + way * 74 - 20, base - 19, 40, 4, misty(CREAM, 0.3));
+  // Long thin clouds, still half asleep. The sun paints their bellies gold.
+  function paintClouds(pen) {
+    for (let i = 0; i < 9; i++) {
+      const y = 24 + hash(i, 1) * 100, w = 130 + hash(i, 2) * 190;
+      kit.wrapped(i * STRIP / 9 + hash(i, 3) * 70, w, function (x) {
+        for (const [drop, color] of [[4, "rgba(255, 214, 160, 0.8)"], [0, "rgba(255, 252, 244, 0.85)"]]) {
+          shape(pen, color, function () {
+            oval(pen, x, y + drop, w / 2, 6);
+            oval(pen, x + w * 0.12, y - 7 + drop, w * 0.26, 8);
+            oval(pen, x - w * 0.16, y - 3 + drop, w * 0.2, 6);
+          });
+        }
+      });
     }
   }
 
-  // Starts at "from" on the curve, so we can paint only the right part.
-  function traceHoop(pen, x, base, middle, size, from) {
+  // ---------- far away: downtown, rooftops and water tanks ----------
+
+  const FAR_BASE = 170;
+
+  function paintFarTowns(pen) {
+    for (let i = 0; i < 26; i++) {                               // the towers of downtown
+      const w = 18 + hash(i, 11) * 20, h = 64 + hash(i, 12) * 62;
+      kit.wrapped(i * STRIP / 26 + 20, 40, function (x) {
+        box(pen, x, FAR_BASE - h, w, h, "#cfe0e2");
+        box(pen, x + w * 0.62, FAR_BASE - h, w * 0.38, h, "#bfd4da");
+      });
+    }
+    const roofs = [misty("#c8705a", 0.55), misty("#b98a66", 0.55), misty("#a8604f", 0.55), misty("#c99a6a", 0.55)];
+    for (let i = 0; i < 24; i++) {
+      const w = 62 + hash(i, 14) * 20, h = 34 + hash(i, 15) * 26;
+      kit.wrapped(i * STRIP / 24 + 20, 60, x => paintFarRoof(pen, x, w, h, pick(roofs, i, 16), i));
+    }
+    box(pen, 0, FAR_BASE - 6, STRIP + 4, 90, misty("#8fa66a", 0.5));
+  }
+
+  function paintFarRoof(pen, x, w, h, wall, seed) {
+    const top = FAR_BASE - h;
+    box(pen, x - w / 2, top, w, h + 6, wall);
+    box(pen, x + w * 0.24, top, w * 0.26, h + 6, darker(wall, 0.1));
+    box(pen, x - w / 2 - 2, top - 2, w + 4, 4, lighter(wall, 0.35));
+    if (hash(seed, 17) < 0.5) box(pen, x - w * 0.3, top - 13, 7, 12, darker(wall, 0.08));      // a chimney
+    if (seed % 6 === 2) paintWaterTank(pen, x, top);
+    for (let k = 0; k < 4; k++) box(pen, x - w * 0.4 + k * 14, top + 10, 6, 9, darker(wall, 0.2));
+  }
+
+  // A wooden barrel on long legs. Old Chicago buildings keep their water up there.
+  function paintWaterTank(pen, x, top) {
+    const wood = misty("#8c6450", 0.4), dark = misty("#6e4d44", 0.4);
+    for (const dx of [-14, -5, 5, 13]) line(pen, x + dx * 0.8, top - 30, x + dx, top, 2, dark);
+    line(pen, x - 13, top - 4, x + 11, top - 26, 1.2, dark);
+    box(pen, x - 15, top - 60, 30, 31, wood);
+    box(pen, x + 4, top - 60, 11, 31, darker(wood, 0.12));
+    for (const y of [-52, -42, -34]) box(pen, x - 15, top + y, 30, 1.4, dark);
+    shape(pen, dark, () => polygon(pen, [x - 18, top - 59, x, top - 76, x + 18, top - 59]));
+  }
+
+  // ---------- the other side of the street ----------
+
+  const STREET_TOP = 84;           // where this picture sits on the screen
+  const DOORSTEP = 220;            // where the houses stand, inside the picture
+  const stone = misty("#efe2cb", 0.2);
+  const glassDark = misty("#5d7385", 0.32), glassSky = misty("#a9cfe0", 0.2);
+
+  // what, where it starts, how wide, how tall, what color
+  const RED = "#b4513c", BROWN = "#9a5a42", HONEY = "#d3a15f", WINE = "#96463f", ROSE = "#c96f55";
+  const BLOCK = [
+    ["flat", 2, 110, 176, RED], ["flat", 114, 106, 168, HONEY], ["yard", 222, 72], ["store", 296, 152, 178, BROWN, "#c8453a"],
+    ["flat", 450, 114, 182, WINE], ["flat", 566, 108, 166, ROSE], ["yard", 676, 92], ["hall", 770, 256, 150, RED], ["yard", 1028, 54],
+    ["store", 1084, 144, 172, HONEY, "#2f8f6b"], ["flat", 1230, 112, 178, RED], ["flat", 1344, 104, 170, BROWN], ["flat", 1450, 108, 180, WINE], ["yard", 1560, 42]
+  ];
+
+  function paintBlock(pen) {
+    const painters = { flat: paintTwoFlat, store: paintCornerStore, hall: paintHall, yard: paintYard };
+    box(pen, 0, DOORSTEP, STRIP + 4, 120, "#b8aca3");                            // the street
+    BLOCK.forEach(([kind, left, w, h, brick, cloth], i) => painters[kind](pen, left, w, h, brick && misty(brick, 0.28), i, cloth));
+    BLOCK.forEach(([kind, left, w, h]) => { if (h) paintHouseShade(pen, left + w, h); });
+    box(pen, 0, DOORSTEP, STRIP + 4, 11, "#e6dac8");                             // the sidewalk over there
+    box(pen, 0, DOORSTEP + 11, STRIP + 4, 4, "#b5a698");
+    for (let x = 0; x < STRIP; x += 40) box(pen, x, DOORSTEP, 1.2, 11, "#cbbdab");
+    // the hall door is open, and its light falls out onto the sidewalk
+    shape(pen, "rgba(255, 214, 120, 0.75)", () => polygon(pen, [HALL_DOOR - 22, DOORSTEP, HALL_DOOR + 22, DOORSTEP, HALL_DOOR + 46, DOORSTEP + 11, HALL_DOOR - 20, DOORSTEP + 11]));
+  }
+
+  // The low sun behind a tall house leaves a slanted shadow on its neighbor.
+  function paintHouseShade(pen, x, h) {
+    shape(pen, SHADE, () => polygon(pen, [x, DOORSTEP - h + 26, x + 22, DOORSTEP - h * 0.55, x + 34, DOORSTEP, x, DOORSTEP]));
+  }
+
+  function paintBricks(pen, left, top, w, h, brick, seed) {
+    box(pen, left, top, w, h, brick);
+    for (let y = top + 5; y < top + h; y += 5) box(pen, left, y, w, 0.8, lighter(brick, 0.12));
+    for (let i = 0; i < w * h / 260; i++) {                                      // no two bricks are the same red
+      const x = left + hash(i, seed + 20) * (w - 9), y = top + Math.floor(hash(i, seed + 21) * (h / 5 - 1)) * 5 + 0.8;
+      box(pen, x, y, 9, 4.2, hash(i, 22) < 0.5 ? darker(brick, 0.09) : lighter(brick, 0.13));
+    }
+  }
+
+  // A window with stone above and below. Some have curtains, and some catch the sun.
+  function paintHouseWindow(pen, x, y, w, h, seed) {
+    box(pen, x - 3, y - 6, w + 6, 6, stone);
+    box(pen, x, y, w, h, glassDark);
+    box(pen, x, y, w, h * 0.42, glassSky);
+    if (hash(seed, 31) < 0.45) { box(pen, x, y, w * 0.26, h, misty(CREAM, 0.1)); box(pen, x + w * 0.74, y, w * 0.26, h, misty(CREAM, 0.1)); }
+    if (hash(seed, 32) < 0.4) shape(pen, "#fff3b8", () => polygon(pen, [x + 1, y + h * 0.62, x + w * 0.7, y + 1, x + w - 1, y + 1, x + w - 1, y + h * 0.16, x + 1, y + h * 0.92]));
+    box(pen, x, y + h * 0.48, w, 1.8, stone);
+    box(pen, x, y, w, 2.6, SHADE);
+    box(pen, x - 3, y + h, w + 6, 3, stone);
+    box(pen, x - 3, y + h + 3, w + 6, 1.6, SHADE);
+  }
+
+  // The fancy edge on top of a house, held up by little blocks.
+  function paintCornice(pen, left, top, w, paint) {
+    box(pen, left - 5, top, w + 10, 6, lighter(paint, 0.25));
+    box(pen, left - 3, top + 6, w + 6, 9, paint);
+    for (let x = left; x < left + w - 4; x += 12) box(pen, x, top + 7, 5, 10, lighter(paint, 0.16));
+    box(pen, left, top + 17, w, 5, SHADE);
+  }
+
+  // A brick two-flat: one family upstairs, one downstairs, and steps to sit on.
+  function paintTwoFlat(pen, left, w, h, brick, seed) {
+    const top = DOORSTEP - h, bay = w * 0.56, metal = misty(pick(["#4f6d5e", "#7a4c3c", "#59606c"], seed, 24), 0.25);
+    box(pen, left + w * 0.3, top - 9, w * 0.34, 11, brick);                       // a raised middle on the roof
+    box(pen, left + w * 0.3 - 2, top - 12, w * 0.34 + 4, 4, stone);
+    paintBricks(pen, left, top, w, h, brick, seed);
+    box(pen, left + 6 + bay, top + 20, 7, h - 20, SHADE);                         // shadow of the part that sticks out
+    paintBricks(pen, left + 6, top + 20, bay, h - 20, lighter(brick, 0.1), seed + 5);
+    paintCornice(pen, left, top, w, metal);
+    for (let floor = 0; floor < 2; floor++) {
+      const y = top + 36 + floor * (h - 40) * 0.47;
+      for (let k = 0; k < 2; k++) paintHouseWindow(pen, left + 14 + k * bay * 0.48, y, bay * 0.3, 38, seed * 7 + floor * 2 + k);
+      if (floor === 0) paintHouseWindow(pen, left + w - 27, y, 15, 34, seed * 7 + 5);
+    }
+    box(pen, left, DOORSTEP - 22, w, 4, stone);                                   // stone belt, then the basement
+    for (const x of [16, 40]) box(pen, left + x, DOORSTEP - 15, 14, 9, glassDark);
+    paintFrontSteps(pen, left + w - 21, seed);
+  }
+
+  // Front steps: the best seat on the block.
+  function paintFrontSteps(pen, x, seed) {
+    const door = misty(pick(["#2f6f68", "#8c3b3a", "#3f5a86", "#7a5a34"], seed, 26), 0.2);
+    box(pen, x - 11, DOORSTEP - 74, 22, 5, stone);
+    box(pen, x - 9, DOORSTEP - 69, 18, 48, door);
+    box(pen, x - 6, DOORSTEP - 65, 12, 17, glassSky);
+    box(pen, x - 9, DOORSTEP - 69, 18, 3, SHADE);
+    for (let step = 0; step < 4; step++) box(pen, x - 11 - step * 1.5, DOORSTEP - 22 + step * 5.6, 22 + step * 3, 5.8, step % 2 ? stone : lighter(stone, 0.4));
+    line(pen, x - 13, DOORSTEP - 42, x - 18, DOORSTEP - 16, 1.8, misty("#3c3a48", 0.3));
+    line(pen, x - 18, DOORSTEP - 16, x - 18, DOORSTEP, 1.8, misty("#3c3a48", 0.3));
+  }
+
+  // The corner store: big windows, a striped awning, and fruit out front. No words on it.
+  function paintCornerStore(pen, left, w, h, brick, seed, cloth) {
+    const top = DOORSTEP - h, shop = DOORSTEP - 72;
+    paintBricks(pen, left, top, w, h, brick, seed);
+    paintCornice(pen, left, top, w, misty("#6b4a3e", 0.25));
+    for (let k = 0; k < 4; k++) paintHouseWindow(pen, left + 13 + k * (w - 18) / 4, top + 38, 20, 40, seed * 9 + k);
+    box(pen, left + 4, shop - 12, w - 8, 14, misty(TEAL, 0.35));                  // a painted band with diamonds
+    for (let x = left + 14; x < left + w - 10; x += 16) shape(pen, misty(GOLD, 0.2), () => star(pen, x, shop - 5, 4, 5, 2.6, 0));
+    box(pen, left + 6, shop, w - 12, 72, misty("#5a4038", 0.3));
+    box(pen, left + 10, shop + 4, w - 58, 50, misty("#f6d58e", 0.12));            // a warm shop window
+    paintShopShelves(pen, left + 10, shop + 4, w - 58);
+    box(pen, left + w - 42, shop + 4, 28, 66, misty("#2f6f68", 0.25));
+    box(pen, left + w - 38, shop + 9, 20, 36, glassSky);
+    paintAwning(pen, left + 2, shop - 2, w - 4, misty(cloth, 0.2));
+    paintFruitStand(pen, left + 14, w - 68);
+  }
+
+  function paintShopShelves(pen, x, y, w) {
+    const paints = [CORAL, GOLD, TEAL, "#e8d6b0", "#b5583e"];
+    for (let row = 0; row < 2; row++) {
+      for (let i = 0; i < w / 8 - 1; i++) box(pen, x + 4 + i * 8, y + 24 + row * 16 - hash(i, row + 27) * 5, 5.5, 12, misty(pick(paints, i, row + 28), 0.35));
+      box(pen, x, y + 35 + row * 16, w, 2, misty("#8a6248", 0.3));
+    }
+  }
+
+  function paintAwning(pen, left, top, w, color) {
+    const stripes = Math.round(w / 13), each = w / stripes, white = misty("#ffffff", 0.12);
+    for (let i = 0; i < stripes; i++) {
+      const x = left + i * each;
+      shape(pen, i % 2 ? white : color, function () {
+        polygon(pen, [x + each * 0.12, top, x + each * 1.02, top, x + each, top + 22, x, top + 22]);
+        pen.moveTo(x + each, top + 21);
+        pen.arc(x + each / 2, top + 21, each / 2, 0, Math.PI);
+      });
+    }
+    box(pen, left + 4, top + 28, w - 8, 9, SHADE);
+  }
+
+  function paintFruitStand(pen, left, w) {
+    const fruit = ["#e8703a", "#8dbb4a", "#f2b83f", "#d9483f"];
+    for (let b = 0; b < 3; b++) {
+      const x = left + b * w / 3, wide = w / 3 - 3;
+      for (let i = 0; i < 8; i++) shape(pen, misty(fruit[(b + Math.round(left)) % 4], 0.18), () => circle(pen, x + 4 + (i % 4) * (wide - 8) / 3, DOORSTEP - 21 - (i > 3 ? 4 : 0), 3.6));
+      box(pen, x, DOORSTEP - 20, wide, 11, misty("#b98352", 0.22));
+      box(pen, x, DOORSTEP - 16, wide, 1.4, misty("#8a5d3c", 0.22));
+      box(pen, x + 2, DOORSTEP - 9, 3, 9, misty("#8a5d3c", 0.22));
+    }
+  }
+
+  // The hall where it all began. The lights are on, and somebody is saying: breathe in.
+  const HALL_DOOR = 898;
+
+  function paintHall(pen, left, w, h, brick, seed) {
+    const top = DOORSTEP - h, middle = left + w / 2;
+    shape(pen, stone, () => polygon(pen, [left - 6, top + 6, left - 6, top - 6, left + 30, top - 6, middle, top - 58, left + w - 30, top - 6, left + w + 6, top - 6, left + w + 6, top + 6]));
+    pen.save();
     pen.beginPath();
-    if (from === Math.PI) pen.moveTo(x - size, base);
-    pen.arc(x, middle, size, from, Math.PI * 2);
-    pen.lineTo(x + size, base);
+    polygon(pen, [left, DOORSTEP, left, top + 2, left + 34, top + 2, middle, top - 49, left + w - 34, top + 2, left + w, top + 2, left + w, DOORSTEP]);
+    pen.clip();
+    paintBricks(pen, left, top - 60, w, h + 60, brick, seed);
+    pen.restore();
+    for (const x of [left + 2, left + w - 14]) { box(pen, x, top + 6, 12, h - 6, lighter(brick, 0.12)); box(pen, x + 12, top + 6, 4, h - 6, SHADE); }
+    shape(pen, stone, () => circle(pen, middle, top - 4, 19));                    // the round window
+    shape(pen, "#ffe3a0", () => circle(pen, middle, top - 4, 14.5));
+    for (let i = 0; i < 3; i++) line(pen, middle - Math.cos(i * 1.047) * 14, top - 4 - Math.sin(i * 1.047) * 14, middle + Math.cos(i * 1.047) * 14, top - 4 + Math.sin(i * 1.047) * 14, 1.6, stone);
+    box(pen, left, top + 26, w, 4, stone);
+    paintHallWindow(pen, left + 54, ["tree", "tree"]);
+    paintHallWindow(pen, left + w - 54, ["reach", "breathe"]);
+    paintHallDoor(pen, HALL_DOOR);
+  }
+
+  function traceArch(pen, x, half, top, floor) {
+    pen.moveTo(x - half, floor);
+    pen.lineTo(x - half, top + half);
+    pen.arc(x, top + half, half, Math.PI, kit.TAU);
+    pen.lineTo(x + half, floor);
+    pen.closePath();
+  }
+
+  // We can see right in: a warm room, a wooden floor, a few mats, a few people.
+  function paintHallWindow(pen, x, poses) {
+    const top = DOORSTEP - 114, floor = DOORSTEP - 20;
+    shape(pen, stone, () => traceArch(pen, x, 41, top - 6, floor + 5));
+    pen.save();
+    pen.beginPath();
+    traceArch(pen, x, 36, top, floor);
+    pen.clip();
+    paintWarmRoom(pen, x - 40, top, 80, floor);
+    poses.forEach(function (pose, i) {
+      const px = x - 16 + i * 33;
+      People.mat(pen, px, floor - 5, 0.4, i ? "#e4572e" : "#17a08c", "#ffe2a6", 0.3);
+      People.draw(pen, People.make(31 + x + i * 7, "yoga"), pose, px, floor - 5, 1, { size: 0.6, air: "#ffe2a6", howMuchAir: 0.3 });
+    });
+    pen.restore();
+    box(pen, x - 1, top, 2, floor - top, stone);
+    box(pen, x - 36, top + 36, 72, 2, stone);
+  }
+
+  function paintWarmRoom(pen, left, top, w, floor) {
+    box(pen, left, top, w, floor - top, "#ffe2a0");
+    box(pen, left, floor - 15, w, 15, "#e9b878");
+    for (const x of [18, 58]) { line(pen, left + x, top, left + x, top + 12, 1, "#b98a52"); shape(pen, "#fff8d8", () => circle(pen, left + x, top + 16, 5)); }
+  }
+
+  function paintHallDoor(pen, x) {
+    const top = DOORSTEP - 92;
+    shape(pen, stone, () => traceArch(pen, x, 29, top - 5, DOORSTEP));
+    pen.save();
+    pen.beginPath();
+    traceArch(pen, x, 24, top, DOORSTEP);
+    pen.clip();
+    paintWarmRoom(pen, x - 40, top, 80, DOORSTEP);
+    People.draw(pen, People.make(77, "yoga"), "talk", x + 2, DOORSTEP - 3, 0.3, { size: 0.64, air: "#ffe2a6", howMuchAir: 0.22 });
+    pen.restore();
+    for (const side of [-1, 1]) {                                                 // both doors are wide open
+      shape(pen, misty("#2f6f68", 0.22), () => polygon(pen, [x + side * 24, top + 20, x + side * 36, top + 26, x + side * 36, DOORSTEP + 5, x + side * 24, DOORSTEP]));
+    }
+  }
+
+  // A small garden between two houses: a fence, a bush and a tree.
+  function paintYard(pen, left, w, h, brick, seed) {
+    const x = left + w / 2;
+    paintStreetTree(pen, x, DOORSTEP, Math.min(34, w * 0.4), misty("#7ea653", 0.3), seed);
+    shape(pen, misty("#6f9a4d", 0.3), () => { oval(pen, x - w * 0.2, DOORSTEP - 6, w * 0.24, 14); oval(pen, x + w * 0.22, DOORSTEP - 4, w * 0.22, 11); });
+    for (let px = left + 2; px < left + w; px += 6) box(pen, px, DOORSTEP - 24, 1.6, 24, misty("#3c3a48", 0.42));
+    box(pen, left, DOORSTEP - 22, w, 1.8, misty("#3c3a48", 0.42));
+  }
+
+  // A real street tree: many little puffs, dark below and gold on the sunny side.
+  function paintStreetTree(pen, x, base, size, leaf, seed) {
+    const bark = misty("#7a5b48", 0.3);
+    shape(pen, bark, () => polygon(pen, [x - size * 0.13, base, x - size * 0.07, base - size * 2, x + size * 0.07, base - size * 2, x + size * 0.13, base]));
+    line(pen, x, base - size * 1.1, x + size * 0.45, base - size * 1.8, size * 0.09, bark);
+    const puffs = [];
+    for (let i = 0; i < 14; i++) {
+      const reach = Math.sqrt((i + 0.5) / 14) * size * 0.8;
+      puffs.push([x + Math.cos(i * 2.4) * reach, base - size * 2.3 + Math.sin(i * 2.4) * reach * 0.8, size * (0.28 + hash(i, seed + 40) * 0.14)]);
+    }
+    for (const [color, dx, dy, grow] of [[darker(leaf, 0.2), 0.2, 0.2, 1], [leaf, -0.04, -0.04, 0.92], [mix(leaf, "#ffeb9c", 0.45), -0.42, -0.26, 0.44]]) {
+      shape(pen, color, () => { for (const [px, py, r] of puffs) circle(pen, px + dx * r, py + dy * r, r * grow); });
+    }
+  }
+
+  // ---------- our side of the street: poles, trees and two carts ----------
+
+  const NEAR_TOP = 44, NEAR_SPEED = 0.42;
+  const CURB = 278;                // the near curb, inside the picture
+  const POLE_GAP = 400;            // the flags hang from these poles too
+  const close = color => mix(color, "#efe0cc", 0.24);
+
+  function paintNearStreet(pen) {
+    box(pen, 0, CURB - 2, STRIP + 4, 120, "#c3b7ab");
+    box(pen, 0, CURB - 2, STRIP + 4, 3, "#ece2d2");
+    for (let i = 0; i < 60; i++) box(pen, i * 27, CURB + 12 + hash(i, 45) * 90, 4, 1.6, i % 2 ? "#b1a59b" : "#d2c7bb");
+    for (const [x, w] of [[424, 20], [716, 96], [930, 40], [1140, 80], [1500, 26]]) paintLongShade(pen, x, w);
+    for (let i = 0; i < 4; i++) paintLongShade(pen, 200 + i * POLE_GAP, 7);
+    paintStreetTree(pen, 424, CURB + 4, 44, close("#7fae4f"), 3);
+    paintStreetTree(pen, 1500, CURB + 4, 40, close("#8ab255"), 8);
+    paintNeighbors(pen, 318, ["talk", "stand"], 1);
+    paintNeighbors(pen, 930, ["carry", "talk"], 2);
+    paintNeighbors(pen, 1318, ["stand", "film"], 4);
+    paintFruitCart(pen, 716, CURB + 5);
+    paintPaletaCart(pen, 1140, CURB + 6);
+    paintHydrant(pen, 540, CURB + 5);
+    for (let i = 0; i < 4; i++) paintPowerPole(pen, 200 + i * POLE_GAP, i);
+    paintWires(pen);
+  }
+
+  // The sun is low, so a shadow is much longer than the thing that makes it.
+  function paintLongShade(pen, x, w) {
+    shape(pen, SHADE, () => polygon(pen, [x - w / 2, CURB + 4, x + w / 2, CURB + 4, x + w / 2 + 150, CURB + 26, x - w / 2 + 110, CURB + 26]));
+  }
+
+  function paintNeighbors(pen, x, poses, seed) {
+    poses.forEach((pose, i) => People.draw(pen, People.make(seed * 50 + i, "street"), pose, x + i * 30, CURB + 5, i, { size: 0.68, flip: i === 1, air: "#efe0cc", howMuchAir: 0.32 }));
+  }
+
+  function paintPowerPole(pen, x, i) {
+    const wood = close("#80604c");
+    box(pen, x - 3.5, 14, 7, CURB - 8, wood);
+    box(pen, x + 0.8, 14, 2.7, CURB - 8, darker(wood, 0.14));
+    for (const y of [24, 42]) box(pen, x - 30, y, 60, 4.5, wood);
+    for (const dx of [-26, -10, 10, 26]) for (const y of [19, 37]) box(pen, x + dx - 1.5, y, 3, 5, close("#5d7f86"));
+    if (i % 2) { shape(pen, close("#8b8f98"), () => roundBox(pen, x + 5, 54, 15, 25, 4)); box(pen, x + 14, 56, 4, 21, close("#6f737e")); }
+  }
+
+  function paintWires(pen) {
+    pen.lineWidth = 1.2;
+    pen.strokeStyle = "rgba(74, 58, 72, 0.6)";
+    pen.beginPath();
+    for (let i = -1; i < 5; i++) {
+      const x = 200 + i * POLE_GAP;
+      for (const [dx, y, dip] of [[-26, 20, 20], [10, 20, 26], [26, 38, 24]]) {
+        pen.moveTo(x + dx, y);
+        pen.quadraticCurveTo(x + dx + POLE_GAP / 2, y + dip * 2, x + dx + POLE_GAP, y);
+      }
+    }
+    pen.stroke();
+  }
+
+  function paintUmbrella(pen, x, top, half, paints) {
+    line(pen, x, top + 10, x, top + 84, 3, close("#8a7a74"));
+    for (let i = 0; i < 6; i++) {
+      const from = x - half + i * half / 3, to = from + half / 3;
+      shape(pen, paints[i % paints.length], function () {
+        pen.moveTo(x, top);
+        pen.quadraticCurveTo(x + (from - x) * 0.9, top + 6, from, top + 28);
+        pen.quadraticCurveTo((from + to) / 2, top + 33, to, top + 28);
+        pen.quadraticCurveTo(x + (to - x) * 0.9, top + 6, x, top);
+      });
+    }
+  }
+
+  function paintWheel(pen, x, y, r) {
+    shape(pen, close("#4d4552"), () => circle(pen, x, y, r));
+    shape(pen, close("#d8cfc4"), () => circle(pen, x, y, r * 0.55));
+  }
+
+  // Mango, sandia, pepino: cut fruit in a glass box, under a big umbrella.
+  function paintFruitCart(pen, x, base) {
+    People.draw(pen, People.make(204, "street"), "stand", x + 26, base - 2, 1, { size: 0.7, air: "#efe0cc", howMuchAir: 0.3 });
+    paintUmbrella(pen, x - 6, base - 122, 62, ["#e2574a", "#f2b63c", "#3f9f86", "#f7ead0", "#e8804a", "#4d86b8"].map(close));
+    box(pen, x - 50, base - 62, 74, 26, "rgba(225, 240, 244, 0.85)");
+    const cuts = ["#f2a33a", "#e2504a", "#9cc65a", "#f7d85a", "#f08a4a", "#b5d878"];
+    for (let i = 0; i < 12; i++) shape(pen, close(cuts[(i * 5) % 6]), () => roundBox(pen, x - 48 + (i % 6) * 12, base - 47 + (i > 5 ? -8 : 0), 11, 10, 4));
+    for (const px of [-50, -14, 22]) box(pen, x + px, base - 63, 2, 27, close("#a9b4ba"));
+    box(pen, x - 54, base - 38, 82, 24, close("#e8e2da"));
+    box(pen, x - 54, base - 38, 82, 5, close("#d9524a"));
+    box(pen, x + 10, base - 33, 18, 19, SHADE);
+    line(pen, x + 28, base - 36, x + 46, base - 44, 3.4, close("#6b6470"));
+    for (const wx of [-36, 10]) paintWheel(pen, x + wx, base - 9, 9);
   }
 
   // Cold paletas, even at sunrise.
   function paintPaletaCart(pen, x, base) {
-    const body = misty(CREAM, 0.22);
-    const wheel = misty(PLUM, 0.4);
-    line(pen, x + 8, base - 40, x + 8, base - 92, 3, wheel);     // umbrella pole
-    for (let i = 0; i < 6; i++) {                                // umbrella slices
-      pen.beginPath();
-      pen.moveTo(x + 8, base - 116);
-      pen.quadraticCurveTo(x - 32 + i * 16, base - 112, x - 34 + i * 14, base - 88);
-      pen.lineTo(x - 20 + i * 14, base - 88);
-      pen.quadraticCurveTo(x - 16 + i * 13, base - 112, x + 8, base - 116);
-      pen.fillStyle = i % 2 === 0 ? misty(CORAL, 0.25) : body;
-      pen.fill();
+    const body = close("#fffaf0");
+    paintUmbrella(pen, x + 6, base - 118, 44, [close("#e8705a"), body]);
+    line(pen, x - 34, base - 44, x - 52, base - 54, 3.4, close("#6b6470"));
+    shape(pen, body, () => roundBox(pen, x - 36, base - 50, 74, 38, 5));
+    box(pen, x + 22, base - 48, 16, 34, SHADE);
+    for (const y of [-52, -22]) box(pen, x - 38, base + y, 78, 5, close("#3aa79a"));
+    for (let i = 0; i < 4; i++) {
+      const px = x - 26 + i * 16;
+      box(pen, px - 1, base - 31, 2, 7, close("#b5713a"));
+      shape(pen, close(["#e8568a", "#f2b63c", "#7cb84f", "#e8705a"][i]), () => roundBox(pen, px - 4, base - 44, 8, 14, 4));
     }
-    line(pen, x - 34, base - 44, x - 50, base - 52, 3.4, wheel); // push handle
-    pen.beginPath();
-    roundBox(pen, x - 36, base - 48, 72, 34, 5);
-    pen.fillStyle = body;
-    pen.fill();
-    box(pen, x - 36, base - 24, 72, 6, misty(TEAL, 0.3));
-    box(pen, x - 38, base - 50, 76, 5, misty(TEAL, 0.3));
-    for (let i = 0; i < 3; i++) {                                // three painted paletas
-      const px = x - 20 + i * 18;
-      box(pen, px - 1, base - 31, 2, 6, misty("#b5713a", 0.3));
-      pen.beginPath();
-      roundBox(pen, px - 4, base - 42, 8, 12, 4);
-      pen.fillStyle = misty([CORAL, GOLD, TEAL][i], 0.2);
-      pen.fill();
-    }
-    for (const wx of [x - 20, x + 20]) {
-      pen.beginPath();
-      circle(pen, wx, base - 9, 10);
-      pen.fillStyle = wheel;
-      pen.fill();
-      pen.beginPath();
-      circle(pen, wx, base - 9, 5.5);
-      pen.fillStyle = body;
-      pen.fill();
-    }
+    for (const wx of [-20, 20]) paintWheel(pen, x + wx, base - 9, 10);
   }
 
-  function parkY(x) { return kit.hillY(x, 186, 20, 2.2); }
-
-  function paintPark(pen) {
-    const leaves = [misty(TEAL, 0.38), misty(TEAL, 0.44), misty("#5da56a", 0.42)];
-    const trunk = misty(PLUM, 0.42);
-    // Trees go anywhere except in front of the arch and the cart.
-    for (let i = 0; i < 17; i++) {
-      const x = (i + hash(i, 41) * 0.5) * STRIP / 17;
-      if (Math.abs(x - 470) < 130 || Math.abs(x - 1130) < 90) continue;
-      kit.wrapped(x, 60, function (px) {
-        const base = parkY(px) + 8;
-        if (hash(i, 42) < 0.72) paintParkTree(pen, px, base, 24 + hash(i, 43) * 12, pick(leaves, i, 44), trunk);
-        else kit.paintBush(pen, px, base - 4, 17, pick(leaves, i, 44));
-      });
-    }
-    paintWelcomeArch(pen, 470, parkY(470) + 8);
-    paintPaletaCart(pen, 1130, parkY(1130) + 9);
-    kit.paintHill(pen, 186, 20, 2.2, 360, misty("#5fb27e", 0.42));
-    kit.paintHill(pen, 222, 16, 4.4, 360, misty(TEAL, 0.42));
+  function paintHydrant(pen, x, base) {
+    const red = close("#cf4636");
+    box(pen, x - 6, base - 24, 12, 24, red);
+    box(pen, x + 2, base - 24, 4, 24, darker(red, 0.14));
+    shape(pen, red, () => { circle(pen, x, base - 25, 6.5); roundBox(pen, x - 11, base - 19, 22, 6, 2); roundBox(pen, x - 9, base - 4, 18, 4, 1); });
   }
 
   function buildLayers() {
     return {
-      clouds: kit.makeStrip(0, 220, 0.03, null, paintClouds),
-      far: kit.makeStrip(112, 320, 0.09, misty(PLUM, 0.76), paintSkyline),
-      middle: kit.makeStrip(176, 340, 0.2, misty(PLUM, 0.62), paintStreet),
-      near: kit.makeStrip(196, 350, 0.42, misty(TEAL, 0.42), paintPark)
+      clouds: kit.makeStrip(0, 160, 0.03, null, paintClouds),
+      far: kit.makeStrip(62, 230, 0.09, misty("#8fa66a", 0.5), paintFarTowns),
+      middle: kit.makeStrip(STREET_TOP, 320, 0.2, "#b8aca3", paintBlock),
+      near: kit.makeStrip(NEAR_TOP, 370, NEAR_SPEED, "#c3b7ab", paintNearStreet)
     };
   }
 
-  // ---------- things that move: paper flags and birds ----------
+  // ---------- things that move: light, paper flags and birds ----------
 
-  const FLAGS = [misty(CORAL, 0.2), misty(TEAL, 0.35), misty(GOLD, 0.15), misty(PLUM, 0.45), CREAM];
+  // Papel picado from pole to pole, right across the street.
+  const FLAGS = ["#ee7a94", "#4fb3a2", "#f6bd4f", "#8f78bd", "#fff6e2", "#f0895a"].map(c => misty(c, 0.12));
 
   function drawFlagStrings(ctx, view, t) {
-    const tile = 310;
-    const slide = kit.layerY(view, 0.32);
-    kit.eachTile(view, 0.32, tile, function (i, x) {
-      const y1 = 122 + hash(i, 51) * 44 + slide;
-      const y2 = 122 + hash(i + 1, 51) * 44 + slide;
-      const dip = (y1 + y2) / 2 + 76;
-      box(ctx, x - 2, y1 - 6, 4, 330, misty(PLUM, 0.5));
+    const high = NEAR_TOP + 66 + kit.layerY(view, NEAR_SPEED);
+    kit.eachTile(view, NEAR_SPEED, POLE_GAP, function (i, left) {
+      const x = left + 200, dip = high + 78 + hash(i, 51) * 16;
+      if (x > view.w + 20 || x < -POLE_GAP - 20) return;           // nobody can see this one
       ctx.beginPath();
-      ctx.moveTo(x, y1);
-      ctx.quadraticCurveTo(x + tile / 2, dip, x + tile, y2);
+      ctx.moveTo(x, high);
+      ctx.quadraticCurveTo(x + POLE_GAP / 2, dip, x + POLE_GAP, high);
       ctx.lineWidth = 1.5;
-      ctx.strokeStyle = misty(PLUM, 0.4);
+      ctx.strokeStyle = "rgba(90, 66, 80, 0.7)";
       ctx.stroke();
-      for (let k = 0; k < 8; k++) {
-        const u = (k + 0.8) / 8.6;
-        const flagY = (1 - u) * (1 - u) * y1 + 2 * u * (1 - u) * dip + u * u * y2;
-        const blow = Math.sin(t * 2 + i * 1.9 + k * 0.7) * 3.5;
-        drawPaperFlag(ctx, x + tile * u, flagY, blow, FLAGS[(i * 3 + k + 9000) % FLAGS.length]);
+      const flags = [];
+      for (let k = 0; k < 11; k++) {
+        const u = (k + 0.7) / 11.4;
+        const flagY = (1 - u) * (1 - u) * high + 2 * u * (1 - u) * dip + u * u * high;
+        flags.push({ x: x + POLE_GAP * u, y: flagY, blow: Math.sin(t * 2 + i * 1.9 + k * 0.7) * 3.5, color: FLAGS[(i * 5 + k + 9000) % FLAGS.length] });
       }
+      flags.forEach(flag => drawPaperFlag(ctx, flag));
+      ctx.beginPath();                                             // all the little suns at once: that is faster
+      for (const flag of flags) star(ctx, flag.x + flag.blow * 0.5, flag.y + 10, 8, 5, 2.4, 0);
+      ctx.fillStyle = "rgba(255, 250, 232, 0.75)";
+      ctx.fill();
     });
   }
 
-  // A paper flag with a wavy edge and a snipped-out sun.
-  function drawPaperFlag(ctx, x, y, blow, color) {
+  // A paper flag with a wavy edge.
+  function drawPaperFlag(ctx, { x, y, blow, color }) {
     ctx.beginPath();
     ctx.moveTo(x - 12, y);
     ctx.lineTo(x + 12, y);
@@ -348,20 +517,16 @@
     ctx.closePath();
     ctx.fillStyle = color;
     ctx.fill();
-    ctx.beginPath();
-    star(ctx, x + blow * 0.5, y + 10, 8, 5, 2.4, 0);
-    ctx.fillStyle = "rgba(255, 246, 224, 0.7)";
-    ctx.fill();
   }
 
   // Three little birds, up before everybody else.
   function drawBirds(ctx, view, t) {
-    ctx.lineWidth = 2.6;
-    ctx.strokeStyle = misty(PLUM, 0.35);
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = "#6d6f86";
     for (let i = 0; i < 3; i++) {
       const wide = view.w + 200;
       const x = (t * (20 + i * 3) + i * 74 + 160) % wide - 100;
-      const y = 86 + i * 17 + Math.sin(t * 0.8 + i) * 8 + kit.layerY(view, 0.1);
+      const y = 40 + i * 14 + Math.sin(t * 0.8 + i) * 8 + kit.layerY(view, 0.1);
       const flap = Math.sin(t * 7 + i * 2) * 5;
       ctx.beginPath();
       ctx.moveTo(x - 9, y - flap);
@@ -371,10 +536,30 @@
     }
   }
 
+  // The lights in the hall glow a little, like somebody breathing.
+  function drawHallGlow(ctx, view, t) {
+    const y = STREET_TOP + DOORSTEP - 60 + kit.layerY(view, 0.2);
+    kit.eachTile(view, 0.2, STRIP, function (i, left) {
+      const x = left + HALL_DOOR;
+      if (x > -200 && x < view.w + 200) kit.glow(ctx, x, y, 170, "255, 214, 130", 0.42 + Math.sin(t * 1.4) * 0.08);
+    });
+  }
+
+  // The low sun shines right into our eyes from the left.
+  function drawSunshine(ctx, view, t) {
+    kit.glow(ctx, view.w * colors.sunX, colors.sunY, 300, "255, 226, 160", 0.5);
+    ctx.fillStyle = kit.gradient(ctx, "villita-morning", 0, 0, view.w, 0, ["rgba(255, 206, 120, 0.17)", "rgba(255, 214, 150, 0.04)", "rgba(120, 110, 180, 0.08)"]);
+    ctx.fillRect(0, 0, view.w, view.h);
+  }
+
   const live = {
     back(ctx, view, t) {
       drawBirds(ctx, view, t);
+      drawHallGlow(ctx, view, t);
+    },
+    front(ctx, view, t) {
       drawFlagStrings(ctx, view, t);
+      drawSunshine(ctx, view, t);
     }
   };
 
@@ -780,10 +965,10 @@
   function measureSlabs(world, g) {
     const slabs = [];
     for (let i = 0; i < g.howMany; i++) {
-      const left = g.from + i * g.wide + 2;
-      const right = left + g.wide - 4;
+      const left = g.from + i * g.wide;
+      const right = left + g.wide;
       const middle = (left + right) / 2;
-      slabs.push([left, middle, right].map(x => ({ x, y: (groundAt(world, x) ?? g.y) + 30 })));
+      slabs.push([left, middle, right].map(x => ({ x, y: (groundAt(world, Math.min(x, right - 1)) ?? g.y) + 1.5 })));
     }
     return slabs;
   }
@@ -797,24 +982,24 @@
     update(world, g) { if (!g.slabs) g.slabs = measureSlabs(world, g); },
     draw(ctx, g) {
       if (!g.slabs) return;
-      const tones = ["#c9939c", "#bd8794", "#d09ca0"];
+      const tones = ["#d9cfc0", "#d0c5b5", "#ddd4c6"];
       for (const slab of g.slabs) {
         const tone = pick(tones, Math.round(slab[0].x), 71);
-        ctx.beginPath();
-        traceSlab(ctx, slab, 0, 30);
-        ctx.fillStyle = darker(tone, 0.22);
-        ctx.fill();
-        ctx.beginPath();
-        traceSlab(ctx, slab, 0, 24);
-        ctx.fillStyle = tone;
-        ctx.fill();
-        ctx.beginPath();
-        traceSlab(ctx, slab, 0, 3);
-        ctx.fillStyle = lighter(tone, 0.32);
-        ctx.fill();
+        paintSlab(ctx, slab, 0, 40, "#5d4038");                  // shadow on the earth below
+        paintSlab(ctx, slab, 0, 34, darker(tone, 0.22));         // the front of the curb
+        paintSlab(ctx, slab, 0, 19, tone);                       // the part you walk on
+        paintSlab(ctx, slab, 0, 4.5, "#fdf6e6");                 // morning sun on the edge
+        line(ctx, slab[2].x, slab[2].y + 4, slab[2].x, slab[2].y + 33, 2, darker(tone, 0.34));
       }
     }
   };
+
+  function paintSlab(ctx, slab, top, bottom, color) {
+    ctx.beginPath();
+    traceSlab(ctx, slab, top, bottom);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
 
   // Lay slabs under every stretch of ground, but never over a hole.
   function paveSidewalk(t) {
@@ -832,7 +1017,8 @@
     for (let i = 0; i < total; i += 4) {
       const howMany = Math.min(4, total - i);
       const x = from + i * wide;
-      t.gadgets.push({ kind: "villitaSidewalk", x: x + wide, up: 0, edgeY: t.y, clock: 0, from: x, wide, howMany });
+      // First in the list, so the sidewalk is painted before the mats that lie on it.
+      t.gadgets.unshift({ kind: "villitaSidewalk", x: x + wide, up: 0, edgeY: t.y, clock: 0, from: x, wide, howMany });
     }
   }
 

@@ -87,7 +87,7 @@ window.Powers = (function () {
   function give(world, h, id) {
     const box = boxOf(world);
     if (!INFO[id]) return;
-    box.left[id] = INFO[id].seconds || Infinity;
+    box.left[id] = INFO[id].seconds * (homePower("powerTime") || 1) || Infinity;
     h.power = box;
     if (id === "beat") box.beat = box.streak = 0;
     Sound.play("power");

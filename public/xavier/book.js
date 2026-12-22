@@ -1,8 +1,8 @@
 // ============================================================
 //  BOOK: the true story of the Latina Sweat Project.
 //
-//  Before each story level you see a page of the book. After it
-//  you learn one thing that really happened.
+//  Before each story level you see a few pages of the book. After
+//  it you learn one thing that really happened.
 //  Margarita, Vanessa and Vero are the founders. They also wait
 //  for you inside the levels. Run up to them for a high five!
 //
@@ -10,54 +10,102 @@
 //  words, ask a grown-up to check that they are still true.
 // ============================================================
 
-// before: the page you read first.    big and after: what really happened.
-// scene: what Margarita, Vanessa and Vero are doing in the picture.
-// props: things around them. [what, how far from the middle, how high]
+// Xochi, the little light, tells the story. Only Xochi and the Hush are made up.
+//
+// pages: what you read before the level. The last page is the only one you see when you come back.
+//    words   what it says
+//    light   how big Xochi's light is, 0 to 1      hush   how gray the air is, 0 to 1
+//    crowd   how many people, and their poses are in people.js. They wake up when there is more light.
+//    who     what Margarita, Vanessa and Vero are doing (leave it out and they are not there)
+//    props   things around them: [what, how far from the middle, how high]
+// talk: what Xochi says while you play. When: "start", "lantern 1", "lantern 2", "bell", or a place from 0 to 1.
+// big and after: what really happened.   ending: pages after the level.
 const BOOK = {
   villita: {
-    before: "Margarita, Vanessa and Vero wanted yoga to be for everybody. So they started small, with pop-up classes in Little Village.",
-    big: "2022", after: "is when it all began. They brought help and movement into migrant shelters, too.",
-    scene: ["happy", "stand", "stand"], props: [["marble", -30, 20], ["marble", 142, 20], ["marble", -142, 20]]
+    pages: [
+      { words: "Hola! I'm Xochi. I'm a little light. I wake up when people move together.", light: 0.3, hush: 1, crowd: 0, xochi: 1.3 },
+      { words: "But the city was full of the Hush. That's the gray quiet that comes when people feel alone.", light: 0, hush: 0.7, crowd: 7, poses: ["stand", "sit", "stand"], face: true },
+      { words: "Then, in 2022, Margarita, Vanessa and Vero rolled out a few yoga mats in Little Village. And I felt a spark!", light: 0.35, hush: 0.35, crowd: 4, poses: ["breathe", "sit"],
+        who: ["happy", "stand", "stand"], props: [["marble", -30, 20], ["marble", 142, 20], ["marble", -142, 20]] }
+    ],
+    talk: [[0.036, "Run past people to wake them up!"], [0.1, "Some people are shy. Do what they ask!"], [0.26, "Stand still next to new friends. Let's breathe!"], ["lantern 1", "Look back! Everybody's moving."],
+           ["lantern 2", "I feel bigger already."], ["bell", "Ring the bell! They're waiting for us."]],
+    big: "2022", after: "is when it all began. They brought help and movement into migrant shelters, too."
   },
   parks: {
-    before: "One class a month was not enough! Soon there were classes in parks and schools across the Southwest Side.",
-    big: "750", after: "yoga mats were given away in 2023, plus 100 snack packs for kids.",
-    scene: ["run", "run", "jump"], props: [["spring", 105, 0], ["marble", -142, 20]]
+    pages: [
+      { words: "One class a month was not enough! More people wanted to move. Then more. Then even more.", light: 0.45, hush: 0.4, crowd: 8, poses: ["reach", "warrior", "tree"] },
+      { words: "So class went to them, in parks and schools, with yoga mats to give away. Come on, let's wake everybody up!", light: 0.55, hush: 0.2, crowd: 5, poses: ["cheer", "dog", "clap"],
+        who: ["run", "run", "jump"], props: [["marble", -142, 20]] }
+    ],
+    talk: [["start", "Fresh air! Who wants a mat?"], ["lantern 1", "People copy you. Try a jump!"], [0.55, "Spin, and they dance!"], ["lantern 2", "The whole park is waking up."], ["bell", "Almost there!"]],
+    big: "750", after: "yoga mats were given away in 2023, plus 100 snack packs for kids."
   },
   studio: {
-    before: "More and more people came. So they opened Morgan Street Studio, the first nonprofit yoga studio in Pilsen.",
-    big: "25 to 240", after: "classes a month. That is how much LSP grew in 2025, from January to December.",
-    scene: ["happy", "happy", "dance"], props: [["marble", -142, 20], ["crate", 142, 0]]
+    pages: [
+      { words: "A light this big needs a room. So they opened Morgan Street Studio, the first nonprofit yoga studio in Pilsen!", light: 0.6, hush: 0.3, crowd: 3, poses: ["clap", "film"],
+        who: ["happy", "happy", "dance"], props: [["marble", -142, 20]] },
+      { words: "White arches up high, a gray floor, and mats from wall to wall. In January there were 25 classes. Let's fill this room!", light: 0.65, hush: 0.2, crowd: 9, poses: ["warrior", "reach", "sit", "dog"] }
+    ],
+    talk: [["start", "Our own room! It echoes. Let's fix that."], ["lantern 1", "Roll your mat a little closer. Make space!"], [0.6, "Feel that? The room breathes together."], ["lantern 2", "Mats from wall to wall!"], ["bell", "Class is full!"]],
+    big: "25 to 240", after: "classes a month. That is how much LSP grew in 2025, from January to December."
   },
   graduation: {
-    before: "The studio became a school for new yoga teachers. On a pink, candlelit night, they graduated together.",
-    big: "100", after: "teaching certifications earned so far, every one on a full scholarship.",
-    scene: ["happy", "dance", "happy"], props: []
+    pages: [
+      { words: "Want to know a secret about light? It gets bigger when you share it.", light: 0.7, hush: 0.3, crowd: 0, xochi: 1.4 },
+      { words: "So the studio became a school. On a pink, candlelit night, new yoga teachers graduated. Now they can light up a room, too!", light: 0.8, hush: 0.1, crowd: 6, poses: ["clap", "cheer", "sway"],
+        who: ["happy", "dance", "happy"] }
+    ],
+    talk: [["start", "Shh... so many candles."], ["lantern 1", "They studied so hard for this."], [0.6, "Every new teacher is a new light."], ["lantern 2", "Clap for them!"], ["bell", "One more hug. Okay, ten more."]],
+    big: "100", after: "teaching certifications earned so far, every one on a full scholarship."
   },
   sweatfest: {
-    before: "For one summer day, the whole street was the studio: a run at sunrise, classes until evening, then a big dance party.",
-    big: "14 hours", after: "of moving together, from the sunrise run to the end of the dance party.",
-    scene: ["dance", "run", "dance"], props: [["pinata", 142, 105]]
+    pages: [
+      { words: "By now the light was too big for one room. So for one summer day, the whole street was the studio!", light: 0.85, hush: 0.15, crowd: 9, poses: ["dance", "pushup", "cheer", "warrior"] },
+      { words: "It starts with a run at sunrise. It ends with a dance party at night. Ready? The sun is coming up!", light: 0.9, hush: 0, crowd: 5, poses: ["jog", "jog", "cheer"], who: ["run", "run", "run"] }
+    ],
+    talk: [["start", "Good morning, Pilsen!"], [0.3, "Water break! Then more running."], ["lantern 1", "The street is our studio!"], ["lantern 2", "Is that music? I LOVE this song."], ["bell", "Pachanga time!"]],
+    big: "14 hours", after: "of moving together, from the sunrise run to the end of the dance party."
   },
   gala: {
-    before: "It takes a lot of friends to keep a studio going. So they dressed up for dinner, music and a fashion show.",
-    big: "$71,000", after: "and more was raised to help keep classes going.",
-    scene: ["happy", "stand", "dance"], props: []
+    pages: [
+      { words: "It takes a lot of friends to keep a light going. So everybody dressed up for dinner, music and a fashion show.", light: 0.8, hush: 0.2, crowd: 6, poses: ["talk", "clap", "cheer"], who: ["happy", "stand", "dance"] },
+      { words: "But the Hush was close that night. By then, everybody knew: soon it would be time to leave Morgan Street.", light: 0.5, hush: 0.75, crowd: 6, poses: ["stand", "talk"], face: true }
+    ],
+    talk: [["start", "Look at us! So fancy."], ["lantern 1", "Hear the trumpets?"], ["lantern 2", "The runway is all yours. Strut!"], ["bell", "Whatever comes next, we're together."]],
+    big: "$71,000", after: "and more was raised to help keep classes going."
   },
   popups: {
-    before: "Then it was time to leave Morgan Street. Did they stop? No way! Classes popped up all around the neighborhood.",
-    big: "“It has always been the people standing in this room.”", after: "Margarita, talking about LSP in the Chicago Reader.",
-    scene: ["run", "run", "run"], props: [["crate", 120, 0], ["marble", -142, 20]]
+    pages: [
+      { words: "Boxes. Tape. One last look up at the white arches. Then it was time to leave Morgan Street.", light: 0.2, hush: 0.7, crowd: 5, poses: ["carry", "stand", "carry"], props: [["crate", 126, 0], ["crate", -140, 0]] },
+      { words: "And my light got very, very small.", light: 0.02, hush: 1, crowd: 0, xochi: 0.6, face: true },
+      { words: "But look! The people were still there. So class went to them: a gallery that glowed pink, and a room with golden walls.", light: 0.4, hush: 0.3, crowd: 5, poses: ["warrior", "breathe", "cheer"],
+        who: ["run", "run", "run"], props: [["marble", -142, 20]] }
+    ],
+    talk: [["start", "I'm so little again. Stay close to me?"], [0.36, "Somebody's there! They brought lights!"], ["lantern 1", "It was never about the walls."], ["lantern 2", "Golden walls! I'm warm again."], ["bell", "We're still us!"]],
+    big: "“It has always been the people standing in this room.”", after: "Margarita, talking about LSP in the Chicago Reader."
   },
   ddlm: {
-    before: "In the fall, everyone met at La Villita Park to remember the people they love, with marigolds, music and yoga.",
-    big: "By hand", after: "is how the calaveras and crosses were made, three nights before.",
-    scene: ["stand", "stand", "stand"], props: []
+    pages: [
+      { words: "In the fall, the Hush came to the park. But this time, nobody was scared of it.", light: 0.5, hush: 0.6, crowd: 6, poses: ["stand", "breathe"], face: true },
+      { words: "On Día de los Muertos, people are quiet together. They remember the ones they love with marigolds, candles and yoga.", light: 0.65, hush: 0.15, crowd: 5, poses: ["breathe", "sway", "sit"], who: ["stand", "stand", "stand"] }
+    ],
+    talk: [["start", "Walk softly. This place is full of love."], ["lantern 1", "Every candle is for somebody."], [0.6, "Quiet can be warm when you share it."], ["lantern 2", "Who do you remember?"], ["bell", "Gracias for walking with me."]],
+    big: "By hand", after: "is how the calaveras and crosses were made, three nights before."
   },
   muralpark: {
-    before: "A new home at last! Margarita held the gold scissors, and the whole room counted down: five, four, three, two, one...",
+    pages: [
+      { words: "Then a door opened. Wooden beams. Brick walls. One big room at Mural Park, with nothing in it but an echo.", light: 0.6, hush: 0.6, crowd: 0, xochi: 1.1 },
+      { words: "So friends came for three days to help set it up. Mats! Plants! Boxes and boxes and boxes!", light: 0.75, hush: 0.2, crowd: 7, poses: ["carry", "carry", "talk"], props: [["crate", 140, 0]] },
+      { words: "Tonight Margarita holds the gold scissors, and the whole room will count down. Hurry! They're waiting for us!", light: 0.85, hush: 0, crowd: 5, poses: ["film", "clap", "cheer"], who: ["stand", "happy", "happy"], ribbon: true }
+    ],
+    talk: [["start", "It smells like wood and new paint!"], ["lantern 1", "See? They put your things over here."], [0.6, "Everybody we met came along."], ["lantern 2", "I can hear them counting!"], ["bell", "Five... four... three..."]],
     big: "1,004", after: "visits to class in the very first week at Mural Park.",
-    scene: ["stand", "happy", "happy"], props: [], ribbon: true
+    ending: [
+      { words: "And my light? Look around. My light is everybody.", light: 1, hush: 0, crowd: 9, poses: ["cheer", "dance", "clap"], who: ["happy", "happy", "happy"] },
+      { words: "The Hush? It stayed! It comes at the end of every class, when everybody lies down and rests. That is the good kind of quiet.", light: 0.8, hush: 0.35, crowd: 6, poses: ["rest"], face: true, mats: true },
+      { words: "This story is true. (Okay, I'm made up.) And somewhere, right now, somebody is rolling out a mat. Maybe next time it's you.", light: 1, hush: 0, crowd: 0, xochi: 1.45 }
+    ]
   }
 };
 
@@ -71,8 +119,9 @@ const founderPuppet = id => buildPreset(HEROES.find(one => one.id === id));
 
 const PAGE_ZOOM = 2.35;
 
-function drawBookPage(brush, level, t) {
-  const page = BOOK[level.id], wide = brush.canvas.width / PAGE_ZOOM, tall = brush.canvas.height / PAGE_ZOOM;
+// age is how long we have been on this page, so things can wake up while you read.
+function drawBookPage(brush, level, page, t, age = 9) {
+  const wide = brush.canvas.width / PAGE_ZOOM, tall = brush.canvas.height / PAGE_ZOOM;
   const middle = wide / 2, floor = tall - 24;
   brush.save();
   brush.scale(PAGE_ZOOM, PAGE_ZOOM);
@@ -82,16 +131,67 @@ function drawBookPage(brush, level, t) {
   brush.scale(tall / 540, tall / 540);
   Art.background(brush, { x: 500 + t * 6, y: 0, w: wide * 540 / tall, h: 540 }, level.theme, t);
   brush.restore();
+  drawPageHush(brush, page, wide, tall, t);
   Art.ground(brush, [{ x: -60, y: floor }, { x: middle, y: floor }, { x: wide + 60, y: floor }], tall + 60, level.theme);
 
-  for (const [what, x, up] of page.props) drawProp(brush, what, middle + x, floor - 2 - up, level.theme, t);
-  // Margarita is painted last, so she is in front.
-  drawFounder(brush, "vanessa", page.scene[1], middle - 78, floor - 3, 1, t + 0.4);
-  drawFounder(brush, "vero", page.scene[2], middle + 78, floor - 3, 1, t + 0.9);
-  if (page.ribbon) drawRibbonBand(brush, middle, floor);
-  drawFounder(brush, "margarita", page.scene[0], middle, floor + 6, 1.2, t);
-  if (page.ribbon) drawGoldScissors(brush, middle + 27, floor - 27, t);
+  drawPageLight(brush, page, middle, floor, t, age);
+  drawPageCrowd(brush, level, page, middle, floor, t, age);
+  for (const [what, x, up] of page.props || []) drawProp(brush, what, middle + x, floor - 2 - up, level.theme, t);
+  if (page.who) drawPageFounders(brush, page, middle, floor, t);
+  drawPageXochi(brush, page, middle, floor, t);
+  brush.fillStyle = "rgba(43, 27, 51, " + Math.max(0, 1 - age * 2.5) + ")";      // a soft page turn
+  brush.fillRect(0, 0, wide, tall);
   brush.restore();
+}
+
+function drawPageHush(brush, page, wide, tall, t) {
+  if (!page.hush) return;
+  brush.fillStyle = "rgba(92, 92, 118, " + page.hush * 0.72 + ")";
+  brush.fillRect(0, 0, wide, tall);
+  if (page.face) {
+    brush.save();
+    brush.translate(wide * 0.8 + Math.sin(t * 0.5) * 5, tall * 0.3);
+    brush.scale(0.72, 0.72);
+    drawHushFace(brush, 0, 0, t, 1);
+    brush.restore();
+  }
+}
+
+// People stand behind the founders. When there is light, they wake up one after another.
+function drawPageCrowd(brush, level, page, middle, floor, t, age) {
+  const style = CROWDS[level.id].style, howMany = page.crowd || 0, spread = 318;
+  for (let i = 0; i < howMany; i++) {
+    const x = middle - spread / 2 + (i + 0.5) * spread / howMany, pose = page.poses[i % page.poses.length];
+    const lit = page.light > 0.15 ? Math.max(0, Math.min(1, (age - 0.5 - Math.abs(x - middle) / 130) * 2)) : 0;
+    if (page.mats || page.poses.includes("dog")) People.mat(brush, x, floor - 4, 0.8, Art.kit.pick(["#17b890", "#e4572e", "#7a5bb0", "#4c86c6"], i, 3));
+    People.draw(brush, People.make(level.order * 40 + i, style), pose, x, floor - 5 - (i % 2) * 3, t + i, { size: 0.86, awake: lit, flip: i % 3 === 1 });
+  }
+}
+
+// Margarita is painted last, so she is in front.
+function drawPageFounders(brush, page, middle, floor, t) {
+  drawFounder(brush, "vanessa", page.who[1], middle - 78, floor - 1, 1, t + 0.4);
+  drawFounder(brush, "vero", page.who[2], middle + 78, floor - 1, 1, t + 0.9);
+  if (page.ribbon) drawRibbonBand(brush, middle, floor);
+  drawFounder(brush, "margarita", page.who[0], middle, floor + 6, 1.2, t);
+  if (page.ribbon) drawGoldScissors(brush, middle + 27, floor - 27, t);
+}
+
+// Alone on a page, Xochi stands in the middle. With people around, Xochi flies over them.
+function xochiSpot(page, middle, floor, t) {
+  if (page.xochi) return { x: middle, y: floor + 2, size: page.xochi };
+  return { x: middle - 134 + Math.sin(t * 0.8) * 6, y: 52 + Math.sin(t * 1.7) * 4, size: 0.4 + page.light * 0.12 };
+}
+
+function drawPageLight(brush, page, middle, floor, t, age) {
+  const { x, y, size } = xochiSpot(page, middle, floor, t), grow = Math.min(1, 0.4 + age);
+  Art.kit.glow(brush, x, y - 40 * size, (40 + page.light * 120) * grow, "255, 214, 110", 0.4 + page.light * 0.5);
+  Art.kit.glow(brush, x, y - 40 * size, 62 * size * grow, "255, 250, 215", 0.4 + page.light * 0.6);
+}
+
+function drawPageXochi(brush, page, middle, floor, t) {
+  const { x, y, size } = xochiSpot(page, middle, floor, t), mood = page.light > 0.25 ? "happy" : "stand";
+  drawFounder(brush, "mascot", page.xochi ? mood : "jump", x, y, size, t);
 }
 
 function drawProp(brush, what, x, y, theme, t) {
@@ -202,7 +302,7 @@ GADGETS.friend = {
     if (world.won) g.party = true;
     if (g.met || g.atBell || !heroTouches(h, g.x, g.y - 34, 40, 46)) return;
     g.met = g.clock;
-    if (world.hearts < Math.max(TWEAKS.hearts, 3)) world.hearts++;   // a high five makes you feel better
+    if (world.hearts < Math.max(startHearts(), 3)) world.hearts++;   // a high five makes you feel better
     Sound.play("heart");
     burst(world, g.x, g.y - 60, 14, ["#ffd23f", "#ff5d8f", "#ffffff", "#5ad1c0"]);
     say(world, g.x, g.y - 118, "High five!");

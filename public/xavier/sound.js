@@ -4,7 +4,8 @@
 //  from scratch by wiggling the speaker very fast.
 //
 //  Part 1: the tunes        (the fun part, change these!)
-//  Part 2: volume numbers
+//          and the places   (birds, wind, people chatting)
+//  Part 2: volume numbers, and when each instrument joins in
 //  Part 3: the sound effects
 //  Part 4: the instruments
 //  Part 5: the machine that plays it all
@@ -44,6 +45,8 @@
   //    harmony  a second tune that plays along with the melody
   //
   //  speed is how many steps are played each minute.
+  //  home is the note where the song feels happy and at rest.
+  //  Some sound effects start there, so they fit the tune.
   //  volume (if you add it) makes one song softer: 0.5 is half.
   //  melodySound and harmonySound can be marimba, musicBox,
   //  kalimba, recorder, pluck or brass.
@@ -55,6 +58,7 @@
     // ---------- title screen: a slow, dreamy spin ----------
     title: {
       speed: 186,
+      home: "F4",
       melodySound: "musicBox",
       chordSound: "strum",
       melody: [
@@ -137,6 +141,7 @@
     // Count it like this: ONE two three FOUR five six
     dusk: {
       speed: 324,
+      home: "G4",
       melodySound: "marimba",
       chordSound: "strum",
       melody: [
@@ -218,6 +223,7 @@
     // ---------- level 2: canals at night, cool and quiet ----------
     night: {
       speed: 184,
+      home: "C5",
       melodySound: "musicBox",
       chordSound: "pad",
       melody: [
@@ -299,6 +305,7 @@
     // ---------- level 3: sunrise and kites, hopeful and quick ----------
     dawn: {
       speed: 268,
+      home: "D5",
       melodySound: "kalimba",
       chordSound: "strum",
       melody: [
@@ -380,6 +387,7 @@
     // ---------- drawing table: cozy, curious and slow ----------
     draw: {
       speed: 158,
+      home: "G4",
       volume: 0.75,
       melodySound: "marimba",
       chordSound: "pad",
@@ -463,6 +471,7 @@
     // This tune comes back, bigger, in "muralpark".
     villita: {
       speed: 196,
+      home: "C5",
       melodySound: "marimba",
       chordSound: "strum",
       melody: [
@@ -550,6 +559,7 @@
     // ---------- pop-ups in the parks: recess! ----------
     parks: {
       speed: 300,
+      home: "F4",
       melodySound: "recorder",
       chordSound: "pluck",
       melody: [
@@ -633,6 +643,7 @@
     // The shaker goes: LONG short short, LONG short short.
     studio: {
       speed: 172,
+      home: "F4",
       melodySound: "kalimba",
       chordSound: "strum",
       melody: [
@@ -716,6 +727,7 @@
     // Then the drum, the wooden bars and the claps join in, one by one.
     graduation: {
       speed: 200,
+      home: "G4",
       melodySound: "kalimba",
       harmonySound: "marimba",
       chordSound: "pad",
@@ -868,6 +880,7 @@
     // ---------- Sweat Fest: fast and bright, everybody dance ----------
     sweatfest: {
       speed: 304,
+      home: "A4",
       melodySound: "brass",
       chordSound: "brass",
       melody: [
@@ -957,6 +970,7 @@
     // answer each other in the middle: "ta-ta, ta, ta-ta!"
     gala: {
       speed: 232,
+      home: "Bb4",
       melodySound: "brass",
       harmonySound: "marimba",
       chordSound: "pluck",
@@ -1058,6 +1072,7 @@
     // Count ONE two THREE four FIVE six. Listen for the sunny end!
     popups: {
       speed: 236,
+      home: "G4",
       melodySound: "pluck",
       chordSound: "pluck",
       melody: [
@@ -1141,6 +1156,7 @@
     // and a second horn joins the first one, like a small village band.
     ddlm: {
       speed: 204,
+      home: "C5",
       melodySound: "brass",
       harmonySound: "brass",
       chordSound: "pluck",
@@ -1242,6 +1258,7 @@
     // Every note moved up one step, plus horns, claps and a big ending.
     muralpark: {
       speed: 212,
+      home: "D5",
       melodySound: "brass",
       harmonySound: "marimba",
       chordSound: "strum",
@@ -1375,6 +1392,95 @@
   // Coins you grab quickly climb this ladder of notes.
   const COIN_LADDER = ["C5", "D5", "E5", "G5", "A5", "C6", "D6", "E6", "G6"];
 
+  // People who join in quickly climb this one. The numbers are
+  // piano keys above the home note of the song that is playing.
+  const JOIN_LADDER = [0, 2, 4, 7, 9, 12, 14, 16];
+
+
+  // ==========================================================
+  //  THE PLACES
+  //  A quiet sound that lives behind the music in each world.
+  //
+  //    sound   air     wind, a breeze, a street far away
+  //            fan     air with a slow fan turning in it
+  //            murmur  many people chatting, too far to understand
+  //    shape   lowpass keeps the low part, bandpass keeps a slice
+  //    pitch   where that part is (200 is dark, 2000 is leafy)
+  //    loud    1 is normal
+  //    swell   how much it comes and goes, like wind (0 to 1)
+  //    grows   how much of it waits for the light (0 to 1)
+  //    little  tiny sounds that happen now and then:
+  //            every is about how many seconds apart they are,
+  //            notes are the ones it picks from, and
+  //            light means it waits until the light is that big
+  //
+  //  TRY IT: give the gala some birds!
+  // ==========================================================
+
+  const PLACES = {
+
+    // the city wakes up: a far street, a bird, a bicycle
+    villita: {
+      sound: "air", shape: "lowpass", pitch: 340, loud: 1, swell: 0.3, grows: 0.2,
+      little: [
+        { sound: "bird", every: 7, notes: ["G6", "A6", "C7"] },
+        { sound: "bikeBell", every: 21, notes: ["E6", "G6"] }
+      ]
+    },
+
+    // a breeze, lots of birds, children far away
+    parks: {
+      sound: "air", shape: "bandpass", pitch: 800, loud: 0.45, swell: 0.6, grows: 0,
+      little: [
+        { sound: "bird", every: 4, notes: ["F6", "A6", "C7", "D7"] },
+        { sound: "children", every: 7, notes: ["F5", "A5", "C6"], light: 0.3 }
+      ]
+    },
+
+    // a quiet room, a fan, somebody breathing slowly
+    studio: {
+      sound: "fan", shape: "lowpass", pitch: 420, loud: 1, swell: 0.1, grows: 0,
+      little: [{ sound: "breath", every: 9 }]
+    },
+
+    // families talking softly by candlelight
+    graduation: {
+      sound: "murmur", shape: "lowpass", pitch: 620, loud: 0.9, swell: 0.3, grows: 0.6
+    },
+
+    // a big happy crowd outside
+    sweatfest: {
+      sound: "murmur", shape: "bandpass", pitch: 760, loud: 1.2, swell: 0.4, grows: 0.7,
+      little: [{ sound: "gust", every: 11 }]
+    },
+
+    // fancy guests, tiny clinks of glass
+    gala: {
+      sound: "murmur", shape: "lowpass", pitch: 900, loud: 1, swell: 0.3, grows: 0.6,
+      little: [{ sound: "glass", every: 5, notes: ["D7", "F7", "G7"], light: 0.2 }]
+    },
+
+    // wind walking around outside the window
+    popups: {
+      sound: "air", shape: "bandpass", pitch: 380, loud: 0.8, swell: 0.8, grows: 0,
+      little: [{ sound: "gust", every: 13 }]
+    },
+
+    // wind in the leaves, tiny bells
+    ddlm: {
+      sound: "air", shape: "bandpass", pitch: 1900, loud: 0.3, swell: 0.8, grows: 0,
+      little: [
+        { sound: "leaves", every: 8 },
+        { sound: "tinyBell", every: 6, notes: ["E6", "G6", "C7"] }
+      ]
+    },
+
+    // our new home, full of friends
+    muralpark: {
+      sound: "murmur", shape: "lowpass", pitch: 700, loud: 1, swell: 0.2, grows: 0.7
+    }
+  };
+
 
   // ==========================================================
   //  PART 2: VOLUME NUMBERS
@@ -1385,6 +1491,7 @@
   const TOTAL_VOLUME = 0.7;
   const EFFECTS_VOLUME = 0.9;
   const MUSIC_VOLUME = 0.28;
+  const PLACE_VOLUME = 0.05;
 
   // How loud each instrument in the band is.
   const BAND = {
@@ -1395,8 +1502,30 @@
     sparkle: 0.09,
     drum: 0.30,
     claps: 0.26,
-    shaker: 0.05
+    shaker: 0.05,
+    hush: 0.045     // the soft cloud that hums while it is still quiet
   };
+
+  // The music grows with the light, just like the hero.
+  //    joinsAt  how big the light must be before this part joins in
+  //    before   its volume while it waits (0 is silent, 1 is normal)
+  //    after    its volume once it has joined
+  // The light goes from 0 to 1. At 1 the whole band plays.
+  const JOINING = {
+    bass:    { joinsAt: 0.10, before: 0.6, after: 1 },
+    shaker:  { joinsAt: 0.10, before: 0.7, after: 1 },
+    chords:  { joinsAt: 0.10, before: 0,   after: 1 },
+    melody:  { joinsAt: 0.22, before: 0,   after: 1 },
+    hush:    { joinsAt: 0.22, before: 1,   after: 0 },   // the cloud makes room for the melody
+    drum:    { joinsAt: 0.40, before: 0,   after: 1 },
+    claps:   { joinsAt: 0.52, before: 0,   after: 1 },
+    harmony: { joinsAt: 0.66, before: 0,   after: 1 },
+    sparkle: { joinsAt: 0.80, before: 0,   after: 1 }
+  };
+
+  // With no light the band sounds as if it plays behind a blanket.
+  // Pitches above this number are hidden. Light lifts the blanket.
+  const BLANKET_PITCH = 900;
 
 
   // ==========================================================
@@ -1710,6 +1839,145 @@
         tone({ time: t + wait, wave: "sawtooth", from: 370, to: 350, length: 0.13, loud: 0.17, attack: 0.02, hold: true, lowpass: 1300 });
         tone({ time: t + wait, wave: "triangle", from: 466, to: 441, length: 0.13, loud: 0.17, attack: 0.02, hold: true });
       });
+    },
+
+    // ---------- people and light ----------
+
+    // somebody joined in! Quick joins climb a happy ladder.
+    join: function (t) {
+      const next = nextJoinNote(t);
+      tone({ time: t, from: next.pitch, length: 0.7, loud: next.loud, attack: 0.012 });
+      tone({ time: t, from: next.pitch / 2, length: 0.4, loud: next.loud * 0.4, attack: 0.02 });
+      tone({ time: t, from: next.pitch * 3, length: 0.14, loud: next.loud * 0.08 });
+    },
+
+    // yaaay! Seven voices that start a little apart and slide up.
+    cheer: function (t) {
+      [196, 233, 262, 294, 330, 392, 440].forEach(function (pitch, i) {
+        const start = t + (i * 3 % 7) * 0.018;
+        tone({
+          time: start, wave: "sawtooth", from: pitch * 0.86, to: pitch * 1.22,
+          length: 0.75 + i * 0.03, loud: 0.062, attack: 0.09, hold: true, lowpass: 1250
+        });
+      });
+      puff({ time: t, from: 700, to: 1500, length: 0.8, loud: 0.26, attack: 0.12, hold: true });
+      puff({ time: t + 0.06, from: 1900, to: 2600, length: 0.6, loud: 0.12, attack: 0.12, hold: true });
+    },
+
+    // a slow breath: in for 2 seconds, out for 2 and a half
+    breathe: function (t) {
+      puff({ time: t, from: 380, to: 1000, length: 2, loud: 0.36, attack: 0.8, hold: true });
+      puff({ time: t + 2, from: 900, to: 260, length: 2.5, loud: 0.42, attack: 0.5, hold: true });
+    },
+
+    // everything gets quiet: a low whoosh that sinks away
+    hush: function (t) {
+      puff({ time: t, from: 620, to: 150, length: 1.5, loud: 0.5, attack: 0.18 });
+      tone({ time: t, from: 175, to: 82, length: 1.3, loud: 0.12, attack: 0.2 });
+    },
+
+    // ka-chick! and a little "that was a good one" ping
+    photo: function (t) {
+      puff({ time: t, from: 3000, to: 2200, length: 0.035, loud: 0.4 });
+      tone({ time: t, wave: "triangle", from: 900, to: 520, length: 0.04, loud: 0.3 });
+      puff({ time: t + 0.09, from: 2200, to: 1500, length: 0.06, loud: 0.4 });
+      tone({ time: t + 0.09, wave: "triangle", from: 620, to: 380, length: 0.05, loud: 0.3 });
+      bellNote(homeNote(16), t + 0.17, 0.45, 0.13);
+    },
+
+    // one big beat before something starts. A bigger amount is higher.
+    countdown: function (t, amount) {
+      const pitch = homeNote(-5) * Math.pow(2, amount);      // amount 1 is one whole row up
+      tone({ time: t, from: 150 + 60 * amount, to: 65 + 20 * amount, length: 0.24, loud: 0.4 });
+      tone({ time: t, from: pitch, length: 0.7, loud: 0.2, attack: 0.01 });
+      tone({ time: t, from: pitch * 2, length: 0.4, loud: 0.09, attack: 0.01 });
+      tone({ time: t, from: pitch * 3, length: 0.2, loud: 0.04 });
+    },
+
+    // you got it! knock, then ta, ta, taaa
+    buy: function (t) {
+      tone({ time: t, wave: "triangle", from: 330, to: 215, length: 0.09, loud: 0.42 });
+      puff({ time: t, from: 1100, to: 600, length: 0.05, loud: 0.2 });
+      [{ keys: -5, wait: 0.08, length: 0.12 },
+       { keys: 0, wait: 0.21, length: 0.12 },
+       { keys: 4, wait: 0.34, length: 0.5 }].forEach(function (note) {
+        brass(homeNote(note.keys), t + note.wait, note.length, 0.5, effects);
+      });
+      bellNote(homeNote(16), t + 0.34, 0.7, 0.12);
+    },
+
+    // not yet, friend: two soft wooden notes, the second one lower
+    nocoins: function (t) {
+      marimba(homeNote(-5), t, 0.3, 0.26, effects);
+      marimba(homeNote(-8), t + 0.17, 0.5, 0.22, effects);
+    },
+
+    // one very soft footstep, a tiny bit different every time
+    step: function (t) {
+      const pitch = 150 + Math.random() * 40;
+      tone({ time: t, from: pitch, to: pitch * 0.6, length: 0.05, loud: 0.09 });
+      puff({ time: t, from: 520 + pitch, to: 420, length: 0.035, loud: 0.09 });
+    }
+  };
+
+  // The tiny sounds that make a place feel alive. They are all far
+  // away, so they are very soft. pitch is one of the place's notes.
+  const LITTLE_SOUNDS = {
+
+    // tweet, tweet-tweet
+    bird: function (t, pitch, bus) {
+      const tweets = 2 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < tweets; i++) {
+        const start = t + i * (0.11 + Math.random() * 0.03);
+        tone({ time: start, from: pitch, to: pitch * 1.22, length: 0.08, loud: 0.3, attack: 0.02, bus: bus });
+      }
+    },
+
+    // ring-ring, two streets away
+    bikeBell: function (t, pitch, bus) {
+      [0, 0.07, 0.14, 0.38, 0.45, 0.52].forEach(function (wait) {
+        tone({ time: t + wait, from: pitch, length: 0.3, loud: 0.13, attack: 0.01, bus: bus });
+      });
+    },
+
+    // children playing on the other side of the park
+    children: function (t, pitch, bus) {
+      [0.9, 1.12, 1].forEach(function (times, i) {
+        tone({
+          time: t + i * 0.16, from: pitch * times * 0.92, to: pitch * times,
+          length: 0.13, loud: 0.26, attack: 0.045, hold: true, bus: bus
+        });
+      });
+    },
+
+    // in through the nose, and out
+    breath: function (t, pitch, bus) {
+      puff({ time: t, from: 600, to: 1100, length: 1.5, loud: 1, attack: 0.6, hold: true, bus: bus });
+      puff({ time: t + 1.6, from: 900, to: 400, length: 1.8, loud: 1, attack: 0.5, hold: true, bus: bus });
+    },
+
+    // a push of wind
+    gust: function (t, pitch, bus) {
+      puff({ time: t, from: 300, to: 620, length: 1.6, loud: 1.4, attack: 0.64, hold: true, bus: bus });
+      puff({ time: t + 1, from: 620, to: 280, length: 1.8, loud: 1.2, attack: 0.7, hold: true, bus: bus });
+    },
+
+    // the wind shakes the leaves
+    leaves: function (t, pitch, bus) {
+      [0, 0.35, 0.8].forEach(function (wait, i) {
+        puff({ time: t + wait, from: 2400 + i * 300, to: 3200, length: 0.7, loud: 0.8, attack: 0.28, hold: true, bus: bus });
+      });
+    },
+
+    // cheers! two glasses touch
+    glass: function (t, pitch, bus) {
+      tone({ time: t, from: pitch, length: 0.3, loud: 0.17, bus: bus });
+      tone({ time: t + 0.03, from: pitch * 1.335, length: 0.24, loud: 0.12, bus: bus });
+    },
+
+    tinyBell: function (t, pitch, bus) {
+      tone({ time: t, from: pitch, length: 1.4, loud: 0.24, attack: 0.01, bus: bus });
+      tone({ time: t, from: pitch * 2.76, length: 0.3, loud: 0.04, attack: 0.01, bus: bus });
     }
   };
 
@@ -1723,6 +1991,28 @@
     coinStep = Math.min(coinStep, COIN_LADDER.length - 1);
     lastCoinTime = t;
     return pitchOf(COIN_LADDER[coinStep]);
+  }
+
+  // Works out the next note for somebody who joins in. At the top
+  // of the ladder it stays there, and gets softer so nobody gets tired.
+  let joinsInARow = 0;
+  let lastJoinTime = -10;
+
+  function nextJoinNote(t) {
+    const isQuick = t - lastJoinTime < 2;
+    joinsInARow = isQuick ? joinsInARow + 1 : 0;
+    lastJoinTime = t;
+    const top = JOIN_LADDER.length - 1;
+    return {
+      pitch: homeNote(JOIN_LADDER[Math.min(joinsInARow, top)]),
+      loud: Math.max(0.08, 0.16 - joinsInARow * 0.007)
+    };
+  }
+
+  // The home note of the song, moved up or down by some piano keys.
+  function homeNote(keys) {
+    const home = wantedSong ? SONGS[wantedSong].home : "C5";
+    return pitchOf(home || "C5") * Math.pow(2, keys / 12);
   }
 
   // A small, clear bell.
@@ -1855,6 +2145,16 @@
     });
   }
 
+  // A low, soft cloud. It keeps the song company while the band waits.
+  function playHush(chordName, t, length, bus) {
+    (CHORDS[chordName] || []).forEach(function (name) {
+      tone({
+        time: t, wave: "triangle", from: pitchOf(name), length: length + 0.4,
+        loud: BAND.hush, attack: 0.5, hold: true, lowpass: 800, bus: bus
+      });
+    });
+  }
+
   function playDrum(letter, t, bus) {
     if (letter === "o") {
       tone({ time: t, from: 130, to: 62, length: 0.2, loud: BAND.drum, bus: bus });
@@ -1920,9 +2220,10 @@
     hiss = makeHiss();
     if (paused) quietly(audio.suspend());
     startWantedSong();
+    startWantedPlace();
   }
 
-  // music + effects -> mixer -> limiter -> speaker knob -> your ears
+  // music + effects + place -> mixer -> limiter -> speaker knob -> your ears
   function connectEverything() {
     mixer = audio.createGain();
     speaker = audio.createGain();
@@ -2139,6 +2440,8 @@
   //  soon. Each note gets an exact time from the sound engine's own
   //  clock, so the beat stays steady even if the timer is late.
 
+  //  The same timer plans the birds and bells of the place.
+
   const TIMER_MS = 40;
   const LOOK_AHEAD = 0.16;          // seconds
   const LOOK_AHEAD_HIDDEN = 1.6;    // timers get sleepy in a hidden tab
@@ -2157,9 +2460,25 @@
     }
     if (nextSong === wantedSong) return;
     wantedSong = nextSong;
+    wantedLight = null;    // a new song starts with the whole band
     if (!audio) return;    // unlock() will start it later
     stopSong();
     startWantedSong();
+  }
+
+  function planAhead() {
+    if (song) planMusic();
+    if (place) planPlace();
+  }
+
+  // The timer only runs when there is something to plan.
+  function updateTimer() {
+    const isNeeded = Boolean(song || place);
+    if (isNeeded && !timer) timer = setInterval(planAhead, TIMER_MS);
+    if (!isNeeded && timer) {
+      clearInterval(timer);
+      timer = null;
+    }
   }
 
   function startWantedSong() {
@@ -2175,34 +2494,39 @@
       claps: readTrack(data.claps),
       shaker: readTrack(data.shaker)
     };
+    tracks.hush = holdChords(tracks.chords);
     song = makeBus(MUSIC_VOLUME * (data.volume || 1), 48);
     song.data = data;
     song.tracks = tracks;
+    seatTheBand();
     song.length = tracks.melody.length;
     speedNow = wantedSpeed;
     song.stepSeconds = 60 / data.speed / speedNow;
     song.step = 0;
     song.nextTime = audio.currentTime + 0.12;
-    timer = setInterval(planMusic, TIMER_MS);
+    song.firstNoteAt = song.nextTime;
+    updateTimer();
     planMusic();
   }
 
   // Fades the old song out, then throws its parts away.
   function stopSong() {
     if (!song) return;
-    clearInterval(timer);
     const oldSong = song;
     song = null;
+    updateTimer();
     oldSong.input.gain.setTargetAtTime(0, audio.currentTime, 0.06);
     setTimeout(function () { throwAway(oldSong); }, 450);
   }
 
-  function throwAway(oldSong) {
-    oldSong.input.disconnect();
-    oldSong.voices.slice().forEach(function (voice) {
+  // Works for an old song and for an old place.
+  function throwAway(oldBus) {
+    oldBus.input.disconnect();
+    oldBus.voices.slice().forEach(function (voice) {
       voice.source.stop();
-      removeVoice(oldSong, voice);
+      removeVoice(oldBus, voice);
     });
+    (oldBus.pipes || []).forEach(function (pipe) { pipe.disconnect(); });
   }
 
   // Turns lines of text into a list of steps.
@@ -2223,8 +2547,22 @@
     return steps;
   }
 
+  // The same chord again and again becomes one long, soft cloud.
+  function holdChords(track) {
+    let current = null;
+    return track.map(function (chord) {
+      if (chord && (!current || chord.name !== current.name)) {
+        current = { name: chord.name, steps: 1 };
+        return current;
+      }
+      if (current) current.steps += 1;
+      return null;
+    });
+  }
+
   function planMusic() {
     if (!song) return;
+    followLight();
     const now = audio.currentTime;
     const lookAhead = document.hidden ? LOOK_AHEAD_HIDDEN : LOOK_AHEAD;
     skipMissedSteps(now);
@@ -2276,34 +2614,41 @@
   }
 
   function playStep(step, t) {
-    const tracks = song.tracks;
+    const parts = song.parts;
     const stepSeconds = song.stepSeconds;
-    const melody = noteAt(tracks.melody, step);
-    const harmony = noteAt(tracks.harmony, step);
-    const bass = noteAt(tracks.bass, step);
-    const chord = noteAt(tracks.chords, step);
-    const sparkle = noteAt(tracks.sparkle, step);
-    const drum = noteAt(tracks.drum, step);
-    const claps = noteAt(tracks.claps, step);
-    const shaker = noteAt(tracks.shaker, step);
+    const melody = nextNote("melody", step, t);
+    const harmony = nextNote("harmony", step, t);
+    const bass = nextNote("bass", step, t);
+    const chord = nextNote("chords", step, t);
+    const sparkle = nextNote("sparkle", step, t);
+    const drum = nextNote("drum", step, t);
+    const claps = nextNote("claps", step, t);
+    const shaker = nextNote("shaker", step, t);
+    const hush = nextNote("hush", step, t);
 
     if (melody) {
       const playMelody = MELODY_SOUNDS[song.data.melodySound] || marimba;
       const loud = BAND.melody * (0.88 + Math.random() * 0.12);
-      playMelody(pitchOf(melody.name), t, melody.steps * stepSeconds, loud, song);
+      playMelody(pitchOf(melody.name), t, melody.steps * stepSeconds, loud, parts.melody);
     }
     if (harmony) {
       const playHarmony = MELODY_SOUNDS[song.data.harmonySound] || marimba;
-      playHarmony(pitchOf(harmony.name), t, harmony.steps * stepSeconds, BAND.harmony, song);
+      playHarmony(pitchOf(harmony.name), t, harmony.steps * stepSeconds, BAND.harmony, parts.harmony);
     }
-    if (bass) playBass(pitchOf(bass.name), t, bass.steps * stepSeconds, song);
-    if (chord) playChord(chord.name, song.data.chordSound, t, chord.steps * stepSeconds, song);
-    if (drum) playDrum(drum.name, t, song);
-    if (claps) playClap(claps.name, t, song);
-    if (shaker) playShaker(shaker.name, t, song);
+    if (bass) playBass(pitchOf(bass.name), t, bass.steps * stepSeconds, parts.bass);
+    if (chord) playChord(chord.name, song.data.chordSound, t, chord.steps * stepSeconds, parts.chords);
+    if (drum) playDrum(drum.name, t, parts.drum);
+    if (claps) playClap(claps.name, t, parts.claps);
+    if (shaker) playShaker(shaker.name, t, parts.shaker);
     if (sparkle && isSecondTimeAround(step)) {
-      musicBox(pitchOf(sparkle.name), t, stepSeconds, BAND.sparkle, song);
+      musicBox(pitchOf(sparkle.name), t, stepSeconds, BAND.sparkle, parts.sparkle);
     }
+    if (hush) playHush(hush.name, t, hush.steps * stepSeconds, parts.hush);
+  }
+
+  // What does this part play now? Nothing, if nobody can hear it.
+  function nextNote(name, step, t) {
+    return isAwake(song.parts[name], t) ? noteAt(song.tracks[name], step) : null;
   }
 
   // Short tracks wrap around to their own beginning.
@@ -2313,6 +2658,258 @@
 
   function isSecondTimeAround(step) {
     return Math.floor(step / song.length) % 2 === 1;
+  }
+
+  // ---------- the light ----------
+  //  Each part of the band has its own small pipe with a volume
+  //  knob. Turning the knobs slowly lets the parts come and go
+  //  while the song just keeps playing.
+  //
+  //    melody, chords, drum ... -> blanket -> song -> mixer
+  //    shaker ------------------------------> song
+
+  let wantedLight = null;   // 0 to 1, or null for "always the whole band"
+
+  // 0 is the Hush: almost no music. 1 is everybody. The game can call
+  // this as often as it likes. Call it after music(), because a new
+  // song always starts with the whole band.
+  function setLight(amount) {
+    const isNumber = amount !== null && amount !== undefined && !isNaN(Number(amount));
+    wantedLight = isNumber ? zeroToOne(amount) : null;
+    if (song && !hasStarted()) followLight();     // later on, the timer does this
+  }
+
+  function lightNow() {
+    return wantedLight === null ? 1 : wantedLight;
+  }
+
+  function seatTheBand() {
+    song.blanket = makeFilter("lowpass", highestPitch());
+    song.blanket.connect(song.input);
+    song.blanketLight = -1;     // not set yet
+    song.nextBlanketAt = 0;
+    song.pipes = [song.blanket];
+    song.parts = {};
+    Object.keys(JOINING).forEach(function (name) {
+      const pipe = audio.createGain();
+      // A shaker is so high that the blanket would hide all of it.
+      pipe.connect(name === "shaker" ? song.input : song.blanket);
+      song.pipes.push(pipe);
+      // All the parts share one list of voices, so the limit still works.
+      song.parts[name] = {
+        input: pipe, voices: song.voices, mostVoices: song.mostVoices,
+        hasJoined: null, volume: 1, quietAt: 0
+      };
+    });
+  }
+
+  // Half the sample rate is the highest pitch a computer can play.
+  // A lowpass filter that is set to it changes nothing at all.
+  function highestPitch() {
+    return audio.sampleRate / 2;
+  }
+
+  function followLight() {
+    const light = lightNow();
+    Object.keys(JOINING).forEach(function (name) { followWithPart(name, light); });
+    followWithBlanket(light);
+  }
+
+  function followWithPart(name, light) {
+    const part = song.parts[name];
+    const rule = JOINING[name];
+    // It leaves a bit later than it joins, so it never flickers.
+    const joinsAt = part.hasJoined ? rule.joinsAt - 0.05 : rule.joinsAt;
+    const joins = light >= joinsAt;
+    if (joins === part.hasJoined) return;
+    part.hasJoined = joins;
+    part.volume = joins ? rule.after : rule.before;
+    part.quietAt = hasStarted() ? audio.currentTime + 1.5 : 0;     // keep playing while it fades
+    turnKnob(part.input.gain, part.volume);
+  }
+
+  function followWithBlanket(light) {
+    const change = Math.abs(light - song.blanketLight);
+    const isAtTheEnd = light === 0 || light === 1;
+    if (change === 0 || (change < 0.01 && !isAtTheEnd)) return;
+    if (hasStarted() && audio.currentTime < song.nextBlanketAt) return;   // ten times a second is plenty
+    song.nextBlanketAt = audio.currentTime + 0.1;
+    song.blanketLight = light;
+    const pitch = BLANKET_PITCH * Math.pow(highestPitch() / BLANKET_PITCH, light);
+    turnKnob(song.blanket.frequency, pitch);
+  }
+
+  // Before the first note nobody can hear a jump, so be quick.
+  // After that, glide there in about one second.
+  function turnKnob(knob, value) {
+    if (hasStarted()) {
+      knob.setTargetAtTime(value, audio.currentTime, 0.3);
+    } else {
+      knob.cancelScheduledValues(0);
+      knob.setValueAtTime(value, audio.currentTime);
+    }
+  }
+
+  function hasStarted() {
+    return audio.currentTime >= song.firstNoteAt;
+  }
+
+  // A part that is silent does not need to play its notes.
+  function isAwake(part, t) {
+    return part.volume > 0 || t < part.quietAt;
+  }
+
+  // ---------- the place ----------
+
+  const MURMUR_SECONDS = 5;
+  const MURMUR_RATE = 22050;    // half the usual detail is plenty for a soft hum
+
+  let wantedPlace = null;       // the name the game asked for
+  let place = null;             // the place we can hear now
+  const loops = {};             // each hum is made once and then kept
+
+  function setPlace(name) {
+    const nextPlace = name || null;
+    const isKnown = nextPlace === null || Object.prototype.hasOwnProperty.call(PLACES, nextPlace);
+    if (!isKnown) warnOnce("there is no place called " + nextPlace + ", so it stays quiet");
+    const next = isKnown ? nextPlace : null;
+    if (next === wantedPlace) return;
+    wantedPlace = next;
+    if (!audio) return;         // unlock() will start it later
+    stopPlace();
+    startWantedPlace();
+  }
+
+  // a long loop of noise -> filter -> hum knob -> place -> mixer
+  function startWantedPlace() {
+    if (!wantedPlace) return;
+    const data = PLACES[wantedPlace];
+    const now = audio.currentTime;
+    place = makeBus(0, 16);
+    place.input.gain.setTargetAtTime(PLACE_VOLUME, now, 0.6);
+    place.data = data;
+
+    const source = audio.createBufferSource();
+    source.buffer = loopOf(data.sound);
+    source.loop = true;
+    const filter = makeFilter(data.shape, data.pitch);
+    const hum = audio.createGain();
+    hum.gain.value = humLevel(data);
+    source.connect(filter);
+    filter.connect(hum);
+    hum.connect(place.input);
+    source.start(now);
+    // It counts as a voice, so throwAway() cleans it up too.
+    place.voices.push({ source: source, parts: [source, filter, hum] });
+
+    place.hum = hum;
+    place.filter = filter;
+    place.nextSwell = now + 1;
+    place.little = (data.little || []).map(function (little) {
+      return { data: little, next: now + 1 + little.every * Math.random() };
+    });
+    updateTimer();
+  }
+
+  function stopPlace() {
+    if (!place) return;
+    const oldPlace = place;
+    place = null;
+    updateTimer();
+    oldPlace.input.gain.setTargetAtTime(0, audio.currentTime, 0.2);
+    setTimeout(function () { throwAway(oldPlace); }, 1200);
+  }
+
+  function planPlace() {
+    const now = audio.currentTime;
+    const soon = now + (document.hidden ? LOOK_AHEAD_HIDDEN : LOOK_AHEAD);
+    if (now >= place.nextSwell) swell(now);
+    place.little.forEach(function (little) {
+      if (little.next > soon) return;
+      if (little.next >= now) playLittle(little.data, little.next);
+      little.next = Math.max(now, little.next) + little.data.every * (0.5 + Math.random());
+    });
+  }
+
+  function playLittle(data, t) {
+    if (lightNow() < (data.light || 0)) return;
+    const notes = data.notes || ["C5"];
+    const name = notes[Math.floor(Math.random() * notes.length)];
+    LITTLE_SOUNDS[data.sound](t, pitchOf(name), place);
+  }
+
+  // Every few seconds the hum gets a little louder or softer,
+  // and a little brighter or darker. Nothing outside ever sits still.
+  function swell(now) {
+    const data = place.data;
+    place.nextSwell = now + 1.5 + Math.random() * 2;
+    place.hum.gain.setTargetAtTime(humLevel(data), now, 0.8);
+    const wander = 1 + data.swell * (Math.random() - 0.5) * 0.6;
+    place.filter.frequency.setTargetAtTime(data.pitch * wander, now, 0.8);
+  }
+
+  // More light means more people, and more people murmur more.
+  function humLevel(data) {
+    const people = 1 - data.grows + data.grows * lightNow();
+    return data.loud * people * (1 - data.swell * Math.random());
+  }
+
+  // ---------- making the long hums ----------
+
+  function loopOf(kind) {
+    if (!loops[kind]) loops[kind] = makeLoop(kind);
+    return loops[kind];
+  }
+
+  function makeLoop(kind) {
+    const howMany = MURMUR_RATE * MURMUR_SECONDS;
+    const buffer = audio.createBuffer(1, howMany, MURMUR_RATE);
+    const samples = buffer.getChannelData(0);
+    if (kind === "murmur") {
+      for (let i = 0; i < 12; i++) addTalker(samples, 95 + i * 13);
+    } else {
+      fillWithAir(samples, kind === "fan" ? 0.35 : 0);
+    }
+    return buffer;
+  }
+
+  // Noise. A fan makes it go hum-hum-hum, four times a second.
+  function fillWithAir(samples, fan) {
+    const turns = 4 * MURMUR_SECONDS * 2 * Math.PI / samples.length;
+    for (let i = 0; i < samples.length; i++) {
+      samples[i] = (Math.random() * 2 - 1) * (1 - fan + fan * Math.sin(i * turns));
+    }
+  }
+
+  // One person who talks and talks, but says no real words: every
+  // syllable is a buzz that rings in a mouth of another shape.
+  function addTalker(samples, voicePitch) {
+    const start = Math.floor(Math.random() * samples.length);
+    let at = 0;
+    while (at < samples.length) {
+      const length = Math.floor(MURMUR_RATE * (0.12 + Math.random() * 0.16));
+      const isTalking = Math.random() < 0.7 && at + length < samples.length;
+      if (isTalking) addSyllable(samples, start + at, length, voicePitch * (0.9 + Math.random() * 0.25));
+      at += length;
+    }
+  }
+
+  function addSyllable(samples, start, length, voicePitch) {
+    const mouth = 280 + Math.random() * 520;                         // the pitch that rings
+    const ring = 0.975;                                              // how long it rings
+    const turn = 2 * ring * Math.cos(2 * Math.PI * mouth / MURMUR_RATE);
+    let last = 0, beforeLast = 0, buzz = 0;
+    for (let i = 0; i < length; i++) {
+      buzz += voicePitch / MURMUR_RATE;
+      let push = (Math.random() - 0.5) * 0.04;                       // a bit of breath
+      if (buzz >= 1) { buzz -= 1; push += 1; }                       // one tap of the voice
+      const now = push + turn * last - ring * ring * beforeLast;
+      beforeLast = last;
+      last = now;
+      const part = i / length;
+      const shape = 4 * part * (1 - part);                           // soft start, soft end
+      samples[(start + i) % samples.length] += now * shape * shape * 0.035;
+    }
   }
 
   // ---------- pause and mute ----------
@@ -2374,6 +2971,8 @@
     unlock: unlock,
     play: play,
     music: music,
+    setLight: setLight,
+    place: setPlace,
     setSpeed: setSpeed,
     beat: beat,
     setPaused: setPaused,

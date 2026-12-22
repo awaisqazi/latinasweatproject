@@ -1,7 +1,7 @@
 // ============================================================
 //  STUDIO STORY 6: GALA NIGHT (September 2026)
-//  One fancy evening in three places: a courtyard at blue dusk,
-//  a dinner room full of basket lamps, and a fashion show.
+//  One fancy evening in three places: a garden terrace at the blue hour,
+//  a dinner room under a ceiling of basket lamps, and a fashion show.
 //
 //  In this file:
 //    1. the numbers and colors
@@ -40,10 +40,10 @@
 
   const colors = {
     ink: NIGHT,
-    sky: "#2c3a72",
-    skyStops: ["#1a2049", "#2c3b75", "#54699f", "#a897b0"],
-    sun: "#efe6d4", sunX: 0.8, sunY: 84, sunSize: 17,
-    haze: "rgba(30, 18, 50, 0.17)",
+    sky: "#4a5c92",
+    skyStops: ["#2c3a70", "#495d95", "#7d8bb5", "#c6b1b8"],
+    sun: "#efe6d4", sunX: 0.8, sunY: 84, sunSize: 14,
+    haze: "rgba(40, 26, 60, 0.08)",
     // a dark, shiny floor with a line of gold lights along the edge
     marks: "dots",
     cap: "#432f5a", capLight: "#ffd08a", capDark: HIDDEN, trim: "#e7a94a",
@@ -74,16 +74,16 @@
     bigLamps = [];
     pictures = {
       clouds: softPicture(0, 250, 0.03, 0.5, paintClouds),
-      towers: softPicture(56, 330, 0.08, 1, paintTowers),
-      glassHall: kit.makeStrip(150, 250, 0.2, "#262b4a", paintGlassHall),
-      garden: kit.makeStrip(140, 240, 0.42, "#1e2340", paintGarden),
-      cityLights: softPicture(-20, 390, 0.05, 0.5, paintCityLights),
-      dinnerWall: kit.makeStrip(-60, 460, 0.15, "#1f1329", paintDinnerWall),
-      smallLamps: softPicture(-46, 216, 0.22, 1, paintSmallLamps),
+      towers: softPicture(-14, 330, 0.08, 1, paintTowers),
+      glassHall: softPicture(150, 170, 0.2, 1, paintGlassHall),
+      garden: kit.makeStrip(110, 240, 0.42, "#2b3058", paintGarden),
+      cityLights: softPicture(-20, 340, 0.05, 1, paintCityLights),
+      dinnerWall: kit.makeStrip(-60, 440, 0.15, "#2a1822", paintDinnerWall),
+      smallLamps: softPicture(-46, 230, 0.22, 1, paintSmallLamps),
       bigLamps: kit.makeStrip(-76, 296, 0.42, null, paintBigLamps),
-      tables: kit.makeStrip(200, 180, 0.34, null, paintTables),
-      showWall: kit.makeStrip(96, 270, 0.14, "#160e22", paintShowWall),
-      showThings: kit.makeStrip(196, 180, 0.42, null, paintShowThings)
+      tables: kit.makeStrip(216, 134, 0.34, null, paintTables),
+      showWall: kit.makeStrip(96, 270, 0.14, "#1b1820", paintShowWall),
+      showCrowd: kit.makeStrip(196, 180, 0.36, null, paintShowCrowd)
     };
     const empty = kit.makeStrip(0, 1, 0, null, function () {});
     return { clouds: empty, far: empty, middle: empty, near: empty };
@@ -110,6 +110,8 @@
 
   function drawPlaces(ctx, view, t) {
     const door = wallX(view, hallDoor), drape = wallX(view, curtain);
+    const middle = view.x + view.w * 0.45;
+    Art.themes.gala.sky = middle < hallDoor ? NIGHT_AIR : middle < curtain ? WARM_AIR : SHOW_AIR;      // the color of the air here
     drawInside(ctx, view, 0, door, drawCourtyard, t);
     drawInside(ctx, view, door, drape, drawDinnerRoom, t);
     drawInside(ctx, view, drape, view.w, drawFashionShow, t);
@@ -129,7 +131,9 @@
     ctx.restore();
   }
 
-  // ---------- place 1: the courtyard at blue dusk ----------
+  // ---------- place 1: the garden terrace at the blue hour ----------
+
+  const NIGHT_AIR = "#59608c", WARM_AIR = "#6b4038", SHOW_AIR = "#a7aca4";      // far people mix with these colors
 
   function drawCourtyard(ctx, view, t) {
     stamp(ctx, view, pictures.clouds);
@@ -154,66 +158,71 @@
     }
   }
 
-  // Made-up towers with a few lights on.
+  // Made-up towers of pale stone, very tall and very close, with a few lights on.
   function paintTowers(pen) {
-    for (let i = 0; i < 17; i++) {
-      const w = 60 + kit.hash(i, 603) * 44, h = 130 + kit.hash(i, 604) * 150;
-      const wall = kit.pick(["#46537f", "#505d8b", "#3e4a76"], i, 605);
-      kit.wrapped(i * LOOP / 17 + 40, 80, function (x) { paintTower(pen, x, 330 - h, w, h, wall, i); });
+    for (let i = 0; i < 13; i++) {
+      const w = 88 + kit.hash(i, 603) * 60, h = 170 + kit.hash(i, 604) * 140;
+      const wall = kit.pick(["#7c86aa", "#8c93b0", "#6d789f", "#959ab2"], i, 605);
+      kit.wrapped(i * LOOP / 13 + 40, 90, function (x) { paintTower(pen, x, 330 - h, w, h, wall, i); });
     }
   }
 
   function paintTower(pen, x, top, w, h, wall, i) {
-    const left = x - w / 2;
-    pen.beginPath();
-    if (i % 3 === 0) pen.rect(left + w * 0.2, top - 22, w * 0.6, 24);                         // a step
-    if (i % 3 === 1) kit.oval(pen, x, top, w / 2, 15);                                        // a round top
-    if (i % 3 === 2) kit.polygon(pen, [left, top + 1, left, top - 24, left + w, top + 1]);    // a slanted top
-    pen.fillStyle = wall;
-    pen.fill();
+    const left = x - w / 2, column = 12, row = 15;
+    if (i % 3 === 0) kit.box(pen, left + w * 0.2, top - 24, w * 0.6, 26, kit.lighter(wall, 0.06));       // a step on top
+    if (i % 3 === 1) kit.box(pen, x - 1, top - 34, 2, 36, wall);                                         // a thin mast
     kit.box(pen, left, top, w, h, wall);
-    kit.box(pen, left + w * 0.72, top, w * 0.28, h, kit.darker(wall, 0.14));
-    for (let row = 0; row * 13 < h - 20; row++) {
-      for (let column = 0; column * 11 < w - 16; column++) {
-        const lit = kit.hash(i * 400 + row * 12 + column, 606);
-        const glass = lit < 0.16 ? "#ffdf9f" : lit < 0.34 ? "#d9a96c" : kit.darker(wall, 0.2);
-        kit.box(pen, left + 7 + column * 11, top + 13 + row * 13, 6, 6, glass);
+    kit.box(pen, left - 3, top, w + 6, 5, kit.lighter(wall, 0.18));
+    for (let k = 0; (k + 1) * column < w - 4; k++) {
+      for (let n = 0; n * row < h - 20; n++) {
+        const lit = kit.hash(i * 900 + n * 20 + k, 606);
+        const glass = lit < 0.13 ? "#ffdf9f" : lit < 0.24 ? "#e2b57c" : kit.darker(wall, 0.32);
+        kit.box(pen, left + 6 + k * column, top + 13 + n * row, 6.5, 9, glass);
       }
     }
+    for (let n = 3; n * row < h; n += 5) kit.box(pen, left, top + 8 + n * row, w, 2.5, kit.lighter(wall, 0.14));
+    kit.box(pen, left + w * 0.76, top, w * 0.24, h, "rgba(38, 40, 88, 0.22)");
   }
 
   // The hall you are about to enter: one long glass wall with warm light inside.
   function paintGlassHall(pen) {
-    kit.box(pen, 0, 84, LOOP + 4, 170, "#363250");
+    kit.box(pen, 0, 62, LOOP + 4, 110, "#4d4a6c");
     for (let i = 0; i < 20; i++) {
       const x = i * 80;
-      const glass = kit.pick(["#8f6150", "#9d6c52", "#81574e"], i, 607);
-      kit.box(pen, x + 4, 98, 72, 116, glass);
-      kit.box(pen, x + 4, 98, 72, 34, kit.lighter(glass, 0.12));
+      const glass = kit.pick(["#b57d55", "#c48b5c", "#a9734f"], i, 607);
+      kit.box(pen, x + 4, 76, 72, 86, glass);
+      kit.box(pen, x + 4, 76, 72, 30, kit.lighter(glass, 0.16));
       for (let k = 0; k < 3; k++) {                       // little basket lamps, seen from outside
         pen.beginPath();
-        kit.oval(pen, x + 16 + k * 23, 110 + kit.hash(i * 3 + k, 608) * 14, 6, 4.5);
-        pen.fillStyle = "#e8b468";
+        kit.oval(pen, x + 16 + k * 23, 88 + kit.hash(i * 3 + k, 608) * 12, 7, 5);
+        pen.fillStyle = "#ffd98c";
         pen.fill();
       }
-      kit.box(pen, x + 39, 98, 2.4, 116, "#363250");
-      kit.box(pen, x + 4, 140, 72, 2.4, "#363250");
+      kit.box(pen, x + 39, 76, 2.4, 86, "#4d4a6c");
+      kit.box(pen, x + 4, 112, 72, 2.4, "#4d4a6c");
     }
-    kit.box(pen, 0, 76, LOOP + 4, 13, "#5d5f8a");
-    kit.box(pen, 0, 76, LOOP + 4, 3, "#8488b2");
-    kit.box(pen, 0, 214, LOOP + 4, 40, "#262b4a");
+    kit.box(pen, 0, 54, LOOP + 4, 13, "#7d82aa");
+    kit.box(pen, 0, 54, LOOP + 4, 3, "#a9aecb");
+    People.paintRow(pen, { from: 24, to: LOOP - 20, y: 162, every: 27, size: 0.44, style: "fancy", poses: ["stand", "talk", "stand"], air: "#8d6a62", howMuchAir: 0.5, seed: 41 });
   }
 
-  // Close to us: leafy trees in planters, a railing, lamp posts and tall party tables.
+  // Close to us: a stone terrace with leafy trees, lamp posts, tall party tables, and guests in between.
   function paintGarden(pen) {
-    const base = 216;
-    kit.box(pen, 0, base, LOOP + 4, 30, "#1e2340");
-    kit.box(pen, 0, base - 44, LOOP + 4, 2.4, "#1b1f3a");
-    for (let x = 0; x < LOOP; x += 10) kit.box(pen, x, base - 43, 1.6, 44, "#1b1f3a");
+    const base = 214, far = 198;
+    const stone = pen.createLinearGradient(0, far, 0, 240);
+    stone.addColorStop(0, "#6b6f98");
+    stone.addColorStop(1, "#3c4170");
+    pen.fillStyle = stone;
+    pen.fillRect(0, far, LOOP + 4, 42);
+    kit.box(pen, 0, far, LOOP + 4, 2, "#8d90b4");
     for (let i = 0; i < 6; i++) {
       const spot = i * LOOP / 6;
-      kit.wrapped(spot + 60, 110, function (x) { paintLeafyTree(pen, x, base, i); });
-      kit.wrapped(spot + 158, 40, function (x) { paintPartyTable(pen, x, base); });
+      kit.wrapped(spot + 60, 110, function (x) { paintLeafyTree(pen, x, base - 6, i); });
+    }
+    People.paintRow(pen, { from: 20, to: LOOP - 20, y: base - 9, every: 44, size: 0.6, style: "fancy", poses: ["stand", "talk", "stand", "talk", "film"], air: NIGHT_AIR, howMuchAir: 0.44, seed: 42 });
+    for (let i = 0; i < 6; i++) {
+      const spot = i * LOOP / 6;
+      kit.wrapped(spot + 158, 40, function (x) { paintPartyTable(pen, x, base + 4); });
       kit.wrapped(spot + 222, 60, function (x) { paintLampPost(pen, x, base); });
     }
   }
@@ -222,7 +231,7 @@
     kit.box(pen, x - 4, base - 96, 8, 80, "#2f2a44");
     kit.line(pen, x, base - 78, x + 22, base - 116, 5, "#2f2a44");
     kit.line(pen, x, base - 70, x - 24, base - 112, 5, "#2f2a44");
-    const greens = ["#25493f", "#2f5a49", "#3f6d53", "#557f58"];     // dark at the back, light up front
+    const greens = ["#33594f", "#42705a", "#5a8a5e", "#86a866"];     // dark at the back, light up front
     greens.forEach(function (green, layer) {
       pen.beginPath();
       for (let k = 0; k < 15; k++) {
@@ -234,8 +243,8 @@
       pen.fillStyle = green;
       pen.fill();
     });
-    kit.box(pen, x - 28, base - 20, 56, 22, "#4a4a6e");
-    kit.box(pen, x - 31, base - 23, 62, 5, "#6d6f98");
+    kit.box(pen, x - 28, base - 20, 56, 22, "#5d5e86");
+    kit.box(pen, x - 31, base - 23, 62, 5, "#8a8cb2");
   }
 
   function paintPartyTable(pen, x, base) {
@@ -308,24 +317,32 @@
     });
   }
 
-  // The city outside the windows, all out of focus: just soft dots of light.
+  // The city outside the windows: dark towers full of tiny lights, and a few soft ones close by.
   function paintCityLights(pen) {
-    const sky = pen.createLinearGradient(0, 0, 0, 390);
-    sky.addColorStop(0, "#10153a");
-    sky.addColorStop(1, "#2d2c5c");
+    const sky = pen.createLinearGradient(0, 0, 0, 340);
+    sky.addColorStop(0, "#161c44");
+    sky.addColorStop(1, "#3a3b70");
     pen.fillStyle = sky;
-    pen.fillRect(0, 0, LOOP + 4, 390);
-    for (let i = 0; i < 20; i++) {
-      const h = 90 + kit.hash(i, 621) * 190;
-      kit.wrapped(i * 80 + 40, 60, function (x) { kit.box(pen, x - 36, 390 - h, 72, h, i % 2 ? "#1b2150" : "#222859"); });
+    pen.fillRect(0, 0, LOOP + 4, 340);
+    for (let i = 0; i < 22; i++) {
+      const h = 130 + kit.hash(i, 621) * 170, w = 58 + kit.hash(i, 627) * 26;
+      kit.wrapped(i * LOOP / 22 + 40, 60, function (x) {
+        kit.box(pen, x - w / 2, 340 - h, w, h, i % 2 ? "#1d2350" : "#272d5e");
+        for (let k = 0; k * 8 < w - 10; k++) {
+          for (let n = 0; n * 11 < h - 14; n++) {
+            const lit = kit.hash(i * 700 + n * 14 + k, 628);
+            if (lit < 0.34) kit.box(pen, x - w / 2 + 6 + k * 8, 350 - h + n * 11, 3.6, 5, lit < 0.2 ? "#f0c27a" : "#8f86a0");
+          }
+        }
+      });
     }
-    const lights = ["255, 196, 110", "255, 226, 170", "255, 170, 90", "150, 190, 255", "240, 120, 110"];
-    for (let i = 0; i < 130; i++) {
-      const size = 4 + kit.hash(i, 622) * 9, y = 110 + kit.hash(i, 623) * 260;
+    const lights = ["255, 196, 110", "255, 226, 170", "255, 170, 90", "170, 200, 255"];
+    for (let i = 0; i < 40; i++) {
+      const size = 3 + kit.hash(i, 622) * 6, y = 210 + kit.hash(i, 623) * 120;
       kit.wrapped(kit.hash(i, 624) * LOOP, 14, function (x) {
         pen.beginPath();
         kit.circle(pen, x, y, size);
-        pen.fillStyle = "rgba(" + kit.pick(lights, i, 625) + ", " + (0.2 + 0.4 * kit.hash(i, 626)).toFixed(2) + ")";
+        pen.fillStyle = "rgba(" + kit.pick(lights, i, 625) + ", " + (0.25 + 0.4 * kit.hash(i, 626)).toFixed(2) + ")";
         pen.fill();
       });
     }
@@ -333,26 +350,28 @@
 
   // A dark room with lamp light on the walls and real holes for the tall windows.
   function paintDinnerWall(pen) {
-    const wall = pen.createLinearGradient(0, 0, 0, 380);
-    ["#1c0f1e", "#46272b", "#744732", "#5a363c"].forEach(function (color, i) { wall.addColorStop(i / 3, color); });
+    const wall = pen.createLinearGradient(0, 0, 0, 352);
+    ["#1c0d0c", "#492619", "#8b5733", "#74463a"].forEach(function (color, i) { wall.addColorStop(i / 3, color); });
     pen.fillStyle = wall;
-    pen.fillRect(0, 0, LOOP + 4, 382);
+    pen.fillRect(0, 0, LOOP + 4, 354);
     for (let i = 0; i < 4; i++) {
       const x = i * 400;
-      cutWindow(pen, x + 34, 96, 248, 258);
-      kit.glow(pen, x + 340, 190, 100, LAMP_LIGHT, 0.4);
-      kit.box(pen, x + 322, 140, 36, 170, "#80503a");       // a warm wood panel
-      kit.box(pen, x + 322, 140, 5, 170, "#a3694a");
+      cutWindow(pen, x + 34, 96, 268, 244);
+      kit.glow(pen, x + 350, 190, 110, LAMP_LIGHT, 0.5);
+      kit.box(pen, x + 336, 96, 26, 252, "#b98a68");       // a pale pillar between the windows
+      kit.box(pen, x + 336, 96, 6, 252, "#dcb48a");
+      kit.box(pen, x + 355, 96, 7, 252, "#8c5f48");
     }
-    paintShinyFloor(pen, 380, 80, "#46293a", "#1f1329", ["#c98a4a", "#e0a45c", "#6f6aa8"]);
+    paintShinyFloor(pen, 352, 90, "#8a5a48", "#2a1822", ["#e0a25a", "#f0c07a", "#8f86b8"]);
+    People.paintRow(pen, { from: 20, to: LOOP - 20, y: 356, every: 25, size: 0.42, style: "fancy", poses: ["stand", "talk", "stand"], air: WARM_AIR, howMuchAir: 0.5, seed: 43 });
   }
 
   function cutWindow(pen, x, y, w, h) {
     pen.clearRect(x, y, w, h);
-    const frame = "#2c1b2b";
+    const frame = "#a08a88";
     for (let i = 0; i <= 4; i++) kit.box(pen, x + i * w / 4 - 3, y, i % 2 ? 3.5 : 7, h, frame);
     for (const bar of [0, h * 0.36, h - 6]) kit.box(pen, x - 3, y + bar, w + 7, 6, frame);
-    kit.box(pen, x - 6, y - 4, w + 13, 4, "#94614a");
+    kit.box(pen, x - 6, y - 4, w + 13, 4, "#d9c0ac");
   }
 
   // Tall soft streaks on a dark floor look like lights in a mirror.
@@ -365,7 +384,7 @@
     for (let i = 0; i < 46; i++) {
       const w = 5 + kit.hash(i, 631) * 16, h = tall * (0.4 + kit.hash(i, 632) * 0.5);
       kit.wrapped(kit.hash(i, 633) * LOOP, 24, function (x) {
-        pen.globalAlpha = 0.1;
+        pen.globalAlpha = 0.15;
         for (const part of [1, 0.7, 0.4]) kit.box(pen, x - w * part / 2, top + 2, w * part, h * part, kit.pick(lights, i, 634));
         pen.globalAlpha = 1;
       });
@@ -442,55 +461,71 @@
     pen.fill();
   }
 
+  const STRAWS = ["#d79a3e", "#e2ad4a", "#c9843a", "#cdb24e", "#b9743a"];
+
+  // The far part of the ceiling: so many lamps that they almost touch.
   function paintSmallLamps(pen) {
-    kit.box(pen, 0, 0, LOOP + 4, 50, "#1a0f1c");
-    for (let i = 0; i < 30; i++) {
-      const y = 64 + kit.hash(i, 642) * 84, s = 13 + kit.hash(i, 643) * 8;
-      kit.wrapped(i * LOOP / 30 + kit.hash(i, 644) * 22, 50, function (x) {
-        kit.box(pen, x - 0.8, 0, 1.6, y + 2, "#1a0f1c");
-        kit.glow(pen, x, y + s * 0.6, s * 2.3, LAMP_LIGHT, 0.5);
+    kit.box(pen, 0, 0, LOOP + 4, 62, "#22110f");
+    for (let i = 0; i < 64; i++) {
+      const row = i % 2, y = 62 + row * 34 + kit.hash(i, 642) * 34, s = 14 + row * 4 + kit.hash(i, 643) * 7;
+      kit.wrapped(i * LOOP / 64 + kit.hash(i, 644) * 12, 60, function (x) {
+        kit.box(pen, x - 0.8, 0, 1.6, y + 2, "#3a1f16");
+        kit.glow(pen, x, y + s * 0.6, s * 2.5, "255, 180, 74", 0.55);
         pen.save();
         pen.translate(x, y);
-        paintBasket(pen, i % 5, s, kit.pick(["#a8713a", "#b57c40", "#956234"], i, 645));
+        paintBasket(pen, (i * 2) % 5, s, kit.mix(kit.pick(STRAWS, i, 645), "#5a2e1c", 0.2));
         pen.restore();
-        if (i % 2) paintVine(pen, x + 20, 46, 26 + kit.hash(i, 646) * 46, i, "#3a5a3c");
+        if (i % 3 === 0) paintVine(pen, x + 13, 56, 34 + kit.hash(i, 646) * 60, i, "#4a6a40");
       });
     }
   }
 
+  // The near part: big glowing baskets with green plants between them.
   function paintBigLamps(pen) {
-    for (let i = 0; i < 12; i++) {
-      const y = 94 + kit.hash(i, 651) * 64, s = 30 + kit.hash(i, 652) * 14;
-      const middle = i * LOOP / 12 + kit.hash(i, 653) * 40;
+    for (let i = 0; i < 15; i++) {
+      const y = 88 + kit.hash(i, 651) * 62, s = 34 + kit.hash(i, 652) * 17;
+      const middle = i * LOOP / 15 + kit.hash(i, 653) * 34;
       bigLamps.push({ x: middle, y: y + s * 0.6 });
-      kit.wrapped(middle, 60, function (x) {
-        kit.box(pen, x - 1.2, 0, 2.4, y + 2, "#1a0f1c");
+      for (let k = 0; k < 4; k++) {
+        const long = 40 + kit.hash(i * 4 + k, 655) * 84;
+        kit.wrapped(middle + 34 + k * 15, 24, function (x) { paintVine(pen, x, 26, long + 34, i * 4 + k, k % 2 ? "#6b8f4e" : "#4f7a48"); });
+      }
+      kit.wrapped(middle, 70, function (x) {
+        kit.box(pen, x - 1.2, 0, 2.4, y + 2, "#2a1512");
         pen.save();
         pen.translate(x, y);
-        paintBasket(pen, (i * 3) % 5, s, kit.pick(["#c98a43", "#d6984c", "#b97a3a"], i, 654));
+        paintBasket(pen, (i * 3) % 5, s, kit.pick(STRAWS, i, 654));
         pen.restore();
       });
-      for (let k = 0; k < 3; k++) {
-        const long = 34 + kit.hash(i * 3 + k, 655) * 74;
-        kit.wrapped(middle + 36 + k * 30, 24, function (x) { paintVine(pen, x, 30, long + 38, i * 3 + k, k % 2 ? "#4d7245" : "#3d6040"); });
-      }
     }
   }
 
   // ---------- dinner tables ----------
 
+  // Two rows of round tables with guests. The near row is bigger.
   function paintTables(pen) {
+    const guests = { style: "fancy", air: WARM_AIR, poses: ["stand", "talk", "stand"] };
+    for (let i = 0; i < 9; i++) kit.wrapped(i * LOOP / 9 + 40, 80, function (x) { paintSmallerTable(pen, x, 98, 0.56, i); });
+    People.paintRow(pen, Object.assign({ from: 20, to: LOOP - 20, y: 98, every: 38, size: 0.62, howMuchAir: 0.42, seed: 45 }, guests));
     for (let i = 0; i < 7; i++) {
-      kit.wrapped(i * LOOP / 7 + 100, 130, function (x) {
-        paintChair(pen, x - 92, 156, 1);
-        paintChair(pen, x + 92, 156, -1);
-        paintDinnerTable(pen, x, 160, i);
-      });
+      kit.wrapped(i * LOOP / 7 + 100, 130, function (x) { paintSmallerTable(pen, x, 122, 0.84, i + 20); });
     }
   }
 
+  function paintSmallerTable(pen, x, base, size, i) {
+    pen.save();
+    pen.translate(x, base);
+    pen.scale(size, size);
+    for (const side of [-92, 92]) paintChair(pen, side, -3, side < 0 ? 1 : -1);
+    [-40, -8, 30].forEach(function (side, k) {                // these guests sit behind the table
+      People.draw(pen, People.make(500 + i * 3 + k, "fancy"), k === 1 ? "talk" : "stand", side, -32, i + k, { size: 0.86, air: WARM_AIR, howMuchAir: 0.32, flip: k === 2 });
+    });
+    paintDinnerTable(pen, 0, 0, i);
+    pen.restore();
+  }
+
   function paintDinnerTable(pen, x, base, i) {
-    const cloth = "#a08896", top = base - 60;
+    const cloth = "#dcc8bd", top = base - 60;
     pen.beginPath();
     kit.oval(pen, x, base + 3, 84, 8);
     pen.fillStyle = "rgba(18, 8, 24, 0.4)";
@@ -505,20 +540,20 @@
     pen.fill();
     pen.beginPath();                                    // folds in the cloth
     for (let k = 0; k < 6; k++) kit.polygon(pen, [x - 48 + k * 21, top + 8, x - 53 + k * 23, base, x - 43 + k * 22, base]);
-    pen.fillStyle = "#87707f";
+    pen.fillStyle = "#bda398";
     pen.fill();
     pen.beginPath();
     kit.oval(pen, x, top, 64, 9);
-    pen.fillStyle = "#c6b0ad";
+    pen.fillStyle = "#f3e4d3";
     pen.fill();
-    for (const side of [-40, 38]) {                     // glasses
-      kit.box(pen, x + side - 1, top - 12, 2, 12, "#d9cdd6");
+    for (const side of [-48, -34, 34, 47]) {             // glasses
+      kit.box(pen, x + side - 1, top - 12, 2, 12, "#f3e8e2");
       kit.box(pen, x + side - 4, top - 22, 8, 11, "rgba(236, 226, 240, 0.55)");
     }
     kit.glow(pen, x - 20, top - 10, 24, LAMP_LIGHT, 0.7);
     kit.box(pen, x - 23, top - 9, 6, 9, "#ffdf9f");
     kit.box(pen, x + 3, top - 16, 12, 16, "#8a7694");   // a vase of yellow roses
-    paintRoseBunch(pen, x + 9, top - 24, 6.5, i, dim(YELLOW, 0.18), dim(LEAF, 0.25));
+    paintRoseBunch(pen, x + 9, top - 24, 6.5, i, dim(YELLOW, 0.06), dim(LEAF, 0.16));
   }
 
   function paintRoseBunch(pen, x, y, size, seed, petal, green) {
@@ -548,10 +583,10 @@
 
   // A white folding chair, seen from the side. dir is where it looks.
   function paintChair(pen, x, base, dir) {
-    const white = "#b3a0ac";
+    const white = "#d3c0b8";
     kit.line(pen, x - dir * 14, base - 62, x + dir * 12, base, 4, white);
-    kit.line(pen, x + dir * 12, base - 30, x - dir * 14, base, 4, "#94818f");
-    kit.box(pen, x - 15, base - 34, 30, 5, "#cbb9bf");
+    kit.line(pen, x + dir * 12, base - 30, x - dir * 14, base, 4, "#b09a94");
+    kit.box(pen, x - 15, base - 34, 30, 5, "#ead8cc");
     kit.line(pen, x - dir * 14, base - 60, x - dir * 8, base - 46, 9, white);
   }
 
@@ -562,18 +597,24 @@
     stamp(ctx, view, pictures.showWall);
     drawGlowCeiling(ctx, view, t);
     drawSpotlights(ctx, view, t);
-    stamp(ctx, view, pictures.showThings);
+    stamp(ctx, view, pictures.showCrowd);
   }
 
   // The ceiling is a grid of glowing panels. Near rows are big and quick, far rows small and slow.
   const ROWS = [2.9, 3.4, 4, 4.8, 5.8, 7.14];        // how far away each line of the grid is
   const PANEL = 330;                                 // how wide one panel would be right in front of you
-  const PANEL_COLORS = ["#d99a45", "#c08038", "#efbd6a", "#86c4a6", "#aadcc2", "#5a86cc", "#3a2a40"];
-  const PANEL_MIX = [0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 5, 6];      // mostly amber, some mint, a touch of blue
+  const PANEL_COLORS = ["#dba44c", "#efc878", "#c78a3c", "#a8d6bf", "#cfeadb", "#86bfa6", "#7ea4dc", "#78827f"];
+  const PANEL_MIX = [0, 0, 1, 2, 3, 3, 3, 4, 4, 5, 5, 6];      // gold, mint and white-green, with a touch of blue
+  const VENTS = 5;                                   // every fifth row is a gray beam with dark vents in it
+
+  function panelColor(i, row) {
+    if (((i % VENTS) + VENTS) % VENTS === 2) return PANEL_COLORS.length - 1;
+    return kit.pick(PANEL_MIX, i * 5 + row, 661);
+  }
 
   function drawGlowCeiling(ctx, view, t) {
     const slide = kit.layerY(view, 0.14);
-    kit.box(ctx, 0, 0, view.w, 132 + slide, "#17101f");
+    kit.box(ctx, 0, 0, view.w, 132 + slide, "#4b5552");
     PANEL_COLORS.forEach(function (color, number) {
       ctx.beginPath();
       for (let row = 0; row < ROWS.length - 1; row++) tracePanels(ctx, view, row, number, slide);
@@ -582,8 +623,27 @@
       ctx.fill();
     });
     ctx.globalAlpha = 1;
-    ctx.fillStyle = kit.gradient(ctx, "gala-ceiling", 0, 0, 0, 132, ["rgba(23, 16, 31, 0.05)", "rgba(23, 16, 31, 0.5)"]);
+    drawVents(ctx, view, slide);
+    ctx.fillStyle = kit.gradient(ctx, "gala-ceiling", 0, 0, 0, 132, ["rgba(23, 26, 31, 0.28)", "rgba(23, 26, 31, 0.08)"]);
     ctx.fillRect(0, 0, view.w, 132 + slide);
+  }
+
+  // Dark slots in the gray beams.
+  function drawVents(ctx, view, slide) {
+    const middle = view.w / 2, last = Math.ceil((view.x + middle * 7) / PANEL);
+    ctx.beginPath();
+    for (let row = 0; row < ROWS.length - 1; row++) {
+      const near = ROWS[row] + 0.16, far = ROWS[row + 1] - 0.16, yNear = 230 - 728 / near + slide, yFar = 230 - 728 / far + slide;
+      for (let i = Math.floor((view.x - middle * 7) / PANEL); i <= last; i++) {
+        if (((i % VENTS) + VENTS) % VENTS !== 2) continue;
+        for (let k = 0; k < 3; k++) {
+          const left = i * PANEL + 80 + k * 62 - view.x;
+          kit.polygon(ctx, [middle + left / near, yNear, middle + (left + 40) / near, yNear, middle + (left + 40) / far, yFar, middle + left / far, yFar]);
+        }
+      }
+    }
+    ctx.fillStyle = "#2b3130";
+    ctx.fill();
   }
 
   // All the panels of one color in one row.
@@ -592,7 +652,7 @@
     const yNear = 230 - 728 / near + slide, yFar = 230 - 728 / far + slide;
     const first = Math.floor((view.x - middle * far) / PANEL), last = Math.ceil((view.x + middle * far) / PANEL);
     for (let i = first; i <= last; i++) {
-      if (kit.pick(PANEL_MIX, i * 5 + row, 661) !== number) continue;
+      if (panelColor(i, row) !== number) continue;
       const left = i * PANEL + 13 - view.x, right = left + PANEL - 26;
       kit.polygon(ctx, [middle + left / near, yNear, middle + right / near, yNear, middle + right / far, yFar, middle + left / far, yFar]);
     }
@@ -609,197 +669,92 @@
     });
   }
 
+  // A long white wall with doors, then a dark wall, then tall windows. Everything shines in the floor.
   function paintShowWall(pen) {
-    const wall = pen.createLinearGradient(0, 0, 0, 212);
-    wall.addColorStop(0, "#2b2138");
-    wall.addColorStop(1, "#4d4058");
+    const floor = 196;
+    const wall = pen.createLinearGradient(0, 30, 0, floor);
+    wall.addColorStop(0, "#a9b8ae");
+    wall.addColorStop(1, "#dcdccd");
     pen.fillStyle = wall;
-    pen.fillRect(0, 0, LOOP + 4, 214);
-    for (let i = 0; i < 4; i++) {
-      const x = i * 400;
-      cutWindow(pen, x + 30, 48, 190, 150);
-      kit.glow(pen, x + 310, 130, 110, "255, 226, 190", 0.34);      // a bright white wall, far away
-      kit.box(pen, x + 262, 46, 96, 166, "#87788a");
-      kit.box(pen, x + 262, 46, 96, 5, "#b3a2a6");
-      if (i % 2) kit.box(pen, x + 292, 118, 36, 94, "#cfb592");     // an open door with light behind it
+    pen.fillRect(0, 0, LOOP + 4, floor);
+    for (const left of [0, 800]) {
+      kit.glow(pen, left + 250, 120, 170, "255, 246, 214", 0.6);
+      kit.box(pen, left + 120, 84, 74, floor - 84, "#8f999b");             // steel doors
+      kit.box(pen, left + 125, 90, 31, floor - 90, "#b9c2c2");
+      kit.box(pen, left + 159, 90, 31, floor - 90, "#a8b2b3");
+      kit.box(pen, left + 130, 90, 5, floor - 90, "#dfe5e2");
+      kit.box(pen, left + 262, 76, 50, floor - 76, "#fff9e4");             // a bright open door
+      kit.box(pen, left + 256, 72, 6, floor - 72, "#8f999b");
+      kit.box(pen, left + 312, 72, 6, floor - 72, "#8f999b");
+      kit.box(pen, left + 256, 70, 62, 6, "#8f999b");
+      kit.box(pen, left + 200, 56, 36, 10, "#7f8987");                     // a vent up high
     }
-    paintShinyFloor(pen, 212, 58, "#43344c", "#160e22", ["#d99a45", "#efbd6a", "#86c4a6", "#5a86cc"]);
+    const dark = pen.createLinearGradient(0, 30, 0, floor);
+    dark.addColorStop(0, "#3b3f42");
+    dark.addColorStop(1, "#5c5a58");
+    pen.fillStyle = dark;
+    pen.fillRect(400, 0, 330, floor);
+    kit.box(pen, 730, 0, 6, floor, "#8f9994");
+    cutWindow(pen, 1204, 44, 330, floor - 54);
+    paintShinyFloor(pen, floor, 74, "#77746e", "#1b1820", ["#efc878", "#f6f2dc", "#cfeadb", "#7ea4dc", "#dba44c"]);
+    People.paintRow(pen, { from: 14, to: LOOP - 14, y: floor + 3, every: 19, size: 0.42, style: "fancy", poses: ["stand", "clap", "stand", "talk"], air: SHOW_AIR, howMuchAir: 0.44, seed: 46 });
   }
 
-  // Clothes on stands, music things and empty chairs: the show is about to begin.
-  function paintShowThings(pen) {
-    const base = 158;
-    const things = [paintDjTable, paintBlouse, paintHatStand, paintBand, paintSarape, paintClothesRail, paintChairRow, paintJacket];
-    things.forEach(function (paintThing, i) {
-      kit.wrapped(i * 200 + 110, 140, function (x) {
-        pen.beginPath();
-        kit.oval(pen, x, base + 2, 62, 6);
-        pen.fillStyle = "rgba(10, 4, 18, 0.4)";
-        pen.fill();
-        paintThing(pen, x, base);
-      });
-    });
+  // Everybody stands along the runway in gowns and suits: clapping, talking, filming.
+  function paintShowCrowd(pen) {
+    const base = 128, guests = { style: "fancy", air: SHOW_AIR };
+    for (const [from, to, seed] of [[16, 640, 47], [900, LOOP - 16, 48]]) {
+      People.paintRow(pen, Object.assign({}, guests, { from: from, to: to, y: base - 20, every: 25, size: 0.58, howMuchAir: 0.46, poses: ["stand", "clap", "stand", "film", "talk"], seed: seed }));
+      People.paintRow(pen, Object.assign({}, guests, { from: from + 24, to: to, y: base - 7, every: 40, size: 0.68, howMuchAir: 0.36, poses: ["clap", "stand", "talk", "stand", "film"], seed: seed + 10 }));
+    }
+    paintDjTable(pen, 770, base);
+    mirrorInTheFloor(pen, base - 1);
+  }
+
+  // Copies the crowd upside down and very pale, like a reflection in a shiny floor.
+  function mirrorInTheFloor(pen, floor) {
+    const picture = pen.canvas, sharp = picture.width / (LOOP + 4), tall = 46;
+    pen.save();
+    pen.globalAlpha = 0.3;
+    pen.translate(0, floor * 2);
+    pen.scale(1, -1);
+    pen.drawImage(picture, 0, (floor - tall) * sharp, picture.width, tall * sharp, 0, floor - tall, LOOP + 4, tall);
+    pen.restore();
+    pen.globalCompositeOperation = "destination-out";          // the reflection melts away toward you
+    const fade = pen.createLinearGradient(0, floor, 0, floor + tall);
+    fade.addColorStop(0, "rgba(0, 0, 0, 0)");
+    fade.addColorStop(1, "rgba(0, 0, 0, 1)");
+    pen.fillStyle = fade;
+    pen.fillRect(0, floor, LOOP + 4, tall);
+    pen.globalCompositeOperation = "source-over";
   }
 
   function paintDjTable(pen, x, base) {
     for (const side of [-92, 92]) {                    // speakers on poles
-      kit.box(pen, x + side - 2, base - 60, 4, 60, dim("#8a83a0"));
-      kit.box(pen, x + side - 17, base - 118, 34, 60, "#1d1529");
-      kit.box(pen, x + side - 17, base - 118, 4, 60, "#4a3d5c");
+      kit.box(pen, x + side - 2, base - 60, 4, 60, "#5a5560");
+      kit.box(pen, x + side - 17, base - 118, 34, 60, "#2f2b38");
+      kit.box(pen, x + side - 17, base - 118, 4, 60, "#6a6474");
       for (const [y, size] of [[-102, 7], [-78, 12]]) {
         pen.beginPath();
         kit.circle(pen, x + side + 1, base + y, size);
-        pen.fillStyle = "#51436a";
+        pen.fillStyle = "#57505f";
         pen.fill();
       }
     }
-    kit.box(pen, x - 56, base - 44, 112, 44, dim("#ded3da", 0.45));
-    kit.box(pen, x - 60, base - 50, 120, 7, dim("#fff4ea", 0.3));
-    kit.box(pen, x - 46, base - 58, 92, 9, "#1d1529");
-    for (const side of [-28, 28]) {
+    const dj = People.make(512, "street");
+    Object.assign(dj, { top: "#2f2a3a", hairdo: "cap" });
+    People.draw(pen, dj, "talk", x, base - 12, 0.4, { size: 0.92, air: SHOW_AIR, howMuchAir: 0.18 });
+    kit.box(pen, x - 56, base - 40, 112, 40, "#c9c4c0");
+    kit.box(pen, x - 60, base - 46, 120, 7, "#efeae2");
+    kit.box(pen, x - 40, base - 53, 80, 8, "#2f2b38");
+    for (const side of [-24, 24]) {
       pen.beginPath();
-      kit.oval(pen, x + side, base - 59, 17, 4.5);
-      pen.fillStyle = "#5c4c74";
+      kit.oval(pen, x + side, base - 54, 14, 4);
+      pen.fillStyle = "#7d7488";
       pen.fill();
     }
-    kit.box(pen, x - 6, base - 57, 3, 5, MINT);
-    kit.box(pen, x + 1, base - 57, 3, 5, AMBER);
-  }
-
-  // A dress form: a stand with a cloth body, no head.
-  function paintDressForm(pen, x, base) {
-    kit.box(pen, x - 1.6, base - 60, 3.2, 58, dim(BRASS));
-    kit.line(pen, x - 15, base - 1, x, base - 12, 3, dim(BRASS));
-    kit.line(pen, x + 15, base - 1, x, base - 12, 3, dim(BRASS));
-    pen.beginPath();
-    pen.moveTo(x - 5, base - 124);
-    pen.bezierCurveTo(x - 6, base - 112, x - 22, base - 116, x - 19, base - 100);
-    pen.bezierCurveTo(x - 18, base - 84, x - 8, base - 82, x - 17, base - 56);
-    pen.lineTo(x + 17, base - 56);
-    pen.bezierCurveTo(x + 8, base - 82, x + 18, base - 84, x + 19, base - 100);
-    pen.bezierCurveTo(x + 22, base - 116, x + 6, base - 112, x + 5, base - 124);
-    pen.closePath();
-    pen.fillStyle = dim("#d9b894");
-    pen.fill();
-  }
-
-  // A white ruffled blouse with a bright sash.
-  function paintBlouse(pen, x, base) {
-    const white = dim("#fff8f0", 0.24);
-    paintDressForm(pen, x, base);
-    pen.beginPath();
-    kit.polygon(pen, [x - 11, base - 78, x + 11, base - 78, x + 30, base - 14, x - 30, base - 14]);
-    pen.fillStyle = "#231933";
-    pen.fill();
-    kit.box(pen, x - 17, base - 104, 34, 28, white);
-    for (const [y, size, count] of [[-106, 7, 6], [-95, 6, 6]]) {
-      pen.beginPath();
-      for (let k = 0; k < count; k++) kit.circle(pen, x - 25 + k * 50 / (count - 1), base + y, size);
-      pen.fillStyle = y === -106 ? white : dim("#fff8f0", 0.4);
-      pen.fill();
-    }
-    kit.box(pen, x - 14, base - 80, 28, 8, dim("#e8d23c", 0.16));
-    kit.line(pen, x + 9, base - 74, x + 14, base - 46, 6, dim("#e8d23c", 0.28));
-  }
-
-  // A poncho with sarape stripes and a fringe.
-  function paintSarape(pen, x, base) {
-    paintDressForm(pen, x, base);
-    pen.save();
-    pen.beginPath();
-    kit.polygon(pen, [x - 7, base - 115, x + 7, base - 115, x + 40, base - 62, x - 40, base - 62]);
-    pen.clip();
-    for (let k = 0; k < 14; k++) kit.box(pen, x - 42 + k * 6, base - 118, 6.5, 60, dim(SARAPE[k % 6], 0.2));
-    kit.box(pen, x - 42, base - 82, 84, 3, dim(CREAM, 0.2));
-    pen.restore();
-    for (let k = 0; k < 14; k++) kit.box(pen, x - 39 + k * 6, base - 62, 2, 8, dim(CREAM, 0.3));
-  }
-
-  // A dark jacket with sewn flowers, and a wide hat above it.
-  function paintJacket(pen, x, base) {
-    const cloth = dim("#22596a", 0.15);
-    paintDressForm(pen, x, base);
-    kit.line(pen, x - 19, base - 104, x - 27, base - 64, 12, cloth);
-    kit.line(pen, x + 19, base - 104, x + 27, base - 64, 12, cloth);
-    kit.box(pen, x - 20, base - 113, 40, 56, cloth);
-    kit.box(pen, x - 1.5, base - 113, 3, 56, dim(BRASS, 0.1));
-    for (const [fx, fy, color] of [[-11, -98, "#e8637f"], [11, -98, YELLOW], [-11, -76, "#f2913a"], [11, -76, "#e8637f"]]) {
-      pen.beginPath();
-      for (let k = 0; k < 5; k++) kit.circle(pen, x + fx + Math.cos(k * 1.257) * 4, base + fy + Math.sin(k * 1.257) * 4, 2.8);
-      pen.fillStyle = dim(color, 0.15);
-      pen.fill();
-    }
-    paintHat(pen, x, base - 130, 26, dim("#f0e2c8", 0.3), WINE);
-  }
-
-  function paintHat(pen, x, y, s, color, band) {
-    pen.beginPath();
-    pen.moveTo(x - s * 0.42, y);
-    pen.quadraticCurveTo(x - s * 0.4, y - s * 0.75, x, y - s * 0.62);
-    pen.quadraticCurveTo(x + s * 0.4, y - s * 0.75, x + s * 0.42, y);
-    pen.closePath();
-    kit.oval(pen, x, y, s, s * 0.22);
-    pen.fillStyle = color;
-    pen.fill();
-    kit.box(pen, x - s * 0.42, y - s * 0.2, s * 0.84, s * 0.16, dim(band, 0.15));
-  }
-
-  function paintHatStand(pen, x, base) {
-    kit.box(pen, x - 2, base - 122, 4, 122, dim("#a9713c"));
-    kit.box(pen, x - 20, base - 4, 40, 5, dim("#a9713c"));
-    for (const [side, y] of [[-26, -86], [26, -58]]) kit.line(pen, x, base + y + 14, x + side, base + y, 3, dim("#a9713c"));
-    paintHat(pen, x, base - 120, 30, "#1f1630", BRASS);
-    paintHat(pen, x - 28, base - 86, 24, dim("#efe3cf", 0.3), "#b4552f");
-    paintHat(pen, x + 28, base - 58, 24, dim("#b98a55", 0.3), "#3f9f78");
-  }
-
-  // Two brass horns resting on stands, and two hand drums.
-  function paintBand(pen, x, base) {
-    for (const [side, y] of [[-34, -82], [-6, -58]]) {
-      const hx = x + side, hy = base + y;
-      kit.box(pen, hx - 1.5, hy, 3, -y, dim("#8a83a0"));
-      kit.line(pen, hx - 24, hy, hx + 10, hy, 4, dim(BRASS, 0.2));
-      pen.beginPath();
-      kit.oval(pen, hx - 5, hy + 6, 12, 6);
-      pen.lineWidth = 3;
-      pen.strokeStyle = dim(BRASS, 0.3);
-      pen.stroke();
-      for (let k = 0; k < 3; k++) kit.box(pen, hx - 10 + k * 5, hy - 8, 3, 8, dim("#ffe0a0", 0.2));
-      pen.beginPath();
-      kit.polygon(pen, [hx + 8, hy - 2, hx + 26, hy - 13, hx + 26, hy + 13, hx + 8, hy + 2]);
-      pen.fillStyle = dim("#f0bd55", 0.16);
-      pen.fill();
-    }
-    for (const [side, tall] of [[34, 58], [58, 44]]) {
-      const top = base - tall;
-      pen.beginPath();
-      kit.polygon(pen, [x + side - 13, top, x + side + 13, top, x + side + 9, base, x + side - 9, base]);
-      pen.fillStyle = dim("#a5542f", 0.25);
-      pen.fill();
-      kit.box(pen, x + side - 13, top + 7, 26, 3, dim(BRASS, 0.2));
-      pen.beginPath();
-      kit.oval(pen, x + side, top, 13, 4);
-      pen.fillStyle = dim("#f2dcb8", 0.24);
-      pen.fill();
-    }
-  }
-
-  function paintClothesRail(pen, x, base) {
-    for (const side of [-58, 58]) kit.box(pen, x + side - 2, base - 112, 4, 112, dim("#cfc4d8"));
-    kit.box(pen, x - 60, base - 114, 120, 4, dim("#cfc4d8"));
-    ["#b8436b", "#e6d7c6", "#2f7a6e", "#d98a3a", "#4a5fae"].forEach(function (color, i) {
-      const cx = x - 42 + i * 21, long = 54 + (i % 2) * 14;
-      pen.beginPath();
-      kit.polygon(pen, [cx - 3, base - 104, cx + 3, base - 104, cx + 11, base - 94, cx + 10, base - 104 + long, cx - 10, base - 104 + long, cx - 11, base - 94]);
-      pen.fillStyle = dim(color, 0.26);
-      pen.fill();
-      kit.box(pen, cx - 10, base - 78, 20, 3, dim(SARAPE[i], 0.12));
-      kit.box(pen, cx + 5, base - 94, 5, long - 10, "rgba(20, 8, 30, 0.25)");
-    });
-  }
-
-  function paintChairRow(pen, x, base) {
-    for (let k = 0; k < 4; k++) paintChair(pen, x - 63 + k * 42, base, 1);
+    kit.box(pen, x - 4, base - 52, 3, 5, MINT);
+    kit.box(pen, x + 2, base - 52, 3, 5, AMBER);
   }
 
   // ---------- the walls between the places ----------

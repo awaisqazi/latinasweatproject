@@ -1,6 +1,6 @@
 // ============================================================
 //  STUDIO STORY 3: Morgan Street Studio
-//  A warm, sunny yoga studio that goes on forever.
+//  A tall, bright, white yoga studio, and a very full class.
 //  New here: a sleepy brass gong and a jumpy alarm clock.
 //
 //  In this file, from top to bottom:
@@ -20,172 +20,324 @@
 
   const CREAM = "#FFF1DC", PEACH = "#E9A37B", BRICK = "#B5523B";
   const SAGE = "#5C8A6B", GOLD = "#F4C95D", COCOA = "#3A2A2A";
-  const HONEY = "#dfa35c";            // the wooden floor
-  const HIDDEN = "rgba(0, 0, 0, 0)";  // see-through: no grass grows indoors
+    const HIDDEN = "rgba(0, 0, 0, 0)";  // see-through: no grass grows indoors
 
   const colors = {
     ink: COCOA,
-    sky: CREAM,
-    skyStops: ["#e4efe6", "#f2f5e6", "#fff4dc", "#ffe9c4"],   // the morning light outside the windows
-    sun: "#fffaf0", sunX: 0.7, sunY: 150, sunSize: 0,
-    haze: "rgba(255, 241, 220, 0.16)",
+    sky: "#E9EEF1",
+    skyStops: ["#D9E0E5", "#E9EEF1", "#F2F5F6", "#E9EEF1"],
+    sun: "#ffffff", sunX: 0.7, sunY: 150, sunSize: 0,
+    haze: "rgba(238, 244, 248, 0.1)",
     marks: "none",
-    cap: HONEY, capLight: "#ffdb9b", capDark: HIDDEN, trim: "#c4853f",
-    groundTop: "#a4573f", groundMid: "#914a38", groundDeep: "#7c3f33",
-    buried: "#b4674b", plant: HIDDEN, flower: HIDDEN,
+    // the ground: gray floor paint on top, cool stone below
+    cap: "#7F8893", capLight: "#DCE4EA", capDark: HIDDEN, trim: "#6B7480",
+    groundTop: "#566180", groundMid: "#49536F", groundDeep: "#3D465F",
+    buried: "#6D7998", plant: HIDDEN, flower: HIDDEN,
     stone: "#e2b27a", stoneLight: "#f6d6a4", stoneDark: "#bb8449", mortar: "#7d5236",
     plank: "#d9995a", clothA: CREAM, clothB: SAGE
   };
 
-  // Things far away look paler. 0 is the real color, 1 is the wall color.
-  function pale(color, howMuch) { return kit.mix(color, "#fdeacf", howMuch); }
-
 
   // ==========================================================
   //  2. THE ROOM BEHIND YOU
-  //  Outside street, then the wall with real holes for windows,
-  //  then the things that stand in front of the wall.
+  //  A tall white room with a curved roof. White trusses hold it
+  //  up: they look like bows, with zig-zag bars inside.
+  //
+  //  This room is used twice! Here in the daytime, and again in
+  //  4-graduation.js at night. So every painter gets c, a list of
+  //  colors. Same room, other colors, other feeling.
   // ==========================================================
 
-  const WALL_TOP = -70;    // the wall starts a little above the screen
-  const MIRROR = { x: 320, y: 156, w: 176, h: 250 };   // one mirror in every 800 pixels of wall
+  const LOOP = 1600;                              // the pictures repeat after this
+  const WALL_TOP = 100, WALL_FOOT = 262;          // the back wall on the screen
+  const MIRROR_TOP = 160, MIRROR_FOOT = 253;
+  const MIRRORS = [[40, 580], [840, 580]];        // where each mirror starts, and how wide it is
+  const FAN_SPEED = 0.28;
 
-  function buildLayers() {
-    return {
-      clouds: kit.makeStrip(0, 260, 0.03, null, paintClouds),
-      far: kit.makeStrip(120, 300, 0.09, "#f3e2c4", paintStreet),
-      middle: kit.makeStrip(WALL_TOP, 580, 0.2, "#f0d2a4", paintWall),
-      near: kit.makeStrip(-90, 580, 0.42, "#ebc794", paintFurniture)
-    };
+  const DAY = {
+    vault: "#D9E0E5", vaultDark: "#BFC9D1", vaultLight: "255, 255, 255",
+    truss: "#FFFFFF", trussShade: "#A9B5C1",
+    duct: ["#A3AFBA", "#FFFFFF", "#DCE3E9", "#AEB9C4", "#8E9BA8"], ductRing: "#F4F7F9", vent: "#6F7C8A",
+    wall: ["#DCE4E9", "#ECF1F3", "#E3EAED"], wallShade: "#C6D0D8",
+    tube: "#FFFFFF", tubeRim: "#B9C4CE", tubeGlow: "255, 255, 255",
+    glass: ["#D5DFE5", "#E9F0F3", "#DDE6EA"], glassFloor: "#A7B1BA", glassEdge: "#5F6A77", barre: "#D9B78F",
+    floor: "#A2ABB4", floorShine: "255, 255, 255",
+    fan: "#363C49", fanGlow: "255, 252, 240", ink: "#30343F", air: "#D9E1E6"
+  };
+
+  // Like makeStrip, but the painter can use plain screen numbers.
+  function strip(top, height, speed, below, paint) {
+    return kit.makeStrip(top, height, speed, below, function (pen) {
+      pen.translate(0, -top);
+      paint(pen);
+    });
   }
 
-  function paintClouds(pen) {
-    pen.fillStyle = "rgba(255, 255, 255, 0.75)";
-    for (let i = 0; i < 9; i++) {
-      const y = 90 + kit.hash(i, 301) * 120;
-      kit.wrapped(i * 178 + 60, 80, function (x) {
-        pen.beginPath();
-        kit.oval(pen, x, y, 52, 13);
-        kit.oval(pen, x - 16, y - 10, 24, 15);
-        kit.oval(pen, x + 16, y - 7, 20, 11);
-        pen.fill();
-      });
-    }
-  }
-
-  // Faint houses and round trees across the street. You see them through the windows.
-  function paintStreet(pen) {
-    const walls = ["#f1d9bb", "#ecd3bd", "#f4e0be", "#e6d9bf"];
-    for (let i = 0; i < 16; i++) {
-      const w = 74 + kit.hash(i, 311) * 24, h = 84 + kit.hash(i, 312) * 66;
-      const wall = kit.pick(walls, i, 313);
-      kit.wrapped(i * 100 + 50, 64, function (x) {
-        kit.box(pen, x - w / 2, 190 - h, w, h + 110, wall);
-        kit.box(pen, x - w / 2 - 3, 190 - h, w + 6, 7, kit.darker(wall, 0.08));
-        for (let k = 0; k < 4; k++) {
-          const wx = x - 22 + (k % 2) * 28, wy = 206 - h + Math.floor(k / 2) * 34;
-          kit.box(pen, wx, wy, 15, 20, "#fff6dd");
-        }
-      });
-      if (i % 2 === 0) kit.wrapped(i * 100 + 100, 40, x => paintStreetTree(pen, x, 190));
-    }
-    kit.box(pen, 0, 190, 1604, 110, "#f3e2c4");
-  }
-
-  function paintStreetTree(pen, x, base) {
-    kit.box(pen, x - 3, base - 40, 6, 42, "#dcc3a0");
-    pen.fillStyle = "#cfdcc0";
+  function fillWith(pen, color, trace) {
     pen.beginPath();
-    kit.circle(pen, x, base - 58, 26);
-    kit.circle(pen, x - 17, base - 44, 17);
-    kit.circle(pen, x + 17, base - 44, 17);
+    trace();
+    pen.fillStyle = color;
     pen.fill();
+  }
+
+  // Colors that melt into each other from top to bottom.
+  function melt(pen, top, bottom, list) {
+    const made = pen.createLinearGradient(0, top, 0, bottom);
+    list.forEach((color, i) => made.addColorStop(i / (list.length - 1), color));
+    return made;
+  }
+
+  // ---------- the roof ----------
+
+  // How high the bow is at this part of the truss. 0 is the left end, 1 is the right end.
+  function bowY(y, tall, part) { return y - tall * (0.12 + 0.88 * (1 - Math.pow(2 * part - 1, 2))); }
+
+  function traceBow(pen, left, wide, y, tall) {
+    pen.moveTo(left, y);
+    for (let i = 0; i <= 24; i++) pen.lineTo(left + wide * i / 24, bowY(y, tall, i / 24));
+    pen.lineTo(left + wide, y);
+  }
+
+  // One truss: a straight bar, a curved bar, and zig-zag bars in between.
+  function paintTruss(pen, left, wide, y, tall, thick, c) {
+    const rooms = 8, bars = [];
+    for (let k = 0; k < rooms; k++) {
+      const x1 = left + wide * k / rooms, x2 = left + wide * (k + 1) / rooms;
+      const up1 = bowY(y, tall, k / rooms), up2 = bowY(y, tall, (k + 1) / rooms);
+      bars.push([x1, y, x1, up1]);
+      bars.push(k % 2 ? [x1, up1, x2, y] : [x1, y, x2, up2]);
+    }
+    bars.push([left + wide, y, left + wide, bowY(y, tall, 1)]);
+    for (const [shift, color] of [[thick * 0.32, c.trussShade], [0, c.truss]]) {     // the shady edge first
+      pen.strokeStyle = color;
+      pen.lineWidth = thick * 0.62;
+      pen.beginPath();
+      for (const [x1, y1, x2, y2] of bars) { pen.moveTo(x1 + shift, y1 + shift); pen.lineTo(x2 + shift, y2 + shift); }
+      pen.stroke();
+      pen.lineWidth = thick;
+      pen.beginPath();
+      for (let i = 0; i <= 24; i++) pen[i ? "lineTo" : "moveTo"](left + wide * i / 24 + shift * 0.4, bowY(y, tall, i / 24) + shift);
+      pen.stroke();
+      kit.box(pen, left, y - thick / 2 + shift, wide, thick * 1.1, color);
+    }
+  }
+
+  // The curved ceiling, and the trusses farther down the room. Those are paler, so the big ones stand out.
+  function paintRoof(pen, c) {
+    kit.box(pen, 0, -80, LOOP + 4, 200, c.vaultDark);
+    for (let i = -1; i < 4; i++) {
+      const left = i * LOOP / 3, wide = LOOP / 3;
+      fillWith(pen, c.vault, () => traceBow(pen, left, wide, 112, 118));
+      fillWith(pen, kit.lighter(c.vault, 0.3), () => traceBow(pen, left + 50, wide - 100, 112, 78));
+      kit.glow(pen, left + wide / 2, 74, 170, c.vaultLight, 0.75);
+      paintTruss(pen, left + 2, wide - 4, 92, 88, 5, { truss: kit.mix(c.truss, c.vault, 0.3), trussShade: kit.mix(c.trussShade, c.vault, 0.55) });
+    }
   }
 
   // ---------- the wall ----------
 
-  function paintWall(pen) {
-    pen.fillStyle = kit.gradient(pen, "studio-wall", 0, 0, 0, 560, ["#fff4e2", CREAM, "#fbe3c5"]);
-    pen.fillRect(0, 0, 1604, 580);
-    for (let i = 0; i < 4; i++) kit.wrapped(i * 400 + 120, 190, x => paintSunPatch(pen, x));
-    for (let i = 0; i < 2; i++) {
-      kit.wrapped(i * 800 + MIRROR.x, 110, x => paintMirror(pen, x));
-      kit.wrapped(i * 800 + 720, 110, x => paintCubbies(pen, x, i));
+  // seen(pen, left, wide) paints who you can see in the mirror.
+  function paintWall(pen, c, seen) {
+    pen.fillStyle = melt(pen, WALL_TOP, WALL_FOOT, c.wall);
+    pen.fillRect(0, WALL_TOP, LOOP + 4, WALL_FOOT - WALL_TOP);
+    for (let x = 100; x < LOOP; x += 200) kit.glow(pen, x, 146, 96, c.tubeGlow, 0.8);
+    for (const [left, wide] of MIRRORS) {
+      paintMirror(pen, left, wide, c, seen);
+      for (const part of [0.16, 0.5, 0.84]) paintTube(pen, left + wide * part, 146, 78, c);
     }
-    for (let i = 0; i < 4; i++) kit.wrapped(i * 400 + 120, 110, x => paintTallWindow(pen, x));
-    kit.box(pen, 0, 104, 1604, 5, "#f5dbb6");       // the rail where the lights hang
-    kit.box(pen, 0, 109, 1604, 3, "rgba(150, 95, 50, 0.08)");
-    kit.box(pen, 0, 468, 1604, 14, "#f6dcb6");      // the board along the bottom of the wall
-    kit.box(pen, 0, 466, 1604, 3, "#fff6e6");
-    kit.box(pen, 0, 482, 1604, 98, "#f0d2a4");      // the back of the floor
-    for (let y = 496; y < 580; y += 18) kit.box(pen, 0, y, 1604, 1.5, "#e7c592");
+    for (const x of [730, 1530]) paintWallCorner(pen, x, c);
+    kit.box(pen, 0, WALL_FOOT - 6, LOOP + 4, 6, kit.lighter(c.wall[2], 0.5));
+    paintRoomFloor(pen, c);
+    paintDuct(pen, 101, 31, c);
   }
 
-  // Sunshine falls through each window and leans to the right.
-  function paintSunPatch(pen, x) {
-    pen.fillStyle = "rgba(255, 255, 255, 0.34)";
-    pen.beginPath();
-    kit.polygon(pen, [x + 70, 150, x + 100, 150, x + 178, 468, x - 20, 468]);
-    pen.fill();
+  // A short white light tube on the wall.
+  function paintTube(pen, x, y, long, c) {
+    kit.glow(pen, x, y, long * 0.8, c.tubeGlow, 0.9);
+    kit.box(pen, x - long / 2 + 3, y - 6, long - 6, 4, c.tubeRim);
+    kit.box(pen, x - long / 2, y - 3, long, 6, c.tube);
   }
 
-  // Cut a real hole in the wall, so the street behind slides past on its own.
-  function paintTallWindow(pen, x) {
-    const top = 134, w = 166, h = 262, left = x - w / 2;
-    pen.beginPath();
-    kit.roundBox(pen, left - 9, top - 9, w + 18, h + 18, 16);
-    pen.fillStyle = "#f1d0a2";
-    pen.fill();
-    pen.save();
-    pen.globalCompositeOperation = "destination-out";
-    pen.beginPath();
-    kit.roundBox(pen, left, top, w, h, 10);
-    pen.fill();
-    pen.restore();
-    const bar = "#f4d8b0";
-    kit.box(pen, x - 3, top, 6, h, bar);
-    for (const y of [top + 62, top + 160]) kit.box(pen, left, y, w, 5, bar);
-    kit.box(pen, left, top, 4, h, "rgba(150, 95, 50, 0.12)");       // the thick wall casts a small shade
-    kit.box(pen, left, top, w, 4, "rgba(150, 95, 50, 0.12)");
-    kit.box(pen, left - 18, top + h + 6, w + 36, 11, "#f3d3a6");    // the window sill
-    kit.box(pen, left - 18, top + h + 6, w + 36, 3, "#fff3dd");
+  // The wall between two mirrors: a doorway, the little black X and a box that blows cool air.
+  function paintWallCorner(pen, x, c) {
+    kit.box(pen, x + 26, 172, 50, WALL_FOOT - 172, c.wallShade);
+    kit.box(pen, x + 31, 177, 40, WALL_FOOT - 177, kit.lighter(c.wall[1], 0.6));
+    kit.box(pen, x + 31, 236, 40, WALL_FOOT - 236, c.floor);
+    paintSmallX(pen, x - 48, 186, 30, c.ink);
+    kit.box(pen, x - 30, 134, 58, 30, kit.lighter(c.wall[2], 0.4));
+    kit.box(pen, x - 24, 139, 46, 20, c.vent);
+    for (let i = 0; i < 4; i++) kit.box(pen, x - 24, 142 + i * 5, 46, 2, c.wallShade);
   }
 
-  function paintMirror(pen, x) {
-    const left = x - MIRROR.w / 2;
-    pen.beginPath();
-    kit.roundBox(pen, left - 8, MIRROR.y - 8, MIRROR.w + 16, MIRROR.h + 16, 10);
-    pen.fillStyle = "#dfd9b8";
-    pen.fill();
+  // LSP's shape, small and black, on the wall.
+  function paintSmallX(pen, x, y, tall, color) {
+    const s = tall / 100;
+    fillWith(pen, color, () => kit.polygon(pen, [-53, -50, -14, -50, -5, -35, 0, -44, 5, -35, 14, -50, 53, -50, 30, -13, 35, 0, 30, 13, 50, 50,
+      12, 50, 0, 32, -12, 50, -50, 50, -30, 13, -35, 0, -30, -13].map((n, i) => (i % 2 ? y : x) + n * s)));
+    fillWith(pen, "#FFF9E8", () => kit.circle(pen, x, y, 15 * s));
+  }
+
+  // A long mirror. You see the room again: light, ceiling, floor and everybody in it.
+  function paintMirror(pen, left, wide, c, seen) {
+    const tall = MIRROR_FOOT - MIRROR_TOP;
     pen.save();
     pen.beginPath();
-    kit.roundBox(pen, left, MIRROR.y, MIRROR.w, MIRROR.h, 5);
+    pen.rect(left, MIRROR_TOP, wide, tall);
     pen.clip();
-    kit.box(pen, left, MIRROR.y, MIRROR.w, MIRROR.h, "#f4f3e3");
-    // the other side of the room, very faint: a window and a bit of floor
-    kit.box(pen, left + 34, MIRROR.y + 26, 66, 128, "#fdfbee");
-    kit.box(pen, left + 65, MIRROR.y + 26, 3, 128, "#ece7d2");
-    kit.box(pen, left + 34, MIRROR.y + 86, 66, 3, "#ece7d2");
-    kit.box(pen, left, MIRROR.y + 212, MIRROR.w, 40, "#f2e2c4");
+    pen.fillStyle = melt(pen, MIRROR_TOP, MIRROR_FOOT, c.glass);
+    pen.fillRect(left, MIRROR_TOP, wide, tall);
+    for (let i = 0; i < 6; i++) kit.box(pen, left + 30 + i * wide / 6, MIRROR_TOP + 13, 44, 3.4, c.tube);
+    kit.box(pen, left + wide * 0.62, MIRROR_TOP + 26, 40, 60, kit.lighter(c.glass[1], 0.5));
+    kit.box(pen, left, MIRROR_TOP + 38, wide, 2.6, c.barre);                    // the wooden bar on the other side
+    kit.box(pen, left, MIRROR_TOP + 66, wide, 30, c.glassFloor);
+    seen(pen, left, wide);
+    pen.fillStyle = "rgba(255, 255, 255, 0.2)";
+    for (let i = 0; i < 4; i++) {
+      const x = left + wide * (i * 0.27 + 0.06);
+      pen.beginPath();
+      kit.polygon(pen, [x + 34, MIRROR_TOP, x + 62, MIRROR_TOP, x + 14, MIRROR_FOOT, x - 14, MIRROR_FOOT]);
+      pen.fill();
+    }
     pen.restore();
+    kit.box(pen, left - 2, MIRROR_TOP - 3, wide + 4, 4, c.glassEdge);
+    for (let x = left + wide / 4; x < left + wide - 9; x += wide / 4) kit.box(pen, x, MIRROR_TOP, 1.4, tall, c.wallShade);
   }
 
-  // A wall of cubbies, with a rolled mat in most of them.
-  function paintCubbies(pen, x, number) {
-    const cell = 40, across = 4, tall = 6, left = x - 83, top = 226;
-    pen.beginPath();
-    kit.roundBox(pen, left, top, 166, 246, 6);
-    pen.fillStyle = "#f3d5aa";
-    pen.fill();
-    for (let i = 0; i < across * tall; i++) {
-      const cx = left + 5 + (i % across) * (cell - 0.5), cy = top + 5 + Math.floor(i / across) * cell;
-      kit.box(pen, cx, cy, cell - 5, cell - 5, "#ebc899");
-      kit.box(pen, cx, cy, cell - 5, 5, "#e0ba89");
-      if (kit.hash(i, 321 + number) < 0.22) continue;
-      const mat = pale(kit.pick([SAGE, PEACH, GOLD, BRICK], i, 323 + number), 0.6);
-      paintMatEnd(pen, cx + 17, cy + 21, 13, mat);
+  // The fat silver air duct, made of rings.
+  function paintDuct(pen, top, fat, c) {
+    pen.fillStyle = melt(pen, top, top + fat, c.duct);
+    pen.fillRect(0, top, LOOP + 4, fat);
+    for (let i = 0; i < 16; i++) {
+      kit.box(pen, i * 100 + 8, top - 1.5, 5, fat + 3, c.ductRing);
+      kit.box(pen, i * 100 + 13, top, 1.6, fat, c.duct[4]);
+      if (i % 4 !== 2) continue;                                               // a vent where the air comes out
+      kit.box(pen, i * 100 + 34, top + fat - 13, 44, 8, c.vent);
+      for (let k = 0; k < 6; k++) kit.box(pen, i * 100 + 37 + k * 7, top + fat - 12, 3.6, 6, c.duct[2]);
     }
-    kit.box(pen, left, top, 166, 4, "#fdebcd");
+    kit.box(pen, 0, top + fat, LOOP + 4, 5, c.wallShade);
+  }
+
+  // Gray paint, a bit shiny. The lights lie on it as long pale stripes.
+  function paintRoomFloor(pen, c) {
+    kit.box(pen, 0, WALL_FOOT, LOOP + 4, 90, c.floor);
+    kit.box(pen, 0, WALL_FOOT, LOOP + 4, 2.4, kit.darker(c.floor, 0.18));
+    pen.fillStyle = melt(pen, WALL_FOOT, 342, ["rgba(" + c.floorShine + ", 0.26)", "rgba(" + c.floorShine + ", 0)"]);
+    for (let i = 0; i < 8; i++) {
+      pen.beginPath();
+      kit.polygon(pen, [i * 200 + 64, WALL_FOOT + 3, i * 200 + 136, WALL_FOOT + 3, i * 200 + 152, 352, i * 200 + 48, 352]);
+      pen.fill();
+    }
+  }
+
+  // ---------- the ceiling fans ----------
+  // A black stem, slow blades, and a round light that glows like a ring.
+
+  function drawFans(ctx, view, t, c) {
+    const y = 72 + kit.layerY(view, FAN_SPEED);
+    kit.eachTile(view, FAN_SPEED, 330, function (i, x) {
+      const fx = x + 170, fy = y + (i % 2 ? 0 : 14);
+      if (fx < -60 || fx > view.w + 60) return;
+      kit.box(ctx, fx - 1.8, -60, 3.6, fy + 50, c.fan);
+      ctx.beginPath();
+      for (let k = 0; k < 3; k++) {                                            // blades that turn: seen from the side
+        const turn = t * 2.4 + i + k * TAU / 3;
+        ctx.moveTo(fx, fy - 9);
+        ctx.lineTo(fx + Math.cos(turn) * 48, fy - 9 + Math.sin(turn) * 5);
+      }
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = c.fan;
+      ctx.stroke();
+      kit.glow(ctx, fx, fy + 10, 74, c.fanGlow, 0.9);
+      fillWith(ctx, c.fan, () => kit.oval(ctx, fx, fy, 27, 10));
+      fillWith(ctx, "#FFFDF2", () => kit.oval(ctx, fx, fy + 3, 23, 6.6));
+      fillWith(ctx, c.air, () => kit.oval(ctx, fx, fy + 3, 11, 2.8));
+    });
+  }
+
+  // Hand the room to 4-graduation.js too.
+  window.MorganRoom = {
+    MIRRORS, MIRROR_TOP, MIRROR_FOOT, WALL_FOOT, strip, paintRoof, paintTruss, paintWall, paintSmallX, paintTube, drawFans
+  };
+
+
+  // ---------- class time! ----------
+
+  const SITTING = ["sit", "breathe", "sit", "reach", "sway"];
+
+  // The people in the mirror. Two rows, and very pale.
+  function paintClassInMirror(pen, left, wide) {
+    const look = { style: "yoga", air: DAY.air, poses: SITTING };
+    People.paintRow(pen, Object.assign({ from: left + 8, to: left + wide, y: 238, every: 25, size: 0.42, howMuchAir: 0.6, seed: 4 }, look));
+    People.paintRow(pen, Object.assign({ from: left + 20, to: left + wide, y: 249, every: 34, size: 0.5, howMuchAir: 0.52, seed: 7 }, look));
+  }
+
+  function paintClassroom(pen) {
+    paintWall(pen, DAY, paintClassInMirror);
+    const look = { from: 24, to: 1578, style: "yoga", air: DAY.air, mats: true };
+    People.paintRow(pen, Object.assign({ y: 274, every: 37, size: 0.52, howMuchAir: 0.46, seed: 2, poses: SITTING }, look));
+  }
+
+  // Closest to you: the biggest truss, and the front rows with all their things.
+  function paintFrontRows(pen) {
+    for (const left of [0, 800]) paintTruss(pen, left, 802, 58, 128, 11, DAY);
+    const colors = ["#3FB6AE", "#5B6472", "#8A6BB8", "#5B6472", "#EE8B4A", "#6B7583", "#3FB6AE", "#7A8592"];
+    for (let i = 0; i < 16; i++) kit.wrapped(i * 100 + 50, 60, x => paintBigMat(pen, x, 296, veil(colors[i % 8])));
+    for (let i = 0; i < 16; i++) paintMatThings(pen, i * 100 + 88, 297, i);
+    for (let i = 0; i < 16; i++) {
+      if (i % 4 === 3) continue;
+      People.draw(pen, People.make(60 + i, "yoga"), kit.pick(SITTING, i, 331), i * 100 + 42, 296, i, { size: 0.68, air: DAY.air, howMuchAir: 0.34, flip: i % 3 === 0 });
+    }
+  }
+
+  // Things in the back look paler.
+  function veil(color) { return kit.mix(color, DAY.air, 0.36); }
+
+  // Mats lie edge to edge.
+  function paintBigMat(pen, x, y, color) {
+    fillWith(pen, color, () => kit.polygon(pen, [x - 40, y - 8, x + 46, y - 8, x + 54, y + 9, x - 48, y + 9]));
+    kit.box(pen, x - 48, y + 8, 102, 3, kit.darker(color, 0.2));
+    kit.box(pen, x - 40, y - 8, 86, 1.6, kit.lighter(color, 0.4));
+  }
+
+  // Everybody brings something: a bottle, two blocks, a notebook or a bag.
+  function paintMatThings(pen, x, y, number) {
+    const kind = number % 4;
+    if (kind === 0 || kind === 2) paintBottle(pen, x, y + 5, veil(kit.pick(["#2FA39B", "#F0B93C", "#E86F4A", "#F4F6F7"], number, 341)));
+    if (kind === 1) {
+      kit.box(pen, x - 13, y - 5, 24, 10, veil("#C08B58"));
+      kit.box(pen, x - 10, y - 14, 20, 9, veil("#8A6BB8"));
+      kit.box(pen, x - 13, y - 5, 24, 2, veil("#E0B384"));
+    }
+    if (kind === 2) {
+      fillWith(pen, "#FFFFFF", () => kit.polygon(pen, [x + 8, y - 1, x + 27, y - 1, x + 31, y + 6, x + 10, y + 6]));
+      kit.line(pen, x + 14, y + 4, x + 25, y + 1, 1.4, veil("#E4572E"));
+    }
+    if (kind === 3) paintBag(pen, x - 40, y + 6, veil(kit.pick(["#3B414E", "#A4475E", "#4D6A9A"], number, 342)));
+  }
+
+  function paintBottle(pen, x, foot, color) {
+    fillWith(pen, color, () => kit.roundBox(pen, x - 5, foot - 24, 10, 24, 3));
+    kit.box(pen, x - 3.4, foot - 30, 6.8, 7, veil("#3B414E"));
+    kit.box(pen, x - 3.4, foot - 21, 2, 17, "rgba(255, 255, 255, 0.55)");
+  }
+
+  function paintBag(pen, x, foot, color) {
+    pen.beginPath();
+    pen.arc(x, foot - 27, 11, Math.PI, 0);
+    pen.lineWidth = 3;
+    pen.strokeStyle = color;
+    pen.stroke();
+    fillWith(pen, color, () => kit.roundBox(pen, x - 23, foot - 28, 46, 28, 8));
+    kit.box(pen, x - 23, foot - 17, 46, 2, kit.lighter(color, 0.3));
+  }
+
+  function buildLayers() {
+    return {
+      clouds: kit.makeStrip(0, 4, 0, null, function () {}),          // no sky in here
+      far: strip(-76, 188, 0.09, DAY.vault, pen => paintRoof(pen, DAY)),
+      middle: strip(98, 250, 0.2, DAY.floor, paintClassroom),
+      near: strip(-84, 396, 0.42, null, paintFrontRows)
+    };
   }
 
   // The end of a rolled mat: a circle with a curl inside.
@@ -209,185 +361,24 @@
     }
   }
 
-  // ---------- things in front of the wall ----------
-
-  const FLOOR_LINE = 456;   // where furniture stands, inside its own picture
-
-  function paintFurniture(pen) {
-    kit.box(pen, 0, FLOOR_LINE, 1604, 130, "#ebc794");
-    kit.box(pen, 0, FLOOR_LINE, 1604, 4, "#f8dfb6");
-    for (let i = 0; i < 16; i++) kit.box(pen, i * 100 + 40, FLOOR_LINE + 22 + (i % 3) * 26, 70, 2, "#dfb880");
-    paintKettlebellRack(pen, 230);
-    paintFloorPlant(pen, 520, 1);
-    paintCushions(pen, 800);
-    paintKettlebellRack(pen, 1080);
-    paintFloorPlant(pen, 1410, 0.86);
-    for (const [x, long, seed] of [[90, 84, 1], [650, 112, 2], [1240, 96, 3]]) {
-      kit.wrapped(x, 60, at => paintHangingPlant(pen, at, long, seed));
-    }
-  }
-
-  function paintKettlebellRack(pen, x) {
-    const wood = pale("#c98a4f", 0.5), top = FLOOR_LINE - 168;
-    kit.box(pen, x - 88, top, 9, 168, wood);
-    kit.box(pen, x + 79, top, 9, 168, kit.darker(wood, 0.08));
-    for (let row = 0; row < 3; row++) {
-      const y = top + 46 + row * 56, size = 12 + row * 2.5, count = 5 - row;
-      kit.box(pen, x - 92, y, 184, 8, wood);
-      kit.box(pen, x - 92, y, 184, 2.5, kit.lighter(wood, 0.4));
-      for (let i = 0; i < count; i++) {
-        const color = pale(kit.pick([BRICK, SAGE, COCOA, GOLD], row * 5 + i, 331), 0.58);
-        paintKettlebell(pen, x + (i - (count - 1) / 2) * 156 / count, y, size, color);
-      }
-    }
-  }
-
-  function paintKettlebell(pen, x, base, size, color) {
-    pen.beginPath();
-    pen.ellipse(x, base - size * 2, size * 0.66, size * 0.74, 0, Math.PI * 0.9, Math.PI * 2.1);
-    pen.lineWidth = size * 0.34;
-    pen.strokeStyle = color;
-    pen.stroke();
-    pen.beginPath();
-    kit.circle(pen, x, base - size * 0.94, size);
-    pen.fillStyle = color;
-    pen.fill();
-    pen.beginPath();
-    kit.oval(pen, x - size * 0.35, base - size * 1.3, size * 0.28, size * 0.2);
-    pen.fillStyle = "rgba(255, 255, 255, 0.4)";
-    pen.fill();
-  }
-
-  // A tall plant with big paddle leaves in a round pot.
-  function paintFloorPlant(pen, x, scale) {
-    pen.save();
-    pen.translate(x, FLOOR_LINE);
-    pen.scale(scale, scale);
-    const leaf = pale(SAGE, 0.5);
-    for (let i = 0; i < 7; i++) {
-      const lean = (i - 3) / 3, tipX = lean * 74, tipY = -196 + Math.abs(lean) * 62;
-      paintLeaf(pen, lean * 8, -46, tipX, tipY, 21, i % 2 ? leaf : kit.darker(leaf, 0.07));
-    }
-    pen.beginPath();
-    kit.polygon(pen, [-32, -56, 32, -56, 23, 2, -23, 2]);
-    pen.fillStyle = pale(BRICK, 0.55);
-    pen.fill();
-    kit.box(pen, -36, -62, 72, 11, pale(BRICK, 0.48));
-    pen.restore();
-  }
-
-  function paintLeaf(pen, x1, y1, x2, y2, fat, color) {
-    const midX = (x1 + x2) / 2, midY = (y1 + y2) / 2 - 12;
-    pen.beginPath();
-    pen.moveTo(x1, y1);
-    pen.quadraticCurveTo(midX - fat, midY, x2, y2);
-    pen.quadraticCurveTo(midX + fat, midY + 8, x1, y1);
-    pen.fillStyle = color;
-    pen.fill();
-    pen.beginPath();
-    pen.moveTo(x1, y1);
-    pen.quadraticCurveTo(midX, midY + 4, x2, y2);
-    pen.lineWidth = 1.6;
-    pen.strokeStyle = kit.lighter(color, 0.25);
-    pen.stroke();
-  }
-
-  function paintCushions(pen, x) {
-    const pile = [[SAGE, 74], [GOLD, 68], [PEACH, 62], [BRICK, 54]];
-    pile.forEach(([color, half], i) => {
-      const y = FLOOR_LINE - 34 - i * 33, soft = pale(color, 0.55);
-      pen.beginPath();
-      kit.roundBox(pen, x - half, y, half * 2, 34, 16);
-      pen.fillStyle = soft;
-      pen.fill();
-      kit.box(pen, x - half + 14, y + 15, half * 2 - 28, 2.4, kit.darker(soft, 0.1));
-    });
-  }
-
-  function paintHangingPlant(pen, x, long, seed) {
-    const leaf = pale(SAGE, 0.46), pot = 60 + long;
-    for (const lean of [-20, 20]) kit.line(pen, x, 0, x + lean, pot, 2, "#e3c194");
-    for (let i = 0; i < 7; i++) {
-      const vx = x - 27 + i * 9, drop = 26 + kit.hash(seed * 9 + i, 341) * 48;
-      kit.line(pen, vx, pot + 8, vx + (i - 3) * 2.4, pot + 14 + drop, 2.4, leaf);
-      pen.fillStyle = leaf;
-      for (let k = 0; k * 12 < drop; k++) {
-        pen.beginPath();
-        kit.oval(pen, vx + (i - 3) * k * 0.5 + (k % 2 ? 5 : -5), pot + 20 + k * 12, 6.5, 4.6);
-        pen.fill();
-      }
-    }
-    pen.beginPath();
-    pen.moveTo(x - 30, pot);
-    pen.quadraticCurveTo(x - 26, pot + 34, x, pot + 34);
-    pen.quadraticCurveTo(x + 26, pot + 34, x + 30, pot);
-    pen.closePath();
-    pen.fillStyle = pale(PEACH, 0.35);
-    pen.fill();
-    kit.box(pen, x - 32, pot - 4, 64, 7, pale(PEACH, 0.2));
-  }
-
-  // ---------- the parts that move ----------
-
   // A soft stripe of light slides over each mirror as you run by.
   function drawShimmer(ctx, view, t) {
-    const y = WALL_TOP + MIRROR.y + kit.layerY(view, 0.2);
+    const y = MIRROR_TOP + kit.layerY(view, 0.2), tall = MIRROR_FOOT - MIRROR_TOP;
     kit.eachTile(view, 0.2, 800, function (i, x) {
-      const left = x + MIRROR.x - MIRROR.w / 2;
-      if (left > view.w || left + MIRROR.w < 0) return;
-      const slide = (t * 34 + view.x * 0.25 + i * 90) % 420 - 120;
+      const left = x + MIRRORS[0][0], wide = MIRRORS[0][1];
+      if (left > view.w || left + wide < 0) return;
+      const slide = left + (t * 40 + view.x * 0.25 + i * 90) % (wide + 160) - 80;
       ctx.save();
       ctx.beginPath();
-      ctx.rect(left, y, MIRROR.w, MIRROR.h);
+      ctx.rect(left, y, wide, tall);
       ctx.clip();
-      ctx.fillStyle = "rgba(255, 255, 255, 0.5)";
-      ctx.beginPath();
-      kit.polygon(ctx, [left + slide, y, left + slide + 40, y, left + slide - 60, y + MIRROR.h, left + slide - 100, y + MIRROR.h]);
-      kit.polygon(ctx, [left + slide + 54, y, left + slide + 64, y, left + slide - 36, y + MIRROR.h, left + slide - 46, y + MIRROR.h]);
-      ctx.fill();
+      fillWith(ctx, "rgba(255, 255, 255, 0.4)", () => kit.polygon(ctx, [slide, y, slide + 34, y, slide - 10, y + tall, slide - 44, y + tall]));
       ctx.restore();
     });
   }
 
-  // Warm little bulbs on a sleepy string.
-  function drawStringLights(ctx, view, t) {
-    const tile = 300, slide = kit.layerY(view, 0.28);
-    kit.eachTile(view, 0.28, tile, function (i, x) {
-      const y = 34 + slide, dip = 62 + kit.hash(i, 351) * 18;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.quadraticCurveTo(x + tile / 2, y + dip, x + tile, y);
-      ctx.lineWidth = 1.8;
-      ctx.strokeStyle = "#dcb98c";
-      ctx.stroke();
-      for (let k = 0; k < 5; k++) {
-        const part = (k + 0.5) / 5, bx = x + tile * part + Math.sin(t * 1.2 + i + k) * 1.5;
-        const by = y + 2 * part * (1 - part) * dip + 8;
-        kit.glow(ctx, bx, by, 24, "255, 205, 110", 0.5 + 0.14 * Math.sin(t * 2 + i * 3 + k * 1.7));
-        ctx.beginPath();
-        kit.oval(ctx, bx, by, 4.4, 5.6);
-        ctx.fillStyle = "#ffe3a0";
-        ctx.fill();
-        kit.box(ctx, bx - 2, by - 9, 4, 4, "#d3a875");
-      }
-    });
-  }
-
-  // Tiny specks of dust, dancing in the sunshine.
-  function drawSunDust(ctx, view, t) {
-    ctx.fillStyle = "rgba(244, 201, 93, 0.5)";
-    ctx.beginPath();
-    kit.eachTile(view, 0.5, 120, function (i, x) {
-      const px = x + kit.hash(i, 361) * 120 + Math.sin(t * 0.5 + i) * 12;
-      const py = 90 + kit.hash(i, 362) * 200 + Math.sin(t * 0.7 + i * 2) * 14;
-      kit.circle(ctx, px, py, 1.4 + kit.hash(i, 363) * 1.4);
-    });
-    ctx.fill();
-  }
-
   const live = {
-    back(ctx, view, t) { drawShimmer(ctx, view, t); drawStringLights(ctx, view, t); },
-    front(ctx, view, t) { drawSunDust(ctx, view, t); }
+    back(ctx, view, t) { drawShimmer(ctx, view, t); drawFans(ctx, view, t, DAY); }
   };
 
 
@@ -625,12 +616,12 @@
 
 
   // ==========================================================
-  //  4. THE FLOOR: honey boards with tape marks
+  //  4. THE FLOOR: gray paint with tape marks
   //  It is a gadget that only draws. layFloor() puts one on
   //  every 200 pixels of ground, so you never have to.
   // ==========================================================
 
-  const TAPE = [SAGE, CREAM, BRICK];
+  const TAPE = ["#3FB6AE", "#F4F6F7", "#EE8B4A"];
 
   GADGETS.studioFloor = {
     layer: "front",
@@ -639,7 +630,7 @@
       ctx.save();
       ctx.lineJoin = "round";
       ctx.lineCap = "butt";
-      drawBoards(ctx, g.line);
+      drawPaintedFloor(ctx, g.line);
       if (g.tape !== null) drawTape(ctx, g.x, g.line[Math.floor(g.line.length / 2)].y, TAPE[g.tape]);
       ctx.restore();
     }
@@ -654,18 +645,16 @@
     ctx.lineTo(line[last].x + 1, line[last].y + drop);
   }
 
-  function drawBoards(ctx, line) {
-    for (const [drop, width, color] of [[14.5, 26, HONEY], [3.2, 3.4, "#ffdf9f"], [14, 1.8, "#b97a38"],
-                                        [25, 5, "#bd7f3d"], [28.6, 2.6, COCOA]]) {
+  // Thick gray floor paint with a shiny edge. Long scuffs show where people practiced.
+  function drawPaintedFloor(ctx, line) {
+    for (const [drop, width, color] of [[14.5, 26, "#7F8893"], [3.2, 3.6, "#E6EDF2"], [25, 5, "#646D7A"], [28.6, 2.6, COCOA]]) {
       traceFloor(ctx, line, drop);
       ctx.lineWidth = width;
       ctx.strokeStyle = color;
       ctx.stroke();
     }
-    // the ends of the boards, top row and bottom row taking turns
     line.forEach((spot, i) => {
-      if (i % 4 === 1) kit.box(ctx, spot.x, spot.y + 5, 1.8, 9, "#b97a38");
-      if (i % 4 === 3) kit.box(ctx, spot.x, spot.y + 15, 1.8, 8, "#b97a38");
+      if (i % 5 === 2) kit.box(ctx, spot.x - 14, spot.y + 9 + (i % 3) * 3, 22, 1.8, "#949DA8");
     });
   }
 
@@ -680,8 +669,10 @@
     let count = 0;
     t.pieces.forEach((piece, number) => {
       if (piece.kind === "gap") return;
+      const edge = other => !other || other.kind === "gap" ? 1.5 : 0;       // leave the cliff outline alone
+      const start = piece.x0 + edge(t.pieces[number - 1]), end = piece.x1 - edge(t.pieces[number + 1]);
       for (let x = piece.x0; x < piece.x1; x += 200) {
-        const from = x === piece.x0 ? x + 1.5 : x, to = Math.min(piece.x1 - 1.5, x + 200);
+        const from = Math.max(start, x), to = Math.min(end, x + 200);
         if (to - from < 4) continue;
         const line = [], steps = Math.ceil((to - from) / 14);
         for (let i = 0; i <= steps; i++) {

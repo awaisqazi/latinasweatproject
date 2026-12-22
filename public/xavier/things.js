@@ -38,7 +38,13 @@ function movePlatforms(world, dt) {
 // ---------- coins and marbles ----------
 
 function collectCoins(world, h) {
+  const reach = homePower("magnet");                    // the front desk calls coins over to you
   for (const coin of world.coins) {
+    if (reach && !coin.got && Math.hypot(coin.x - h.x, coin.y - h.y + 22) < reach) {
+      coin.got = true;
+      world.looseCoins.push({ x: coin.x, y: coin.y, vx: 0, vy: 0, age: 0.7 });
+      continue;
+    }
     if (!coin.got && heroTouches(h, coin.x, coin.y, 14, 14)) {
       coin.got = true;
       addCoin(world, coin);
@@ -50,7 +56,7 @@ function collectCoins(world, h) {
       world.marbleCount++;
       Sound.play("marble");
       burst(world, marble.x, marble.y, 16, ["#ffffff", "#8fe3ff", "#ffd23f"]);
-      say(world, marble.x, marble.y - 30, "Marble!");
+      say(world, marble.x, marble.y - 30, CROWDS[world.id] ? "Yoga mat!" : "Marble!");
     }
   }
 }
@@ -152,6 +158,7 @@ function lightLantern(world, lantern) {
   Sound.play("lantern");
   burst(world, lantern.x, lantern.y - 90, 18, ["#ffd23f", "#ffb347", "#ffffff"]);
   say(world, lantern.x, lantern.y - 130, "Checkpoint!");
+  if (homePower("lanternHeart") && world.hearts < 6) { world.hearts++; Sound.play("heart"); }
 }
 
 function ringBell(world, h, bell) {

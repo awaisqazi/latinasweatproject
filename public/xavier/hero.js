@@ -6,10 +6,10 @@
 const HERO_HALF = 14;    // half as wide as the hero's body
 const HERO_TALL = 44;
 
-// Each hero is a little different, and power-ups change things too.
+// Each hero is a little different. Power-ups and the things in your new home change them, too.
 // name: "run", "jump", "float" or "launch". 1 means normal.
 function boost(h, name) {
-  return (h.stats[name] || 1) * Powers.boost(h, name);
+  return (h.stats[name] || 1) * Powers.boost(h, name) * (homePower(name) || 1);
 }
 
 function newHero(x, y, stats) {
@@ -95,7 +95,7 @@ function spinOnGround(h, world, keys, dt) {
   const pace = Math.abs(h.speed);
 
   if (h.winding) {
-    h.charge = Math.min(1, h.charge + dt / TWEAKS.windUpTime);
+    h.charge = Math.min(1, h.charge + dt / TWEAKS.windUpTime * (homePower("windUp") || 1));
     if (!keys.spin) launch(h, world);
     return;
   }
@@ -318,7 +318,7 @@ function hurtHero(h, world, fromX) {
   leaveGround(h);
   h.spinning = h.drilling = false;
   h.hurtTime = 0.55;
-  h.safeTime = 1.8;
+  h.safeTime = 1.8 * (homePower("rest") || 1);
   h.vx = (h.x < fromX ? -1 : 1) * 230;
   h.vy = -400;
   h.y -= 2;

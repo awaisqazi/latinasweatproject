@@ -3,7 +3,7 @@
 //  A bright recess day: kites, swings, big hills and big jumps.
 //
 //  In this file, from top to bottom:
-//    1. the world      (sky, bungalows, field house, playground)
+//    1. the world      (city towers, the big lawn, field house, oak, swings)
 //    2. the skins      (balance beam, see-saw, milk crate, mats, bell)
 //    3. the baddie     "rebote", a tin kickball that got away
 //    4. the gadgets    "matCart" and "hopscotch"
@@ -21,234 +21,337 @@
 
   // ==========================================================
   //  1. THE WORLD
+  //  A big class day in the park. The sun is high and the sky is
+  //  really blue, so colors are bright and shadows are short.
   // ==========================================================
 
   const STRIP = 1600;       // every background picture repeats after this many pixels
-  const NEAR_TOP = 130;     // where the playground picture sits on the screen
+  const NEAR_TOP = 84;      // where the closest picture sits on the screen
   const NEAR_SPEED = 0.42;
-  const LAWN = 238;         // where the grass starts inside the playground picture
-  const SWINGS = [250, 1090];
-  const DOMES = [640, 1450];
+  const LAWN = 234;         // where the close grass starts, inside that picture
+  const SWINGS = [180];     // where the swings stand
+  const OAK_X = 1330;       // the big old oak
+  const HOOP_X = 980;
 
   const colors = {
     ink: "#1f2740",
-    sky: "#fbd0da", skyStops: ["#f8b9ca", BLUSH, "#fdeecb", BUTTER],
-    sun: "#fffdf0", sunX: 0.32, sunY: 112, sunSize: 42,
-    haze: "rgba(255, 246, 224, 0.12)",
-    // springy pink rubber on top, green earth below
-    marks: "seams",
-    cap: PINK, capLight: BLUSH, capDark: "#c14b75", trim: "#dc5c86",
-    groundTop: PINE, groundMid: "#336a55", groundDeep: "#2b4d50",
-    buried: "#4d9169", plant: "#4f9f63", flower: BUTTER,
-    stone: "#e6ab88", stoneLight: "#f6d3ac", stoneDark: "#c98f78", mortar: "#8a5560",
+    sky: "#8fcdf2", skyStops: ["#3d97dd", "#77bfee", "#bfe3f6", "#eaf6ee"],
+    sun: "#fffbe0", sunX: 0.3, sunY: 66, sunSize: 34,
+    haze: "rgba(255, 253, 236, 0.08)",
+    // thick summer grass on top, good brown earth below
+    marks: "grass",
+    cap: "#5fae45", capLight: "#c6ea7e", capDark: "#3f8a3b", trim: "#4b9a3c",
+    groundTop: "#9d6e49", groundMid: "#885d40", groundDeep: "#714c39",
+    buried: "#b28660", plant: "#4f9f3f", flower: "#fff2a8",
+    stone: "#c9805f", stoneLight: "#eab48c", stoneDark: "#a4624c", mortar: "#e4cbb0",
     plank: "#e0a35c", clothA: "#fff6e2", clothB: PINK
   };
 
+  const SHADE = "rgba(28, 76, 66, 0.24)";                            // cool green shade
+  const faraway = (color, much) => kit.mix(color, "#d5ebf3", much);   // 0 = right here, 1 = all sky
+
+  function shape(pen, color, trace) {
+    pen.beginPath();
+    trace();
+    pen.fillStyle = color;
+    pen.fill();
+  }
+
   function paintClouds(pen) {
     for (let i = 0; i < 7; i++) {
-      const y = 46 + hash(i, 301) * 130;
-      const size = 16 + hash(i, 302) * 14;
-      wrapped(i * STRIP / 7 + hash(i, 303) * 80, size * 5, function (x) {
-        pen.fillStyle = "rgba(255, 253, 244, 0.8)";
-        pen.beginPath();
-        roundBox(pen, x - size * 3, y, size * 6, size, size / 2);
-        roundBox(pen, x - size * 1.9, y - size * 0.8, size * 3.2, size * 1.4, size * 0.7);
-        circle(pen, x + size * 0.2, y - size * 0.8, size * 0.9);
-        pen.fill();
+      const size = 11 + hash(i, 302) * 15, y = 48 + hash(i, 301) * 84;
+      wrapped(i * STRIP / 7 + hash(i, 303) * 90, size * 5, function (x) {
+        for (const [drop, color] of [[size * 0.3, "#d3e6f3"], [0, "#ffffff"]]) {
+          shape(pen, color, function () {
+            roundBox(pen, x - size * 2.8, y - size * 0.4 + drop, size * 5.6, size * 0.9, size * 0.45);
+            circle(pen, x - size * 1.2, y - size * 0.6 + drop, size * 0.85);
+            circle(pen, x + size * 0.2, y - size * 1.1 + drop, size * 1.15);
+            circle(pen, x + size * 1.5, y - size * 0.4 + drop, size * 0.75);
+          });
+        }
       });
     }
   }
 
-  // Far away: a long row of brick bungalows with trees behind them.
-  function paintBungalows(pen) {
-    for (let i = 0; i < 26; i++) {
-      const size = 20 + hash(i, 311) * 12;
-      wrapped(i * STRIP / 26 + hash(i, 312) * 30, 60, function (x) {
-        pen.fillStyle = "#cbe2b6";
-        pen.beginPath();
-        circle(pen, x, 88 - size * 0.7, size);
-        circle(pen, x + size * 0.8, 94 - size * 0.3, size * 0.75);
-        pen.fill();
-      });
+  // ---------- far away: the towers of the city, behind a wall of trees ----------
+
+  const FAR_BASE = 150;
+
+  function paintCity(pen) {
+    for (let i = 0; i < 25; i++) wrapped(i * STRIP / 25 + 18, 50, x => paintTower(pen, x, i));
+    for (let row = 0; row < 2; row++) {
+      for (let i = 0; i < 34; i++) {
+        const size = 15 + hash(i, 311 + row) * 11, leaf = faraway(pick(["#5f9a54", "#6ea65a", "#548f55"], i, 312 + row), 0.46 - row * 0.12);
+        wrapped(i * STRIP / 34 + hash(i, 313 + row) * 22, 60, x => paintLeafPuffs(pen, x, FAR_BASE - 12 + row * 10, size * 1.5, size, leaf, i));
+      }
     }
-    const howMany = 17;
-    for (let i = 0; i < howMany; i++) {
-      wrapped(i * STRIP / howMany + 44, 70, function (x) { paintBungalow(pen, x, 128, i); });
+    box(pen, 0, FAR_BASE, STRIP + 4, 100, "#b2d892");
+  }
+
+  // Every tower is made up. Tall ones stand together, like friends in a photo.
+  function paintTower(pen, x, i) {
+    const crowded = Math.max(0, Math.sin(i * 0.52)), w = 24 + hash(i, 315) * 22, h = 34 + hash(i, 316) * 34 + crowded * 62;
+    const wall = pick(["#dfe3e4", "#cdd9e2", "#e6ddd2", "#bfd0dd"], i, 317), top = FAR_BASE - h;
+    box(pen, x - w / 2, top, w, h, wall);
+    box(pen, x + w * 0.2, top, w * 0.3, h, darker(wall, 0.09));
+    if (hash(i, 318) < 0.4) box(pen, x - w * 0.28, top - 9, w * 0.56, 10, wall);
+    if (hash(i, 319) < 0.25) box(pen, x - 1, top - 30, 2, 30, darker(wall, 0.12));
+    if (i % 5 === 2) shape(pen, wall, () => polygon(pen, [x - w / 2, top + 1, x, top - 20, x + w / 2, top + 1]));
+    for (let y = top + 7; y < FAR_BASE - 14; y += 7) box(pen, x - w * 0.42, y, w * 0.56, 2.2, darker(wall, 0.13));
+  }
+
+  // Leaves: dark puffs below, green puffs on top, sunny ones on the upper left.
+  function paintLeafPuffs(pen, x, y, wide, tall, leaf, seed) {
+    const puffs = [];
+    for (let i = 0; i < 14; i++) {
+      const reach = Math.sqrt((i + 0.5) / 14);
+      puffs.push([x + Math.cos(i * 2.4) * reach * wide * 0.76, y + Math.sin(i * 2.4) * reach * tall * 0.7, Math.min(wide, tall) * (0.32 + hash(i, seed + 330) * 0.16)]);
     }
-    box(pen, 0, 124, STRIP + 4, 130, "#d3e6b5");
-    box(pen, 0, 124, STRIP + 4, 3, "#e4f0cb");
-  }
-
-  function paintBungalow(pen, x, base, seed) {
-    const wall = pick(["#efcfbd", "#f0d8bc", "#e8c5ba", "#ecd2c4"], seed, 313);
-    const roof = pick(["#cfa9a6", "#b9c3a4", "#c9b39f"], seed, 314);
-    const glass = "#fff6da";
-    const left = x - 36;
-    box(pen, left + 50, base - 62, 7, 18, darker(roof, 0.08));
-    box(pen, left, base - 34, 72, 40, wall);
-    box(pen, left + 54, base - 34, 18, 40, darker(wall, 0.07));
-    pen.fillStyle = roof;
-    pen.beginPath();
-    polygon(pen, [left - 6, base - 33, left + 14, base - 56, left + 58, base - 56, left + 78, base - 33]);
-    polygon(pen, [x - 15, base - 48, x, base - 66, x + 15, base - 48]);
-    pen.fill();
-    box(pen, x - 6, base - 55, 12, 7, glass);
-    // three front windows in a row, then a door with two steps
-    for (let k = 0; k < 3; k++) box(pen, left + 7 + k * 11, base - 25, 8, 13, glass);
-    box(pen, left + 47, base - 24, 11, 22, darker(roof, 0.12));
-    box(pen, left + 44, base - 6, 17, 4, lighter(wall, 0.4));
-  }
-
-  // The park: rolling lawn, a field house and shady trees.
-  function paintPark(pen) {
-    for (let i = 0; i < 13; i++) {
-      const x = i * STRIP / 13 + hash(i, 321) * 40;
-      if (Math.abs(x - 470) < 170 || Math.abs(x - 1230) < 90) continue;    // room for the buildings
-      wrapped(x, 90, function (px) {
-        paintShadeTree(pen, px, hillY(px, 128, 22, 1.2) + 12, 24 + hash(i, 322) * 10, pick(["#9ccf9b", "#a7d5a2", "#94c898"], i, 323), "#b9a088");
-      });
+    for (const [color, dx, dy, grow] of [[darker(leaf, 0.2), 0.12, 0.26, 1], [leaf, -0.04, -0.06, 0.92], [kit.mix(leaf, "#f4f3a2", 0.36), -0.32, -0.42, 0.44]]) {
+      shape(pen, color, () => { for (const [px, py, r] of puffs) circle(pen, px + dx * r, py + dy * r, r * grow); });
     }
-    paintFieldHouse(pen, 470, hillY(470, 128, 22, 1.2) + 14);
-    paintPicnicShelter(pen, 1230, hillY(1230, 128, 22, 1.2) + 12);
-    paintHill(pen, 128, 22, 1.2, 330, "#b4dca6");
-    paintHill(pen, 158, 18, 2.6, 330, "#a8d59e");
-    paintHill(pen, 192, 16, 4.1, 330, "#9ccc96");
   }
 
-  // A big old tree made of round puffs, lit from the upper left.
-  function paintShadeTree(pen, x, base, size, leaf, trunk) {
-    pen.fillStyle = trunk;
-    pen.beginPath();
-    polygon(pen, [x - size * 0.2, base, x - size * 0.13, base - size * 2, x + size * 0.13, base - size * 2, x + size * 0.24, base]);
-    pen.fill();
-    const puffs = [[-0.85, -2.1, 0.8], [0.85, -2.05, 0.85], [-0.4, -2.9, 0.9], [0.5, -2.85, 0.85], [0, -2.2, 0.95]];
-    pen.fillStyle = darker(leaf, 0.12);
-    pen.beginPath();
-    for (const p of puffs) circle(pen, x + p[0] * size + size * 0.1, base + p[1] * size + size * 0.12, p[2] * size);
-    pen.fill();
-    pen.fillStyle = leaf;
-    pen.beginPath();
-    for (const p of puffs) circle(pen, x + p[0] * size - size * 0.06, base + p[1] * size - size * 0.04, p[2] * size * 0.88);
-    pen.fill();
-    pen.fillStyle = lighter(leaf, 0.18);
-    pen.beginPath();
-    circle(pen, x - size * 0.6, base - size * 3.1, size * 0.36);
-    circle(pen, x - size * 1.05, base - size * 2.35, size * 0.28);
-    pen.fill();
+  // ---------- the big lawn, full of people on mats ----------
+
+  const GREEN = 96;               // where the big lawn starts, inside its picture
+
+  function paintBigLawn(pen) {
+    paintFieldHouse(pen, 400, GREEN + 8);
+    paintSchool(pen, 1130, GREEN + 6);
+    for (const [x, size] of [[40, 30], [225, 26], [590, 34], [760, 24], [900, 32], [1330, 34], [1490, 27]]) {
+      wrapped(x, 90, px => paintLawnTree(pen, px, GREEN + 10, size));
+    }
+    box(pen, 0, GREEN + 4, STRIP + 4, 240, "#a9d684");
+    for (let i = 0; i < 20; i++) {                                    // stripes from the lawn mower
+      shape(pen, "#b4de8e", () => polygon(pen, [i * 80 + 20, GREEN + 4, i * 80 + 60, GREEN + 4, i * 80 + 50, 340, i * 80 - 30, 340]));
+    }
+    lawnCrowd(pen, GREEN + 20, 0.3, 27, "warrior", "reach", 1);
+    lawnCrowd(pen, GREEN + 40, 0.38, 36, "warrior", "reach", 2);
+    lawnCrowd(pen, GREEN + 65, 0.48, 47, "warrior", "tree", 3);
+    paintTeacher(pen, 830);
   }
 
+  // A row of tiny people. On the left half they all do one pose, on the right half another.
+  function lawnCrowd(pen, y, size, every, left, right, seed) {
+    for (const [from, to, pose] of [[26, 770, left], [890, 1575, right]]) {
+      People.paintRow(pen, { from, to, y, size, every, poses: [pose, pose, pose, "breathe"], seed: seed * 10 + from, mats: true, air: "#cfe9b8", howMuchAir: 0.49 - seed * 0.05 });
+    }
+  }
+
+  // The teacher stands on a small stage, so everybody can see.
+  function paintTeacher(pen, x) {
+    box(pen, x - 44, GREEN + 50, 88, 5, "#f0dcb4");
+    box(pen, x - 42, GREEN + 55, 84, 12, "#c9a878");
+    People.draw(pen, People.make(515, "yoga"), "warrior", x, GREEN + 50, 1, { size: 0.58, air: "#cfe9b8", howMuchAir: 0.22 });
+    for (const side of [-1, 1]) box(pen, x + side * 58 - 7, GREEN + 34, 14, 30, "#7f8a94");
+  }
+
+  function paintLawnTree(pen, x, base, size) {
+    shape(pen, "#8b775f", () => polygon(pen, [x - size * 0.13, base, x - size * 0.07, base - size * 1.6, x + size * 0.07, base - size * 1.6, x + size * 0.13, base]));
+    paintLeafPuffs(pen, x, base - size * 1.8, size * 1.1, size * 0.95, faraway(pick(["#5fa04c", "#6cab52", "#7ab35a"], Math.round(x), 323), 0.2), Math.round(x));
+  }
+
+  // The park field house: red brick, a green roof and a round window.
   function paintFieldHouse(pen, x, base) {
-    const wall = "#eabfaa", roof = "#93bda0", trim = "#fdf0d6", glass = "#fff4cc";
-    // two long wings
-    box(pen, x - 130, base - 50, 260, 90, wall);
-    box(pen, x + 96, base - 50, 34, 90, darker(wall, 0.08));
-    pen.fillStyle = roof;
-    pen.beginPath();
-    polygon(pen, [x - 140, base - 49, x - 114, base - 76, x + 114, base - 76, x + 140, base - 49]);
-    pen.fill();
-    box(pen, x - 130, base - 49, 260, 4, trim);
-    for (const wx of [-118, -96, -74, 62, 84, 106]) kit.paintWindow(pen, x + wx, base - 38, 12, 22, glass, trim);
-    // the tall hall in the middle, with a round window and a wide door
-    box(pen, x - 44, base - 70, 88, 110, lighter(wall, 0.12));
-    box(pen, x + 26, base - 70, 18, 110, darker(wall, 0.04));
-    box(pen, x - 7, base - 130, 14, 26, trim);
-    pen.fillStyle = darker(roof, 0.08);
-    pen.beginPath();
-    polygon(pen, [x - 54, base - 69, x, base - 112, x + 54, base - 69]);
-    polygon(pen, [x - 12, base - 128, x, base - 144, x + 12, base - 128]);
-    pen.fill();
-    pen.fillStyle = glass;
-    pen.beginPath();
-    circle(pen, x, base - 84, 8);
-    roundBox(pen, x - 17, base - 42, 34, 60, 15);
-    pen.fill();
-    box(pen, x - 1, base - 42, 2, 50, darker(wall, 0.2));
+    const wall = faraway("#bd6a50", 0.26), roof = faraway("#4f8f73", 0.22), trim = "#f6ead4", glass = faraway("#5f7f92", 0.3);
+    box(pen, x - 128, base - 46, 256, 56, wall);
+    box(pen, x + 98, base - 46, 30, 56, darker(wall, 0.12));
+    shape(pen, roof, () => polygon(pen, [x - 138, base - 45, x - 112, base - 70, x + 112, base - 70, x + 138, base - 45]));
+    shape(pen, lighter(roof, 0.16), () => polygon(pen, [x - 138, base - 45, x - 112, base - 70, x - 44, base - 70, x - 54, base - 45]));
+    box(pen, x - 128, base - 45, 256, 4, trim);
+    for (const wx of [-116, -92, -68, 56, 80, 104]) { box(pen, x + wx - 2, base - 36, 17, 25, trim); box(pen, x + wx, base - 34, 13, 20, glass); box(pen, x + wx, base - 25, 13, 1.6, trim); }
+    box(pen, x - 42, base - 64, 84, 74, lighter(wall, 0.12));
+    box(pen, x + 26, base - 64, 16, 74, darker(wall, 0.05));
+    box(pen, x - 7, base - 118, 14, 24, trim);
+    shape(pen, darker(roof, 0.1), function () {
+      polygon(pen, [x - 52, base - 63, x, base - 103, x + 52, base - 63]);
+      polygon(pen, [x - 12, base - 117, x, base - 131, x + 12, base - 117]);
+    });
+    shape(pen, trim, () => { circle(pen, x, base - 76, 10); roundBox(pen, x - 18, base - 42, 36, 60, 17); });
+    shape(pen, glass, () => { circle(pen, x, base - 76, 7.4); roundBox(pen, x - 15, base - 39, 30, 60, 14); });
+    box(pen, x - 1, base - 40, 2, 50, trim);
   }
 
-  function paintPicnicShelter(pen, x, base) {
-    for (const px of [-50, -18, 16, 48]) box(pen, x + px, base - 44, 5, 60, "#c9ad92");
-    box(pen, x - 30, base - 16, 60, 4, "#c9ad92");
-    pen.fillStyle = "#e5a3b0";
-    pen.beginPath();
-    polygon(pen, [x - 66, base - 42, x - 40, base - 70, x + 40, base - 70, x + 66, base - 42]);
-    pen.fill();
-    box(pen, x - 40, base - 70, 80, 3, "#f5cdd3");
-  }
-
-  // Close by: the schoolyard. Fence first, then the things to climb on.
-  function paintSchoolyard(pen) {
-    for (const tree of [[60, 52, 1], [450, 46, 2], [860, 56, 3], [1300, 48, 4]]) {
-      wrapped(tree[0], 130, function (x) {
-        paintShadeTree(pen, x, LAWN + 6, tree[1], tree[2] % 2 ? "#86c68c" : "#90cc93", "#a88f77");
-      });
+  // A neighborhood school: three floors, many windows, and a flag pole without a flag.
+  function paintSchool(pen, x, base) {
+    const wall = faraway("#d2a06a", 0.28), trim = "#f8eedb", glass = faraway("#5f7f92", 0.34);
+    box(pen, x - 140, base - 84, 280, 94, wall);
+    box(pen, x + 112, base - 84, 28, 94, darker(wall, 0.12));
+    box(pen, x - 40, base - 94, 80, 104, lighter(wall, 0.14));
+    for (const [left, top, w] of [[-144, -88, 288], [-44, -98, 88]]) box(pen, x + left, base + top, w, 6, trim);
+    for (let floor = 0; floor < 3; floor++) {
+      for (let i = 0; i < 9; i++) {
+        if (floor === 2 && i === 4) continue;
+        const wx = x - 128 + i * 29;
+        box(pen, wx, base - 74 + floor * 26, 20, 16, glass);
+        box(pen, wx, base - 74 + floor * 26, 20, 5, faraway("#a7d3ea", 0.2));
+        box(pen, wx + 9.2, base - 74 + floor * 26, 1.6, 16, trim);
+        box(pen, wx - 1, base - 58 + floor * 26, 22, 2, trim);
+      }
     }
-    paintChainFence(pen);
-    for (const x of DOMES) wrapped(x, 80, function (px) { paintClimbingDome(pen, px, LAWN + 4); });
-    for (const x of SWINGS) paintSwingFrame(pen, x, LAWN + 4);
-    box(pen, 0, LAWN, STRIP + 4, 180, "#88c890");
-    box(pen, 0, LAWN, STRIP + 4, 3, "#a5d9a6");
+    shape(pen, trim, () => roundBox(pen, x - 14, base - 30, 28, 50, 12));
+    shape(pen, faraway("#3f7f86", 0.25), () => roundBox(pen, x - 11, base - 27, 22, 50, 10));
+    box(pen, x - 176, base - 116, 2, 122, "#e3e9ec");
   }
 
-  function paintChainFence(pen) {
-    const tall = 58;
-    pen.lineWidth = 1;
-    pen.strokeStyle = "rgba(255, 255, 250, 0.34)";
+  // ---------- close by: swings, snacks, mats, a hoop and the old oak ----------
+
+  const close = color => kit.mix(color, "#e4f0d8", 0.22);
+
+  function paintSchoolyard(pen) {
+    paintChainFence(pen, 0, 370);
+    paintChainFence(pen, 850, 1130);
+    box(pen, 0, LAWN, STRIP + 4, 130, "#9bcf78");
+    box(pen, 0, LAWN, STRIP + 4, 3, "#c3e898");
+    for (let i = 0; i < 70; i++) paintGrassTuft(pen, i * 23, LAWN + 12 + hash(i, 351) * 84, i);
+    paintCourt(pen, HOOP_X);
+    paintHoop(pen, HOOP_X + 66, LAWN + 12);
+    for (const x of SWINGS) paintSwingFrame(pen, x, LAWN + 8);
+    paintMatPile(pen, 462, LAWN + 12);
+    paintSnackTable(pen, 660, LAWN + 12);
+    paintOak(pen, OAK_X, LAWN + 14);
+  }
+
+  function paintGrassTuft(pen, x, y, i) {
+    shape(pen, i % 3 ? "#86bf66" : "#b5e08c", () => polygon(pen, [x - 5, y, x - 4, y - 6, x - 1.5, y - 1, x, y - 8, x + 1.5, y - 1, x + 4, y - 6, x + 5, y]));
+  }
+
+  function paintChainFence(pen, from, to) {
+    const tall = 66;
+    pen.save();
     pen.beginPath();
-    for (let x = -60; x <= STRIP + 60; x += 10) {
+    pen.rect(from, LAWN - tall, to - from, tall);
+    pen.clip();
+    pen.lineWidth = 1;
+    pen.strokeStyle = "rgba(248, 252, 255, 0.5)";
+    pen.beginPath();
+    for (let x = from - tall; x <= to; x += 9) {
       pen.moveTo(x, LAWN - tall);
       pen.lineTo(x + tall, LAWN);
       pen.moveTo(x + tall, LAWN - tall);
       pen.lineTo(x, LAWN);
     }
     pen.stroke();
-    for (let x = 0; x <= STRIP; x += 100) box(pen, x - 1.5, LAWN - tall - 5, 3, tall + 5, "#d3e6da");
-    box(pen, 0, LAWN - tall - 2, STRIP + 4, 3, "#dcebe0");
+    pen.restore();
+    for (let x = from; x <= to; x += (to - from) / Math.round((to - from) / 92)) box(pen, x - 1.7, LAWN - tall - 6, 3.4, tall + 8, "#c4d2d8");
+    box(pen, from, LAWN - tall - 3, to - from, 3.4, "#dbe5e8");
   }
 
-  function paintClimbingDome(pen, x, base) {
-    const r = 60, bar = "#eeb0bd";
-    const spot = function (ring, step) {               // a joint on the dome. ring 0 = ground, 3 = top
-      const high = [0, 0.5, 0.85, 1][ring];
-      const wide = Math.sqrt(1 - high * high);
-      return [x + Math.cos(Math.PI * step) * r * wide, base - high * r];
-    };
-    pen.lineWidth = 3;
-    pen.strokeStyle = bar;
+  // Mats to take home: big rolls, piled up like logs.
+  const ROLLS = ["#8a6bc4", "#2fa79a", PINK, "#f0953f", "#4c86c6", "#7cb84f"];
+
+  function paintMatPile(pen, x, base) {
+    shape(pen, SHADE, () => oval(pen, x + 10, base + 1, 74, 6));
+    let n = 0;
+    for (let row = 0; row < 4; row++) {
+      for (let i = 0; i < 6 - row; i++) paintRollEnd(pen, x - 52 + row * 10.5 + i * 21, base - 10 - row * 18, close(ROLLS[n++ % 6]));
+    }
+  }
+
+  function paintRollEnd(pen, x, y, color) {
+    shape(pen, color, () => circle(pen, x, y, 10.4));
+    shape(pen, "rgba(30, 40, 80, 0.13)", () => { pen.arc(x, y, 10.4, -0.5, 2.2); pen.closePath(); });
     pen.beginPath();
-    for (let ring = 0; ring < 3; ring++) {
-      const steps = 5 - ring;
-      for (let i = 0; i < steps; i++) {
-        const here = spot(ring, i / (steps - 1 || 1));
-        const next = spot(ring, Math.min(1, (i + 1) / (steps - 1 || 1)));
-        pen.moveTo(here[0], here[1]);
-        pen.lineTo(next[0], next[1]);
-        for (const lean of [i - 1, i]) {               // two bars up to the next ring
-          const up = spot(ring + 1, Math.max(0, Math.min(1, lean / (steps - 2 || 1))));
-          pen.moveTo(here[0], here[1]);
-          pen.lineTo(up[0], up[1]);
-        }
-      }
+    for (let k = 0; k <= 20; k++) pen.lineTo(x + Math.cos(k * 0.7) * (8 - k * 0.38), y + Math.sin(k * 0.7) * (8 - k * 0.38));
+    pen.lineWidth = 1.7;
+    pen.strokeStyle = lighter(color, 0.5);
+    pen.stroke();
+  }
+
+  // One hundred snack packs for kids. Here are some of them, all in a row.
+  function paintSnackTable(pen, x, base) {
+    shape(pen, SHADE, () => oval(pen, x + 8, base + 1, 122, 6));
+    [["stand", 90, 0.62, "street"], ["stand", 34, 0.62, "yoga"], ["talk", -40, 0.62, "street"]].forEach(([pose, dx, size, style], i) =>
+      People.draw(pen, People.make(640 + i, style), pose, x + dx, base - 6, i, { size, air: "#dcedd0", howMuchAir: 0.26 }));
+    box(pen, x - 108, base - 30, 216, 30, close("#3f8fc4"));
+    for (let i = 1; i < 9; i++) box(pen, x - 108 + i * 24, base - 26, 1.6, 26, close("#2f77a8"));
+    box(pen, x - 111, base - 33, 222, 5, "#f4faff");
+    const bags = ["#e8b45c", "#ee7f9f", "#7cc3a8", "#f2d06a", "#9bb7e8"];
+    for (let i = 0; i < 11; i++) {
+      const bx = x - 104 + i * 19;
+      box(pen, bx, base - 51, 14, 18, close(bags[i % 5]));
+      shape(pen, close(darker(bags[i % 5], 0.18)), () => polygon(pen, [bx, base - 51, bx + 3.5, base - 54, bx + 7, base - 51, bx + 10.5, base - 54, bx + 14, base - 51, bx + 14, base - 47, bx, base - 47]));
+      shape(pen, "#fffbef", () => star(pen, bx + 7, base - 40, 5, 3.6, 1.7, 0));
+    }
+    for (const [dx, pose] of [[-136, "cheer"], [130, "cheer"], [154, "stand"]]) {              // kids are half as tall
+      People.draw(pen, People.make(700 + dx, "street"), pose, x + dx, base, dx, { size: 0.44, air: "#dcedd0", howMuchAir: 0.24 });
+    }
+  }
+
+  function paintCourt(pen, x) {
+    shape(pen, "#9fb1ba", () => polygon(pen, [x - 130, LAWN + 5, x + 96, LAWN + 5, x + 130, LAWN + 46, x - 170, LAWN + 46]));
+    pen.lineWidth = 2.4;
+    pen.strokeStyle = "#e8eff0";
+    pen.beginPath();
+    polygon(pen, [x - 124, LAWN + 9, x + 90, LAWN + 9, x + 118, LAWN + 42, x - 156, LAWN + 42]);
+    pen.moveTo(x + 24, LAWN + 9);
+    pen.quadraticCurveTo(x - 60, LAWN + 24, x + 30, LAWN + 42);
+    pen.stroke();
+  }
+
+  function paintHoop(pen, x, base) {
+    const steel = close("#6f7f8c");
+    shape(pen, SHADE, () => oval(pen, x + 16, base + 1, 30, 4));
+    box(pen, x, base - 128, 6, 128, steel);
+    line(pen, x + 3, base - 112, x - 26, base - 122, 5, steel);
+    box(pen, x - 34, base - 152, 7, 46, "#fbfdfd");                   // the backboard, seen from the side
+    box(pen, x - 30, base - 152, 3, 46, "#cfd9de");
+    box(pen, x - 36, base - 130, 3, 17, close("#e2574a"));
+    line(pen, x - 34, base - 114, x - 60, base - 114, 3.6, close("#ee7a35"));
+    pen.lineWidth = 1.2;
+    pen.strokeStyle = "#ffffff";
+    pen.beginPath();
+    for (let i = 0; i < 4; i++) {
+      pen.moveTo(x - 59 + i * 8, base - 112);
+      pen.lineTo(x - 55 + i * 5, base - 93);
+      pen.moveTo(x - 35 - i * 8, base - 112);
+      pen.lineTo(x - 39 - i * 5, base - 93);
     }
     pen.stroke();
+    shape(pen, close("#e8833a"), () => circle(pen, x - 96, base + 8, 7));      // somebody left a ball
+    line(pen, x - 103, base + 8, x - 89, base + 8, 1.2, close("#8a4a2a"));
+  }
+
+  // The oak: a cool blue-green shade, with little coins of sun that fall through the leaves.
+  function paintOak(pen, x, base) {
+    shape(pen, SHADE, function () { for (let i = 0; i < 12; i++) oval(pen, x - 160 + i * 31, base + 3 + hash(i, 361) * 18, 32, 11); });
+    shape(pen, "#c9ec9c", function () { for (let i = 0; i < 30; i++) oval(pen, x - 168 + i * 11.8, base - 5 + hash(i, 362) * 36, 3 + hash(i, 363) * 4, 1.8); });
+    const bark = close("#7b5c43");
+    shape(pen, bark, function () {
+      pen.moveTo(x - 26, base + 4);
+      pen.quadraticCurveTo(x - 12, base - 24, x - 13, base - 110);
+      pen.lineTo(x + 13, base - 110);
+      pen.quadraticCurveTo(x + 12, base - 24, x + 30, base + 4);
+    });
+    box(pen, x + 3, base - 110, 9, 98, darker(bark, 0.14));
+    for (const [dx, dy, wide] of [[-84, -158, 11], [82, -160, 11], [-34, -180, 9], [36, -182, 9]]) line(pen, x, base - 92, x + dx, base + dy, wide, bark);
+    paintLeafPuffs(pen, x - 100, base - 158, 72, 44, close("#4f8f3c"), 1);
+    paintLeafPuffs(pen, x + 104, base - 160, 72, 44, close("#4f8f3c"), 2);
+    paintLeafPuffs(pen, x - 44, base - 184, 80, 48, close("#5b9c43"), 3);
+    paintLeafPuffs(pen, x + 48, base - 188, 80, 48, close("#66a749"), 4);
+    People.draw(pen, People.make(880, "yoga"), "rest", x - 66, base + 6, 0, { size: 0.6, air: "#b9d9b0", howMuchAir: 0.3 });
+    People.draw(pen, People.make(883, "yoga"), "breathe", x + 68, base + 8, 0, { size: 0.62, air: "#b9d9b0", howMuchAir: 0.3 });
   }
 
   function paintSwingFrame(pen, x, base) {
-    pen.lineWidth = 4.5;
-    pen.strokeStyle = "#f3dc9c";
+    pen.lineWidth = 5;
+    pen.strokeStyle = close("#e9a93a");
     pen.beginPath();
     for (const end of [-66, 66]) {
-      pen.moveTo(x + end - 14, base);
-      pen.lineTo(x + end, base - 98);
-      pen.lineTo(x + end + 14, base);
+      pen.moveTo(x + end - 16, base);
+      pen.lineTo(x + end, base - 112);
+      pen.lineTo(x + end + 16, base);
     }
-    pen.moveTo(x - 72, base - 98);
-    pen.lineTo(x + 72, base - 98);
+    pen.moveTo(x - 72, base - 112);
+    pen.lineTo(x + 72, base - 112);
     pen.stroke();
+    shape(pen, "#c9b489", () => oval(pen, x, base + 3, 58, 7));         // worn, sandy ground under the seats
   }
 
   // The seats really swing, so they are drawn fresh every frame.
   function drawSwingSeats(ctx, view, t) {
-    const barY = NEAR_TOP + kit.layerY(view, NEAR_SPEED) + LAWN - 94;
+    const barY = NEAR_TOP + kit.layerY(view, NEAR_SPEED) + LAWN - 104;
     kit.eachTile(view, NEAR_SPEED, STRIP, function (tile, left) {
       SWINGS.forEach(function (swingX, n) {
         const x = left + swingX;
@@ -257,9 +360,9 @@
           ctx.save();
           ctx.translate(x - 30 + k * 60, barY);
           ctx.rotate(Math.sin(t * 1.9 + k * 1.7 + n) * 0.42);
-          box(ctx, -10, 0, 1.6, 66, "#f8edcf");
-          box(ctx, 8.4, 0, 1.6, 66, "#f8edcf");
-          box(ctx, -13, 65, 26, 5, k ? "#e9899f" : "#6fae9a");
+          box(ctx, -10, 0, 1.6, 78, "#f4f7f4");
+          box(ctx, 8.4, 0, 1.6, 78, "#f4f7f4");
+          box(ctx, -13, 77, 26, 5, k ? "#dc6b86" : "#3f8f86");
           ctx.restore();
         }
       });
@@ -267,7 +370,7 @@
   }
 
   // Six-sided paper kites with fringe and a long ribbon tail.
-  const KITES = [["#ee8ea6", "#fdf0cf", "#8cc9a0"], ["#f2c86f", "#ee9db0", "#fff7e4"], ["#8fbfc9", "#fbe3a6", "#ec8fa4"]];
+  const KITES = [["#ee6f8e", "#fff4d6", "#5fb98c"], ["#f6bf4a", "#ee7f9a", "#fffaf0"], ["#ff9a5a", "#ffe9a6", "#e8638a"]];
 
   function drawKites(ctx, view, t) {
     const speed = 0.14;
@@ -315,10 +418,10 @@
 
   function buildLayers() {
     return {
-      clouds: kit.makeStrip(0, 240, 0.03, null, paintClouds),
-      far: kit.makeStrip(186, 250, 0.09, "#d3e6b5", paintBungalows),
-      middle: kit.makeStrip(196, 330, 0.2, "#9ccc96", paintPark),
-      near: kit.makeStrip(NEAR_TOP, 410, NEAR_SPEED, "#88c890", paintSchoolyard)
+      clouds: kit.makeStrip(0, 180, 0.03, null, paintClouds),
+      far: kit.makeStrip(66, 200, 0.09, "#b2d892", paintCity),
+      middle: kit.makeStrip(112, 330, 0.2, "#a9d684", paintBigLawn),
+      near: kit.makeStrip(NEAR_TOP, 350, NEAR_SPEED, "#9bcf78", paintSchoolyard)
     };
   }
 

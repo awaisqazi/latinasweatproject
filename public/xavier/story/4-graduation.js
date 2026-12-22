@@ -62,22 +62,32 @@
 
   // ==========================================================
   //  2. THE GLOWING ROOM
-  //  From back to front: washes of light, the ceiling, the wall
-  //  of mirrors with its candles, then things on the floor.
+  //  It is the same room as in 3-studio.js! We borrow all of its
+  //  painters (MorganRoom) and give them pink and violet colors.
+  //  Then we decorate it for the party.
   // ==========================================================
 
+  const Room = window.MorganRoom;
   const LOOP = 1600;                          // background pictures repeat after this
-  const MIRRORS = [[40, 660], [900, 560]];    // where each mirror starts, and how wide it is
-  const MIRROR_TOP = 74, FOOT = 243;          // top and bottom of the mirror wall, in its own picture
-  const FLOOR = 205;                          // where the floor starts in the nearest picture
   const candles = [];                         // where the wall candles are, so they can flicker
+
+  const PINK = {
+    vault: "#E0A0C5", vaultDark: "#B877AE", vaultLight: "255, 226, 236",
+    truss: "#FFDFEB", trussShade: "#A4658F",
+    duct: ["#AE76A6", "#FFDDEA", "#E8AECC", "#B67DA8", "#93648C"], ductRing: "#FFD6E6", vent: "#8E6394",
+    wall: ["#E795BA", "#FBBED3", "#F1A3C1"], wallShade: "#D493B5",
+    tube: "#FFF3F6", tubeRim: "#C98CB0", tubeGlow: "255, 234, 240",
+    glass: ["#D3A0D2", "#F6C4DA", "#E9ABC9"], glassFloor: "#A9729F", glassEdge: "#5B3568", barre: "#D0919E",
+    floor: "#A07492", floorShine: "255, 196, 222",
+    fan: "#4A2C5C", fanGlow: "255, 236, 236", ink: "#3A2048", air: "#F3BBD0"
+  };
 
   function buildLayers() {
     return {
-      clouds: kit.makeStrip(0, 380, 0.03, null, paintWashes),
-      far: kit.makeStrip(-90, 250, 0.09, null, paintCeiling),
-      middle: kit.makeStrip(40, 320, 0.2, "#a27a9c", paintMirrorWall),
-      near: kit.makeStrip(100, 300, 0.42, "#7f6088", paintNearThings)
+      clouds: kit.makeStrip(0, 4, 0, null, function () {}),          // no sky in here
+      far: Room.strip(-76, 188, 0.09, PINK.vault, pen => Room.paintRoof(pen, PINK)),
+      middle: Room.strip(98, 250, 0.2, PINK.floor, paintPartyWall),
+      near: Room.strip(-84, 414, 0.42, null, paintNearThings)
     };
   }
 
@@ -90,131 +100,94 @@
     pen.fillRect(x - size, y - size, size * 2, size * 2);
   }
 
-  // Pink light in the middle of the wall, violet in the corners. It slides very slowly.
-  function paintWashes(pen) {
-    for (let i = 0; i < 2; i++) {
-      kit.wrapped(i * 800, 400, x => softLight(pen, x, 200, 400, "134, 96, 205", 0.8));
-      kit.wrapped(i * 800 + 400, 400, x => softLight(pen, x, 190, 400, "255, 238, 242", 0.95));
-    }
-  }
+  // ---------- the wall and the guests ----------
 
-  // ---------- the ceiling ----------
-
-  function paintCeiling(pen) {
-    kit.box(pen, 0, 0, LOOP + 4, 162, "#e3bdd6");
-    for (let i = 0; i < 16; i++) kit.box(pen, i * 100 + 30, 0, 9, 158, "#d9b0cd");      // roof beams
-    paintDuct(pen, 90, 17, 90);
-    paintDuct(pen, 113, 38, 124);
-    kit.box(pen, 0, 156, LOOP + 4, 6, "#f8dfe9");
-    kit.box(pen, 0, 162, LOOP + 4, 4, "rgba(140, 80, 140, 0.14)");
-    for (let i = 0; i < 4; i++) kit.wrapped(i * 400 + 200, 80, x => paintDomeLamp(pen, x, 189));
-    paintFarBall(pen, 802, 189, 14);
-  }
-
-  // A fat round air duct made of silver rings.
-  function paintDuct(pen, top, fat, ring) {
-    const shades = ["#c79fc4", "#fbeaf2", "#e6c6dc", "#c49abf", "#a980ac"];
-    const metal = pen.createLinearGradient(0, top, 0, top + fat);
-    shades.forEach((color, i) => metal.addColorStop(i / 4, color));
-    pen.fillStyle = metal;
-    pen.fillRect(0, top, LOOP + 4, fat);
-    const count = Math.round(LOOP / ring), each = LOOP / count;
-    for (let i = 0; i < count; i++) {
-      kit.box(pen, i * each + 12, top - 1.5, 4, fat + 3, "#d6b0d0");
-      kit.box(pen, i * each + 16, top, 1.6, fat, "rgba(110, 60, 120, 0.28)");
-      if (fat > 30 && i % 3 === 1) {                                                     // a vent where the air comes out
-        kit.box(pen, i * each + 42, top + fat - 13, 48, 9, "#9b729f");
-        for (let k = 0; k < 6; k++) kit.box(pen, i * each + 45 + k * 7.6, top + fat - 12, 4, 7, "#d9b7d3");
-      }
-    }
-  }
-
-  function paintDomeLamp(pen, x, y) {
-    softLight(pen, x, y + 8, 74, "255, 246, 226", 0.75);
-    kit.box(pen, x - 1.2, 154, 2.4, y - 166, "#a981aa");
-    fillShape(pen, "#cfa6c8", function () { pen.moveTo(x - 25, y + 4); pen.bezierCurveTo(x - 23, y - 18, x + 23, y - 18, x + 25, y + 4); pen.closePath(); });
-    fillShape(pen, "#eccfe0", function () { pen.moveTo(x - 25, y + 4); pen.bezierCurveTo(x - 23, y - 18, x - 4, y - 14, x - 6, y + 4); pen.closePath(); });
-    fillShape(pen, "#fffaf0", function () { kit.oval(pen, x, y + 5, 23, 5); });
-  }
-
-  // A small, sleepy disco ball far away. The one you can hit has a dark outline.
-  function paintFarBall(pen, x, y, size) {
-    kit.box(pen, x - 1, 154, 2, y - 156, "#b48cb4");
-    fillShape(pen, "#d8b6d6", function () { kit.circle(pen, x, y, size); });
-    for (let row = -2; row <= 2; row++) {
-      for (let k = -2; k <= 2; k++) {
-        const px = x + k * 5.2 * (1 - Math.abs(row) * 0.13), py = y + row * 5;
-        if (Math.hypot(px - x, py - y) > size - 3) continue;
-        kit.box(pen, px - 2, py - 2, 4, 4, (row + k) % 2 === 0 ? "#fdf0f6" : "#e9cfe2");
-      }
-    }
-  }
-
-  // ---------- the wall of mirrors ----------
-
-  function paintMirrorWall(pen) {
+  function paintPartyWall(pen) {
     candles.length = 0;
-    const floor = pen.createLinearGradient(0, FOOT, 0, 320);
-    floor.addColorStop(0, "#bd8fab");
-    floor.addColorStop(1, "#a27a9c");
-    pen.fillStyle = floor;
-    pen.fillRect(0, FOOT, LOOP + 4, 80);
-    paintFringe(pen, 726, 148);
-    paintPaperMonarchs(pen);
-    for (const [left, wide] of MIRRORS) paintMirror(pen, left, wide);
-    kit.box(pen, 0, FOOT - 7, LOOP + 4, 7, "#f3cedd");
-    kit.box(pen, 0, FOOT - 1, LOOP + 4, 2, "rgba(110, 60, 110, 0.25)");
-    for (const [left, wide] of MIRRORS) paintCandleLine(pen, left + 12, wide - 24);
+    Room.paintWall(pen, PINK, paintGuestsInMirror);
+    for (let i = 0; i < 2; i++) {               // violet light in the corners, pink light in the middle
+      kit.wrapped(i * 800 + 760, 260, x => softLight(pen, x, 178, 168, "118, 80, 220", 0.5));
+      kit.wrapped(i * 800 + 330, 280, x => softLight(pen, x, 170, 176, "255, 232, 236", 0.5));
+      paintFoilBanner(pen, i * 800 + 330, 142);
+    }
+    for (let i = 0; i < 4; i++) paintLittleFlags(pen, i * 400, i * 400 + 400, 137);
+    for (const [left, wide] of Room.MIRRORS) paintCandleLine(pen, left + 8, wide - 14);
+    paintGuests(pen);
   }
 
-  function paintMirror(pen, left, wide) {
-    const tall = FOOT - MIRROR_TOP - 7;
-    pen.save();
+  function paintGuestsInMirror(pen, left, wide) {
+    const look = { air: PINK.air, poses: ["stand", "clap", "talk", "film", "clap"] };
+    People.paintRow(pen, Object.assign({ from: left + 6, to: left + wide, y: 238, every: 20, size: 0.44, howMuchAir: 0.52, seed: 6, style: "fancy" }, look));
+    People.paintRow(pen, Object.assign({ from: left + 18, to: left + wide, y: 251, every: 29, size: 0.53, howMuchAir: 0.42, seed: 9, style: "street" }, look));
+  }
+
+  // In front of the mirror: hugs, claps, and people with a brand new certificate.
+  function paintGuests(pen) {
+    for (let i = 0; i < 15; i++) {                    // room between the groups, so the candles show
+      const x = i * 106 + 40, y = 279 + (i % 3) * 3, style = i % 2 ? "fancy" : "street";
+      if (i % 5 === 2) paintHug(pen, x, y, i);
+      else {
+        drawGuest(pen, 120 + i, style, i % 3 === 1 ? "clap" : "stand", x, y, i % 2 === 0);
+        if (i % 3 !== 1) paintCertificate(pen, x, y - 22);
+        drawGuest(pen, 160 + i, style, i % 4 === 1 ? "cheer" : "clap", x + 28, y + 3, i % 3 === 0);
+      }
+    }
+  }
+
+  function drawGuest(pen, number, style, pose, x, y, flip) {
+    People.draw(pen, People.make(number, style), pose, x, y, number, { size: 0.6, air: PINK.air, howMuchAir: 0.36, flip: flip });
+  }
+
+  // Two people, very close, with their arms around each other.
+  function paintHug(pen, x, y, number) {
+    drawGuest(pen, 200 + number, "fancy", "clap", x + 7, y, true);
+    drawGuest(pen, 230 + number, "street", "clap", x - 7, y + 1, false);
+    kit.line(pen, x - 10, y - 32, x + 13, y - 30, 4.4, pale("#b97a4a", 0.36));
+  }
+
+  // White paper with a thin gold edge and a tiny seal.
+  function paintCertificate(pen, x, y) {
+    kit.box(pen, x - 10, y - 8, 20, 14, pale(HONEY, 0.3));
+    kit.box(pen, x - 9, y - 7, 18, 12, "#FFF9F4");
+    kit.box(pen, x - 6, y - 4, 12, 1.4, pale(PLUM, 0.5));
+    kit.box(pen, x - 6, y - 1, 8, 1.4, pale(PLUM, 0.5));
+    fillShape(pen, pale(GOLD, 0.1), function () { kit.circle(pen, x + 5, y + 2, 2); });
+  }
+
+  // Small paper flags on a string, all along the wall.
+  function paintLittleFlags(pen, from, to, y) {
+    const flagColors = ["#35A7A4", GOLD, "#EE6B5B", "#FFF7FA", VIOLET];
+    const low = part => y + 4 * part * (1 - part) * 15;
     pen.beginPath();
-    pen.rect(left, MIRROR_TOP, wide, tall);
-    pen.clip();
-    const glass = pen.createLinearGradient(0, MIRROR_TOP, 0, FOOT);
-    ["#dcabd3", "#f9d3e0", "#fde3e8", "#e6abc5"].forEach((color, i) => glass.addColorStop(i / 3, color));
-    pen.fillStyle = glass;
-    pen.fillRect(left, MIRROR_TOP, wide, tall);
-    paintReflection(pen, left, wide);
-    pen.restore();
-    kit.box(pen, left - 3, MIRROR_TOP - 4, wide + 6, 5, "#8d5b89");        // the dark edge on top
-    for (let x = left + 140; x < left + wide - 40; x += 140) kit.box(pen, x, MIRROR_TOP, 2, tall, "rgba(130, 80, 140, 0.3)");
+    for (let i = 0; i <= 20; i++) pen[i ? "lineTo" : "moveTo"](from + (to - from) * i / 20, low(i / 20));
+    pen.lineWidth = 1.2;
+    pen.strokeStyle = "#8D5F96";
+    pen.stroke();
+    for (let i = 0; i < 20; i++) {
+      const x = from + (to - from) * (i + 0.5) / 20, top = low((i + 0.5) / 20);
+      fillShape(pen, pale(flagColors[i % 5], 0.16), function () { kit.polygon(pen, [x - 5, top, x + 5, top, x, top + 11]); });
+    }
   }
 
-  // The other side of the room, backwards and very faint.
-  function paintReflection(pen, left, wide) {
-    kit.line(pen, left - 5, MIRROR_TOP + 24, left + wide + 5, MIRROR_TOP + 12, 13, "#e3b9d4");
-    kit.line(pen, left - 5, MIRROR_TOP + 21, left + wide + 5, MIRROR_TOP + 9, 3.5, "#fdebf2");
-    kit.box(pen, left + wide * 0.6, MIRROR_TOP + 62, 52, 76, "#cfa7dc");      // a door to the violet hallway
-    kit.box(pen, left + wide * 0.6 + 6, MIRROR_TOP + 68, 40, 70, "#dcbce6");
-    softLight(pen, left + wide * 0.3, MIRROR_TOP + 60, 120, "255, 250, 250", 0.8);
-    kit.box(pen, left, FOOT - 48, wide, 48, "#c795b4");
-    kit.box(pen, left, FOOT - 48, wide, 2, "#efc4d6");
-    for (let i = 0; i < 5; i++) {
-      const x = left + wide * (i + 0.6) / 5.2, size = 8 + kit.hash(i, 701) * 5;
-      fillShape(pen, i % 2 ? "#ecd0a6" : "#f8e1ea", function () { kit.circle(pen, x, FOOT - 44 + kit.hash(i, 702) * 8, size); });
-    }
-    for (let x = left + 14; x < left + wide - 8; x += 19) {                    // candle flames, seen twice
-      fillShape(pen, "rgba(255, 220, 120, 0.7)", function () { kit.oval(pen, x, FOOT - 17 - kit.hash(x, 703) * 6, 3.4, 7); });
-    }
-    pen.fillStyle = "rgba(255, 255, 255, 0.24)";
-    for (let i = 0; i < 3; i++) {
-      const x = left + wide * (i * 0.33 + 0.12);
-      pen.beginPath();
-      kit.polygon(pen, [x + 60, MIRROR_TOP, x + 88, MIRROR_TOP, x + 8, FOOT, x - 20, FOOT]);
-      pen.fill();
+  // Big shiny paper circles, silver and gold, with tinsel under them.
+  function paintFoilBanner(pen, x, y) {
+    for (let i = 0; i < 9; i++) {
+      const at = x - 104 + i * 26, top = y + Math.sin((i + 0.5) / 9 * Math.PI) * 12, gold = i % 2 === 0;
+      const base = gold ? "#EDB23E" : "#C9CCDD", shine = gold ? "#FFE9A6" : "#FFFFFF";
+      for (let k = 0; k < 4; k++) kit.box(pen, at - 8 + k * 4.4, top + 20, 3, 13 + kit.hash(i * 4 + k, 721) * 8, k % 2 ? base : shine);
+      fillShape(pen, base, function () { kit.circle(pen, at, top + 12, 12.4); });
+      fillShape(pen, shine, function () { kit.circle(pen, at - 2, top + 10, 8); });
+      fillShape(pen, base, function () { kit.star(pen, at, top + 12, 5, 6, 2.8, 0); });
     }
   }
 
   // Rows of little candles on the floor, right at the foot of the mirrors.
   function paintCandleLine(pen, left, wide) {
     const count = Math.floor(wide / 19);
-    for (let i = 1; i < count; i += 3) softLight(pen, left + i * 19, FOOT + 4, 44, CANDLE_LIGHT, 0.62);
+    for (let i = 1; i < count; i += 3) softLight(pen, left + i * 19, 262, 42, CANDLE_LIGHT, 0.62);
     for (let i = 0; i < count; i++) {
       const x = left + i * 19 + kit.hash(i + left, 711) * 8;
-      const tall = 9 + kit.hash(i + left, 712) * 12, base = FOOT + 6 + kit.hash(i + left, 713) * 6;
+      const tall = 7 + kit.hash(i + left, 712) * 9, base = 264 + kit.hash(i + left, 713) * 5;
       paintWallCandle(pen, x, base, 6.5 + kit.hash(i, 714) * 3.5, tall);
       if (i % 3 === 1) candles.push({ x: x, y: base - tall - 4, n: candles.length });
     }
@@ -226,62 +199,61 @@
     fillShape(pen, "#fffce6", function () { kit.oval(pen, x, base - tall - 4.5, 2.3, 4.6); });
   }
 
-  // A curtain of shiny gold strips.
-  function paintFringe(pen, left, wide) {
-    const golds = [pale("#f0b94a", 0.22), pale("#d99a35", 0.26), pale("#ffe08a", 0.16), pale("#c9852c", 0.3)];
-    softLight(pen, left + wide / 2, 130, 130, "255, 224, 150", 0.55);
-    for (let i = 0; i < wide / 4; i++) {
-      const x = left + i * 4, sway = Math.sin(i * 0.8) * 2.5;
-      pen.beginPath();
-      pen.moveTo(x, 40);
-      pen.quadraticCurveTo(x + sway * 2, 140, x + sway, FOOT - 12 - kit.hash(i, 721) * 7);
-      pen.lineWidth = 4.4;
-      pen.strokeStyle = golds[Math.floor(kit.hash(i, 722) * 4)];
-      pen.stroke();
-    }
-    for (let i = 0; i < 34; i++) {                                              // tiny sparks on the gold
-      kit.box(pen, left + kit.hash(i, 723) * wide, 50 + kit.hash(i, 724) * 170, 2, 7, "rgba(255, 252, 226, 0.85)");
-    }
-    kit.box(pen, left - 8, 34, wide + 14, 6, "#a87a9f");
-  }
-
-  // Paper monarch butterflies climb the wall next to the mirrors.
-  function paintPaperMonarchs(pen) {
-    const spots = [[1492, 196, 0.8], [1518, 164, 0.95], [1552, 140, 0.8], [1512, 118, 0.7], [1562, 92, 1], [1530, 70, 0.75]];
-    spots.forEach(function ([x, y, size], i) {
-      drawMonarch(pen, x, y, size, 0.75 + kit.hash(i, 731) * 0.25, (kit.hash(i, 732) - 0.5) * 1.2, 0.3);
-    });
-  }
-
   // ---------- things on the floor, closer to us ----------
 
+  // Rows of people sit on the floor, with flowers, balloons and candles between them.
   function paintNearThings(pen) {
-    const floor = pen.createLinearGradient(0, FLOOR, 0, 300);
-    floor.addColorStop(0, "#9a7496");
-    floor.addColorStop(1, "#7f6088");
-    pen.fillStyle = floor;
-    pen.fillRect(0, FLOOR, LOOP + 4, 96);
-    kit.box(pen, 0, FLOOR, LOOP + 4, 2.5, "#c496b2");
-    pen.fillStyle = "rgba(255, 208, 224, 0.13)";                                 // the shiny floor mirrors the lights
-    for (let i = 0; i < 8; i++) {
-      pen.beginPath();
-      kit.polygon(pen, [i * 200 + 60, FLOOR + 3, i * 200 + 120, FLOOR + 3, i * 200 + 90, 300, i * 200 + 20, 300]);
-      pen.fill();
+    for (const left of [0, 800]) Room.paintTruss(pen, left, 802, 58, 128, 11, PINK);
+    for (const x of [400, 1200]) paintSilverBall(pen, x, 108, 26);
+    const base = 300, seats = [60, 118, 330, 388, 540, 598, 830, 888, 946, 1120, 1178, 1370, 1428, 1486];
+    paintSmall(pen, 228, base, paintDiplomaTable);
+    paintSmall(pen, 464, base, (p, x, y) => paintBouquet(p, x, y, 1, 0.35));
+    paintSmall(pen, 712, base, paintBalloonBunch);
+    paintSmall(pen, 770, base, paintKettlebells);
+    paintSmall(pen, 1034, base, paintSunflowerVase);
+    paintSmall(pen, 1258, base, paintBowls);
+    paintSmall(pen, 1312, base, (p, x, y) => paintBouquet(p, x, y, 1, -0.35));
+    paintSmall(pen, 1560, base, (p, x, y) => paintLeafyPlant(p, x, y, 0.8));
+    seats.forEach(function (x, i) {
+      People.draw(pen, People.make(260 + i, i % 2 ? "fancy" : "street"), ["sit", "sway", "sit", "breathe"][i % 4], x, base + (i % 2) * 3, i,
+                  { size: 0.7, air: PINK.air, howMuchAir: 0.3, flip: i % 3 === 0 });
+    });
+    for (const x of [160, 640, 1000, 1540]) paintFloorCandles(pen, x, base + 8);
+    paintLooseBalloon(pen, 508, base + 9, 11, "#fff6f4");
+    paintLooseBalloon(pen, 1084, base + 9, 12, GOLD);
+    paintLooseBalloon(pen, 1226, base + 9, 11, "#fff6f4");
+  }
+
+  // The same thing, a little smaller, so it stands farther back.
+  function paintSmall(pen, x, y, paintIt) {
+    pen.save();
+    pen.translate(x, y);
+    pen.scale(0.74, 0.74);
+    paintIt(pen, 0, 0);
+    pen.restore();
+  }
+
+  function paintFloorCandles(pen, x, base) {
+    softLight(pen, x, base - 14, 34, CANDLE_LIGHT, 0.6);
+    paintWallCandle(pen, x - 8, base, 8, 13);
+    paintWallCandle(pen, x + 3, base + 2, 8, 19);
+    paintWallCandle(pen, x + 13, base, 7, 10);
+  }
+
+  // The disco ball under the roof: silver squares, some of them bright.
+  function paintSilverBall(pen, x, y, size) {
+    kit.box(pen, x - 1, 60, 2.4, y - size - 58, "#6B4A7C");
+    softLight(pen, x, y, size * 3.4, "255, 240, 248", 0.6);
+    fillShape(pen, "#A98BC0", function () { kit.circle(pen, x, y, size); });
+    const step = size / 3.4;
+    for (let row = -3; row <= 3; row++) {
+      const half = Math.sqrt(1 - Math.pow(row / 3.9, 2));
+      for (let k = -3; k <= 3; k++) {
+        const w = step * half * 0.84;
+        kit.box(pen, x + k * step * half * 0.98 - w / 2, y + row * step * 0.95 - step * 0.4, w, step * 0.8,
+                ["#FFFFFF", "#D9C6E6", "#F7C9DE", "#BFA6D6"][Math.floor(kit.hash(row * 7 + k + 60, 725) * 4)]);
+      }
     }
-    const base = FLOOR + 12;
-    paintLeafyPlant(pen, 96, base, 1);
-    paintLooseBalloon(pen, 226, base + 2, 17, "#fff6f4");
-    paintLooseBalloon(pen, 262, base + 5, 14, GOLD);
-    paintDiplomaTable(pen, 400, base);
-    paintBouquet(pen, 556, base, 1, 0.42);
-    paintKettlebells(pen, 690, base);
-    paintBalloonBunch(pen, 852, base);
-    paintLeafyPlant(pen, 1010, base, 0.84);
-    paintBowls(pen, 1140, base);
-    paintBouquet(pen, 1278, base, 0.86, -0.4);
-    paintBouquet(pen, 1312, base + 3, 1, 0.3);
-    paintLooseBalloon(pen, 1430, base + 4, 16, GOLD);
-    paintSunflowerVase(pen, 1520, base);
   }
 
   function paintLeafyPlant(pen, x, base, scale) {
@@ -431,7 +403,7 @@
 
   // Candle light on the wall is never quite still.
   function drawFlicker(ctx, view, t) {
-    const slide = 40 + kit.layerY(view, 0.2);
+    const slide = kit.layerY(view, 0.2);
     for (const c of candles) {
       let x = (c.x - view.x * 0.2) % LOOP;
       if (x < -50) x += LOOP;
@@ -482,8 +454,8 @@
   function drawPaperStrings(ctx, view, t) {
     const tile = 330, slide = kit.layerY(view, 0.28);
     kit.eachTile(view, 0.28, tile, function (i, x) {
-      const y1 = 52 + kit.hash(i, 761) * 22 + slide, y2 = 52 + kit.hash(i + 1, 761) * 22 + slide;
-      const middle = (y1 + y2) / 2 + 52;
+      const y1 = 34 + kit.hash(i, 761) * 16 + slide, y2 = 34 + kit.hash(i + 1, 761) * 16 + slide;
+      const middle = (y1 + y2) / 2 + 36;
       ctx.beginPath();
       ctx.moveTo(x, y1);
       ctx.quadraticCurveTo(x + tile / 2, middle, x + tile, y2);
@@ -558,7 +530,7 @@
   }
 
   const live = {
-    back(ctx, view, t) { drawFlicker(ctx, view, t); drawPartySpots(ctx, view, t); drawPaperStrings(ctx, view, t); },
+    back(ctx, view, t) { drawFlicker(ctx, view, t); drawPartySpots(ctx, view, t); drawPaperStrings(ctx, view, t); Room.drawFans(ctx, view, t, PINK); },
     front: drawMonarchs
   };
 
