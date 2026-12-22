@@ -1,0 +1,774 @@
+// ============================================================
+//  GAME: the loop that ties it all together.
+//  Read the buttons, move everything, draw everything. Repeat!
+// ============================================================
+
+const canvas = document.getElementById("screen");
+const ctx = canvas.getContext("2d");
+const view = { x: 0, y: 0, w: 960, h: 540 };
+const STEP = 1 / 120;
+const calmMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+let scene = "title";     // title, map, heroes, stickers, card, play, pause, won, over
+let levelNumber = 0;
+let world = null;
+let hero = null;
+let clock = 0;           // seconds since the page opened
+let leftover = 0;
+
+// Story levels first, in order. Then Toy Town.
+LEVELS.sort((a, b) => (a.order || 99) - (b.order || 99));
+for (const level of LEVELS) level.id = level.id || level.theme;
+
+// ---------- starting a level ----------
+
+function startLevel(number) {
+  levelNumber = number;
+  const level = LEVELS[number];
+  world = new Track();
+  level.build(world);
+  if (!world.bell) world.goal(200);
+  world.finish();
+  Object.assign(world, {
+    id: level.id, theme: level.theme, name: level.name, music: level.music || level.theme,
+    hearts: TWEAKS.hearts, coinCount: 0, marbleCount: 0,
+    looseCoins: [], sparkles: [], words: [],
+    time: 0, shake: 0, freeze: 0, won: false, wonFor: 0, checkpoint: null,
+    tally: { bops: 0, bopsInARow: 0, crates: 0, powers: 0, hits: 0 }
+  });
+  for (const p of world.platforms) p.dx = p.dy = 0;
+  hero = newHero(120, groundAt(world, 120), chosenHero.stats);
+  snapCamera();
+  Sound.music(world.music);
+  if (level.card) return showCard(level);
+  say(world, 330, 230, level.name);
+  setScene("play");
+}
+
+// The story card before a level.
+function showCard(level) {
+  document.getElementById("cardYear").textContent = level.year || "";
+  document.getElementById("cardName").textContent = level.name;
+  document.getElementById("cardText").textContent = level.card;
+  setScene("card");
+}
+
+function keepGoing() {
+  const spot = world.checkpoint || { x: 120, y: groundAt(world, 120) };
+  Powers.stop(world, hero);
+  hero = newHero(spot.x, spot.y, chosenHero.stats);
+  hero.safeTime = 2;
+  world.hearts = TWEAKS.hearts;
+  snapCamera();
+  Sound.music(world.music);
+  setScene("play");
+}
+
+// ---------- one tiny step of time ----------
+
+function step(dt) {
+  if (world.freeze > 0) { world.freeze -= dt; return; }
+  updateThings(world, hero, dt);
+  updateHero(hero, world, keys, dt);
+  matchMusicSpeed(Powers.boost(hero, "run") > 1.1 ? 1.12 : 1);   // fast hero, fast music
+  keys.jumpHit = keys.spinHit = false;
+  moveCamera(dt);
+  world.shake = Math.max(0, world.shake - dt);
+
+  if (hero.y > hero.safeY + 620) heroFell(hero, world);
+  checkStickers("now", world, hero);
+  if (world.hearts <= 0) return gameOver();
+  if (world.won) {
+    world.wonFor += dt;
+    if (world.wonFor > 1.7) levelDone();
+  }
+}
+
+let musicSpeed = 1;
+function matchMusicSpeed(amount) {
+  if (amount === musicSpeed) return;
+  musicSpeed = amount;
+  Sound.setSpeed(amount);
+}
+
+function gameOver() {
+  Sound.music(null);
+  Sound.play("gameover");
+  setScene("over");
+}
+
+function levelDone() {
+  Sound.play("win");
+  const best = saveBest(world);
+  checkStickers("won", world, hero);
+  const level = LEVELS[levelNumber];
+  document.getElementById("wonTitle").textContent = level.ending || world.name + " complete!";
+  document.getElementById("wonMap").hidden = levelNumber + 1 >= LEVELS.length;
+  document.getElementById("wonCoins").textContent = world.coinCount + (world.coinCount === 1 ? " coin" : " coins");
+  document.getElementById("wonMarbles").textContent = world.marbleCount + " of " + world.marbles.length + (LEVELS[levelNumber].order ? " yoga mats" : " marbles");
+  document.getElementById("wonTime").textContent = niceTime(world.time);
+  document.getElementById("wonBest").textContent = "Best time: " + niceTime(best.time);
+  const last = levelNumber === LEVELS.length - 1;
+  document.getElementById("nextLevel").textContent = last ? "Back to the map" : "Next level";
+  setScene("won");
+}
+
+// ---------- camera ----------
+
+function cameraGoal() {
+  const lookAhead = Math.max(-170, Math.min(170, hero.vx * 0.36)) + hero.dir * 30;
+  return { x: hero.x + lookAhead - view.w * 0.45, y: hero.y - 350 };
+}
+
+function snapCamera() {
+  const goal = cameraGoal();
+  view.x = goal.x;
+  view.y = goal.y;
+  keepCameraInside();
+}
+
+function moveCamera(dt) {
+  const goal = cameraGoal();
+  view.x += (goal.x - view.x) * Math.min(1, dt * 6);
+  view.y += (goal.y - view.y) * Math.min(1, dt * (hero.onGround ? 5 : 1.6));
+  keepCameraInside();
+}
+
+function keepCameraInside() {
+  view.y = Math.min(hero.y - 110, Math.max(hero.y - 430, view.y));
+  if (hero.y > hero.safeY + 150) view.y = Math.min(view.y, hero.safeY - 200);   // do not chase a fall
+  view.x = Math.max(0, Math.min(world.length - view.w, view.x));
+}
+
+// ---------- drawing ----------
+
+function draw() {
+  if (!world || ["title", "map", "heroes", "stickers"].includes(scene)) return drawTitle();
+
+  Art.background(ctx, view, world.theme, clock);
+  ctx.save();
+  if (world.shake > 0 && !calmMotion) {
+    ctx.translate((Math.random() - 0.5) * world.shake * 34, (Math.random() - 0.5) * world.shake * 34);
+  }
+  ctx.translate(-view.x, -view.y);
+  drawWorld();
+  ctx.restore();
+  drawScore();
+}
+
+// The title picture shows whichever hero you picked.
+const SHOW_OFF = ["stand", "run", "jump", "spin", "dance", "happy"];
+function drawTitle() {
+  if (chosenHero.kind === "brinco") return Art.portrait(ctx, view.w, view.h, clock);
+  Art.background(ctx, { x: clock * 40, y: 0, w: view.w, h: view.h }, "dusk", clock);
+  const shade = ctx.createLinearGradient(0, 0, view.w * 0.62, 0);     // darker behind the menu, then fading away
+  shade.addColorStop(0, "rgba(43, 18, 48, 0.78)");
+  shade.addColorStop(0.5, "rgba(43, 18, 48, 0.55)");
+  shade.addColorStop(1, "rgba(43, 18, 48, 0)");
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, view.w * 0.62, view.h);
+  const action = SHOW_OFF[Math.floor(clock / 1.6) % SHOW_OFF.length];
+  ctx.save();
+  ctx.translate(view.w * 0.74, view.h * 0.86);
+  ctx.scale(5.4, 5.4);
+  drawAnyHero(ctx, chosenHero, actor(action, clock), clock);
+  ctx.restore();
+}
+
+function onScreen(x, extra = 120) {
+  return x > view.x - extra && x < view.x + view.w + extra;
+}
+
+function drawWorld() {
+  const w = world, theme = w.theme, t = w.time;
+
+  for (const s of w.signs) if (onScreen(s.x, 200)) Art.sign(ctx, { ...s, text: signWords(s.text) }, theme);
+  for (const l of w.lanterns) if (onScreen(l.x)) Art.lantern(ctx, l, t);
+  if (onScreen(w.bell.x, 200)) Art.bell(ctx, w.bell, t);
+  for (const p of w.platforms) if (onScreen(p.x + p.w / 2, 200)) Art.platform(ctx, p, theme, t);
+  for (const b of w.boxes) if (b.kind === "wall" && onScreen(b.x)) Art.wall(ctx, b, theme);
+
+  drawGadgets("back", t);
+  for (const chunk of groundChunks()) Art.ground(ctx, chunk, view.y + view.h + 60, theme);
+
+  for (const b of w.boxes) if (b.kind === "crate" && !b.gone && onScreen(b.x)) Art.crate(ctx, b, theme);
+  for (const s of w.springs) if (onScreen(s.x)) Art.spring(ctx, s, t);
+  for (const c of w.cacti) if (onScreen(c.x)) Art.cactus(ctx, c, theme);
+  for (const p of w.pinatas) if (!p.hit && onScreen(p.x)) Art.pinata(ctx, p, t);
+  for (const c of w.coins) if (!c.got && onScreen(c.x)) Art.coin(ctx, c, t);
+  for (const c of w.looseCoins) Art.coin(ctx, c, t);
+  for (const m of w.marbles) if (!m.got && onScreen(m.x)) Art.marble(ctx, m, t);
+  for (const p of w.powers) if (!p.got && onScreen(p.x)) Powers.drawItem(ctx, p, t);
+  for (const e of w.enemies) if (!e.gone && onScreen(e.x, 260)) drawBaddie(e, t);
+  drawGadgets("front", t);
+
+  const blink = hero.safeTime > 0 && !hero.hurt && Math.floor(clock * 14) % 2 === 0;
+  Powers.drawBehind(ctx, w, hero, t);
+  if (!blink) drawHero();
+  Powers.drawFront(ctx, w, hero, t);
+  drawSparkles();
+}
+
+function drawGadgets(layer, t) {
+  for (const g of world.gadgets) {
+    const plug = GADGETS[g.kind];
+    if ((plug.layer || "front") === layer && onScreen(g.x, 900)) plug.draw(ctx, g, t, world.theme);
+  }
+}
+
+// Baddies who are your friends right now hop and sway to the music.
+function drawBaddie(e, t) {
+  ctx.save();
+  if (e.dancing) {
+    ctx.translate(e.x, e.y);
+    ctx.rotate(Math.sin(t * 7 + e.x) * 0.2);
+    ctx.translate(-e.x, -e.y - Math.abs(Math.sin(t * 7 + e.x)) * 12);
+  }
+  if (BADDIES[e.kind]) BADDIES[e.kind].draw(ctx, e, t);
+  else Art[e.kind](ctx, e, t);
+  ctx.restore();
+}
+
+// The ground we can see, split up wherever there is a gap or a cliff.
+function groundChunks() {
+  const chunks = [];
+  let points = [];
+  const finishChunk = () => { if (points.length > 1) chunks.push(points); points = []; };
+  const left = view.x - 60, right = view.x + view.w + 60;
+
+  for (const p of world.pieces) {
+    if (p.x1 < left || p.x0 > right) continue;
+    if (p.kind === "gap") { finishChunk(); continue; }
+    const from = Math.max(p.x0, Math.floor(left / 20) * 20);
+    const to = Math.min(p.x1, right);
+    for (let x = from; x < to; x += p.kind === "flat" ? 60 : 12) points.push({ x, y: groundAt(world, x) });
+    points.push({ x: to, y: groundAt(world, to - 0.01) });
+    if (p.kind === "ramp") finishChunk();
+  }
+  finishChunk();
+  return chunks;
+}
+
+function drawSparkles() {
+  for (const s of world.sparkles) {
+    ctx.globalAlpha = Math.min(1, s.life * 3);
+    ctx.fillStyle = s.color;
+    if (s.round) {
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.turn);
+      ctx.fillRect(-s.size / 2, -s.size / 3, s.size, s.size * 0.66);
+      ctx.restore();
+    }
+  }
+  ctx.globalAlpha = 1;
+  for (const w of world.words) {
+    ctx.globalAlpha = Math.min(1, w.life * 2);
+    label(w.text, w.x, w.y, 26, "center");
+  }
+  ctx.globalAlpha = 1;
+}
+
+// White words with a dark edge, easy to read on anything.
+function label(text, x, y, size, align = "left") {
+  ctx.font = `bold ${size}px "Arial Rounded MT Bold", "Trebuchet MS", sans-serif`;
+  ctx.textAlign = align;
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = size / 4.5;
+  ctx.strokeStyle = "#2b1b33";
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(text, x, y);
+}
+
+function drawScore() {
+  for (let i = 0; i < Math.max(TWEAKS.hearts, world.hearts); i++) drawHeart(34 + i * 36, 34, i < world.hearts);
+  Art.coin(ctx, { x: 34, y: 76 }, 0);
+  label(String(world.coinCount), 56, 77, 24);
+  world.marbles.forEach((m, i) => {
+    ctx.globalAlpha = m.got ? 1 : 0.28;
+    ctx.save();
+    ctx.translate(view.w - 34 - (world.marbles.length - 1 - i) * 36, 34);
+    ctx.scale(0.72, 0.72);
+    Art.marble(ctx, { x: 0, y: 0, i }, 0);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  });
+  label(niceTime(world.time), view.w - 20, 77, 22, "right");
+  Powers.drawTimers(ctx, 34, 122, hero, clock);
+}
+
+function drawHeart(x, y, full) {
+  ctx.beginPath();
+  ctx.moveTo(x, y + 13);
+  ctx.bezierCurveTo(x - 24, y - 3, x - 12, y - 19, x, y - 7);
+  ctx.bezierCurveTo(x + 12, y - 19, x + 24, y - 3, x, y + 13);
+  ctx.fillStyle = full ? "#ff3f5e" : "rgba(43,27,51,0.35)";
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#2b1b33";
+  ctx.stroke();
+}
+
+// ---------- which hero ----------
+// Ready-made heroes are in heroes.js. Ones you drew are on the shelf in puppet.js.
+
+let chosenHero = { id: "brinco", name: TWEAKS.heroName, kind: "brinco", stats: {} };
+
+async function loadHero() {
+  chosenHero = await findHero(HeroShelf.chosenId());
+}
+
+function drawHero() {
+  const squash = hero.squash || 0;
+  ctx.save();
+  if (squash > 0) {
+    ctx.translate(hero.x, hero.y);
+    ctx.scale(1 + squash * 0.28, 1 - squash * 0.3);
+    ctx.translate(-hero.x, -hero.y);
+  }
+  drawAnyHero(ctx, chosenHero, hero, clock);
+  ctx.restore();
+}
+
+// The page where you pick a hero. Each one gets a small moving picture.
+const heroTiles = [];
+
+async function showHeroes() {
+  const box = document.getElementById("heroList");
+  box.textContent = "";
+  heroTiles.length = 0;
+  const ids = ["brinco", ...HEROES.map(one => one.id), ...HeroShelf.all().map(one => one.id)];
+  for (const id of ids) {
+    const one = await findHero(id);
+    const button = document.createElement("button"), picture = document.createElement("canvas"), name = document.createElement("span");
+    picture.width = picture.height = 180;
+    name.textContent = one.name || "My hero";
+    button.append(picture, name);
+    button.onclick = () => pickHero(one);
+    box.append(button);
+    heroTiles.push({ one, button, brush: picture.getContext("2d") });
+  }
+  describeHero();
+}
+
+function pickHero(one) {
+  chosenHero = one;
+  HeroShelf.choose(one.id);
+  Sound.play("pop");
+  describeHero();
+}
+
+function describeHero() {
+  for (const tile of heroTiles) tile.button.classList.toggle("on", tile.one.id === chosenHero.id);
+  document.getElementById("heroName").textContent = chosenHero.name || "My hero";
+  const about = chosenHero.kind === "brinco" ? "A wooden top who can't stop spinning." : chosenHero.about || "Drawn by you!";
+  document.getElementById("heroAbout").textContent = about + " " + statWords(chosenHero.stats);
+}
+
+function statWords(stats) {
+  const words = { run: "Fast runner.", jump: "High jumper.", float: "Floats down slowly.", launch: "Mighty launcher." };
+  return Object.keys(words).filter(name => (stats[name] || 1) > 1.03).map(name => words[name]).join(" ");
+}
+
+function drawHeroTiles() {
+  for (const tile of heroTiles) {
+    const brush = tile.brush, picked = tile.one.id === chosenHero.id;
+    brush.clearRect(0, 0, 180, 180);
+    brush.save();
+    brush.translate(90, 164);
+    brush.scale(2.2, 2.2);
+    drawAnyHero(brush, tile.one, actor(picked ? "dance" : "stand", clock), clock);
+    brush.restore();
+  }
+}
+
+// ---------- buttons and keys ----------
+
+const keys = { left: false, right: false, jump: false, spin: false, jumpHit: false, spinHit: false };
+const KEY_NAMES = {
+  ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
+  ArrowUp: "jump", KeyW: "jump", Space: "jump",
+  ArrowDown: "spin", KeyS: "spin", KeyX: "spin", ShiftLeft: "spin", ShiftRight: "spin"
+};
+
+function press(name, down) {
+  if (down && !keys[name]) {
+    if (name === "jump") keys.jumpHit = true;
+    if (name === "spin") keys.spinHit = true;
+  }
+  keys[name] = down;
+}
+
+function letGoOfEverything() {
+  for (const name in keys) keys[name] = false;
+  fingers.clear();
+  for (const button of document.querySelectorAll("[data-key]")) button.classList.remove("down");
+}
+
+addEventListener("keydown", event => {
+  Sound.unlock();
+  if (event.code === "KeyM") return showMute(Sound.toggleMute());
+  if (event.code === "KeyP" || event.code === "Escape") return pauseOrPlay();
+  if (scene === "card" && KEY_NAMES[event.code]) { event.preventDefault(); return cardDone(); }
+  const name = KEY_NAMES[event.code];
+  if (!name || scene !== "play") return;
+  event.preventDefault();
+  useTouch(false);
+  if (!event.repeat) press(name, true);
+});
+addEventListener("keyup", event => {
+  const name = KEY_NAMES[event.code];
+  if (name) press(name, false);
+});
+function takeABreak() { if (scene === "play") pauseOrPlay(); }
+addEventListener("blur", takeABreak);
+document.addEventListener("visibilitychange", () => { if (document.hidden) takeABreak(); });   // someone switched apps
+
+// ---------- touch ----------
+// Each finger presses whatever thumb button is under it, so you can slide from left to right.
+
+const fingers = new Map();   // finger number -> button name
+
+function buttonUnder(event) {
+  const spot = document.elementFromPoint(event.clientX, event.clientY);
+  const button = spot && spot.closest("[data-key]");
+  return button ? button.dataset.key : null;
+}
+
+function moveFinger(event, name) {
+  const before = fingers.get(event.pointerId) || null;
+  if (before === name) return;
+  if (name) fingers.set(event.pointerId, name); else fingers.delete(event.pointerId);
+  const stillHeld = [...fingers.values()].includes(before);
+  if (before && !stillHeld) press(before, false);
+  if (name) press(name, true);
+  for (const button of document.querySelectorAll("[data-key]")) button.classList.toggle("down", keys[button.dataset.key]);
+}
+
+function useTouch(on) {
+  document.body.classList.toggle("touching", on);
+  document.getElementById("howTo").textContent = on
+    ? "Slide your left thumb to run. Jump and Spin are on the right."
+    : "Arrow keys to run, Space to jump, Down to spin. P to pause.";
+}
+
+addEventListener("pointerdown", event => {
+  Sound.unlock();
+  if (event.pointerType === "mouse") return;
+  useTouch(true);
+  if (scene === "play") moveFinger(event, buttonUnder(event));
+});
+addEventListener("pointermove", event => {
+  if (event.pointerType !== "mouse" && scene === "play" && fingers.has(event.pointerId)) {
+    moveFinger(event, buttonUnder(event) || fingers.get(event.pointerId));
+  }
+});
+for (const end of ["pointerup", "pointercancel"]) addEventListener(end, event => moveFinger(event, null));
+addEventListener("pointerup", () => { if (scene !== "pause") Sound.unlock(); });      // phones only allow sound after a tap ends
+addEventListener("touchmove", event => { if (scene === "play") event.preventDefault(); }, { passive: false });   // no scrolling while playing
+addEventListener("gesturestart", event => event.preventDefault());                    // no zooming on an iPhone
+addEventListener("contextmenu", event => event.preventDefault());   // no menu on a long press
+if (matchMedia("(pointer: coarse)").matches) useTouch(true);
+
+// Signs talk about keys. On a touch screen they talk about the thumb buttons.
+function signWords(text) {
+  if (!document.body.classList.contains("touching")) return text;
+  const words = text.replace("Arrow keys", "Left thumb").replace("Space", "Jump button")
+                    .replace(/hold Down/i, "hold Spin").replace(/press Down/i, "press Spin");
+  return words[0].toUpperCase() + words.slice(1);
+}
+
+// Game controllers work too: stick or d-pad, A to jump, X or B to spin.
+let padWas = {};
+function readGamepad() {
+  const pad = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean);
+  if (!pad) return;
+  const held = n => Boolean(pad.buttons[n] && pad.buttons[n].pressed);
+  const now = {
+    left: pad.axes[0] < -0.4 || held(14), right: pad.axes[0] > 0.4 || held(15),
+    jump: held(0), spin: held(1) || held(2)
+  };
+  for (const name in now) if (now[name] !== Boolean(padWas[name])) press(name, now[name]);
+  padWas = now;
+}
+
+// ---------- menus ----------
+
+function setScene(name) {
+  scene = name;
+  if (name !== "play" && name !== "pause") matchMusicSpeed(1);
+  letGoOfEverything();
+  document.body.dataset.scene = name;
+  for (const menu of document.querySelectorAll(".menu")) menu.hidden = menu.id !== name;
+  const first = document.querySelector("#" + name + " button.main");
+  if (first && !document.body.classList.contains("touching")) first.focus();
+  else if (document.activeElement) document.activeElement.blur();
+}
+
+function pauseOrPlay() {
+  if (scene === "play") {
+    Sound.play("select");
+    setScene("pause");
+    setTimeout(() => { if (scene === "pause") Sound.setPaused(true); }, 150);   // let the click finish
+  }
+  else if (scene === "pause") { Sound.setPaused(false); setScene("play"); }
+}
+
+function goToTitle() {
+  Sound.setPaused(false);
+  Sound.music("title");
+  setScene("title");
+}
+
+function goToMap() {
+  Sound.setPaused(false);
+  Sound.music("title");
+  showMap();
+  setScene("map");
+}
+
+function cardDone() {
+  Sound.play("select");
+  setScene("play");
+}
+
+function showMap() {
+  const best = loadBest();
+  const story = document.getElementById("storyLevels"), toys = document.getElementById("toyLevels");
+  story.textContent = toys.textContent = "";
+  LEVELS.forEach((level, number) => {
+    const button = document.createElement("button"), saved = best[level.id];
+    const top = document.createElement("small"), bottom = document.createElement("small"), name = document.createElement("span");
+    top.textContent = level.year || "";
+    name.textContent = level.name;
+    bottom.textContent = saved ? niceTime(saved.time) + ", " + saved.mats.filter(Boolean).length + " of 3 found" : "New!";
+    button.append(mapPicture(level), top, name, bottom);
+    button.classList.toggle("done", Boolean(saved));
+    button.onclick = () => { Sound.play("select"); startLevel(number); };
+    (level.order ? story : toys).append(button);
+  });
+  document.getElementById("matCount").textContent = matsFound().length + " of 18 yoga mats found";
+}
+
+// A small picture of each level for the map. We paint one per frame, and keep them.
+const mapPictures = {};
+const picturesToPaint = [];
+
+function mapPicture(level) {
+  if (mapPictures[level.id]) return mapPictures[level.id];
+  const picture = document.createElement("canvas");
+  picture.width = 640;
+  picture.height = 280;
+  mapPictures[level.id] = picture;
+  picturesToPaint.push(level);
+  return picture;
+}
+
+function paintNextMapPicture() {
+  const level = picturesToPaint.shift();
+  if (!level) return;
+  const brush = mapPictures[level.id].getContext("2d"), floor = 440;
+  brush.scale(0.8, 0.8);
+  brush.translate(0, -130);
+  Art.background(brush, { x: 500, y: 0, w: 800, h: 540 }, level.theme, 2);
+  brush.fillStyle = Art.themes[level.theme].cap;
+  brush.fillRect(0, floor, 800, 100);
+  brush.fillStyle = "#2b1b33";
+  brush.fillRect(0, floor - 2, 800, 4);
+  Art.bell(brush, { x: 590, y: floor, ring: 0, onMap: true }, 2);
+}
+
+// The first level you have not finished yet.
+function nextNewLevel() {
+  if (TWEAKS.startLevel > 0) return Math.min(LEVELS.length, TWEAKS.startLevel) - 1;
+  const best = loadBest(), number = LEVELS.findIndex(level => !best[level.id]);
+  return number < 0 ? 0 : number;
+}
+
+// Little messages at the top. If a few come at once, they wait their turn.
+const toasts = [];
+function toast(text) {
+  toasts.push(text);
+  if (toasts.length === 1) showToast();
+}
+
+function showToast() {
+  const box = document.getElementById("toast");
+  box.hidden = toasts.length === 0;
+  if (toasts.length === 0) return;
+  box.textContent = toasts[0];
+  setTimeout(() => { toasts.shift(); showToast(); }, 1900);
+}
+
+function showMute(muted) {
+  document.getElementById("mute").textContent = muted ? "Sound is off" : "Sound is on";
+}
+
+function onClick(id, action) {
+  document.getElementById(id).addEventListener("click", () => { Sound.unlock(); action(); });
+}
+onClick("playNow", () => startLevel(nextNewLevel()));
+onClick("toMap", goToMap);
+onClick("toHeroes", () => { showHeroes(); setScene("heroes"); });
+onClick("toStickers", () => { showStickers(); setScene("stickers"); });
+onClick("cardGo", cardDone);
+onClick("resume", pauseOrPlay);
+onClick("restart", () => { Sound.setPaused(false); startLevel(levelNumber); });
+onClick("quit", goToMap);
+onClick("tryAgain", keepGoing);
+onClick("overQuit", goToMap);
+onClick("nextLevel", () => levelNumber + 1 < LEVELS.length ? startLevel(levelNumber + 1) : goToMap());
+onClick("playAgain", () => startLevel(levelNumber));
+onClick("wonMap", goToMap);
+onClick("mute", () => showMute(Sound.toggleMute()));
+onClick("pauseButton", pauseOrPlay);
+for (const button of document.querySelectorAll(".drawHero")) button.addEventListener("click", () => { location.href = "draw.html"; });
+for (const button of document.querySelectorAll(".home")) button.addEventListener("click", goToTitle);
+for (const button of document.querySelectorAll(".fullScreen")) {
+  button.addEventListener("click", fullScreen);
+  button.hidden = !document.documentElement.requestFullscreen;      // iPhones can't do this
+}
+
+async function fullScreen() {
+  try {
+    if (document.fullscreenElement) return await document.exitFullscreen();
+    await document.documentElement.requestFullscreen();
+    await screen.orientation.lock("landscape");                     // turns some phones sideways by itself
+  } catch (error) { /* some browsers say no, and that's fine */ }
+}
+
+// ---------- saving best scores ----------
+
+// Some browsers block saving. The game still works without it.
+function readSaved(name) {
+  try { return localStorage.getItem(name); } catch (error) { return null; }
+}
+function writeSaved(name, value) {
+  try { localStorage.setItem(name, value); } catch (error) { /* that's ok */ }
+}
+
+function loadBest() {
+  try { return JSON.parse(readSaved("brinco-best-2")) || {}; } catch (error) { return {}; }
+}
+
+function saveBest(w) {
+  const all = loadBest();
+  const old = all[w.id] || { time: Infinity, coins: 0, mats: [] };
+  const best = {
+    time: Math.min(old.time, w.time),
+    coins: Math.max(old.coins, w.coinCount),
+    mats: w.marbles.map((mat, i) => Boolean(mat.got || old.mats[i]))
+  };
+  all[w.id] = best;
+  writeSaved("brinco-best-2", JSON.stringify(all));
+  return best;
+}
+
+// Every hidden yoga mat found in the story so far. The last level shows them all.
+function matsFound() {
+  const best = loadBest(), found = [];
+  for (const level of LEVELS) {
+    if (!level.order) continue;
+    const here = world && world.id === level.id ? world.marbles.map(mat => mat.got) : [];
+    for (let i = 0; i < 3; i++) {
+      if (here[i] || (best[level.id] && best[level.id].mats[i])) found.push({ theme: level.theme, i });
+    }
+  }
+  return found;
+}
+
+function storyDone() {
+  const best = loadBest();
+  return LEVELS.filter(level => level.order && best[level.id]).length;
+}
+
+function niceTime(seconds) {
+  const s = Math.floor(seconds);
+  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+}
+
+// ---------- fitting the window ----------
+
+// If the computer can't keep up, draw with fewer pixels. If that does not help, go back.
+let sharpest = 2;
+const speedTest = { frames: 0, time: 0, before: 0, done: false };
+
+function keepItSmooth(seconds) {
+  if (speedTest.done || seconds >= 0.1) return;
+  speedTest.frames++;
+  speedTest.time += seconds;
+  if (speedTest.frames < 90) return;
+  const average = speedTest.time / speedTest.frames;
+  speedTest.frames = speedTest.time = 0;
+  const noBetter = speedTest.before && average > speedTest.before * 0.85;
+  if (noBetter) { sharpest = 2; speedTest.done = true; }
+  else if (average > 0.024 && sharpest > 1) { speedTest.before = average; sharpest -= 0.5; }
+  else return;
+  fitWindow();
+}
+
+// The picture fills the window, but stays clear of a phone's camera on the left or right.
+function fitWindow() {
+  const edges = getComputedStyle(document.body);
+  const wide = document.body.clientWidth - parseFloat(edges.paddingLeft) - parseFloat(edges.paddingRight), tall = innerHeight;
+  const shape = Math.max(wide < 640 ? 1.12 : 1.33, Math.min(2.4, wide / tall));
+  const cssWide = Math.min(wide, tall * shape);
+  const scale = cssWide / (540 * shape);
+  const sharp = Math.min(sharpest, devicePixelRatio || 1);
+  view.w = 540 * shape;
+  canvas.style.width = cssWide + "px";
+  canvas.style.height = 540 * scale + "px";
+  canvas.width = Math.round(cssWide * sharp);
+  canvas.height = Math.round(540 * scale * sharp);
+  ctx.setTransform(scale * sharp, 0, 0, scale * sharp, 0, 0);
+}
+let widthBefore = innerWidth;
+addEventListener("resize", () => {
+  const turnedOrFolded = Math.abs(innerWidth - widthBefore) > widthBefore / 4;
+  if (turnedOrFolded && document.body.classList.contains("touching")) takeABreak();
+  widthBefore = innerWidth;
+  fitWindow();
+});
+addEventListener("orientationchange", () => setTimeout(fitWindow, 350));    // iPhones report the new size a bit late
+if (window.ResizeObserver) new ResizeObserver(fitWindow).observe(document.body);   // and the camera gap even later
+
+// ---------- the loop ----------
+
+let lastTime = 0;
+function loop(now) {
+  const passed = Math.min(0.1, (now - lastTime) / 1000 || 0);
+  lastTime = now;
+  clock += passed;
+  readGamepad();
+  if (scene === "play") {
+    keepItSmooth(passed);
+    leftover += passed;
+    while (leftover >= STEP && scene === "play") { step(STEP); leftover -= STEP; }
+  }
+  draw();
+  if (scene === "heroes") drawHeroTiles();
+  if (scene === "map") paintNextMapPicture();
+  requestAnimationFrame(loop);
+}
+
+function checkTweaks() {
+  for (const name of ["runSpeed", "runPower", "jumpPower", "gravity", "jumpsInAir", "launchSpeed", "windUpTime",
+                      "drillSpeed", "hearts", "coinsPerHeart", "coinsInPinata", "enemySpeed", "startLevel"]) {
+    if (!Number.isFinite(TWEAKS[name])) throw new Error('"' + name + '" in tweaks.js needs to be a number');
+  }
+}
+
+checkTweaks();
+document.querySelector("#title h1").textContent = TWEAKS.heroName;
+document.title = TWEAKS.heroName;
+fitWindow();
+showMute(Sound.muted);
+loadHero();
+goToTitle();
+requestAnimationFrame(loop);

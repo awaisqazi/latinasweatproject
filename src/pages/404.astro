@@ -246,6 +246,12 @@ import Header from "../components/Header.astro";
         window.location.pathname.replace(/\/+$/, "") !== "/poramor"
     ) {
         window.location.replace("/poramor" + window.location.hash);
+    } else if (
+        // Brinco, the browser game (public/xavier, unlisted): any case.
+        bare === "/xavier" &&
+        window.location.pathname.replace(/\/+$/, "") !== "/xavier"
+    ) {
+        window.location.replace("/xavier/");
     } else if (bare === "/merch") {
         // Any-case /merch: the Zeffy merch checkout (src/pages/merch.astro).
         window.location.replace(

@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Puppet Studio</title>
+<meta name="description" content="Run, jump, spin and draw your own hero. Play it on a phone, tablet or computer.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#2b1b33">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Brinco">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="game.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://latinasweatproject.com/xavier/">
+<meta property="og:title" content="Brinco: run, jump and spin">
+<meta property="og:description" content="Run, jump, spin and draw your own hero. Play it on a phone, tablet or computer.">
+<meta property="og:image" content="https://latinasweatproject.com/xavier/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Brinco, a smiling wooden spinning top, leaps among gold coins at sunset">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://latinasweatproject.com/xavier/share.png">
+<style>
+  * { box-sizing: border-box; margin: 0; min-width: 0; }
+  html, body { height: 100%; }
+  body {
+    background: #17706a; color: #fff; font: 17px/1.3 "Arial Rounded MT Bold", "Trebuchet MS", sans-serif;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+    --left: env(safe-area-inset-left, 0px); --right: env(safe-area-inset-right, 0px);     /* room for a phone's camera */
+    --top: env(safe-area-inset-top, 0px); --bottom: env(safe-area-inset-bottom, 0px);
+  }
+  [hidden] { display: none !important; }
+  canvas { display: block; }
+  h1 { font-size: clamp(40px, 7vw, 76px); line-height: 1; text-shadow: 0 5px 0 #2b1b33; }
+  h2 { font-size: 26px; line-height: 1.15; }
+
+  button, label.button {
+    font: inherit; font-size: 16px; line-height: 1.15; color: #2b1b33; background: #fff4e1; border: 3px solid #2b1b33;
+    border-radius: 12px; min-height: 52px; min-width: 52px; padding: 5px 12px; cursor: pointer; box-shadow: 0 3px 0 #2b1b33;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-align: center;
+  }
+  button:active, label.button:active { transform: translateY(2px); box-shadow: 0 1px 0 #2b1b33; }
+  button:focus-visible, label.button:focus-within, input:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }
+  button.on, button.main { background: #ffd23f; }
+  button.main { font-size: 21px; }
+  button:disabled { opacity: .45; box-shadow: none; }
+  button svg { width: 26px; height: 26px; flex: none; fill: none; stroke: #2b1b33; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  input[type=file] { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; }
+
+  /* ---------- the first page, and the pages with heroes to pick ---------- */
+  .front { min-height: 100%; padding: calc(26px + var(--top)) max(calc(16px + var(--right)), 5vw) calc(26px + var(--bottom)) max(calc(16px + var(--left)), 5vw); display: grid; align-content: center; gap: 22px; }
+  .front p { font-size: 20px; max-width: 34em; }
+  #choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  #choices button { flex-direction: column; font-size: clamp(20px, 2.4vw, 30px); padding: 14px; border-width: 4px; }
+  #choices canvas { width: 100%; height: clamp(150px, 36vh, 340px); }
+  #pick { align-content: start; }
+  #pick header { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+  #pick h2 { font-size: 34px; flex: 1 1 260px; }
+  #heroes { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 26px 20px; }
+  #heroes article { display: grid; gap: 8px; align-content: start; }
+  #heroes canvas { width: 100%; height: 210px; border: 3px solid #2b1b33; }
+  #heroes h3 { font-size: 21px; line-height: 1.15; overflow-wrap: anywhere; }
+  #heroes p { font-size: 16px; }
+  #heroes div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #gone {
+    position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 5; width: max-content; max-width: 94vw;
+    display: flex; align-items: center; gap: 16px; background: #2b1b33; padding: 12px 14px 14px 20px; font-size: 18px;
+  }
+
+  /* ---------- the studio ---------- */
+  #studio {
+    height: 100vh; height: 100dvh; display: grid;
+    padding: calc(10px + var(--top)) calc(14px + var(--right)) calc(10px + var(--bottom)) calc(14px + var(--left)); gap: 10px; overflow: hidden;
+    grid-template: auto minmax(0, 1fr) auto / clamp(230px, 20vw, 280px) minmax(0, 1fr) clamp(224px, 21vw, 310px);
+    grid-template-areas: "top top top" "tools paper side" "rail rail rail";
+  }
+  .lefty #studio {
+    grid-template-columns: clamp(224px, 21vw, 310px) minmax(0, 1fr) clamp(230px, 20vw, 280px);
+    grid-template-areas: "top top top" "side paper tools" "rail rail rail";
+  }
+  #top { grid-area: top; display: flex; align-items: center; gap: 8px; }
+  #prompt { flex: 1; font-size: 23px; line-height: 1.12; min-height: 52px; display: grid; align-items: center; text-align: center; }
+
+  #tools { grid-area: tools; }
+  #tools, #feel, #jointHelp, #side, #finish { display: flex; flex-direction: column; gap: 7px; overflow: hidden auto; padding-bottom: 3px; touch-action: pan-y; }
+  #feel, #jointHelp { grid-area: tools; }
+  .half { display: grid; gap: 7px; }
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+  .three button { padding: 2px; font-size: 14px; }
+  #kinds button { flex-direction: column; gap: 0; font-size: 13px; }
+  #kinds svg { width: 24px; height: 24px; }
+  #sizes i { display: block; background: #2b1b33; border-radius: 50%; }
+  #colors { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+  #colors button, .pots button { padding: 0; }
+  #colors button.on, .pots button.on { outline: 4px solid #fff; outline-offset: -1px; }
+  #mixRow { display: grid; grid-template-columns: 1fr 1.6fr; gap: 7px; }
+  #mix { width: 100%; height: 52px; padding: 3px; border: 3px solid #2b1b33; border-radius: 12px; background: #fff4e1; cursor: pointer; }
+
+  #paper { grid-area: paper; display: grid; place-items: center; position: relative; touch-action: none; }
+  #page { background: #fff; border: 4px solid #2b1b33; touch-action: none; cursor: crosshair; }
+  .sheet {
+    position: absolute; inset: 0; z-index: 2; overflow-y: auto; background: #fff4e1; color: #2b1b33; border: 4px solid #2b1b33;
+    padding: 14px; display: grid; gap: 12px; align-content: start; touch-action: pan-y;
+  }
+  .sheet header { display: flex; align-items: center; gap: 12px; }
+  .sheet h2 { flex: 1; }
+  #stickers { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
+  #stickers button { padding: 2px; background: #fff; }
+  #stickers button.on { background: #ffd23f; }
+  #stickers canvas { width: 60px; height: 60px; }
+  .pots { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 8px; }
+  .pots button.on { outline-color: #17706a; outline-offset: 2px; }
+
+  #side { grid-area: side; }
+  #stageSpot { flex: 1 1 200px; min-height: 130px; max-height: 330px; }
+  #stageSpot, #tryStage { position: relative; }
+  #stage { position: absolute; inset: 0; width: 100%; height: 100%; border: 3px solid #2b1b33; cursor: pointer; }
+  #sideButtons { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 7px; }
+  #sideButtons .main { grid-column: 1 / -1; }
+
+  #tryout { grid-area: paper; display: flex; flex-direction: column; gap: 10px; }
+  #tryStage { flex: 1; min-height: 180px; }
+  #actions { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; padding-bottom: 3px; }
+  #actions button { padding: 4px; }
+  #finish { grid-area: side; gap: 10px; }
+  #finish label { display: grid; gap: 4px; }
+  #name {
+    font: inherit; font-size: 20px; width: 100%; min-height: 52px; padding: 4px 12px; color: #2b1b33; background: #fff;
+    border: 3px solid #2b1b33; border-radius: 12px; user-select: text; -webkit-user-select: text;
+  }
+  #ideaText { min-height: 2.6em; }
+  #finish .main { min-height: 64px; margin-top: auto; }
+
+  #feel label { display: grid; grid-template-columns: 1fr 1fr; font-size: 15px; }
+  #feel label b { font-size: 18px; font-weight: inherit; }
+  #feel label b, #feel input { grid-column: 1 / -1; }
+  #feel label i { font-style: normal; }
+  #feel label i:last-child { text-align: right; }
+  #feel input { appearance: none; -webkit-appearance: none; width: 100%; height: 44px; background: none; touch-action: none; cursor: pointer; }
+  #feel input::-webkit-slider-runnable-track { height: 14px; background: #fff4e1; border: 3px solid #2b1b33; border-radius: 7px; }
+  #feel input::-moz-range-track { height: 8px; background: #fff4e1; border: 3px solid #2b1b33; border-radius: 7px; }
+  #feel input::-webkit-slider-thumb { -webkit-appearance: none; width: 38px; height: 38px; margin-top: -15px; background: #ffd23f; border: 3px solid #2b1b33; border-radius: 50%; }
+  #feel input::-moz-range-thumb { width: 32px; height: 32px; background: #ffd23f; border: 3px solid #2b1b33; border-radius: 50%; }
+
+  #rail { grid-area: rail; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 130px); justify-content: center; gap: 7px; padding-bottom: 3px; }
+  #rail button { position: relative; flex-direction: column; gap: 0; padding: 3px 2px; min-height: 74px; font-size: 14px; }
+  #rail canvas { width: 56px; height: 42px; }
+  #rail svg { width: 34px; height: 42px; }
+  #rail svg.tick { position: absolute; top: 2px; right: 2px; width: 24px; height: 24px; stroke: #17706a; stroke-width: 5; }
+
+  /* Which pieces show on which step */
+  #studio:not([data-step=try]) :is(#feel, #tryout, #finish) { display: none; }
+  #studio:not([data-step=joints]) #jointHelp { display: none; }
+  #studio[data-step=try] :is(#tools, #paper, #side), #studio[data-step=joints] #tools { display: none; }
+  #studio.book #feel { display: none; }
+  #studio.book[data-step=try] #tryout { grid-column: 1 / 3; }
+  .lefty #studio.book[data-step=try] #tryout { grid-column: 2 / 4; }
+
+  /* ---------- a tall screen: tools and the stage go under the page ---------- */
+  @media (orientation: portrait) and (min-width: 640px) {
+    #studio {
+      grid-template: auto minmax(0, 1fr) 296px auto / minmax(0, 1.5fr) minmax(0, 1fr);
+      grid-template-areas: "top top" "paper paper" "tools side" "rail rail";
+    }
+    .lefty #studio {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+      grid-template-areas: "top top" "paper paper" "side tools" "rail rail";
+    }
+    #tools { display: grid; grid-template-columns: 1fr 1fr; align-content: start; }
+    #feel { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; align-content: start; }
+    #studio.book[data-step=try] #tryout, .lefty #studio.book[data-step=try] #tryout { grid-column: 1 / -1; }
+    #studio.book #finish { grid-column: 1 / -1; }
+    #choices { grid-template-columns: 1fr; }
+    #choices button { flex-direction: row; justify-content: flex-start; gap: 26px; }
+    #choices canvas { width: 42%; height: 21vh; }
+  }
+
+  /* ---------- an unfolded phone held upright: the same, with a bigger page ---------- */
+  @media (orientation: portrait) and (min-width: 640px) and (max-width: 767px) {
+    #studio, .lefty #studio { grid-template-rows: auto minmax(0, 1fr) 270px auto; gap: 8px; }
+    .word { display: none; }
+    #tools > *, .half > * { min-width: 0; }
+    .half, .three, #colors { gap: 5px; }
+    #studio .half button { min-width: 0; min-height: 46px; height: auto; }
+    #kinds button { font-size: 12px; }
+    #stageSpot { flex-basis: 90px; min-height: 90px; }
+  }
+
+  /* ---------- a phone held upright: one column, tools slide sideways, nothing scrolls while you draw ---------- */
+  @media (max-width: 639px) and (orientation: portrait) {
+    .word { display: none; }
+    #choices { grid-template-columns: 1fr; gap: 12px; }
+    #choices button { flex-direction: row; justify-content: flex-start; gap: 16px; }
+    #choices canvas { width: 40%; height: 120px; }
+    #heroes { grid-template-columns: 1fr 1fr; gap: 20px 12px; }
+    #heroes canvas { height: 150px; }
+    #heroes button { font-size: 14px; padding: 4px; }
+
+    #studio, .lefty #studio {
+      padding: calc(6px + var(--top)) 8px calc(6px + var(--bottom)); gap: 6px;
+      grid-template: auto auto minmax(0, 1fr) auto auto / minmax(0, 1fr);
+      grid-template-areas: "top" "side" "paper" "tools" "rail";
+    }
+    #studio[data-step=try], .lefty #studio[data-step=try] {
+      height: auto; min-height: 100%; overflow: visible; grid-template-rows: none; grid-template-areas: "top" "paper" "side" "tools" "rail";
+    }
+    #studio.book[data-step=try] #tryout, .lefty #studio.book[data-step=try] #tryout { grid-column: 1; }
+    #tools, #feel, #jointHelp, #side, #finish { overflow: visible; }
+    #studio button { min-height: 46px; min-width: 46px; }
+    #top { flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; }
+    #prompt { order: 9; flex: 1 0 100%; font-size: 17px; min-height: 24px; }
+    #side { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: start; padding-bottom: 0; }
+    #finish { padding-bottom: 3px; }
+    #stageSpot { flex: none; height: 101px; min-height: 0; }
+    #sideButtons { display: flex; flex-wrap: wrap; }
+    #sideButtons button { flex: 1 1 30%; font-size: 13px; padding: 3px 5px; }
+    #sideButtons .main { flex: 1 0 100%; font-size: 18px; }
+    #jointHelp h2, #jointHelp p + p { display: none; }
+    #jointHelp p { font-size: 15px; }
+    #tryStage { flex: none; height: 280px; }
+    #actions button { font-size: 14px; }
+    .half { display: flex; overflow-x: auto; touch-action: pan-x; padding-bottom: 4px; }
+    .half > * { flex: none; }
+    .half .three, #colors { display: flex; }
+    #colors button { width: 52px; }
+    #kinds button { width: 62px; }
+    #mirror { width: 120px; }
+    #mixRow { grid-template-columns: 70px 150px; }
+    #rail { grid-auto-columns: 70px; justify-content: start; overflow-x: auto; touch-action: pan-x; }
+    #rail button { min-height: 62px; font-size: 12px; }
+    #rail canvas, #rail svg { height: 34px; }
+    #rail svg.tick { height: 20px; width: 20px; }
+  }
+
+  /* ---------- a short upright screen, like a folded phone: one row of buttons, so the page stays big ---------- */
+  @media (max-width: 639px) and (max-height: 610px) and (orientation: portrait) {
+    #side { grid-template-columns: 74px minmax(0, 1fr); }
+    #stageSpot { height: 60px; }
+    #sideButtons { flex-wrap: nowrap; gap: 6px; }
+    #sideButtons button, #sideButtons .main { flex: 1 1 0; min-height: 56px; }
+    #prompt { font-size: 16px; min-height: 20px; }
+  }
+
+  /* ---------- a phone held sideways: tools, page, and everything else in three columns ---------- */
+  @media (max-height: 480px) and (orientation: landscape) {
+    h1 { font-size: 40px; }
+    .front { gap: 12px; padding-block: calc(12px + var(--top)) calc(14px + var(--bottom)); }
+    .front p { font-size: 17px; }
+    #choices canvas { height: 120px; }
+    #choices button { padding: 8px; font-size: 19px; }
+    #heroes { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+    #heroes canvas { height: 150px; }
+
+    #studio button, #mix, #name { min-height: 44px; height: auto; }
+    #studio {
+      padding-block: calc(6px + var(--top)) calc(6px + var(--bottom)); gap: 6px 10px;
+      grid-template: auto minmax(0, 1fr) auto / minmax(160px, 1fr) min(calc(100vh - 14px), 46vw) minmax(180px, 1.1fr);
+      grid-template-areas: "tools paper top" "tools paper side" "tools paper rail";
+    }
+    .lefty #studio {
+      grid-template-columns: minmax(180px, 1.1fr) min(calc(100vh - 14px), 46vw) minmax(160px, 1fr);
+      grid-template-areas: "top paper tools" "side paper tools" "rail paper tools";
+    }
+    .word { display: none; }
+    #top { flex-wrap: wrap; gap: 4px 6px; }
+    #top button { min-width: 44px; padding: 2px 8px; font-size: 13px; }
+    #prompt { order: 9; flex: 1 0 100%; font-size: 15px; min-height: 34px; }
+    #kinds button { font-size: 12px; }
+    #colors button { min-width: 0; }
+    #stageSpot { flex: 1 0 84px; min-height: 84px; }
+    #sideButtons { display: flex; flex-wrap: wrap; }
+    #sideButtons button { flex: 1 1 44%; font-size: 13px; padding: 2px 4px; }
+    #sideButtons .main { flex: 1 0 100%; font-size: 18px; }
+    #tryStage { min-height: 100px; }
+    #actions button { font-size: 13px; padding: 2px; }
+    #finish .main { min-height: 48px; order: -1; }
+    #studio[data-step=try] #prompt { display: none; }
+    #ideaText { min-height: 0; }
+    #jointHelp p { font-size: 15px; }
+    #rail { grid-auto-columns: 62px; justify-content: start; overflow-x: auto; touch-action: pan-x; }
+    #rail button { min-height: 52px; font-size: 11px; }
+    #rail canvas, #rail svg { height: 28px; }
+    #rail svg.tick { height: 18px; width: 18px; }
+  }
+
+  /* ---------- an unfolded phone, wide: a shorter front page, and colors beside the tools ---------- */
+  @media (min-height: 481px) and (max-height: 600px) and (orientation: landscape) {
+    h1 { font-size: 46px; }
+    .front { gap: 14px; padding-block: calc(14px + var(--top)) calc(12px + var(--bottom)); }
+    #choices canvas { height: 170px; }
+  }
+  @media (min-height: 481px) and (max-height: 600px) and (min-width: 900px) and (max-width: 1100px) {
+    #studio { grid-template-columns: 336px minmax(0, 1fr) 206px; }
+    .lefty #studio { grid-template-columns: 206px minmax(0, 1fr) 336px; }
+    #tools { display: grid; grid-template-columns: 1fr 1fr; align-content: start; }
+    .three, #colors { gap: 5px; }
+    #tools > *, #studio .half button { min-width: 0; }
+    #kinds button { font-size: 11px; }
+  }
+
+  /* ---------- a small folding phone held sideways: the same three columns, slimmer ---------- */
+  @media (max-height: 480px) and (max-width: 639px) and (orientation: landscape) {
+    #studio { gap: 6px 8px; grid-template-columns: 148px minmax(0, 1fr) 160px; }
+    .lefty #studio { grid-template-columns: 160px minmax(0, 1fr) 148px; }
+    .half .three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+    #studio .three button { min-width: 0; }
+    #kinds button { font-size: 10px; padding: 2px 0; }
+    #stageSpot { flex-basis: 46px; min-height: 46px; }
+    #actions { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+    #studio #actions button { min-width: 0; font-size: 11px; padding: 2px 0; }
+    #colors { gap: 5px; }
+    #choices button { font-size: 16px; }
+  }
+
+  #oops { position: fixed; inset: 0; z-index: 9; background: #fff4e1; color: #2b1b33; padding: 8vw; display: grid; align-content: center; gap: 16px; user-select: text; -webkit-user-select: text; }
+  #oops pre { white-space: pre-wrap; font: 18px/1.5 Menlo, monospace; background: #fff; padding: 16px; }
+</style>
+</head>
+<body>
+
+<!-- The first page: three big choices -->
+<main id="start" class="front">
+  <h1>Puppet Studio</h1>
+  <p class="say">Draw each body part once. Then your hero runs, jumps and dances by itself.</p>
+  <div id="choices">
+    <button id="chooseNew" class="main"><canvas></canvas><span>Draw my own</span></button>
+    <button id="chooseRemix"><canvas></canvas><span>Remix a hero</span></button>
+    <button id="chooseMine"><canvas></canvas><span>My heroes</span></button>
+  </div>
+  <div class="row">
+    <button class="toGame">Back to the game</button>
+    <label class="button">Open file<input type="file" class="open" accept=".json,.png,application/json,image/png"></label>
+    <button class="leftyButton">Lefty: off</button>
+    <button id="mute">Sound is on</button>
+  </div>
+</main>
+
+<!-- Heroes to remix, or heroes you saved -->
+<main id="pick" class="front" hidden>
+  <header>
+    <button id="pickBack">Back</button>
+    <h2 id="pickTitle"></h2>
+    <label class="button" id="pickOpen">Open file<input type="file" class="open" accept=".json,.png,application/json,image/png"></label>
+  </header>
+  <p class="say" id="pickText"></p>
+  <section id="heroes"></section>
+</main>
+<div id="gone" hidden><span id="goneText"></span><button id="bringBack" class="on">Bring it back</button></div>
+
+<!-- The studio -->
+<main id="studio" data-step="page" hidden>
+  <header id="top">
+    <button id="home" aria-label="All heroes"><svg data-icon="home"></svg><span class="word">All heroes</span></button>
+    <p id="prompt" role="status"></p>
+    <button id="undo" aria-label="Undo"><svg data-icon="undo"></svg><span class="word">Undo</span></button>
+    <button id="redo" aria-label="Redo"><svg data-icon="redo"></svg><span class="word">Redo</span></button>
+    <button class="leftyButton">Lefty: off</button>
+  </header>
+
+  <section id="tools">
+    <div class="half">
+      <div class="three" id="kinds">
+        <button data-tool="pen"><svg data-icon="pen"></svg>Pen</button>
+        <button data-tool="rubber"><svg data-icon="rubber"></svg>Eraser</button>
+        <button data-tool="fill"><svg data-icon="fill"></svg>Fill</button>
+        <button data-tool="circle"><svg data-icon="circle"></svg>Circle</button>
+        <button data-tool="box"><svg data-icon="box"></svg>Box</button>
+        <button data-tool="triangle"><svg data-icon="triangle"></svg>Triangle</button>
+        <button data-tool="bean"><svg data-icon="bean"></svg>Bean</button>
+        <button data-tool="sticker"><svg data-icon="sticker"></svg>Stickers</button>
+        <button data-tool="move"><svg data-icon="move"></svg>Move</button>
+      </div>
+      <div class="three" id="sizes">
+        <button data-size="0" aria-label="Small"><i style="width:8px;height:8px"></i></button>
+        <button data-size="1" aria-label="Medium"><i style="width:17px;height:17px"></i></button>
+        <button data-size="2" aria-label="Big"><i style="width:32px;height:32px"></i></button>
+      </div>
+      <button id="mirror">Mirror: off</button>
+    </div>
+    <div class="half">
+      <div id="colors"></div>
+      <div id="mixRow">
+        <input type="color" id="mix" value="#7b2ff7" aria-label="Mix your own color" title="Mix your own color">
+        <button id="swap">Swap a color</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="jointHelp">
+    <h2>Pins</h2>
+    <p>A pin is where your hero bends. Each yellow dot moves one pin.</p>
+    <p>Drag a dot and watch the stage. What happens if the arms spin from the belly?</p>
+    <button id="pinsBack">Put the pins back</button>
+  </section>
+
+  <section id="feel">
+    <button id="mixUp">Mix it up</button>
+    <div class="three" id="moods"></div>
+  </section>
+
+  <section id="paper">
+    <canvas id="page"></canvas>
+    <div id="stickerSheet" class="sheet" hidden>
+      <header><h2>Pick a sticker</h2><button class="closeSheet">Close</button></header>
+      <div class="three" id="stickerSizes">
+        <button data-size="0">Small</button><button data-size="1">Medium</button><button data-size="2">Big</button>
+      </div>
+      <div id="stickers"></div>
+    </div>
+    <div id="swapSheet" class="sheet" hidden>
+      <header><h2>Swap a color</h2><button class="closeSheet on">Done</button></header>
+      <p>1. Which color should change?</p>
+      <div class="pots" id="swapFrom"></div>
+      <p>2. What should it turn into?</p>
+      <div class="pots" id="swapTo"></div>
+      <p>It changes on every part of your hero.</p>
+    </div>
+  </section>
+
+  <section id="side">
+    <div id="stageSpot"><canvas id="stage" aria-label="Your hero, moving. Tap for another move."></canvas></div>
+    <div id="sideButtons">
+      <button id="next" class="main">Next</button>
+      <button id="other"></button>
+      <button id="inFront"></button>
+      <button id="copyBefore">Copy the one before</button>
+      <button id="ghost" class="on">Ghost: on</button>
+      <button class="idea" id="ideaHere">Give me an idea</button>
+      <button id="again">Start this part over</button>
+    </div>
+  </section>
+
+  <section id="tryout">
+    <div id="tryStage"></div>
+    <div id="actions"></div>
+  </section>
+
+  <section id="finish">
+    <label>My hero is called <input id="name" maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"></label>
+    <button class="idea">Give me an idea</button>
+    <p id="ideaText"></p>
+    <button id="play" class="main">Play as my hero</button>
+    <button id="saveFile">Save file</button>
+    <button id="everyFrame">Draw every frame</button>
+    <p id="everyFrameText">For experts: 8 pictures to redraw. Your puppet stays safe.</p>
+  </section>
+
+  <nav id="rail"></nav>
+</main>
+
+<!-- If the code has a mistake, this shows it in plain words. -->
+<section id="oops" hidden>
+  <h2>Oops, the code has a mistake!</h2>
+  <p>Close this page and open it again. If it keeps happening, show this message to a grown-up.</p>
+  <pre id="oopsText"></pre>
+</section>
+<script>
+  window.addEventListener("error", function (event) {
+    if (!event.lineno || !document.getElementById("oops").hidden) return;
+    document.getElementById("oopsText").textContent =
+      event.message + "\nFile: " + String(event.filename || "").split("/").pop() + "\nLine: " + event.lineno;
+    document.getElementById("oops").hidden = false;
+  });
+</script>
+
+<script src="tweaks.js?v=bd60557f"></script>
+<script src="sound.js?v=bd60557f"></script>
+<script src="art.js?v=bd60557f"></script>
+<script src="builder.js?v=bd60557f"></script>
+<script src="powers.js?v=bd60557f"></script>
+<script src="puppet.js?v=bd60557f"></script>
+<script src="heroes.js?v=bd60557f"></script>
+<script src="draw-tools.js?v=bd60557f"></script>
+<script src="draw.js?v=bd60557f"></script>
+</body>
+</html>

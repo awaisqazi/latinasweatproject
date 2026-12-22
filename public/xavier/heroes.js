@@ -1,0 +1,794 @@
+// ============================================================
+//  HEROES: the ready-made paper puppets
+//
+//  Every hero is painted on a 400 by 400 page, facing right,
+//  with feet on y = 386. Each body part has its own little paint
+//  function. The puppet pins (joints) make the parts move.
+//  Read puppet.js to see how.
+//
+//  Want a new hero? Copy one, change its shapes and colors, and
+//  add its name to the list at the very bottom.
+// ============================================================
+
+const HEROES = (function () {
+
+  const INK = "#2b1b2e";                         // the dark outline
+  const LINE = 12;                               // how thick the outline is
+  const SHADOW = "rgba(43, 27, 46, 0.25)";       // the side away from the light
+  const SHINE = "rgba(255, 252, 238, 0.72)";     // the side near the light
+  const WHITE = "#fffdf4";
+  const TAU = Math.PI * 2;
+
+  let dim = 0;      // back arms and legs are painted a little darker
+  let lit = 1;      // which side the light is on: 1 is left. Flipped arms use -1
+
+  // ---------- colors ----------
+
+  function mix(from, to, howMuch) {
+    let answer = "#";
+    for (let i = 1; i < 7; i += 2) {
+      const a = parseInt(from.slice(i, i + 2), 16), b = parseInt(to.slice(i, i + 2), 16);
+      answer += Math.round(a + (b - a) * howMuch).toString(16).padStart(2, "0");
+    }
+    return answer;
+  }
+
+  function dark(color, howMuch = 0.28) { return mix(color, INK, howMuch); }
+  function light(color, howMuch = 0.35) { return mix(color, "#ffffff", howMuch); }
+
+  function tone(color) {
+    return dim && color[0] === "#" && color !== INK ? mix(color, "#000000", dim) : color;
+  }
+
+  // ---------- shapes: these trace, they do not color in ----------
+
+  function oval(b, x, y, wide, tall = wide) {
+    b.moveTo(x + wide, y);
+    b.ellipse(x, y, wide, tall, 0, 0, TAU);
+  }
+
+  function roundBox(b, x, y, w, h, r) {
+    b.moveTo(x + r, y);
+    b.arcTo(x + w, y, x + w, y + h, r);
+    b.arcTo(x + w, y + h, x, y + h, r);
+    b.arcTo(x, y + h, x, y, r);
+    b.arcTo(x, y, x + w, y, r);
+    b.closePath();
+  }
+
+  // Straight lines from dot to dot. dots is a flat list: x, y, x, y ...
+  function zigzag(b, dots) {
+    b.moveTo(dots[0], dots[1]);
+    for (let i = 2; i < dots.length; i += 2) b.lineTo(dots[i], dots[i + 1]);
+  }
+
+  // A soft bendy line. It starts and ends on the dots, and leans toward the ones between.
+  function curve(b, dots) {
+    const last = dots.length - 2;
+    b.moveTo(dots[0], dots[1]);
+    if (last === 2) b.lineTo(dots[2], dots[3]);
+    for (let i = 2; i < last; i += 2) {
+      const end = i + 2 === last;
+      const x = end ? dots[last] : (dots[i] + dots[i + 2]) / 2;
+      const y = end ? dots[last + 1] : (dots[i + 1] + dots[i + 3]) / 2;
+      b.quadraticCurveTo(dots[i], dots[i + 1], x, y);
+    }
+  }
+
+  // ---------- brushes ----------
+
+  function fill(b, color, trace) {
+    b.beginPath();
+    trace();
+    b.fillStyle = tone(color);
+    b.fill();
+  }
+
+  function stroke(b, color, width, trace) {
+    b.beginPath();
+    trace();
+    b.lineWidth = width;
+    b.strokeStyle = tone(color);
+    b.stroke();
+  }
+
+  function spot(b, x, y, wide, tall, color) { fill(b, color, () => oval(b, x, y, wide, tall)); }
+  function bend(b, dots, width, color) { stroke(b, color, width, () => curve(b, dots)); }
+
+  // The main brush: color a shape, paint details that stay inside it, then ink the edge.
+  function toy(b, color, trace, details, line = LINE) {
+    b.save();
+    fill(b, color, trace);
+    b.clip();
+    if (details) details();
+    b.restore();
+    stroke(b, INK, line, trace);
+  }
+
+  // Use inside toy: everything outside this bright oval goes into the shade.
+  function shade(b, x, y, wide, tall) {
+    b.beginPath();
+    b.rect(x - 300, y - 300, 600, 600);
+    oval(b, x, y, wide, tall);
+    b.fillStyle = SHADOW;
+    b.fill("evenodd");
+  }
+
+  // Use inside toy: a straight shadow on the right side of a box or a tube.
+  function shadeSide(b, x) {
+    b.fillStyle = SHADOW;
+    b.fillRect(x, 0, 400 - x, 400);
+  }
+
+  // A bendy tube with an ink edge, a shady side and a bright side.
+  function tube(b, width, color, trace) {
+    stroke(b, INK, width + LINE * 2, trace);
+    stroke(b, dark(color), width, trace);
+    b.save();
+    b.translate(-lit * width * 0.15, -width * 0.1);
+    stroke(b, color, width * 0.66, trace);
+    b.restore();
+  }
+
+  function limb(b, dots, width, color) { tube(b, width, color, () => curve(b, dots)); }
+
+  // ---------- hands and feet ----------
+
+  function hand(b, x, y, r, color) {
+    toy(b, color, () => oval(b, x + lit * r * 0.8, y - r * 0.6, r * 0.5), null, 9);     // thumb
+    toy(b, color, () => oval(b, x, y, r), () => shade(b, x - lit * r * 0.35, y - r * 0.35, r, r), 10);
+  }
+
+  // A short chunky leg with a toe. The bottom sits on the floor.
+  function peg(b, x, top, wide, toe, color) {
+    const back = x - wide / 2, front = x + wide / 2;
+    toy(b, color, () => {
+      b.moveTo(back, top);
+      b.lineTo(front, top);
+      b.lineTo(front, 350);
+      b.quadraticCurveTo(front + toe, 352, front + toe, 380);
+      b.lineTo(back, 380);
+      b.closePath();
+    }, () => {
+      b.fillStyle = SHADOW;
+      b.fillRect(back, 366, wide + toe, 14);
+      b.fillRect(front - wide * 0.3, top, wide * 0.3 + toe, 366 - top);
+    });
+  }
+
+  function shoe(b, x, color, sole) {
+    toy(b, color, () => {
+      b.moveTo(x - 21, 380);
+      b.lineTo(x - 21, 356);
+      b.quadraticCurveTo(x - 19, 342, x, 342);
+      b.quadraticCurveTo(x + 40, 346, x + 40, 380);
+      b.closePath();
+    }, () => {
+      fill(b, sole, () => b.rect(x - 21, 366, 62, 14));
+      bend(b, [x - 11, 353, x + 4, 351], 5, SHINE);
+    });
+  }
+
+  // The leg or arm on the far side is the near one again, moved over and darker.
+  function farLeg(paintLeg, move) {
+    return b => { dim = 0.15; b.translate(move, 0); paintLeg(b); dim = 0; };
+  }
+
+  function farArm(paintArm) {                    // flipped, so it peeks out on the other side
+    return b => { dim = 0.15; lit = -1; b.translate(400, 0); b.scale(-1, 1); paintArm(b); dim = 0; lit = 1; };
+  }
+
+  // ---------- faces ----------
+
+  // lookX and lookY move the pupil. lid 0.5 closes the eye halfway.
+  function eye(b, x, y, wide, tall, lookX, lookY, lid = 0, lidColor = WHITE) {
+    const px = x + lookX, py = y + lookY;
+    toy(b, WHITE, () => oval(b, x, y, wide, tall), () => {
+      spot(b, px, py, wide * 0.66, tall * 0.68, INK);
+      if (!lid) spot(b, px - wide * 0.22, py - tall * 0.26, wide * 0.27, wide * 0.27, WHITE);
+      spot(b, px + wide * 0.24, py + tall * 0.24, wide * 0.15, wide * 0.15, WHITE);
+      if (!lid) return;
+      const edge = y - tall + tall * 2 * lid;
+      fill(b, lidColor, () => b.rect(x - wide, y - tall, wide * 2, edge - y + tall));
+      bend(b, [x - wide, edge, x, edge + 4, x + wide, edge], 7, INK);
+    }, 8);
+  }
+
+  // A shiny dark button eye.
+  function buttonEye(b, x, y, wide, tall) {
+    spot(b, x, y, wide, tall, INK);
+    spot(b, x - wide * 0.28, y - tall * 0.36, wide * 0.38, wide * 0.38, WHITE);
+    spot(b, x + wide * 0.32, y + tall * 0.36, wide * 0.18, wide * 0.18, WHITE);
+  }
+
+  function cheek(b, x, y, r = 12) { spot(b, x, y, r, r * 0.75, "rgba(255, 110, 120, 0.6)"); }
+
+  function smile(b, x, y, wide, deep) { bend(b, [x - wide, y, x, y + deep * 2, x + wide, y], 8, INK); }
+
+  // An open mouth. extras can paint teeth inside it.
+  function laugh(b, x, y, wide, deep, extras) {
+    toy(b, "#7a1f3d", () => {
+      b.moveTo(x - wide, y);
+      b.quadraticCurveTo(x, y + 7, x + wide, y);
+      b.bezierCurveTo(x + wide * 0.8, y + deep * 1.3, x - wide * 0.8, y + deep * 1.3, x - wide, y);
+      b.closePath();
+    }, () => {
+      spot(b, x + wide * 0.1, y + deep, wide * 0.55, deep * 0.4, "#ff8a8a");
+      if (extras) extras();
+    }, 8);
+  }
+
+
+  // ==========================================================
+  //  ENROLLA: a rolled yoga mat who wants to see everything
+  // ==========================================================
+
+  function enrollaArm(b) {
+    limb(b, [246, 240, 280, 262, 250, 292, 270, 322], 17, "#17b890");
+    hand(b, 270, 324, 17, "#5fd6b5");
+  }
+  function enrollaLeg(b) { peg(b, 224, 304, 36, 14, "#0e6e58"); }
+
+  const enrolla = {
+    id: "enrolla", name: "Enrolla", size: 68,
+    about: "A curious mat who unrolls for every new friend.",
+    feel: { bounce: 0.5, flop: 0.95, steps: 0.4, arms: 0.85 },
+    stats: { run: 1, jump: 1, float: 1.12, launch: 1 },
+    joints: {
+      armBack: { x: 154, y: 240 }, armFront: { x: 246, y: 240 }, legBack: { x: 176, y: 318 }, legFront: { x: 224, y: 318 },
+      extra: { x: 152, y: 224 }, body: { x: 200, y: 318 }, head: { x: 200, y: 228 }
+    },
+    paint: {
+      armBack: farArm(enrollaArm), armFront: enrollaArm, legBack: farLeg(enrollaLeg, -48), legFront: enrollaLeg,
+
+      // the carry strap makes a loop behind the back
+      extra(b) { limb(b, [152, 224, 92, 214, 58, 286, 92, 350, 142, 316, 152, 224], 14, "#ffd23f"); },
+
+      body(b) {
+        toy(b, "#149c7a", () => {
+          b.moveTo(146, 208);
+          b.lineTo(254, 208);
+          b.lineTo(254, 330);
+          b.quadraticCurveTo(200, 352, 146, 330);
+          b.closePath();
+        }, () => {
+          shadeSide(b, 232);
+          bend(b, [168, 210, 168, 344], 6, dark("#149c7a", 0.45));
+          bend(b, [158, 256, 158, 300], 6, SHINE);
+        });
+        // one corner of the mat is curling up
+        toy(b, "#17b890", () => {
+          b.moveTo(170, 292);
+          b.quadraticCurveTo(158, 328, 124, 332);
+          b.quadraticCurveTo(144, 356, 176, 342);
+          b.closePath();
+        }, () => bend(b, [140, 336, 158, 330, 168, 312], 5, SHINE), 10);
+      },
+
+      head(b) {
+        toy(b, "#149c7a", () => {
+          b.moveTo(138, 74);
+          b.lineTo(262, 74);
+          b.lineTo(262, 222);
+          b.quadraticCurveTo(200, 250, 138, 222);
+          b.closePath();
+        }, () => {
+          shadeSide(b, 242);
+          bend(b, [168, 98, 168, 240], 6, dark("#149c7a", 0.45));
+          bend(b, [153, 114, 153, 182], 7, SHINE);
+          cheek(b, 180, 186, 12);
+          cheek(b, 244, 184, 11);
+        });
+        toy(b, "#17b890", () => oval(b, 200, 74, 62, 28), () => {
+          shade(b, 190, 68, 62, 28);
+          bend(b, [146, 72, 158, 54, 194, 51], 6, SHINE);
+          enrollaSpiral(b);
+        });
+        eye(b, 192, 152, 20, 24, 5, -6);
+        eye(b, 235, 151, 16, 22, 4, -6);
+        bend(b, [224, 118, 236, 110, 249, 117], 8, INK);      // one eyebrow up: "what is that?"
+        laugh(b, 216, 188, 13, 18);
+        // the yellow strap hugs the roll and hides the bend
+        toy(b, "#ffd23f", () => {
+          b.moveTo(135, 206);
+          b.quadraticCurveTo(200, 236, 265, 206);
+          b.lineTo(265, 230);
+          b.quadraticCurveTo(200, 260, 135, 230);
+          b.closePath();
+        }, () => { shadeSide(b, 240); bend(b, [146, 219, 164, 226], 5, SHINE); }, 10);
+        toy(b, WHITE, () => roundBox(b, 178, 219, 28, 28, 7), () => spot(b, 192, 233, 5, 5, INK), 8);
+      }
+    }
+  };
+
+  function enrollaSpiral(b) {
+    stroke(b, INK, 7, () => {
+      for (let i = 0; i <= 50; i++) {
+        const turn = i / 50 * TAU * 2.2, near = 0.84 - i / 50 * 0.72;
+        const x = 200 + Math.cos(turn) * 62 * near, y = 75 + Math.sin(turn) * 28 * near;
+        if (i === 0) b.moveTo(x, y); else b.lineTo(x, y);
+      }
+    });
+  }
+
+
+  // ==========================================================
+  //  NANA PESA: a kettlebell grandma, proud of every step
+  // ==========================================================
+
+  function nanaArm(b) {
+    limb(b, [288, 262, 320, 278, 316, 312], 24, "#f2a65a");
+    hand(b, 316, 320, 18, "#7a68b0");
+  }
+  function nanaLeg(b) {
+    peg(b, 228, 306, 38, 16, "#5b4b8a");
+    toy(b, "#fff1dc", () => oval(b, 252, 356, 9), null, 7);   // fluffy slipper ball
+  }
+
+  const nanaPesa = {
+    id: "nanapesa", name: "Nana Pesa", size: 66,
+    about: "Slow, proud, and strong enough to carry everyone home.",
+    feel: { bounce: 0.12, flop: 0.25, steps: 0.05, arms: 0.2 },
+    stats: { run: 0.95, jump: 1, float: 1, launch: 1.2 },
+    joints: {
+      armBack: { x: 112, y: 262 }, armFront: { x: 288, y: 262 }, legBack: { x: 172, y: 320 }, legFront: { x: 228, y: 320 },
+      extra: { x: 104, y: 262 }, body: { x: 200, y: 320 }, head: { x: 200, y: 240 }
+    },
+    paint: {
+      armBack: farArm(nanaArm), armFront: nanaArm, legBack: farLeg(nanaLeg, -56), legFront: nanaLeg,
+
+      // the end of the shawl flaps behind
+      extra(b) {
+        toy(b, dark("#f2a65a", 0.12), () => {
+          b.moveTo(118, 238);
+          b.quadraticCurveTo(62, 244, 34, 310);
+          b.lineTo(54, 306); b.lineTo(60, 328); b.lineTo(78, 314); b.lineTo(92, 330);
+          b.quadraticCurveTo(100, 300, 124, 286);
+          b.closePath();
+        }, () => {
+          bend(b, [110, 252, 72, 262, 50, 304], 5, "#ffd3a1");
+          bend(b, [116, 272, 90, 284, 76, 316], 5, "#c9793a");
+        });
+      },
+
+      body(b) {
+        limb(b, [136, 200, 98, 68, 302, 68, 264, 200], 28, "#5b4b8a");
+        bend(b, [146, 98, 160, 72, 192, 64], 6, SHINE);
+        toy(b, "#7a68b0", () => {                              // the bell, with a flat bottom
+          b.ellipse(200, 246, 116, 98, 0, Math.PI - 1.115, TAU + 1.115);
+          b.closePath();
+        }, () => {
+          shade(b, 180, 226, 116, 100);
+          bend(b, [100, 226, 108, 188, 138, 166], 8, SHINE);
+        });
+        nanaShawl(b);
+      },
+
+      head(b) {
+        for (const [x, y, r] of [[124, 194, 14], [150, 174, 17], [262, 180, 15], [230, 166, 17], [189, 162, 21]]) {
+          toy(b, "#e9e2f5", () => oval(b, x, y, r), () => shade(b, x - 5, y - 5, r, r), 8);
+          bend(b, [x - r * 0.4, y + 2, x, y - r * 0.6, x + r * 0.4, y + 2], 4, "#a79bc6");
+        }
+        cheek(b, 150, 246, 14);
+        cheek(b, 258, 245, 13);
+        nanaLens(b, 177, 216, 26);
+        nanaLens(b, 235, 216, 24);
+        bend(b, [203, 214, 211, 214], 8, INK);
+        bend(b, [151, 212, 124, 206], 8, INK);
+        smile(b, 208, 250, 17, 9);
+      }
+    }
+  };
+
+  function nanaLens(b, x, y, r) {
+    spot(b, x, y, r, r, "#f3f8ff");
+    buttonEye(b, x + 4, y + 2, 12, 14);
+    bend(b, [x - 12, y - 9, x + 4, y - 20, x + 18, y - 9], 6, INK);         // a kind, soft lid
+    stroke(b, INK, 15, () => oval(b, x, y, r));
+    stroke(b, "#ffd23f", 6, () => oval(b, x, y, r));
+  }
+
+  function nanaShawl(b) {
+    toy(b, "#f2a65a", () => {
+      b.moveTo(82, 230);
+      b.quadraticCurveTo(204, 322, 318, 230);
+      let x = 328, y = 270;
+      b.lineTo(x, y);
+      for (let i = 1; i <= 7; i++) {                           // wavy knitted edge
+        const nextX = 328 - i * 256 / 7, nextY = 270 + Math.sin(i / 7 * Math.PI) * 46;
+        b.quadraticCurveTo((x + nextX) / 2, (y + nextY) / 2 + 22, nextX, nextY);
+        x = nextX; y = nextY;
+      }
+      b.closePath();
+    }, () => {
+      bend(b, [78, 246, 204, 342, 326, 246], 6, "#ffd3a1");
+      bend(b, [76, 268, 204, 366, 330, 268], 6, "#c9793a");
+      for (let i = 0; i < 9; i++) {                            // little stitches
+        const x = 96 + i * 27, y = 306 - Math.pow((x - 204) / 124, 2) * 48;
+        bend(b, [x - 6, y - 5, x, y + 4, x + 6, y - 5], 4, "#fff1dc");
+      }
+      shadeSide(b, 294);
+    });
+    toy(b, "#ffd23f", () => oval(b, 206, 284, 13), () => shade(b, 202, 280, 12, 12), 9);
+  }
+
+
+  // ==========================================================
+  //  CUENCO: a brass singing bowl, half asleep and very calm
+  // ==========================================================
+
+  function cuencoArm(b) {
+    limb(b, [312, 206, 344, 238, 316, 276, 334, 304], 13, "#e9bb5c");
+    hand(b, 334, 308, 15, "#f6d98a");
+  }
+  function cuencoLeg(b) {
+    limb(b, [228, 274, 228, 352], 14, "#b07c2c");
+    shoe(b, 228, "#b5446e", "#7e2b4c");
+  }
+
+  const cuenco = {
+    id: "cuenco", name: "Cuenco", size: 66,
+    about: "One soft hum and the whole room feels calm.",
+    feel: { bounce: 0.1, flop: 0.25, steps: 0.35, arms: 0.3 },
+    stats: { run: 1, jump: 1, float: 1.2, launch: 1 },
+    joints: {
+      armBack: { x: 88, y: 206 }, armFront: { x: 312, y: 206 }, legBack: { x: 172, y: 274 }, legFront: { x: 228, y: 274 },
+      extra: { x: 117, y: 206 }, body: { x: 200, y: 280 }, head: { x: 200, y: 224 }
+    },
+    paint: {
+      armBack: farArm(cuencoArm), armFront: cuencoArm, legBack: farLeg(cuencoLeg, -56), legFront: cuencoLeg,
+
+      // the felt mallet rides on its back
+      extra(b) {
+        limb(b, [126, 236, 78, 74], 13, "#c98a4b");
+        toy(b, "#b5446e", () => oval(b, 76, 76, 32, 30), () => {
+          shade(b, 66, 66, 32, 30);
+          bend(b, [44, 84, 74, 96, 110, 76], 6, "#f2a0bd");
+          bend(b, [54, 68, 60, 56, 74, 53], 6, SHINE);
+        });
+      },
+
+      body(b) {
+        toy(b, "#d9a441", () => {
+          b.moveTo(342, 150);
+          b.ellipse(200, 150, 142, 146, 0, 0, Math.PI);
+          b.closePath();
+        }, () => {
+          shade(b, 172, 150, 142, 128);
+          stroke(b, "#a3701f", 5, () => b.ellipse(200, 156, 142, 44, 0, 0, Math.PI));
+          for (let i = -4; i <= 4; i++) {                      // hammered dots under the rim
+            const x = 200 + i * 28;
+            spot(b, x, 158 + 54 * Math.sqrt(1 - Math.pow((x - 200) / 142, 2)), 5, 4, "#a3701f");
+          }
+          bend(b, [76, 206, 90, 240, 116, 264], 8, SHINE);
+        });
+        toy(b, "#f6d98a", () => oval(b, 200, 150, 142, 30), () => {
+          shade(b, 176, 146, 142, 32);
+          spot(b, 200, 152, 118, 17, "#7d5518");
+          spot(b, 214, 159, 96, 9, "#a3701f");
+          stroke(b, INK, 7, () => oval(b, 200, 152, 118, 17));
+          bend(b, [66, 146, 90, 130, 150, 126], 6, "#fff8df");
+        });
+      },
+
+      head(b) {
+        cheek(b, 150, 254, 14);
+        cheek(b, 268, 252, 13);
+        eye(b, 180, 236, 23, 20, 4, 5, 0.52, "#ebbf63");
+        eye(b, 238, 236, 20, 19, 4, 5, 0.52, "#ebbf63");
+        bend(b, [158, 238, 149, 233], 6, INK);                 // sleepy lashes
+        bend(b, [257, 238, 266, 233], 6, INK);
+        smile(b, 211, 264, 13, 7);
+      }
+    }
+  };
+
+
+  // ==========================================================
+  //  CHIQUI: a maraca toddler, mostly head and giggles
+  // ==========================================================
+
+  function chiquiArm(b) {
+    limb(b, [218, 290, 246, 296, 252, 320], 13, "#dba66b");
+    hand(b, 252, 324, 14, "#ffd23f");
+  }
+  function chiquiLeg(b) { peg(b, 214, 318, 26, 12, "#a3672f"); }
+
+  const chiqui = {
+    id: "chiqui", name: "Chiqui", size: 62,
+    about: "Giggles, shakes, and never walks when hopping will do.",
+    feel: { bounce: 1, flop: 0.75, steps: 0.12, arms: 0.6 },
+    stats: { run: 1.12, jump: 1, float: 1, launch: 1 },
+    joints: {
+      armBack: { x: 182, y: 290 }, armFront: { x: 218, y: 290 }, legBack: { x: 186, y: 327 }, legFront: { x: 214, y: 327 },
+      extra: { x: 180, y: 274 }, body: { x: 200, y: 326 }, head: { x: 200, y: 250 }
+    },
+    paint: {
+      armBack: farArm(chiquiArm), armFront: chiquiArm, legBack: farLeg(chiquiLeg, -28), legFront: chiquiLeg,
+
+      // two ribbon ends tied at the neck
+      extra(b) {
+        limb(b, [180, 274, 146, 290, 142, 330], 11, "#149c7a");
+        limb(b, [180, 274, 138, 262, 106, 298], 11, "#17b890");
+      },
+
+      body(b) {
+        toy(b, "#c98a4b", () => roundBox(b, 170, 226, 60, 112, 22), () => {
+          shadeSide(b, 212);
+          bend(b, [190, 292, 192, 310, 189, 328], 4, "#9a642c");      // wood grain
+          bend(b, [203, 288, 200, 306, 203, 324], 4, "#9a642c");
+          bend(b, [180, 290, 180, 314], 5, SHINE);
+        });
+        toy(b, "#ffd23f", () => roundBox(b, 166, 266, 68, 17, 8), () => shadeSide(b, 212), 8);
+      },
+
+      head(b) {
+        toy(b, "#e4572e", () => {
+          b.moveTo(200, 46);
+          b.bezierCurveTo(262, 46, 304, 104, 304, 164);
+          b.bezierCurveTo(304, 222, 258, 260, 200, 260);
+          b.bezierCurveTo(142, 260, 96, 222, 96, 164);
+          b.bezierCurveTo(96, 104, 138, 46, 200, 46);
+          b.closePath();
+        }, () => {
+          chiquiBand(b);
+          shade(b, 182, 136, 108, 112);
+          bend(b, [112, 176, 108, 150, 118, 124], 9, SHINE);
+          bend(b, [146, 72, 160, 60, 178, 55], 8, SHINE);
+          cheek(b, 146, 206, 17);
+          cheek(b, 279, 202, 15);
+        });
+        buttonEye(b, 183, 174, 19, 24);
+        buttonEye(b, 246, 174, 17, 23);
+        bend(b, [168, 142, 180, 133, 194, 139], 7, INK);
+        bend(b, [238, 138, 250, 132, 262, 141], 7, INK);
+        laugh(b, 216, 204, 26, 30, () => fill(b, WHITE, () => roundBox(b, 209, 200, 15, 17, 4)));   // one tooth!
+      }
+    }
+  };
+
+  function chiquiBand(b) {
+    fill(b, "#ffd23f", () => {
+      b.moveTo(88, 62);
+      b.quadraticCurveTo(200, 104, 312, 62);
+      b.lineTo(312, 100);
+      b.quadraticCurveTo(200, 142, 88, 100);
+      b.closePath();
+    });
+    bend(b, [88, 62, 200, 104, 312, 62], 7, INK);
+    bend(b, [88, 100, 200, 142, 312, 100], 7, INK);
+    for (let i = 0; i < 7; i++) {
+      const x = 110 + i * 30;
+      spot(b, x, 81 + 21 * (1 - Math.pow((x - 200) / 112, 2)), 8, 8, "#b5361f");
+    }
+  }
+
+
+  // ==========================================================
+  //  LIGA: a stretch band teen, too cool to hurry (but fast)
+  // ==========================================================
+
+  function ligaArm(b) {
+    limb(b, [240, 160, 288, 194, 236, 242, 270, 290], 14, "#c93f87");
+    hand(b, 270, 292, 15, "#7ee0d2");
+  }
+  function ligaLeg(b) {
+    limb(b, [222, 264, 244, 308, 222, 354], 15, "#c93f87");
+    shoe(b, 222, "#7ee0d2", WHITE);
+  }
+
+  const liga = {
+    id: "liga", name: "Liga", size: 72,
+    about: "Stretches far, stays cool, and always bounces back for friends.",
+    feel: { bounce: 0.45, flop: 0.6, steps: 1, arms: 1 },
+    stats: { run: 1, jump: 1.1, float: 1, launch: 1 },
+    joints: {
+      armBack: { x: 160, y: 160 }, armFront: { x: 240, y: 160 }, legBack: { x: 178, y: 264 }, legFront: { x: 222, y: 264 },
+      extra: { x: 166, y: 140 }, body: { x: 200, y: 268 }, head: { x: 202, y: 124 }
+    },
+    paint: {
+      armBack: farArm(ligaArm), armFront: ligaArm, legBack: farLeg(ligaLeg, -44), legFront: ligaLeg,
+
+      // the knot that holds the band together, tied in a big bow
+      extra(b) {
+        limb(b, [158, 140, 128, 172, 138, 222], 11, "#4fc2b3");
+        for (const bow of [[158, 138, 128, 78, 74, 96, 100, 142], [158, 142, 86, 138, 76, 194, 128, 184]]) {
+          toy(b, "#7ee0d2", () => {
+            b.moveTo(bow[0], bow[1]);
+            b.bezierCurveTo(bow[2], bow[3], bow[4], bow[5], bow[6], bow[7]);
+            b.quadraticCurveTo((bow[6] + bow[0]) / 2, bow[7], bow[0], bow[1]);
+            b.closePath();
+          }, () => shade(b, 100, 118, 46, 42));
+        }
+        toy(b, "#a9efe5", () => oval(b, 158, 140, 14), null, 10);
+      },
+
+      // one long open loop. You can see right through!
+      body(b) {
+        tube(b, 22, "#ef5da8", () => oval(b, 200, 198, 46, 76));
+        bend(b, [152, 206, 154, 166, 170, 138], 5, SHINE);
+      },
+
+      head(b) {
+        toy(b, "#ef5da8", () => oval(b, 206, 98, 43), () => {
+          shade(b, 197, 90, 43, 43);
+          cheek(b, 184, 121, 10);
+          cheek(b, 239, 119, 8);
+        });
+        eye(b, 196, 105, 14, 14, 4, 2, 0.4, "#c93f87");
+        eye(b, 228, 105, 11, 13, 3, 2, 0.4, "#c93f87");
+        bend(b, [205, 126, 220, 133, 233, 121], 7, INK);       // half a smile is plenty
+        toy(b, "#c93f87", () => {                              // the swoosh of hair
+          b.moveTo(160, 106);
+          b.bezierCurveTo(148, 62, 190, 42, 226, 47);
+          b.bezierCurveTo(266, 50, 272, 76, 254, 86);
+          b.bezierCurveTo(232, 72, 192, 78, 160, 106);
+          b.closePath();
+        }, () => {
+          bend(b, [170, 82, 194, 62, 230, 62], 6, "#f59ac8");
+          bend(b, [180, 92, 208, 74, 246, 78], 5, dark("#c93f87"));
+        });
+      }
+    }
+  };
+
+
+  // ==========================================================
+  //  RETUMBO: a speaker cabinet who starts every party
+  // ==========================================================
+
+  function retumboArm(b) {
+    tube(b, 13, "#e07a5f", () => zigzag(b, [292, 212, 326, 230, 300, 254, 328, 276, 312, 302]));
+    hand(b, 312, 308, 18, "#f7ede2");
+  }
+  function retumboLeg(b) { peg(b, 246, 292, 50, 16, "#e07a5f"); }
+
+  const retumbo = {
+    id: "retumbo", name: "Retumbo", size: 66,
+    about: "Turns any quiet corner into a dance party.",
+    feel: { bounce: 0.7, flop: 0.4, steps: 0.45, arms: 0.8 },
+    stats: { run: 1.08, jump: 1, float: 1, launch: 1 },
+    joints: {
+      armBack: { x: 108, y: 212 }, armFront: { x: 292, y: 212 }, legBack: { x: 154, y: 304 }, legFront: { x: 246, y: 304 },
+      extra: { x: 148, y: 126 }, body: { x: 200, y: 304 }, head: { x: 200, y: 212 }
+    },
+    paint: {
+      armBack: farArm(retumboArm), armFront: retumboArm, legBack: farLeg(retumboLeg, -92), legFront: retumboLeg,
+
+      extra(b) {                                               // the antenna
+        limb(b, [156, 138, 108, 66], 10, "#c9ced9");
+        toy(b, "#ffd23f", () => oval(b, 106, 66, 20), () => {
+          shade(b, 100, 59, 19, 19);
+          spot(b, 99, 58, 5, 5, WHITE);
+        });
+      },
+
+      body(b) {
+        toy(b, "#2f4b7c", () => roundBox(b, 92, 112, 216, 204, 26), () => {
+          fill(b, "#3e5f97", () => roundBox(b, 112, 132, 170, 160, 18));
+          shadeSide(b, 284);
+          b.fillRect(92, 294, 192, 22);
+          bend(b, [104, 176, 104, 134, 116, 124, 160, 123], 7, SHINE);
+        });
+        for (const x of [130, 266]) {                          // volume knobs
+          toy(b, "#ffd23f", () => oval(b, x, 283, 10), null, 7);
+          bend(b, [x, 283, x + 3, 277], 4, INK);
+        }
+      },
+
+      head(b) {
+        retumboCone(b, 153, 192, 39);
+        retumboCone(b, 243, 192, 37);
+        bend(b, [128, 145, 148, 136, 170, 143], 10, "#e07a5f");
+        bend(b, [224, 143, 246, 134, 266, 144], 10, "#e07a5f");
+        cheek(b, 130, 246, 12);
+        cheek(b, 268, 245, 12);
+        laugh(b, 201, 243, 40, 38, () => {
+          fill(b, "#f7ede2", () => b.rect(158, 238, 86, 17));  // teeth like piano keys
+          for (const x of [181, 201, 221]) bend(b, [x, 240, x, 255], 4, INK);
+        });
+      }
+    }
+  };
+
+  // A speaker cone that is also an eye.
+  function retumboCone(b, x, y, r) {
+    toy(b, "#f7ede2", () => oval(b, x, y, r), () => {
+      shade(b, x - 7, y - 7, r, r);
+      stroke(b, "#cbb79f", 4, () => oval(b, x, y, r * 0.74));
+      buttonEye(b, x + 6, y + 1, r * 0.52, r * 0.55);
+    }, 10);
+  }
+
+
+  // ==========================================================
+  //  ABANI: a folding fan, shy at first, brave when it counts
+  // ==========================================================
+
+  function abaniArm(b) {
+    limb(b, [221, 281, 254, 294, 246, 332], 11, "#e3a144");
+    hand(b, 246, 336, 13, "#f6bd60");
+  }
+  function abaniLeg(b) {
+    limb(b, [213, 297, 215, 354], 11, "#e3a144");
+    shoe(b, 215, "#84a59d", "#56776f");
+  }
+
+  const abani = {
+    id: "abani", name: "Abani", size: 68, extraInFront: true,
+    about: "A little shy, until someone needs a brave breeze.",
+    feel: { bounce: 0.4, flop: 0.7, steps: 0.5, arms: 0.5 },
+    stats: { run: 1, jump: 1.06, float: 1.08, launch: 1 },
+    joints: {
+      armBack: { x: 179, y: 281 }, armFront: { x: 221, y: 281 }, legBack: { x: 187, y: 297 }, legFront: { x: 213, y: 297 },
+      extra: { x: 180, y: 288 }, body: { x: 200, y: 298 }, head: { x: 202, y: 254 }
+    },
+    paint: {
+      armBack: farArm(abaniArm), armFront: abaniArm, legBack: farLeg(abaniLeg, -26), legFront: abaniLeg,
+
+      extra(b) {                                               // the silky tassel
+        limb(b, [180, 288, 156, 292, 150, 318], 7, "#f28482");
+        toy(b, "#f28482", () => {
+          b.moveTo(140, 322);
+          b.lineTo(160, 322);
+          b.quadraticCurveTo(168, 344, 172, 364);
+          b.quadraticCurveTo(150, 374, 128, 364);
+          b.quadraticCurveTo(132, 344, 140, 322);
+          b.closePath();
+        }, () => {
+          bend(b, [147, 330, 142, 366], 4, "#b9555b");
+          bend(b, [154, 330, 159, 366], 4, "#b9555b");
+        }, 10);
+        toy(b, "#ffb3ae", () => oval(b, 150, 318, 11), null, 9);
+      },
+
+      body(b) {
+        for (let i = 0; i < 5; i++) abaniWedge(b, i);
+        limb(b, [200, 214, 54, 214], 9, "#f6bd60");            // the two end sticks
+        limb(b, [200, 214, 346, 214], 9, "#f6bd60");
+        toy(b, "#e3a144", () => oval(b, 200, 278, 31, 34), () => shade(b, 190, 268, 30, 36));
+        toy(b, WHITE, () => oval(b, 206, 286, 6), null, 6);    // the pin of the fan
+      },
+
+      head(b) {
+        toy(b, "#f6bd60", () => oval(b, 206, 208, 54), () => {
+          shade(b, 195, 197, 54, 54);
+          bend(b, [164, 204, 166, 180, 186, 165], 7, SHINE);
+          cheek(b, 174, 233, 15);
+          cheek(b, 247, 231, 13);
+        });
+        eye(b, 193, 208, 16, 20, 3, -3);
+        eye(b, 233, 208, 14, 19, 3, -3);
+        bend(b, [177, 181, 188, 177, 199, 171], 7, INK);       // worried brows, but a real smile
+        bend(b, [225, 171, 236, 176, 246, 181], 7, INK);
+        smile(b, 214, 234, 11, 7);
+      }
+    }
+  };
+
+  // One slice of the fan. Number 0 is on the left, number 4 is on the right.
+  function abaniWedge(b, number) {
+    const color = number % 2 === 0 ? "#84a59d" : "#f7ede2";
+    const start = Math.PI + number * Math.PI / 5, middle = start + Math.PI / 10, end = start + Math.PI / 5;
+    const at = (turn, far) => [200 + Math.cos(turn) * far, 214 + Math.sin(turn) * far];
+    toy(b, color, () => {
+      b.moveTo(200, 214);
+      b.lineTo(...at(start, 156));
+      b.quadraticCurveTo(...at(middle, 180), ...at(end, 156));
+      b.closePath();
+    }, () => {
+      stroke(b, number % 2 === 0 ? "#f7ede2" : "#f28482", 9, () => b.arc(200, 214, 134, start, end));
+      spot(b, ...at(middle, 108), 8, 8, number % 2 === 0 ? "#f6bd60" : "#84a59d");
+      b.beginPath();                                           // the folded half is in the shade
+      zigzag(b, [200, 214, ...at(middle, 185), ...at(end, 185)]);
+      b.closePath();
+      b.fillStyle = SHADOW;
+      b.fill();
+      if (number < 3) bend(b, [...at(start + 0.09, 90), ...at(start + 0.09, 146)], 5, SHINE);
+    }, 10);
+  }
+
+
+  // Everyone on this list shows up in the game.
+  return [enrolla, nanaPesa, cuenco, chiqui, liga, retumbo, abani];
+})();

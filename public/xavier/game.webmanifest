@@ -1,0 +1,23 @@
+{
+  "name": "Brinco",
+  "short_name": "Brinco",
+  "description": "Run, jump, spin and draw your own hero. Play it on a phone, tablet or computer.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#2b1b33",
+  "theme_color": "#2b1b33",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
