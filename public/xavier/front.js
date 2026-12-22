@@ -87,7 +87,7 @@ const FrontRow = (function () {
     if (ready.id !== id) ready = { id, canvas: paint(id) };
     const ahead = groundAt(world, hero.x + hero.dir * 260), deep = ahead !== null && ahead > hero.y + 60;
     sink += ((deep ? 80 : 0) - sink) * 0.05;                // it ducks when the floor ahead goes down
-    const start = -((view.x * SPEED) % WIDE), y = view.h - TALL + 26 + sink;
+    const start = -((view.x * SPEED) % WIDE), y = view.h + view.soil - TALL + 26 + sink;
     for (let x = start; x < view.w; x += WIDE) ctx.drawImage(ready.canvas, x, y, WIDE, TALL);
   }
 

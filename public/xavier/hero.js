@@ -40,6 +40,7 @@ function updateHero(h, world, keys, dt) {
   const push = awake ? (keys.right ? 1 : 0) - (keys.left ? 1 : 0) : 0;
   if (push !== 0) h.dir = push;
 
+  if (awake && keys.flick) flickSpin(h, world, keys.flick);
   if (h.onGround) moveOnGround(h, world, keys, push, awake, dt);
   else            moveInAir(h, world, keys, push, awake, dt);
 
@@ -50,6 +51,16 @@ function updateHero(h, world, keys, dt) {
   h.run += Math.abs(h.vx) * dt * 0.055;
   if (h.onGround && !h.spinning && Math.floor(h.run / 8) !== steps) Sound.play("step");
   h.x = Math.max(20, Math.min(world.length - 20, h.x));
+}
+
+// A flick of your thumb: spin that way at once, on the ground or in the air.
+function flickSpin(h, world, way) {
+  const before = (h.onGround ? h.speed : h.vx) * way;                       // already fast in that direction? Then keep it
+  const speed = way * Math.max(before, TWEAKS.runSpeed * 1.15 * boost(h, "run"));
+  Object.assign(h, { dir: way, spinning: true, winding: false, drilling: false, charge: 0, spinTime: -0.25 });
+  if (h.onGround) h.speed = speed; else h.vx = speed;
+  Sound.play("spin");
+  puff(world, h.x - way * 12, h.y - 8, 8, -way);
 }
 
 // ---------- on the ground ----------

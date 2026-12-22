@@ -580,7 +580,7 @@
     const y = strip.top + kit.layerY(view, strip.speed), end = y + strip.height;
     const shift = view.x * strip.speed + drift;
     for (let x = -(((shift % 1600) + 1600) % 1600); x < view.w; x += 1600) ctx.drawImage(strip.canvas, x, y, 1604, strip.height);
-    if (strip.below && end < view.h) kit.box(ctx, 0, end - 1, view.w, view.h - end + 2, strip.below);
+    if (strip.below && end < view.h + view.soil) kit.box(ctx, 0, end - 1, view.w, view.h + view.soil - end + 2, strip.below);
   }
 
 
@@ -681,7 +681,7 @@
     ctx.globalAlpha *= strength;
     ctx.globalCompositeOperation = how;
     ctx.fillStyle = kit.gradient(ctx, "sweatfest-" + name, 0, 0, 0, view.h, paints);
-    ctx.fillRect(0, 0, view.w, view.h);
+    ctx.fillRect(0, -view.sky, view.w, view.sky + view.h + view.soil);
     ctx.restore();
   }
 

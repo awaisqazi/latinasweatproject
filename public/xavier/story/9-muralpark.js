@@ -749,34 +749,34 @@
     if (door < -30 || ctx.canvas.id !== "screen") return;
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, 0, Math.max(0, door), view.h);
+    ctx.rect(0, -view.sky, Math.max(0, door), view.sky + view.h + view.soil);
     ctx.clip();
     ctx.fillStyle = gradient(ctx, "blue-hour", 0, 0, 0, 300, ["#223A78", "#4A64AC", "#8E90C8", "#F0B7A6"]);
-    ctx.fillRect(0, 0, view.w, view.h);
+    ctx.fillRect(0, -view.sky, view.w, view.sky + view.h);
     ctx.beginPath();
     circle(ctx, view.w * 0.13, 82, 17);
     ctx.fillStyle = "#FFF6D8";
     ctx.fill();
     const y = streetPicture.top + layerY(view, STREET_SPEED);
     ctx.drawImage(streetPicture.canvas, -view.x * STREET_SPEED, y, 1604, streetPicture.height);
-    box(ctx, 0, y + streetPicture.height - 1, view.w, view.h, STREET);
+    box(ctx, 0, y + streetPicture.height - 1, view.w, view.h + view.soil, STREET);
     glow(ctx, door - 10, 240 - view.y, 170, "255, 206, 120", 0.7);
     ctx.restore();
-    drawDoorWall(ctx, door, 340 - view.y);
+    drawDoorWall(ctx, door, 340 - view.y, view.sky);
   }
 
   // The brick wall, cut open like a doll house, with the doorway you run through.
-  function drawDoorWall(ctx, x, floor) {
-    const high = floor - 138;                                   // the top of the doorway
-    box(ctx, x - 20, -20, 40, high + 20, "#A2604E");
+  function drawDoorWall(ctx, x, floor, sky) {
+    const high = floor - 138, all = high + sky + 20;           // the top of the doorway, and all the wall above it
+    box(ctx, x - 20, high - all, 40, all, "#A2604E");
     ctx.beginPath();
-    for (let row = 0; row * 13 < high + 20; row++) {
+    for (let row = 0; row * 13 < all; row++) {
       ctx.rect(x - 20, high - row * 13, 40, 1.6);
       ctx.rect(x + (row % 2 ? -8 : 7), high - row * 13, 1.6, 13);
     }
     ctx.fillStyle = "#7E4740";
     ctx.fill();
-    box(ctx, x + 12, -20, 8, high + 20, "rgba(40, 24, 50, 0.25)");
+    box(ctx, x + 12, high - all, 8, all, "rgba(40, 24, 50, 0.25)");
     box(ctx, x - 28, high, 56, 15, "#8A5A33");
     box(ctx, x - 28, high, 56, 4, "#C98E50");
     box(ctx, x - 20, high + 15, 9, 138, "#8A5A33");
@@ -798,6 +798,7 @@
   function drawInFrontOfLoft(ctx, view, t) {
     drawLongRibbon(ctx, view, t);
     drawPhoneFlashes(ctx, view, t);
+    Art.kit.ceiling(ctx, view, "46, 26, 24", 0, 40);
     drawStreet(ctx, view);
   }
 

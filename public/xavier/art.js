@@ -405,6 +405,14 @@
     return -clamp(num(view.y, 0), -200, 260) * speed * 0.55;
   }
 
+  // Above a room there is only the dark roof. A tall window (view.sky) can see up there, so the walls fade into it.
+  // color: three numbers, like "40, 20, 30".   from: where the room starts.   end: how far down the shade reaches.
+  function ceiling(ctx, view, color, from = 0, end = 70) {
+    if (!view.sky || from > view.w) return;
+    ctx.fillStyle = gradient(ctx, "roof " + color, 0, -110, 0, end, ["rgba(" + color + ", 1)", "rgba(" + color + ", 0.8)", "rgba(" + color + ", 0)"]);
+    ctx.fillRect(Math.max(0, from), -view.sky, view.w - Math.max(0, from), view.sky + end);
+  }
+
   function drawStrip(ctx, strip, view, drift) {
     const shift = view.x * strip.speed + num(drift, 0);
     const start = -(((shift % STRIP) + STRIP) % STRIP);
@@ -413,7 +421,7 @@
       ctx.drawImage(strip.canvas, x, y, STRIP + OVERLAP, strip.height);
     }
     const end = y + strip.height;
-    if (strip.below && end < view.h) box(ctx, 0, end - 1, view.w, view.h - end + 2, strip.below);
+    if (strip.below && end < view.h + num(view.soil, 0)) box(ctx, 0, end - 1, view.w, view.h + num(view.soil, 0) - end + 2, strip.below);
   }
 
   // Paint something on a strip. If it pokes over one edge,
@@ -1153,7 +1161,7 @@
 
   function drawSky(ctx, view, c) {
     ctx.fillStyle = gradient(ctx, "sky-" + c.name, 0, 0, 0, view.h * 0.86, c.skyStops);
-    ctx.fillRect(0, 0, view.w, view.h);
+    ctx.fillRect(0, -view.sky, view.w, view.sky + view.h + view.soil);
     // The sun or moon: a disc with two flat rings of light.
     const x = view.w * c.sunX;
     const y = c.sunY + layerY(view, 0.05);
@@ -1179,7 +1187,7 @@
   }
 
   // The view we were given may miss numbers. This one never does.
-  const safeView = { x: 0, y: 0, w: 960, h: 540 };
+  const safeView = { x: 0, y: 0, w: 960, h: 540, sky: 0, soil: 0 };
 
   function background(ctx, view, theme, t) {
     const c = themeOf(theme);
@@ -1189,6 +1197,8 @@
     v.y = num(view && view.y, 0);
     v.w = num(view && view.w, 960);
     v.h = num(view && view.h, 540);
+    v.sky = num(view && view.sky, 0);        // a tall window shows more sky above the picture...
+    v.soil = num(view && view.soil, 0);      // ...and more below it
     const layers = layersFor(c.name);
     const live = added[c.name] ? added[c.name].live : {};
     nowTheme = c.name;
@@ -1197,7 +1207,7 @@
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.rect(0, 0, v.w, v.h);
+    ctx.rect(0, -v.sky, v.w, v.sky + v.h + v.soil);
     ctx.clip();
 
     drawSky(ctx, v, c);
@@ -1215,7 +1225,7 @@
     if (live.front) live.front(ctx, v, time);
 
     // A thin veil of air, so the game in front looks sharper.
-    box(ctx, 0, 0, v.w, v.h, c.haze);
+    box(ctx, 0, -v.sky, v.w, v.sky + v.h + v.soil, c.haze);
     ctx.restore();
   }
 
@@ -3061,7 +3071,7 @@
     addTheme: addTheme,
     // Handy brushes for making your own art. Try them in story/ files.
     kit: { TAU, INK, SHADOW, SHINE, hash, pick, begin, mix, lighter, darker, roundBox, circle, oval, polygon, star,
-           inked, toy, roundShadow, box, line, inkedLine, rivet, hiddenCanvas, glow, gradient, makeStrip, layerY,
+           inked, toy, roundShadow, box, line, inkedLine, rivet, hiddenCanvas, glow, gradient, makeStrip, layerY, ceiling,
            wrapped, hillY, paintHill, eachTile, paintWindow, paintTiledRoof, paintSmallHouse, paintBush, paintRoundTree,
            paintTallTree, windUpKey, grumpyEye },
     background: background,

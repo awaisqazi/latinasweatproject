@@ -531,7 +531,7 @@
 
   const live = {
     back(ctx, view, t) { drawFlicker(ctx, view, t); drawPartySpots(ctx, view, t); drawPaperStrings(ctx, view, t); Room.drawFans(ctx, view, t, PINK); },
-    front: drawMonarchs
+    front(ctx, view, t) { kit.ceiling(ctx, view, "150, 78, 140"); drawMonarchs(ctx, view, t); }
   };
 
 

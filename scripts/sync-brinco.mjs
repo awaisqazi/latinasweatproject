@@ -15,7 +15,9 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const game = process.env.BRINCO_DIR || resolve(root, '../../Brinco Game');
 const out = process.env.BRINCO_OUT || join(root, 'public/xavier');
 const url = 'https://latinasweatproject.com/xavier/';
-const KEEP = ['share.png', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+// Chat apps remember an old share picture. When it changes, give the new one a new name here and below.
+const SHARE = 'share-2.png';
+const KEEP = [SHARE, 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 if (!existsSync(join(game, 'index.html'))) throw new Error('No game found in ' + game);
 mkdirSync(out, { recursive: true });
@@ -55,12 +57,12 @@ const head = (title) => `<title>${title}</title>
 <meta property="og:url" content="${url}">
 <meta property="og:title" content="${gameName}: run, jump and spin">
 <meta property="og:description" content="${about}">
-<meta property="og:image" content="${url}share.png">
+<meta property="og:image" content="${url}${SHARE}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Cartoon founders of the Latina Sweat Project at sunset with the LSP logo as a smiling mascot">
+<meta property="og:image:alt" content="LSP Quest: Margarita leaps over the game's golden title as a giant pink yoga mat rolls down a city street, bringing color back to gray houses, with Vanessa, Vero, Xochi and a surprised little cloud around her">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="${url}share.png">`;
+<meta name="twitter:image" content="${url}${SHARE}">`;
 
 for (const [name, title] of [['index.html', gameName], ['draw.html', 'Puppet Studio']]) {
   let page = readFileSync(join(game, name), 'utf8');

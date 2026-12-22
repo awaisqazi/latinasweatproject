@@ -1502,12 +1502,12 @@ const LIFE = {
     ctx.save();
     ctx.lineCap = "round";
     if (place.dots) drawPartyDots(ctx, view, place, t);
-    const wide = view.w + 80, tall = view.h + 60, wrap = (n, size) => ((n % size) + size) % size;
-    const howMany = calmMotion ? place.count / 3 : place.count;           // fewer for people who like it calm
+    const wide = view.w + 80, tall = view.sky + view.h + 60, wrap = (n, size) => ((n % size) + size) % size;
+    const howMany = (calmMotion ? place.count / 3 : place.count) * (1 + view.sky / view.h);           // fewer for people who like it calm
     for (let i = 0; i < howMany; i++) {
       const near = 0.45 + hash(i, 31) * 0.6;                             // near bits are bigger and faster
       let x = wrap(hash(i, 32) * wide + t * place.drift * near - view.x * near, wide) - 40 + Math.sin(t * 1.2 + i * 2) * 12;
-      let y = wrap(hash(i, 33) * tall + t * place.fall * near - view.y * near * 0.6, tall) - 30;
+      let y = wrap(hash(i, 33) * tall + t * place.fall * near - view.y * near * 0.6, tall) - 30 - view.sky;
       const dx = x - (hero.x - view.x), dy = y - (hero.y - 34 - view.y), far = Math.hypot(dx, dy);
       if (far < 120 && !calmMotion) {                                                   // whoosh, make way!
         const push = (1 - far / 120) * Math.min(1, Math.abs(gust) / 300);
@@ -1515,7 +1515,7 @@ const LIFE = {
         y += dy / (far + 1) * 46 * push - 20 * push;
       }
       const floor = groundAt(world, x + view.x);                         // nothing floats inside the ground
-      const show = Math.min(1, (y + 30) / 60, (floor === null ? view.h : floor - view.y) / 40 - y / 40);
+      const show = Math.min(1, (y + view.sky + 30) / 60, (floor === null ? view.h + view.soil : floor - view.y) / 40 - y / 40);
       ctx.globalAlpha = Math.max(0, show) * (0.45 + near * 0.4);
       if (show > 0 && far > 30) drawBit(ctx, place, i, x, y, near, t * (1 + hash(i, 34)) + i + gust * 0.004);
     }

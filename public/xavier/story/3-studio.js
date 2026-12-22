@@ -378,7 +378,8 @@
   }
 
   const live = {
-    back(ctx, view, t) { drawShimmer(ctx, view, t); drawFans(ctx, view, t, DAY); }
+    back(ctx, view, t) { drawShimmer(ctx, view, t); drawFans(ctx, view, t, DAY); },
+    front(ctx, view) { kit.ceiling(ctx, view, "150, 163, 176"); }
   };
 
 

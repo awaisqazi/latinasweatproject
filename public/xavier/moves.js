@@ -13,23 +13,27 @@
 // show(t): what happens t seconds after the start. Then it plays again.
 //   x, up: where the hero is.   pose: see actor() in puppet.js.   press: which keys are down.
 //   Some shows have a wall, a crate, a beetle or friends, too.
+// thumb(t): the same move on a touch screen. x, y: where the finger is (0, 0 is the middle).   down: is it on the glass?
 const MOVES = {
   run: {
-    name: "Run", keys: ["left", "right"], how: "Hold an arrow key.", touch: "Hold an arrow with your left thumb.", seconds: 2.6,
+    name: "Run", keys: ["left", "right"], how: "Hold an arrow key.", touch: "Slide a thumb and keep it there. Slide back to turn around.", seconds: 2.6,
+    thumb: t => ({ x: t < 1.3 ? -14 + part(t, 0.05, 0.3) * 42 : 28 - part(t, 1.3, 1.5) * 52, y: 0, down: t < 2.5 }),
     show(t) {
       const back = t > 1.3, part = (back ? t - 1.3 : t) / 1.3;
       return { x: (back ? 1 : -1) * (80 - part * 160), pose: "run", dir: back ? -1 : 1, press: [back ? "left" : "right"] };
     }
   },
   jump: {
-    name: "Jump", keys: ["jump"], how: "Press Space. Hold it to go higher.", touch: "Tap Jump. Hold it to go higher.", seconds: 1.9, wall: 40,
+    name: "Jump", keys: ["jump"], how: "Press Space. Hold it to go higher.", touch: "Tap anywhere. Keep your finger down to go higher.", seconds: 1.9, wall: 40,
+    thumb: t => ({ x: 0, y: 0, down: t > 0.5 && t < 0.95 }),
     show(t) {
       const fly = part(t, 0.55, 1.25);
       return { x: -95 + t * 100, up: arc(fly) * 78, pose: inAir(fly), press: t > 0.5 && t < 0.95 ? ["jump"] : [] };
     }
   },
   whirl: {
-    name: "Jump twice", keys: ["jump"], how: "In the air, press Space again. Hold it!", touch: "In the air, tap Jump again. Hold it!", seconds: 2.3, wall: 92,
+    name: "Jump twice", keys: ["jump"], how: "In the air, press Space again. Hold it!", touch: "Tap, then tap again in the air. Keep it down!", seconds: 2.3, wall: 92,
+    thumb: t => ({ x: 0, y: 0, down: (t > 0.36 && t < 0.6) || (t > 0.78 && t < 1.4) }),
     show(t) {
       const one = part(t, 0.4, 1), two = part(t, 0.78, 1.7);
       const up = two > 0 ? 50 + arc(two) * 78 - two * 50 : arc(one) * 58;
@@ -37,18 +41,21 @@ const MOVES = {
     }
   },
   spin: {
-    name: "Spin", keys: ["right", "spin"], how: "While you run, hold the down arrow. It breaks crates!", touch: "While you run, hold Spin. It breaks crates!", seconds: 2, crate: 0.95,
+    name: "Spin", keys: ["right", "spin"], how: "While you run, hold the down arrow. It breaks crates!", touch: "Flick to the side, quick! You spin that way and break crates.", seconds: 2, crate: 0.95,
+    thumb: t => ({ x: -30 + part(t, 0.38, 0.56) * 66, y: 0, down: t > 0.3 && t < 0.56 }),
     show(t) {
       const spinning = t > 0.55 && t < 1.55;
       return { x: -100 + t * 105, pose: spinning ? "spin" : "run", press: spinning ? ["right", "spin"] : ["right"] };
     }
   },
   breathe: {
-    name: "Breathe together", keys: ["left", "right", "jump"], how: "Let go of everything. Stand still next to friends.", touch: "Let go of everything. Stand still next to friends.", seconds: 4, friends: [-62, 62],
+    name: "Breathe together", keys: ["left", "right", "jump"], how: "Let go of everything. Stand still next to friends.", touch: "Lift your thumbs. Stand still next to friends.", seconds: 4,
+    thumb: () => ({ x: 0, y: 0, down: false }), friends: [-62, 62],
     show(t) { return { x: 0, pose: "stand", ring: 0.5 - Math.cos(t / 4 * Math.PI * 2) / 2, awake: 1, press: [] }; }
   },
   launch: {
-    name: "Launch", keys: ["spin"], how: "Stand still. Hold the down arrow. Now let go!", touch: "Stand still. Hold Spin. Now let go!", seconds: 2.4,
+    name: "Launch", keys: ["spin"], how: "Stand still. Hold the down arrow. Now let go!", touch: "Stand still. Pull down and hold. Now let go!", seconds: 2.4,
+    thumb: t => ({ x: 0, y: -24 + part(t, 0.4, 0.65) * 46, down: t > 0.3 && t < 1.5 }),
     show(t) {
       if (t < 0.4) return { x: -80, pose: "stand", press: [] };
       if (t < 1.5) return { x: -80, pose: "wind", charge: Math.min(1, (t - 0.4) / 0.9), press: ["spin"] };
@@ -56,7 +63,8 @@ const MOVES = {
     }
   },
   drill: {
-    name: "Drill", keys: ["jump", "spin"], how: "Jump, then press the down arrow in the air.", touch: "Jump, then tap Spin in the air.", seconds: 2, crate: 1.12,
+    name: "Drill", keys: ["jump", "spin"], how: "Jump, then press the down arrow in the air.", touch: "Jump, then flick down in the air.", seconds: 2, crate: 1.12,
+    thumb: t => ({ x: 0, y: t < 0.7 ? 0 : -26 + part(t, 0.86, 1) * 54, down: (t > 0.26 && t < 0.5) || (t > 0.8 && t < 1.02) }),
     show(t) {
       const rise = part(t, 0.3, 0.85), drop = part(t, 0.95, 1.12), up = 44 * (1 - drop) + Math.sin(rise * Math.PI / 2) * 46 * (1 - drop);
       return { x: 0, up, pose: drop > 0 && drop < 1 ? "drill" : rise > 0 && drop === 0 ? "jump" : "stand",
@@ -65,13 +73,15 @@ const MOVES = {
   },
   bop: {
     name: "Bop", keys: ["jump"], how: "Jump on top of a baddie.", touch: "Jump on top of a baddie.", seconds: 2, beetle: 1.02,
+    thumb: t => ({ x: 0, y: 0, down: t > 0.36 && t < 0.7 }),
     show(t) {
       const first = part(t, 0.4, 1.02), second = part(t, 1.02, 1.5), up = second > 0 ? 26 * (1 - second) + arc(second) * 46 : arc(first) * 74 + first * 26;
       return { x: -95 + t * 98, up, pose: second > 0 ? inAir(second) : inAir(first), press: t > 0.36 && t < 0.7 ? ["jump"] : [] };
     }
   },
   wake: {
-    name: "Wake people up", keys: ["right"], how: "Run past them. Shy people tell you what they want.", touch: "Run past them. Shy people tell you what they want.", seconds: 2.6, friends: [-30, 24, 78],
+    name: "Wake people up", keys: ["right"], how: "Run past them. Shy people tell you what they want.", touch: "Run past them. Shy people tell you what they want.", seconds: 2.6,
+    thumb: t => ({ x: -14 + part(t, 0.05, 0.3) * 42, y: 0, down: t < 2.5 }), friends: [-30, 24, 78],
     show(t) { return { x: -110 + t * 88, pose: "run", awake: null, press: ["right"] }; }
   }
 };
@@ -119,9 +129,7 @@ function drawMove(ctx, id, t, x, y) {
   ctx.translate(s.x, -s.up);
   drawAnyHero(ctx, chosenHero, { ...actor(s.pose, t), dir: s.dir, charge: s.charge || 0 }, t);
   ctx.restore();
-  if (id === "breathe") ctx.globalAlpha = 0.35;                          // press nothing!
-  drawKeys(ctx, move.keys, s.press, x + 92, y - 48);
-  ctx.globalAlpha = 1;
+  drawHands(ctx, id, now, x + 92, y - 48);
 }
 
 // Little pieces that fly away.
@@ -137,8 +145,54 @@ function drawBits(ctx, age, x = 0) {
 
 // ==========================================================
 //  THE KEYS
-//  On a keyboard we draw keys. On a touch screen we draw the thumb buttons.
+//  On a keyboard we draw keys. On a touch screen we draw a thumb.
 // ==========================================================
+
+// What your hands do for this move, right now: keys on a keyboard, a thumb on a touch screen.
+function drawHands(ctx, id, now, x, y) {
+  const move = MOVES[id], touch = document.body.classList.contains("touching");
+  if (id === "breathe") ctx.globalAlpha = 0.35;                          // press nothing!
+  if (touch) drawThumb(ctx, move, now, x, y - 10);
+  else drawKeys(ctx, move.keys, move.show(now).press, x, y);
+  ctx.globalAlpha = 1;
+}
+
+function drawThumb(ctx, move, now, x, y) {
+  const thumb = move.thumb(now), lift = thumb.down ? 0 : 1, tipX = x + thumb.x + lift * 7, tipY = y + thumb.y + lift * 9;
+  ctx.save();
+  ctx.lineCap = ctx.lineJoin = "round";
+  if (thumb.down) {
+    ctx.beginPath();                                                     // the ring where it touches, and the way it came
+    ctx.arc(x + thumb.x, y + thumb.y, 19 + Math.sin(now * 9) * 2, 0, Math.PI * 2);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#17876f";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x + thumb.x, y + thumb.y);
+    for (let ago = 0.02; ago < 0.3; ago += 0.02) {
+      const before = move.thumb(Math.max(0, now - ago));
+      if (!before.down) break;
+      ctx.lineTo(x + before.x, y + before.y);
+    }
+    ctx.lineWidth = 11;
+    ctx.strokeStyle = "#ffb627";
+    ctx.stroke();
+  }
+  ctx.translate(tipX, tipY);
+  ctx.rotate(-0.28);
+  ctx.beginPath();
+  Art.kit.roundBox(ctx, -12, -9, 24, 62, 12);
+  ctx.fillStyle = "#c98a5e";
+  ctx.strokeStyle = "#2b1b33";
+  ctx.lineWidth = 3.5;
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  Art.kit.roundBox(ctx, -6.5, -5, 13, 13, 6);
+  ctx.fillStyle = "#f0c6a4";
+  ctx.fill();
+  ctx.restore();
+}
 
 const KEY_SHAPES = {
   left:  new Path2D("M16 4v16L5 12z"),
@@ -243,7 +297,7 @@ function updateCoach(world, h, dt) {
   coach.still = Math.abs(h.x - coach.lastX) < 0.3 ? coach.still + dt : 0;
   coach.lastX = h.x;
   if (world.won || world.breath) return;
-  if (world.warmup) { coach.hint = lesson && lesson.waited > STUCK_TIME && lesson.move !== "breathe" ? lesson.move : null; return; }
+  if (world.warmup) return;                                              // the board already shows it
   if (h.x > coach.farthest + 24) { Object.assign(coach, { farthest: h.x, stuck: 0, hint: null, falls: 0 }); return; }
   coach.stuck += dt;
   if (coach.stuck > STUCK_TIME) coach.hint = whatNow(world, h);
@@ -268,7 +322,7 @@ function whatNow(world, h) {
 // The bubble over the hero with the keys in it.
 function drawCoach(ctx, t) {
   if (!coach.hint || world.won || world.breath || hero.y > hero.safeY + 90) return;
-  const move = MOVES[coach.hint], press = move.show(t % move.seconds).press, x = hero.x, y = hero.y - 132 + Math.sin(t * 4) * 3;
+  const move = MOVES[coach.hint], x = hero.x, y = hero.y - 132 + Math.sin(t * 4) * 3;
   const wide = move.keys.includes("jump") ? 118 : 132;
   ctx.save();
   ctx.beginPath();
@@ -278,7 +332,8 @@ function drawCoach(ctx, t) {
   ctx.lineWidth = 4;
   ctx.fill();
   ctx.stroke();
-  drawKeys(ctx, move.keys, press, x, y - 1);
+  ctx.clip();
+  drawHands(ctx, coach.hint, t % move.seconds, x, y - 1);
   ctx.restore();
 }
 

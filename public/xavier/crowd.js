@@ -398,7 +398,7 @@ function drawHush(ctx, view, world, t) {
   ctx.globalAlpha = thick;
   ctx.translate(edge, 0);
   ctx.fillStyle = Art.kit.gradient(ctx, "hush", 0, 0, 520, 0, ["rgba(126, 126, 148, 0)", "rgba(126, 126, 148, 0.35)", "rgba(126, 126, 148, 0.85)", "rgba(126, 126, 148, 1)"]);
-  ctx.fillRect(0, 0, Math.max(0, view.w - edge), view.h);
+  ctx.fillRect(0, -view.sky, Math.max(0, view.w - edge), view.sky + view.h + view.soil);
   ctx.restore();
   for (let i = 0; i < 9; i++) {                                          // fog that rolls along the edge and over the floor
     const drift = Math.sin(t * 0.35 + i * 1.9) * 34, low = i > 3;
@@ -581,15 +581,17 @@ function pointToMat(ctx, world, t) {
 // The speech bubble. It stays at the top, so you can read while you run.
 function drawBuddyWords(ctx, view) {
   if (!buddy.words || world.breath || world.counting) return;
-  const onBoard = Boolean(lessonFor(world, hero));                         // sitting on a warm-up board? Then the words go next to Xochi
+  const lesson = lessonFor(world, hero), above = lesson && view.sky > 130; // sitting on a warm-up board? Then the words go next to Xochi...
+  const onBoard = lesson && !above;                                        // ...or above, if there is lots of sky
   const lines = splitWords(buddy.words, onBoard ? Math.max(17, buddy.words.length / 2 + 4) : view.w > 620 ? 26 : 19);
   const wide = 34 + Math.max(...lines.map(line => line.length)) * 10.6, tall = onBoard ? 12 + lines.length * 23 : 22 + lines.length * 25;
-  const least = view.x + wide / 2 + (view.w > 620 ? 140 : 130);            // not on top of the hearts and coins
+  const least = view.x + wide / 2 + (view.sky > 130 ? 12 : view.w > 620 ? 140 : 130);            // not on top of the hearts and coins
   let x = Math.max(least, Math.min(view.x + view.w - wide / 2 - 92, buddy.x + 60));
   let bottom = Math.min(view.y + (view.w > 620 ? 88 : 64) + tall, buddy.y - 40);                 // up high, out of the way
   bottom = Math.max(bottom, view.y + tall + 6);                            // but never past the edge of the picture
   const side = buddy.x - wide - 52 > view.x ? -1 : 1;                      // left of Xochi, or right if there is no room
   if (onBoard) { x = buddy.x + side * (wide / 2 + 48); bottom = view.y + 13 + tall; }
+  if (above) bottom = buddy.y - 46;
   const appear = Math.min(1, buddy.left * 4, buddy.shown * 7);
   ctx.save();
   ctx.globalAlpha = appear;

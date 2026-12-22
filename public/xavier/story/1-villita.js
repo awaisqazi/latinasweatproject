@@ -549,7 +549,7 @@
   function drawSunshine(ctx, view, t) {
     kit.glow(ctx, view.w * colors.sunX, colors.sunY, 300, "255, 226, 160", 0.5);
     ctx.fillStyle = kit.gradient(ctx, "villita-morning", 0, 0, view.w, 0, ["rgba(255, 206, 120, 0.17)", "rgba(255, 214, 150, 0.04)", "rgba(120, 110, 180, 0.08)"]);
-    ctx.fillRect(0, 0, view.w, view.h);
+    ctx.fillRect(0, -view.sky, view.w, view.sky + view.h + view.soil);
   }
 
   const live = {

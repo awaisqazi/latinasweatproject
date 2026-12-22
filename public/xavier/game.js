@@ -5,7 +5,8 @@
 
 const canvas = document.getElementById("screen");
 const ctx = canvas.getContext("2d");
-const view = { x: 0, y: 0, w: 960, h: 540, zoom: 1 };
+// The picture is always 540 steps tall. A tall window (like a phone held upright) shows more sky above it and more soil below.
+const view = { x: 0, y: 0, w: 960, h: 540, zoom: 1, sky: 0, soil: 0 };
 const STEP = 1 / 120;
 const calmMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -130,6 +131,7 @@ function step(dt) {
   updateCoach(world, hero, dt);
   matchMusicSpeed(Powers.boost(hero, "run") > 1.1 ? 1.12 : 1);   // fast hero, fast music
   keys.jumpHit = keys.spinHit = false;
+  keys.flick = 0;
   moveCamera(dt);
   if (world.shake > (world.lastShake || 0) + 0.05) buzz(world.shake * 120);      // a new bump
   world.shake = world.lastShake = Math.max(0, world.shake - dt);
@@ -264,6 +266,7 @@ function draw() {
   drawBuddyWords(ctx, view);
   ctx.restore();
   drawScore();
+  Thumbs.draw(ctx);
 }
 
 // The camera leans in when you stand still, breathe together or ring the bell, and leans back when you run.
@@ -278,14 +281,23 @@ function leanIn() {
 // The title picture shows whichever hero you picked.
 const SHOW_OFF = ["stand", "run", "jump", "spin", "dance", "happy"];
 function drawTitle() {
-  if (chosenHero.kind === "top") return Art.portrait(ctx, view.w, view.h, clock);
-  Art.background(ctx, { x: clock * 40, y: 0, w: view.w, h: view.h }, "dusk", clock);
+  const { sky, soil } = view, all = sky + view.h + soil;
+  if (chosenHero.kind === "top") {
+    const spot = titleFloor(), tall = spot.upright ? sky + spot.floor + 30 : all;      // upright, it stands above the buttons
+    ctx.save();
+    ctx.translate(0, -sky);
+    Art.portrait(ctx, view.w, tall, clock);
+    ctx.fillStyle = Art.themes.dusk.groundDeep;
+    if (tall < all) ctx.fillRect(0, tall - 1, view.w, all - tall + 1);
+    return ctx.restore();
+  }
+  Art.background(ctx, { x: clock * 40, y: 0, w: view.w, h: view.h, sky, soil }, "dusk", clock);
   const shade = ctx.createLinearGradient(0, 0, view.w * 0.62, 0);     // darker behind the menu, then fading away
   shade.addColorStop(0, "rgba(43, 18, 48, 0.78)");
   shade.addColorStop(0.5, "rgba(43, 18, 48, 0.55)");
   shade.addColorStop(1, "rgba(43, 18, 48, 0)");
   ctx.fillStyle = shade;
-  ctx.fillRect(0, 0, view.w * 0.62, view.h);
+  ctx.fillRect(0, -sky, view.w * 0.62, all);
   const action = SHOW_OFF[Math.floor(clock / 1.6) % SHOW_OFF.length];
   if (FOUNDERS.includes(chosenHero.id)) return drawTitleTrio(action);
   const spot = titleFloor(), size = Math.min(5.4, 380 / (chosenHero.size || 64)) * spot.size;
@@ -313,14 +325,14 @@ function drawTitleTrio(action) {
 // On a phone held upright, they fit between the words and the Play button.
 function titleFloor() {
   if (view.w >= 700) return { upright: false, size: Math.min(1, view.w / 960), floor: view.h * 0.9 };
-  const top = titleSpot("#title p", "bottom"), floor = Math.min(view.h * 0.96, titleSpot("#playNow", "top") - 16);
+  const top = titleSpot("#title p", "bottom"), floor = Math.min(view.h * 0.96 + view.soil, titleSpot("#playNow", "top") - 16);
   return { upright: true, size: Math.max(0.35, Math.min(0.86, (floor - top) / 330)), floor };
 }
 
 // Where something on the title page is, measured in picture steps.
 function titleSpot(name, side) {
   const picture = ctx.canvas.getBoundingClientRect();
-  return (document.querySelector(name).getBoundingClientRect()[side] - picture.top) * view.h / picture.height;
+  return (document.querySelector(name).getBoundingClientRect()[side] - picture.top) / view.scale - view.sky;
 }
 
 function onScreen(x, extra = 120) {
@@ -340,7 +352,7 @@ function drawWorld() {
   drawFriendlyHush(ctx, view, w, clock);
   const chunks = groundChunks();
   drawHoles(chunks);
-  for (const chunk of chunks) Art.ground(ctx, chunk, view.y + view.h + 60, theme);
+  for (const chunk of chunks) Art.ground(ctx, chunk, view.y + view.h + view.soil + 60, theme);
 
   for (const b of w.boxes) if (b.kind === "crate" && !b.gone && onScreen(b.x)) Art.crate(ctx, b, theme);
   for (const s of w.springs) if (onScreen(s.x)) Art.spring(ctx, s, t);
@@ -393,12 +405,12 @@ function drawHoles(chunks) {
 }
 
 function drawHole(from, to) {
-  const top = Math.max(from.y, to.y) - 6, bottom = view.y + view.h + 60;
+  const top = Math.max(from.y, to.y) - 6, bottom = view.y + view.h + view.soil + 60;
   if (to.x - from.x < 30 || bottom - top < 20 || top === -Infinity) return;
   const dark = ctx.createLinearGradient(0, top, 0, Math.min(bottom, top + 170));
   dark.addColorStop(0, "rgba(28, 14, 40, 0)");
   dark.addColorStop(0.35, "rgba(28, 14, 40, 0.5)");
-  dark.addColorStop(1, "rgba(28, 14, 40, 0.86)");
+  dark.addColorStop(1, view.soil ? "#1c0e28" : "rgba(28, 14, 40, 0.86)");
   ctx.fillStyle = dark;
   ctx.fillRect(from.x - 4, top, to.x - from.x + 8, bottom - top);
 }
@@ -460,9 +472,13 @@ function label(text, x, y, size, align = "left") {
   ctx.fillText(text, x, y);
 }
 
+// Hearts, coins and mats sit in the top corners of the window.
 function drawScore() {
   if (world.warmup) return;                                              // nothing to count while you learn
-  for (let i = 0; i < Math.max(startHearts(), world.hearts); i++) drawHeart(34 + i * 36, 34, i < world.hearts);
+  ctx.save();
+  ctx.translate(0, view.notch - view.sky);
+  const hearts = Math.max(startHearts(), world.hearts), apart = Math.min(36, 200 / hearts);            // lots of hearts? Closer together
+  for (let i = 0; i < hearts; i++) drawHeart(34 + i * apart, 34, i < world.hearts);
   Art.coin(ctx, { x: 34, y: 76 }, 0);
   label(String(world.coinCount), 56, 77, 24);
   world.marbles.forEach((m, i) => {
@@ -477,6 +493,7 @@ function drawScore() {
   label(niceTime(world.time), view.w - 20, 77, 22, "right");
   if (world.folks && !world.warmup) drawAwake(34, 124);
   Powers.drawTimers(ctx, 34, world.folks ? 166 : 122, hero, clock);
+  ctx.restore();
 }
 
 // How many people are awake, and how many there are. The picture fills up with color, like the room.
@@ -579,7 +596,7 @@ function drawHeroTiles() {
 
 // ---------- buttons and keys ----------
 
-const keys = { left: false, right: false, jump: false, spin: false, jumpHit: false, spinHit: false };
+const keys = { left: false, right: false, jump: false, spin: false, jumpHit: false, spinHit: false, flick: 0 };     // flick: -1 or 1 when a finger flicks that way
 const KEY_NAMES = {
   ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
   ArrowUp: "jump", KeyW: "jump", Space: "jump",
@@ -596,8 +613,7 @@ function press(name, down) {
 
 function letGoOfEverything() {
   for (const name in keys) keys[name] = false;
-  fingers.clear();
-  for (const button of document.querySelectorAll("[data-key]")) button.classList.remove("down");
+  Thumbs.forget();
 }
 
 addEventListener("keydown", event => {
@@ -630,30 +646,12 @@ document.addEventListener("visibilitychange", () => {                    // some
 });
 
 // ---------- touch ----------
-// Each finger presses whatever thumb button is under it, so you can slide from left to right.
-
-const fingers = new Map();   // finger number -> button name
-
-function buttonUnder(event) {
-  const spot = document.elementFromPoint(event.clientX, event.clientY);
-  const button = spot && spot.closest("[data-key]");
-  return button ? button.dataset.key : null;
-}
-
-function moveFinger(event, name) {
-  const before = fingers.get(event.pointerId) || null;
-  if (before === name) return;
-  if (name) fingers.set(event.pointerId, name); else fingers.delete(event.pointerId);
-  const stillHeld = [...fingers.values()].includes(before);
-  if (before && !stillHeld) press(before, false);
-  if (name) press(name, true);
-  for (const button of document.querySelectorAll("[data-key]")) button.classList.toggle("down", keys[button.dataset.key]);
-}
+// What each finger means (slide, tap, flick...) is in thumbs.js.
 
 function useTouch(on) {
   document.body.classList.toggle("touching", on);
   document.getElementById("howTo").textContent = on
-    ? "Slide your left thumb to run. Jump and Spin are on the right."
+    ? "Slide a thumb to run. Tap to jump. Flick to spin. It works anywhere on the screen, and the buttons work, too."
     : "Arrow keys to run, Space to jump, Down to spin. P to pause.";
 }
 
@@ -661,24 +659,24 @@ addEventListener("pointerdown", event => {
   Sound.unlock();
   if (event.pointerType === "mouse") return;
   useTouch(true);
-  if (scene === "play") moveFinger(event, buttonUnder(event));
+  if (scene === "play" && !event.target.closest("button")) Thumbs.down(event);
 });
-addEventListener("pointermove", event => {
-  if (event.pointerType !== "mouse" && scene === "play" && fingers.has(event.pointerId)) {
-    moveFinger(event, buttonUnder(event) || fingers.get(event.pointerId));
-  }
-});
-for (const end of ["pointerup", "pointercancel"]) addEventListener(end, event => moveFinger(event, null));
+addEventListener("pointermove", event => { if (event.pointerType !== "mouse" && scene === "play") Thumbs.move(event); });
+for (const end of ["pointerup", "pointercancel"]) addEventListener(end, Thumbs.up);
 addEventListener("pointerup", () => { if (scene !== "pause") Sound.unlock(); });      // phones only allow sound after a tap ends
 // phone.js keeps the phone's own tricks away, like zooming in when you tap Jump twice.
 addEventListener("contextmenu", event => event.preventDefault());   // no menu on a long press
 if (matchMedia("(pointer: coarse)").matches) useTouch(true);
 
-// Signs talk about keys. On a touch screen they talk about the thumb buttons.
+// Signs talk about keys. On a touch screen they talk about thumbs.
+const THUMB_WORDS = [
+  ["Arrow keys to run,\nSpace", "Slide to run,\ntap"], ["Arrow keys", "Slide"], ["Run, then hold Down", "Flick to the side"],
+  ["Stand still, hold Down", "Stand still, pull down"], ["hold Down to spin", "Flick to spin"], ["On hills, hold Down", "On hills, flick ahead"],
+  ["Run and hold Down", "Flick ahead"], ["press Down", "flick down"], ["Press jump", "Tap"], ["Space", "Tap"]
+];
 function signWords(text) {
   if (!document.body.classList.contains("touching")) return text;
-  const words = text.replace("Arrow keys", "Left thumb").replace("Space", "Jump button")
-                    .replace(/hold Down/i, "hold Spin").replace(/press Down/i, "press Spin");
+  const words = THUMB_WORDS.reduce((now, [key, thumb]) => now.replace(key, thumb), text);
   return words[0].toUpperCase() + words.slice(1);
 }
 
@@ -918,6 +916,8 @@ function niceTime(seconds) {
 
 // ---------- fitting the window ----------
 
+const HERO_SPOT = 0.56;      // in a tall window, the hero runs a bit below the middle. The thumbs get the ground under that
+
 // If the computer can't keep up, draw with fewer pixels. If that does not help, go back.
 let sharpest = 2;
 const speedTest = { frames: 0, time: 0, before: 0, done: false };
@@ -944,12 +944,17 @@ function fitWindow() {
   const cssWide = Math.min(wide, tall * shape);
   const scale = cssWide / (540 * shape);
   const sharp = Math.min(sharpest, devicePixelRatio || 1);
+  const steps = tall / scale, extra = Math.max(0, steps - 540);          // how much taller than the picture is the window?
   view.w = 540 * shape;
+  view.sky = Math.max(0, Math.min(extra, steps * HERO_SPOT - 350));
+  view.soil = extra - view.sky;
+  view.scale = scale;
+  view.notch = (parseFloat(edges.getPropertyValue("--top")) || 0) / scale;           // room for a phone's camera
   canvas.style.width = cssWide + "px";
-  canvas.style.height = 540 * scale + "px";
+  canvas.style.height = (540 + extra) * scale + "px";
   canvas.width = Math.round(cssWide * sharp);
-  canvas.height = Math.round(540 * scale * sharp);
-  ctx.setTransform(scale * sharp, 0, 0, scale * sharp, 0, 0);
+  canvas.height = Math.round((540 + extra) * scale * sharp);
+  ctx.setTransform(scale * sharp, 0, 0, scale * sharp, 0, view.sky * scale * sharp);
 }
 let widthBefore = innerWidth;
 addEventListener("resize", () => {
@@ -971,6 +976,7 @@ function loop(now) {
   readGamepad();
   if (scene === "play") {
     keepItSmooth(passed);
+    Thumbs.feelRest(performance.now());
     const slowMotion = world.won && world.wonFor < 0.5 && !calmMotion;      // the big moment at the bell
     leftover += passed * (slowMotion ? 0.35 : 1);
     while (leftover >= STEP && scene === "play") { step(STEP); leftover -= STEP; }

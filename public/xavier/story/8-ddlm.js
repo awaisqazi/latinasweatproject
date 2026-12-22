@@ -956,6 +956,7 @@
       if (i % 2 === 0) drawStrands(ctx, x, top, t, i);
       else drawPapers(ctx, x, top + 122, t, i);
     });
+    kit.ceiling(ctx, view, "214, 194, 160", start, -10);            // the tent goes up into the shade
   }
 
   // Marigolds on strings, hanging from the ceiling and swaying a little.
@@ -1019,7 +1020,7 @@
     // golden light over everything, and then the candles glow through it
     if (warm > 0) {
       ctx.globalAlpha = 0.2 * warm;
-      kit.box(ctx, 0, 0, view.w, view.h, "#cf7a2a");
+      kit.box(ctx, 0, -view.sky, view.w, view.sky + view.h + view.soil, "#cf7a2a");
       ctx.globalAlpha = 1;
     }
     for (const [name, spot] of SCENE) {

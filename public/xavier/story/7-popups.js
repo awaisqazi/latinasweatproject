@@ -145,7 +145,7 @@
     if (to <= from) return;
     ctx.save();
     ctx.beginPath();
-    ctx.rect(from, 0, to - from, view.h);
+    ctx.rect(from, -view.sky, to - from, view.sky + view.h + view.soil);
     ctx.clip();
     drawPlace(ctx, view, t);
     ctx.restore();
@@ -155,7 +155,9 @@
   function drawWallBetween(ctx, view, x, name, wide, paint) {
     if (x < -wide || x > view.w + wide) return;
     if (!wallPictures[name]) wallPictures[name] = kit.hiddenCanvas(wide, 620, 1.5, paint);
-    ctx.drawImage(wallPictures[name], x - wide / 2, -40 + kit.layerY(view, 0.6), wide, 620);
+    const top = -40 + kit.layerY(view, 0.6);
+    if (view.sky) ctx.drawImage(wallPictures[name], 0, 0, wide * 1.5, 60, x - wide / 2, -view.sky, wide, view.sky + top + 40);       // the wall goes on, up there
+    ctx.drawImage(wallPictures[name], x - wide / 2, top, wide, 620);
   }
 
   // The ground slowly changes color while you walk through a door.
@@ -213,7 +215,7 @@
     stamp(ctx, view, 0, "clouds");
     stamp(ctx, view, 0, "roofs");
     stamp(ctx, view, 0, "park");
-    kit.box(ctx, 0, ROAD + kit.layerY(view, 0.42), view.w, view.h, "#8d6278");
+    kit.box(ctx, 0, ROAD + kit.layerY(view, 0.42), view.w, view.h + view.soil, "#8d6278");
     stamp(ctx, view, 0, "houses");
     drawGarlands(ctx, view, t);
     drawWindowGlow(ctx, view, t);
@@ -588,6 +590,7 @@
     drawDiscoDots(ctx, view, t);
     drawPaperDiamonds(ctx, view, t);
     stamp(ctx, view, 1, "near");
+    kit.ceiling(ctx, view, "92, 58, 96");
     drawDiscoBall(ctx, view, t);
   }
 
@@ -625,7 +628,7 @@
   function drawPlankFloor(ctx, view) {
     const top = deepY(view, -143, HALL_FAR) - 2;
     ctx.fillStyle = kit.gradient(ctx, "pop-planks", 0, 240, 0, 520, ["#c99ba6", "#ad7f89", "#835a68"]);
-    ctx.fillRect(0, top, view.w, view.h - top);
+    ctx.fillRect(0, top, view.w, view.h + view.soil - top);
     ctx.beginPath();
     traceDeepLines(ctx, view, 74, -143, 0.4, HALL_FAR);
     ctx.lineWidth = 1.5;
@@ -915,7 +918,7 @@
   function drawGoldRoom(ctx, view, t) {
     const floor = 270 + kit.layerY(view, 0.46);
     ctx.fillStyle = kit.gradient(ctx, "pop-copper", 0, 268, 0, 520, ["#c98a4e", "#a9643a", "#7a412e"]);
-    ctx.fillRect(0, floor, view.w, view.h - floor);
+    ctx.fillRect(0, floor, view.w, view.h + view.soil - floor);
     ctx.fillStyle = "#3a2018";
     ctx.fillRect(0, 0, view.w, 60);
     stamp(ctx, view, 2, "wall");
@@ -923,6 +926,7 @@
     stamp(ctx, view, 2, "floor");
     ctx.fillStyle = kit.gradient(ctx, "pop-gold-evening", 0, 0, 0, 230, ["rgba(38, 14, 20, 0.42)", "rgba(38, 14, 20, 0)"]);
     ctx.fillRect(0, 0, view.w, 230);
+    kit.ceiling(ctx, view, "38, 16, 18");
     drawGlobeLamps(ctx, view, t);
     drawCandleLight(ctx, view, t);
   }

@@ -99,7 +99,7 @@
     const shift = ((view.x * picture.speed) % LOOP + LOOP) % LOOP;
     for (let x = -shift; x < view.w; x += LOOP) ctx.drawImage(picture.canvas, x, y, LOOP + 4, picture.height);
     const end = y + picture.height;
-    if (picture.below && end < view.h) kit.box(ctx, 0, end - 1, view.w, view.h - end + 2, picture.below);
+    if (picture.below && end < view.h + view.soil) kit.box(ctx, 0, end - 1, view.w, view.h + view.soil - end + 2, picture.below);
   }
 
   // Where on the screen is the wall between two places? It meets the hero right at worldX.
@@ -125,7 +125,7 @@
     if (to <= from) return;
     ctx.save();
     ctx.beginPath();
-    ctx.rect(from, 0, to - from, view.h);
+    ctx.rect(from, -view.sky, to - from, view.sky + view.h + view.soil);
     ctx.clip();
     drawPlace(ctx, view, t);
     ctx.restore();
@@ -304,6 +304,7 @@
     stamp(ctx, view, pictures.tables);
     stamp(ctx, view, pictures.bigLamps);
     glowBigLamps(ctx, view, t);
+    kit.ceiling(ctx, view, "28, 13, 12");
   }
 
   function glowBigLamps(ctx, view, t) {
@@ -596,6 +597,7 @@
     stamp(ctx, view, pictures.cityLights);
     stamp(ctx, view, pictures.showWall);
     drawGlowCeiling(ctx, view, t);
+    kit.ceiling(ctx, view, "27, 24, 32", 0, 50);
     drawSpotlights(ctx, view, t);
     stamp(ctx, view, pictures.showCrowd);
   }
@@ -762,10 +764,11 @@
   // The outside is blue with evening, the inside is warm with lamp light.
   function drawDoorway(ctx, view, x) {
     const slide = kit.layerY(view, 0.6);
-    kit.box(ctx, x - 66, 0, 132, view.h, "#46405f");
-    kit.box(ctx, x - 66, 0, 11, view.h, "#7078a6");
-    kit.box(ctx, x + 40, 0, 26, view.h, "#74493f");
-    kit.box(ctx, x + 60, 0, 6, view.h, "#b87a4e");
+    const top = -view.sky, tall = view.sky + view.h + view.soil;
+    kit.box(ctx, x - 66, top, 132, tall, "#46405f");
+    kit.box(ctx, x - 66, top, 11, tall, "#7078a6");
+    kit.box(ctx, x + 40, top, 26, tall, "#74493f");
+    kit.box(ctx, x + 60, top, 6, tall, "#b87a4e");
     kit.box(ctx, x - 42, 120 + slide, 70, 440, "#2a1d34");
     for (const side of [-37, -5]) {
       kit.box(ctx, x + side, 126 + slide, 28, 440, "#a5704a");
@@ -785,8 +788,8 @@
     const slide = kit.layerY(view, 0.6);
     for (let i = 0; i < 10; i++) {
       const sway = Math.sin(t * 0.9 + i * 0.7) * 1.4;
-      kit.box(ctx, x - 96 + i * 19 + sway, 0, 21, view.h, i % 2 ? "#6f2349" : "#58193d");
-      kit.box(ctx, x - 93 + i * 19 + sway, 0, 4, view.h, "#9a3d68");
+      kit.box(ctx, x - 96 + i * 19 + sway, -view.sky, 21, view.sky + view.h + view.soil, i % 2 ? "#6f2349" : "#58193d");
+      kit.box(ctx, x - 93 + i * 19 + sway, -view.sky, 4, view.sky + view.h + view.soil, "#9a3d68");
     }
     ctx.beginPath();
     for (let i = 0; i < 5; i++) kit.oval(ctx, x - 78 + i * 39, 18 + slide, 21, 34);
