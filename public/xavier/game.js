@@ -30,6 +30,7 @@ function startLevel(number) {
   level.build(world);
   if (!world.bell) world.goal(200);
   world.finish();
+  document.body.classList.toggle("warmup", Boolean(level.warmup));
   Object.assign(world, {
     id: level.id, warmup: Boolean(level.warmup), theme: level.theme, name: level.name, music: level.music || level.theme,
     hearts: startHearts(), coinCount: 0, marbleCount: 0, falls: [],
@@ -619,7 +620,14 @@ addEventListener("keyup", event => {
 function takeABreak() { if (scene === "play") pauseOrPlay(); }
 addEventListener("blur", takeABreak);
 addEventListener("pagehide", () => bankCoins(world));
-document.addEventListener("visibilitychange", () => { if (document.hidden) { bankCoins(world); takeABreak(); } });   // someone switched apps
+let quietBefore = false;
+document.addEventListener("visibilitychange", () => {                    // someone switched apps or tabs: no music from a hidden game
+  if (!document.hidden) { if (!quietBefore) Sound.setPaused(false); return; }
+  quietBefore = Sound.paused || scene === "play" || scene === "pause";   // a level comes back on the pause page, and that one is quiet
+  bankCoins(world);
+  takeABreak();
+  Sound.setPaused(true);
+});
 
 // ---------- touch ----------
 // Each finger presses whatever thumb button is under it, so you can slide from left to right.

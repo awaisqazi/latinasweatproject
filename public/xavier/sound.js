@@ -2977,6 +2977,7 @@
     beat: beat,
     setPaused: setPaused,
     toggleMute: toggleMute,
-    get muted() { return muted; }
+    get muted() { return muted; },
+    get paused() { return paused; }
   };
 })();

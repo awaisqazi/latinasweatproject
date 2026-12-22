@@ -581,19 +581,30 @@ function pointToMat(ctx, world, t) {
 // The speech bubble. It stays at the top, so you can read while you run.
 function drawBuddyWords(ctx, view) {
   if (!buddy.words || world.breath || world.counting) return;
-  const lines = splitWords(buddy.words, view.w > 620 ? 26 : 19), wide = 34 + Math.max(...lines.map(line => line.length)) * 10.6, tall = 22 + lines.length * 25;
+  const onBoard = Boolean(lessonFor(world, hero));                         // sitting on a warm-up board? Then the words go next to Xochi
+  const lines = splitWords(buddy.words, onBoard ? Math.max(17, buddy.words.length / 2 + 4) : view.w > 620 ? 26 : 19);
+  const wide = 34 + Math.max(...lines.map(line => line.length)) * 10.6, tall = onBoard ? 12 + lines.length * 23 : 22 + lines.length * 25;
   const least = view.x + wide / 2 + (view.w > 620 ? 140 : 130);            // not on top of the hearts and coins
-  const x = Math.max(least, Math.min(view.x + view.w - wide / 2 - 92, buddy.x + 60));
-  const bottom = Math.min(view.y + (view.w > 620 ? 88 : 64) + tall, buddy.y - 40);               // up high, out of the way
+  let x = Math.max(least, Math.min(view.x + view.w - wide / 2 - 92, buddy.x + 60));
+  let bottom = Math.min(view.y + (view.w > 620 ? 88 : 64) + tall, buddy.y - 40);                 // up high, out of the way
+  bottom = Math.max(bottom, view.y + tall + 6);                            // but never past the edge of the picture
+  const side = buddy.x - wide - 52 > view.x ? -1 : 1;                      // left of Xochi, or right if there is no room
+  if (onBoard) { x = buddy.x + side * (wide / 2 + 48); bottom = view.y + 13 + tall; }
   const appear = Math.min(1, buddy.left * 4, buddy.shown * 7);
   ctx.save();
   ctx.globalAlpha = appear;
   ctx.beginPath();
   Art.kit.roundBox(ctx, x - wide / 2, bottom - tall, wide, tall, 14);
-  const tail = Math.max(x - wide / 2 + 18, Math.min(x + wide / 2 - 40, buddy.x + 4));
-  ctx.moveTo(tail, bottom - 1);
-  ctx.lineTo(tail + 4, bottom + 15);
-  ctx.lineTo(tail + 20, bottom - 1);
+  const tail = Math.max(x - wide / 2 + 18, Math.min(x + wide / 2 - 40, buddy.x + 4)), edge = x - side * (wide / 2 - 1);
+  if (onBoard) {
+    ctx.moveTo(edge, bottom - 30);
+    ctx.lineTo(edge - side * 15, bottom - 14);
+    ctx.lineTo(edge, bottom - 12);
+  } else {
+    ctx.moveTo(tail, bottom - 1);
+    ctx.lineTo(tail + 4, bottom + 15);
+    ctx.lineTo(tail + 20, bottom - 1);
+  }
   ctx.fillStyle = "#fff8e6";
   ctx.strokeStyle = "#2b1b33";
   ctx.lineWidth = 6;
@@ -604,7 +615,7 @@ function drawBuddyWords(ctx, view) {
   ctx.font = 'bold 19px "Arial Rounded MT Bold", "Trebuchet MS", sans-serif';
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  lines.forEach((line, i) => ctx.fillText(line, x, bottom - tall + 24 + i * 25));
+  lines.forEach((line, i) => ctx.fillText(line, x, bottom - tall + (onBoard ? 18 + i * 23 : 24 + i * 25)));
   ctx.restore();
 }
 

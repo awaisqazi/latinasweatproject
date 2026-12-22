@@ -6,7 +6,7 @@
 const Phone = (() => {
   const GAME_ONLY = "#screen, #touch, #page";            // fingers here belong to the game, never to the phone
   const LEAVE_ALONE = "input:not([type=range]), label.button, #oops";      // typing and picking files need the phone's help
-  const FAST = 500;                                      // two taps closer than this (in milliseconds) could zoom
+  const FAST = 900;                                      // two taps closer than this (in milliseconds) could zoom
   const ours = { passive: false };                       // tells the browser: we might say no to this touch
   let start = null, lastTap = -FAST;
 

@@ -33,9 +33,11 @@
     background: #17706a; color: #fff; font: 17px/1.3 "Arial Rounded MT Bold", "Trebuchet MS", sans-serif;
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none;
     -webkit-tap-highlight-color: transparent;
+    --tall: 100vh;
     --left: env(safe-area-inset-left, 0px); --right: env(safe-area-inset-right, 0px);     /* room for a phone's camera */
     --top: env(safe-area-inset-top, 0px); --bottom: env(safe-area-inset-bottom, 0px);
   }
+  @supports (height: 100dvh) { body { --tall: 100dvh; } }      /* iPhones: only the part you can really see */
   [hidden] { display: none !important; }
   canvas { display: block; }
   h1 { font-size: clamp(40px, 7vw, 76px); line-height: 1; text-shadow: 0 5px 0 #2b1b33; }
@@ -288,11 +290,11 @@
     #studio button, #mix, #name { min-height: 44px; height: auto; }
     #studio {
       padding-block: calc(6px + var(--top)) calc(6px + var(--bottom)); gap: 6px 10px;
-      grid-template: auto minmax(0, 1fr) auto / minmax(160px, 1fr) min(calc(100vh - 14px), 46vw) minmax(180px, 1.1fr);
+      grid-template: auto minmax(0, 1fr) auto / minmax(160px, 1fr) min(calc(var(--tall) - 14px), 46vw) minmax(180px, 1.1fr);
       grid-template-areas: "tools paper top" "tools paper side" "tools paper rail";
     }
     .lefty #studio {
-      grid-template-columns: minmax(180px, 1.1fr) min(calc(100vh - 14px), 46vw) minmax(160px, 1fr);
+      grid-template-columns: minmax(180px, 1.1fr) min(calc(var(--tall) - 14px), 46vw) minmax(160px, 1fr);
       grid-template-areas: "top paper tools" "side paper tools" "rail paper tools";
     }
     .word { display: none; }
@@ -504,15 +506,15 @@
   });
 </script>
 
-<script src="phone.js?v=78c3444b"></script>
-<script src="tweaks.js?v=78c3444b"></script>
-<script src="sound.js?v=78c3444b"></script>
-<script src="art.js?v=78c3444b"></script>
-<script src="builder.js?v=78c3444b"></script>
-<script src="powers.js?v=78c3444b"></script>
-<script src="puppet.js?v=78c3444b"></script>
-<script src="heroes.js?v=78c3444b"></script>
-<script src="draw-tools.js?v=78c3444b"></script>
-<script src="draw.js?v=78c3444b"></script>
+<script src="phone.js?v=70be90f5"></script>
+<script src="tweaks.js?v=70be90f5"></script>
+<script src="sound.js?v=70be90f5"></script>
+<script src="art.js?v=70be90f5"></script>
+<script src="builder.js?v=70be90f5"></script>
+<script src="powers.js?v=70be90f5"></script>
+<script src="puppet.js?v=70be90f5"></script>
+<script src="heroes.js?v=70be90f5"></script>
+<script src="draw-tools.js?v=70be90f5"></script>
+<script src="draw.js?v=70be90f5"></script>
 </body>
 </html>
