@@ -61,10 +61,10 @@ function addCrowd(world, level) {
   world.folks = world.awake = 0;
   world.light = 0;
   world.lightX = 260;
-  if (!plan) return;
-  if (level.warmup) return addClassmates(world, plan);
+  if (!plan || !plan.group) return;
+  if (level.lessons) return addClassmates(world, plan);
 
-  let number = level.order * 100;                                        // so every level has its own people
+  let number = level.seed || level.order * 100;                                  // so every level has its own people
   for (let x = 520; x < world.bell.x - 480; x += 60) {
     const half = plan.group * 27, y = claim(world, x, half);
     if (y === null) continue;
@@ -78,6 +78,7 @@ function addCrowd(world, level) {
     const pair = claim(world, x, 54, 40), y = pair ?? claim(world, x, 27, 40);
     if (y !== null) putGroup(world, plan, x, y, pair === null ? 27 : 54, number += 3, pair === null ? 1 : 2);
   }
+  if (plan.party === false) return;
   // The welcome party at the bell.
   for (let i = 0; i < 12; i++) {
     const x = world.bell.x - 430 + i * 62 + (i > 6 ? 90 : 0), y = groundAt(world, x);
@@ -91,6 +92,7 @@ function addCrowd(world, level) {
 function addClassmates(world, plan) {
   const board = world.gadgets.find(g => g.move === "breathe"), at = board.x + 390;
   putGroup(world, plan, at, groundAt(world, at), 81, 40, 3);
+  if (plan.party === false) return;
   for (let i = 0; i < 6; i++) putGroup(world, plan, world.bell.x - 380 + i * 52, world.bell.y, 20, 50 + i * 3, 1, true);
 }
 
@@ -101,7 +103,7 @@ function putGroup(world, plan, x, y, half, number, howMany = plan.group, atBell 
     folks.push({
       who, dx, up: 3 + (i % 2) * 5 + y - (groundAt(world, x + dx) ?? y), flip: Art.kit.hash(number + i, 41) > 0.5,
       pose: plan.poses[(number + i) % plan.poses.length], from: null, blend: 1, awake: 0, waking: false,
-      wish: !atBell && i === 1 && !world.warmup ? nextWish(world, x + dx) : null
+      wish: !atBell && i === 1 && !world.lessons ? nextWish(world, x + dx) : null
     });
   }
   world.folks += howMany;
@@ -131,13 +133,22 @@ function wishCameTrue(one, h, far, dt) {
   return one.waited > 0.6;
 }
 
-function drawWish(ctx, one, x, y, t) {
+// Friends side by side who wish for the same thing? Then only the one closest to you says it, or their bubbles lie on top of each other.
+function asksForAll(g, one) {
+  const far = friend => Math.abs(hero.x - g.x - friend.dx);
+  return !g.folks.some(friend => friend.wish === one.wish && !friend.waking && Math.abs(friend.dx - one.dx) < 140 && far(friend) < far(one));
+}
+
+function drawCrowdWish(ctx, one, x, y, t) {
   const near = Math.abs(hero.x - x);
   if (!one.wish || one.waking || near > 520) return;
   ctx.save();
   ctx.globalAlpha = Math.min(1, (520 - near) / 120);
   const matAbove = world.marbles.some(m => !m.got && Math.abs(m.x - x) < 80 && Math.abs(m.y - y + 122) < 60);
   ctx.translate(x + 6, y - (matAbove ? 176 : 122) + Math.sin(t * 3 + x) * 3);
+  const bigger = readable(18) / 18;                                      // on a phone the whole bubble grows, and its tail stays where it was
+  ctx.translate(0, 28 - 28 * bigger);
+  ctx.scale(bigger, bigger);
   ctx.beginPath();
   Art.kit.roundBox(ctx, -50, -17, 100, 34, 14);
   ctx.moveTo(-10, 16);
@@ -208,6 +219,7 @@ GADGETS.crowd = {
 
   update(world, g, h, dt) {
     if (Math.abs(h.x - g.x) > 1500 && !world.won) return;                // too far away to matter
+    if (g.waitsFor && !(g.waitsFor.awake > 0.7)) return;                 // they get up when somebody else is awake, like Doña Meche
     for (const one of g.folks) {
       const x = g.x + one.dx, far = Math.abs(h.x - x);
       const close = Math.abs(h.y - g.y) < 330 && (one.wish ? wishCameTrue(one, h, far, dt) : far < wakeReach(x, h));
@@ -226,7 +238,7 @@ GADGETS.crowd = {
       const hop = Math.abs(Math.sin(one.hop * Math.PI * 1.5)) * 20 * one.hop;
       People.draw(ctx, one.who, one.pose2 || one.pose, g.x + one.dx, g.y - one.up - hop, t + one.dx,
         { size: 0.98, flip: one.flip, awake: one.awake, from: one.from, blend: one.blend });
-      drawWish(ctx, one, g.x + one.dx, g.y - one.up, t);
+      if (asksForAll(g, one)) drawCrowdWish(ctx, one, g.x + one.dx, g.y - one.up, t);
     }
     if (g.cloud > 0 && CROWDS[world.id].hush && !CROWDS[world.id].friendly) drawLittleHush(ctx, g, t);
   }
@@ -344,7 +356,7 @@ function breatheTogether(world, h, dt) {
   Sound.play("heart");
   burst(world, h.x, h.y - 60, 16, ["#ff5d8f", "#ffd23f", "#ffffff"]);
   say(world, h.x, h.y - 110, "That feels good!");
-  world.coinCount += BREATH.coins;
+  if (!world.calm) world.coinCount += BREATH.coins;
 }
 
 // How full of air is everybody? 0 is empty, 1 is full.
@@ -476,9 +488,10 @@ const buddy = { x: 0, y: 0, speed: 0, joy: 0, words: "", left: 0, shown: 0, wait
 let buddyPuppet = null;
 
 function meetBuddy(world, h) {
+  const talk = LEVELS[levelNumber].talk || (BOOK[world.id] || {}).talk || [];      // a level of a chapter brings its own words
   buddyPuppet = buddyPuppet || buildPreset(HEROES.find(one => one.id === "mascot"));
-  Object.assign(buddy, { x: h.x - 60, y: h.y - 90, speed: 0, joy: 0, words: "", left: 0, shown: 0, waiting: [] });
-  buddy.talk = ((BOOK[world.id] || {}).talk || []).map(([at, words]) => ({ at, words: whatToSay(world, at, words), said: false }));
+  Object.assign(buddy, { x: h.x - 60, y: h.y - 90, speed: 0, joy: 0, words: "", left: 0, shown: 0, waiting: [], inARow: false });
+  buddy.talk = talk.map(([at, words]) => ({ at, words: whatToSay(world, at, words), said: false }));
 }
 
 // Some lines change with what you did.
@@ -492,21 +505,25 @@ function whatToSay(world, at, words) {
 // Say something right now.
 function xochiSays(words) {
   buddy.waiting = [words];
+  buddy.inARow = false;
   buddy.left = 0;
 }
+function xochiIsDone() { return buddy.left <= 0 && buddy.waiting.length === 0; }
 
 // Everybody you could have met before the bell, and who still sleeps.
 function asleepSoFar(world) {
   return world.gadgets.filter(g => g.kind === "crowd" && !g.atBell).reduce((sum, g) => sum + g.folks.filter(one => !one.waking).length, 0);
 }
 
-// The talk list in book.js: "start", "lantern 1", "lantern 2", "bell", or a place in the level from 0 to 1.
+// The talk list: "start", "lantern 1", "lantern 2", "bell" (almost there), "won" (it rings), or a place in the level from 0 to 1.
+// In a level with lessons also "board 1", "board 2"...: you just did what this board shows.
 function isTime(world, h, at) {
   if (at === "won") return world.won;
   if (at === "start") return world.time > 0.8;
   if (at === "lantern 1") return Boolean(world.lanterns[0] && world.lanterns[0].lit);
   if (at === "lantern 2") return Boolean(world.lanterns[1] && world.lanterns[1].lit);
   if (at === "bell") return h.x > world.bell.x - 1500;
+  if (String(at).startsWith("board ")) return Boolean((world.gadgets.filter(g => g.kind === "lesson")[at.slice(6) - 1] || {}).done);
   return h.x > world.length * at && h.onGround && !h.hurt;
 }
 
@@ -514,16 +531,19 @@ function updateBuddy(world, h, dt) {
   if (!CROWDS[world.id]) return;
   const pull = Math.min(1, dt * 7);
   const sign = world.signs.find(s => Math.abs(s.x - buddy.x) < 230 && Math.abs(s.y - h.y) < 150);
-  const highest = sign ? Math.min(h.y - 84, sign.y - 152) : h.y - 84;    // fly over signs, so you can read them
+  const highest = sign ? Math.min(h.y - 84, sign.y - 124 - 28 * readable(15) / 15) : h.y - 84;      // fly over signs, so you can read them
   const before = buddy.x, board = lessonFor(world, h);                   // in the warm-up, Xochi waits on the next board
-  buddy.x += ((board ? board.x + 128 : h.x - h.dir * 56) - buddy.x) * (board ? pull * 0.6 : pull);
+  const inside = x => Math.max(view.x + 44, Math.min(view.x + view.w - 44, x)), goal = inside(board ? board.x + 128 : h.x - h.dir * 56);
+  buddy.x += (goal - buddy.x) * (board ? pull * 0.6 : pull);
+  if (Math.abs(buddy.x - goal) < 160) buddy.x = inside(buddy.x);         // on a narrow phone she stays in the picture, also when you are fast
   if (dt > 0) buddy.speed += ((buddy.x - before) / dt - buddy.speed) * Math.min(1, dt * 8);
   buddy.joy = Math.max(0, buddy.joy - dt * 1.6);
   buddy.y += ((board ? board.y - 262 : highest) + Math.sin(world.time * 3) * 7 - buddy.y) * pull;
   for (const line of buddy.talk) {
     if (line.said || !isTime(world, h, line.at)) continue;
     line.said = true;
-    buddy.waiting = [line.words()];                      // only the newest. Old news is boring
+    buddy.waiting = [].concat(line.words());             // only the newest. Old news is boring
+    buddy.inARow = false;
   }
   if (world.creeping && !world.warned && world.time > 6) {
     world.warned = true;
@@ -532,8 +552,10 @@ function updateBuddy(world, h, dt) {
   if (world.breath) return;                              // shh, we are breathing
   buddy.left -= dt;
   buddy.shown += dt;
-  if (buddy.left <= 0 || (buddy.waiting.length && buddy.shown > 1.8)) {
+  const hurry = buddy.waiting.length && buddy.shown > 1.8 && !buddy.inARow;      // news! But a list of lines waits, so you can read each one
+  if (buddy.left <= 0 || hurry) {
     buddy.words = buddy.waiting.shift() || "";
+    buddy.inARow = buddy.waiting.length > 0;
     buddy.shown = 0;
     if (buddy.words) { buddy.left = 2 + buddy.words.length * 0.05; Sound.play("chime"); }
   }
@@ -550,7 +572,7 @@ function drawBuddy(ctx, world, t) {
   const light = buddyLight(world), flicker = 1 + Math.sin(t * 7) * 0.04, size = 0.32 + light * 0.44;
   Art.kit.glow(ctx, buddy.x, buddy.y - 16, (34 + light * 146) * flicker, "255, 205, 90", 0.5 + light * 0.4);
   Art.kit.glow(ctx, buddy.x, buddy.y - 20, (26 + light * 50) * flicker, "255, 250, 215", 1);
-  if (chosenHero.id === "mascot") return;                                // you ARE Xochi, so here is only a spark
+  if (heroNow().id === "mascot") return;                                // you ARE Xochi, so here is only a spark
   ctx.save();
   ctx.translate(buddy.x, buddy.y);
   ctx.rotate(Math.max(-0.4, Math.min(0.4, buddy.speed * 0.0007)));         // leans into the wind
@@ -581,28 +603,33 @@ function pointToMat(ctx, world, t) {
 
 // The speech bubble. It stays at the top, so you can read while you run.
 function drawBuddyWords(ctx, view) {
-  if (!buddy.words || world.breath || world.counting) return;
-  const lesson = lessonFor(world, hero), above = lesson && view.sky > 130; // sitting on a warm-up board? Then the words go next to Xochi...
+  if (!buddy.words || world.breath || world.counting || !["play", "still"].includes(scene)) return;      // a page is open? Then its words are the ones to read
+  const lesson = lessonFor(world, hero), tower = view.sky > 130, above = lesson && tower;      // sitting on a warm-up board? Then the words go next to Xochi...
   const onBoard = lesson && !above;                                        // ...or above, if there is lots of sky
-  const lines = splitWords(buddy.words, onBoard ? Math.max(17, buddy.words.length / 2 + 4) : view.w > 620 ? 26 : 19);
-  const wide = 34 + Math.max(...lines.map(line => line.length)) * 10.6, tall = onBoard ? 12 + lines.length * 23 : 22 + lines.length * 25;
-  const least = view.x + wide / 2 + (view.sky > 130 ? 12 : view.w > 620 ? 140 : 130);            // not on top of the hearts and coins
-  let x = Math.max(least, Math.min(view.x + view.w - wide / 2 - 92, buddy.x + 60));
-  let bottom = Math.min(view.y + (view.w > 620 ? 88 : 64) + tall, buddy.y - 40);                 // up high, out of the way
-  bottom = Math.max(bottom, view.y + tall + 6);                            // but never past the edge of the picture
-  const side = buddy.x - wide - 52 > view.x ? -1 : 1;                      // left of Xochi, or right if there is no room
-  if (onBoard) { x = buddy.x + side * (wide / 2 + 48); bottom = view.y + 13 + tall; }
-  if (above) bottom = buddy.y - 46;
-  const appear = Math.min(1, buddy.left * 4, buddy.shown * 7);
+  const letters = readable(19), high = letters * (onBoard ? 1.21 : 1.32);
+  const lines = splitWords(buddy.words, onBoard ? Math.max(17, buddy.words.length / 2 + 4) : view.w < 620 ? 19 : 34);
   ctx.save();
-  ctx.globalAlpha = appear;
+  ctx.font = "bold " + letters + 'px "Arial Rounded MT Bold", "Trebuchet MS", sans-serif';
+  const wide = 34 + Math.max(...lines.map(line => ctx.measureText(line).width)), tall = (onBoard ? 12 : 22) + lines.length * high;
+  const flat = !tower && letters > 20;                                     // a phone held sideways: the Pause button sits in the corner on the right
+  const edge = (side, from) => from + (side - from) / view.zoom;           // the camera leans in, so you see a bit less of the picture
+  const left = edge(view.x, hero.x), right = edge(view.x + view.w, hero.x), top = edge(view.y, hero.y - 60);
+  const least = left + wide / 2 + (tower ? 12 : view.w > 620 ? 140 : 130);                       // not on top of the hearts and coins
+  let x = Math.max(least, Math.min(right - wide / 2 - (tower ? 12 : flat ? 200 / view.scale : 92), buddy.x + 60));
+  let bottom = Math.min(view.y + (flat ? 20 : view.w > 620 ? 88 : 64) + tall, buddy.y - 40);     // up high, out of the way
+  if (tower) bottom = Math.min(bottom, view.y + 150);                      // lots of sky? Then many lines grow up, not down
+  else bottom = Math.max(bottom, top + tall + 6);                          // but never past the edge of the picture
+  const side = buddy.x - wide - 52 > left ? -1 : 1;                        // left of Xochi, or right if there is no room
+  if (onBoard) { x = buddy.x + side * (wide / 2 + 48); bottom = top + 8 + tall; }
+  if (above) bottom = buddy.y - 46;
+  ctx.globalAlpha = Math.min(1, buddy.left * 4, buddy.shown * 7);
   ctx.beginPath();
   Art.kit.roundBox(ctx, x - wide / 2, bottom - tall, wide, tall, 14);
-  const tail = Math.max(x - wide / 2 + 18, Math.min(x + wide / 2 - 40, buddy.x + 4)), edge = x - side * (wide / 2 - 1);
+  const tail = Math.max(x - wide / 2 + 18, Math.min(x + wide / 2 - 40, buddy.x + 4)), end = x - side * (wide / 2 - 1);
   if (onBoard) {
-    ctx.moveTo(edge, bottom - 30);
-    ctx.lineTo(edge - side * 15, bottom - 14);
-    ctx.lineTo(edge, bottom - 12);
+    ctx.moveTo(end, bottom - 30);
+    ctx.lineTo(end - side * 15, bottom - 14);
+    ctx.lineTo(end, bottom - 12);
   } else {
     ctx.moveTo(tail, bottom - 1);
     ctx.lineTo(tail + 4, bottom + 15);
@@ -615,10 +642,9 @@ function drawBuddyWords(ctx, view) {
   ctx.stroke();
   ctx.fill();
   ctx.fillStyle = "#2b1b33";
-  ctx.font = 'bold 19px "Arial Rounded MT Bold", "Trebuchet MS", sans-serif';
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  lines.forEach((line, i) => ctx.fillText(line, x, bottom - tall + (onBoard ? 18 + i * 23 : 24 + i * 25)));
+  lines.forEach((line, i) => ctx.fillText(line, x, bottom - tall + (onBoard ? 6 : 11) + (i + 0.5) * high));
   ctx.restore();
 }
 

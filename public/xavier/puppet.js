@@ -52,11 +52,12 @@ function blankPage(wide = PAGE, tall = PAGE) {
 // ---------- poses ----------
 // Turns are in radians. Minus swings a hanging arm or leg forward. Plus swings it back.
 
-function puppetPose(h, t, feel, rolls) {
+function puppetPose(h, t, feel, rolls, bones) {
   const f = { ...NORMAL_FEEL, ...feel };
   const p = { lift: 0, shake: 0, wide: 1, tall: 1, turn: 0, twist: 1,
               body: 0, head: 0, armFront: 0, armBack: 0, legFront: 0, legBack: 0, extra: 0 };
 
+  if (h.pose) return classPose(p, h, t, rolls, bones);
   if (rolls) return poseOnWheels(p, h, t, f);
   if (h.hurt)           poseHurt(p, t);
   else if (h.happy)     poseHappy(p, t, f);
@@ -188,6 +189,180 @@ function poseDance(p, t, f) {
   p.legFront = -Math.max(0, beat) * 0.6;
   p.legBack = Math.max(0, -beat) * 0.6;
   p.extra = beat * 0.7 * f.flop;
+}
+
+// ---------- class poses, for rooms ----------
+// In a room nobody runs. People reach, fold, wave, carry and hold hands. h.pose says which one: h.pose = "reachUp".
+//
+// A class pose says where the HANDS are, and the arms find their own way there. Places are dots on the 400 by 400 page.
+//   front, back: the two hands. The shoulders are near 240, 208 and 164, 208. The mouth is near 218, 150.
+//   body, head, legFront, legBack, extra: turns, as above.     up: arms go behind the head, so they never cover a face
+//   near: the back arm comes to the front, too (for clapping, or a big pot).     free: the hands do not lean with the body
+//   both: the back hand holds the thing, too (a weight in each hand)
+//   sit: how you are down: "cross", "edge" (a stoop), "bike" or "lie".     down: how far the hips go down
+// Try this: change two numbers, and look at everybody do it.
+
+const CLASS_POSES = {
+  stand:       t => ({ front: [264 + wavy(t, 2.6, 3), 288], back: [138 - wavy(t, 2.6, 3), 288], tall: 1 + wavy(t, 2.6, 0.012), head: wavy(t, 1.3, 0.04), extra: wavy(t, 2.1, 0.12) }),
+  walk:        t => walking(t, { front: [240 + wavy(t, 7, 46), 278], back: [172 - wavy(t, 7, 46), 278] }),
+  run:         t => ({ ...walking(t * 2.1, {}), body: 0.16, lift: Math.abs(wavy(t, 14.7, 26)), front: [312, 196 + wavy(t, 15, 10)], back: [292, 176 - wavy(t, 15, 10)], extra: 0.9 + wavy(t, 15, 0.2) }),
+  talk:        t => ({ front: [312 + wavy(t, 3.1, 8), 212 + wavy(t, 5, 18)], back: [134, 268], backOut: 1.5, head: wavy(t, 2.3, 0.08), body: wavy(t, 1.6, 0.03), extra: wavy(t, 2.1, 0.2) }),
+  wave:        t => ({ front: [322 + wavy(t, 9, 20), 108 + Math.abs(wavy(t, 9, 6))], frontOut: 1, back: [138, 288], body: -0.05, head: 0.08, extra: wavy(t, 9, 0.12) }),
+  reachUp:     t => ({ front: [286 + wavy(t, 1.4, 4), 26], back: [122 + wavy(t, 1.4, 4), 22], up: true, straight: true, tall: 1.05, lift: 8, head: -0.13, extra: 0.1 }),
+  turnOut:     t => ({ front: [350, 204 + wavy(t, 1.3, 3)], back: [56, 206 + wavy(t, 1.3, 3)], straight: true, legFront: -0.66, legBack: 0.62, lift: 12, head: 0.06, extra: 0.25 }),
+  foldDown:    t => ({ front: [330, 372], back: [306, 372], straight: true, free: true, body: 1.32 + wavy(t, 1.2, 0.03), head: 0.42, slide: -62, legFront: 0.08, legBack: 0.08, extra: -1.5 }),
+  breathe:     t => ({ sit: "cross", front: [232, 250], back: [196, 252], near: true, frontOut: 1.5, backOut: 1.5, closed: true, ...breathing(t) }),
+  breatheStand: t => ({ front: [232, 246], back: [196, 248], near: true, frontOut: 1.5, backOut: 1.5, closed: true, ...breathing(t) }),
+  sit:         t => ({ sit: "cross", front: [292, 290], back: [112, 290], head: wavy(t, 1.1, 0.04), tall: 1 + wavy(t, 1.6, 0.01) }),
+  swing:       t => ({ sit: "edge", front: [262, 300], back: [140, 300], head: wavy(t, 1.7, 0.09), extra: wavy(t, 3.4, 0.14), kick: wavy(t, 3.4, 0.5) }),
+  rest:        t => ({ sit: "lie", front: [262, 296], back: [142, 296], closed: true, extra: -0.7, tall: 1 + wavy(t, 1.4, 0.008) }),
+  hold:        t => ({ front: [292, 236 + wavy(t, 1.6, 2)], back: [138, 288], head: wavy(t, 1.3, 0.04), extra: wavy(t, 2.1, 0.12) }),
+  holdBoth:    t => ({ front: [282, 246 + wavy(t, 1.6, 2)], back: [212, 250 + wavy(t, 1.6, 2)], near: true, body: -0.03, extra: wavy(t, 2.1, 0.12) }),
+  handOut:     t => ({ front: [344, 206 + wavy(t, 2.2, 3)], back: [140, 282], body: 0.08, head: -0.02, extra: 0.2 }),
+  holdHand:    t => ({ front: [298, 272], back: [138, 288], head: wavy(t, 1.3, 0.05), extra: wavy(t, 2.1, 0.12) }),
+  walkHand:    t => walking(t, { front: [298, 272], back: [168 - wavy(t, 7, 40), 280] }),
+  holdDoor:    t => ({ front: [340, 172], straight: true, back: [138, 284], body: 0.14, legFront: 0.12, legBack: 0.34, head: -0.12, extra: 0.3 }),
+  liftLight:   t => ({ front: [292 + wavy(t, 1.2, 3), 44], straight: true, up: true, back: [138, 288], head: -0.14, tall: 1.03 }),
+  liftWeight:  t => { const high = Math.max(0, wavy(t, 3, 1)); return { front: [296, 206 - high * 150], back: [116, 206 - high * 150], frontOut: 1.3, backOut: 1.3, up: true, both: true, tall: 1 + high * 0.04, head: -0.06 * high }; },
+  carryMat:    t => ({ front: [276, 276], frontOut: 1.4, back: [138, 288], body: -0.05, head: wavy(t, 1.3, 0.04), extra: wavy(t, 2.1, 0.12) }),
+  lean:        t => ({ front: [318, 262], back: [284, 268], near: true, body: 0.24, head: -0.2 + wavy(t, 1.3, 0.05), extra: 0.3 }),
+  pushCart:    t => walking(t, { front: [330, 236], back: [306, 242], near: true, body: 0.12 }),
+  rideBike:    t => ({ sit: "bike", front: [312, 236], back: [296, 240], near: true, body: 0.2, head: -0.14, spin: t * 6, lift: 96, extra: 0.8 + wavy(t, 8, 0.15) }),
+  cheer:       t => { const hop = Math.abs(wavy(t, 6, 1)); return { front: [306 + wavy(t, 9, 10), 44], back: [98 + wavy(t, 9, 10), 44], up: true, lift: hop * 40, head: wavy(t, 6, 0.1), legFront: -0.25 * hop, legBack: 0.25 * hop, extra: wavy(t, 12, 0.3) }; },
+  dance:       t => { const beat = wavy(t, 6, 1); return { front: [306, 176 - beat * 74], back: [98, 176 + beat * 74], frontOut: 1.3, backOut: 1.3, body: beat * 0.12, head: -beat * 0.16, lift: Math.abs(wavy(t, 6, 14)), legFront: -Math.max(0, beat) * 0.45, legBack: Math.max(0, -beat) * 0.45, extra: beat * 0.5 }; },
+  clap:        t => { const apart = Math.abs(wavy(t, 9, 26)); return { front: [262 + apart, 212], back: [240 - apart, 214], near: true, frontOut: 1, backOut: 0.55, lift: Math.abs(wavy(t, 4.5, 8)), head: wavy(t, 4.5, 0.06) }; },
+  hug:         t => ({ front: [330, 214], back: [318, 196], near: true, body: 0.1, head: 0.06 + wavy(t, 1.4, 0.03), extra: wavy(t, 1.4, 0.1) })
+};
+
+const wavy = (t, speed, size) => Math.sin(t * speed) * size;
+
+function walking(t, more) {
+  const step = wavy(t, 7, 1);
+  return { legFront: -step * 0.5, legBack: step * 0.5, lift: Math.abs(Math.cos(t * 7)) * 9, body: 0.05, head: -0.02, extra: 0.25 + wavy(t, 14, 0.12), ...more };
+}
+
+// You get a little taller and wider, and then softer again.
+function breathing(t) { const air = wavy(t, 1.55, 1); return { tall: 1 + air * 0.03, wide: 1 + air * 0.012, head: -air * 0.03 }; }
+
+const POSE_START = { front: [264, 288], back: [138, 288], frontOut: 1, backOut: 1, down: 0, slide: 0, sit: "", kick: 0, spin: 0 };
+
+// From one class pose to another. h.from is the older one, and h.blend goes from 0 to 1.
+function classPose(p, h, t, rolls, bones) {
+  const one = poseNumbers(p, h.pose, t), old = h.from && h.blend < 1 && h.from !== h.pose ? poseNumbers(p, h.from, t) : null;
+  if (old) {
+    for (const name in one) {
+      if (typeof one[name] === "number" && typeof old[name] === "number") one[name] = old[name] + (one[name] - old[name]) * h.blend;
+    }
+    for (const arm of ["front", "back"]) one[arm] = one[arm].map((place, i) => old[arm][i] + (place - old[arm][i]) * h.blend);
+    if (h.blend < 0.5) Object.assign(one, { sit: old.sit, up: old.up, near: old.near, free: old.free });
+  }
+  if (h.hands) Object.assign(one, h.hands);                            // somebody holds your hand, or you hold a pot
+  if (rolls) keepSeat(one);
+  else if (!bones) drawnLegs(one);
+  else if (bones.skirt && one.body > 0.8) { one.body = 0.86; one.slide *= 0.6; one.head += 0.1; }       // in a long skirt you bow, and your hands go to your knees
+  return one;
+}
+
+function poseNumbers(p, name, t) {
+  const one = { ...p, ...POSE_START, ...(CLASS_POSES[name] || CLASS_POSES.stand)(t), class: true };
+  one.down = { cross: 46, edge: 74 }[one.sit] || 0;
+  return one;
+}
+
+// Legs that you drew can not bend. So they turn: a split on the floor, or two feet that hang over the edge.
+function drawnLegs(p) {
+  if (p.sit === "cross") Object.assign(p, { legFront: -1.38, legBack: 1.38, down: 0 });
+  if (p.sit === "edge") Object.assign(p, { legFront: -0.9 - p.kick * 0.5, legBack: -0.7 + p.kick * 0.5, down: 66 });
+  if (p.sit === "bike") Object.assign(p, { legFront: -0.55 + Math.cos(p.spin) * 0.3, legBack: -0.55 - Math.cos(p.spin) * 0.3 });
+}
+
+// The same pose in a chair: the arms and the back do it, and the legs stay where they are.
+function keepSeat(p) {
+  Object.assign(p, { tip: 0, flat: 0, rev: 0, swoosh: 0, lift: 0, down: 0, slide: 0, legFront: 0, legBack: 0 });
+  if (p.sit === "lie") Object.assign(p, { body: -0.22, head: -0.1, front: [262, 296], back: [146, 296] });       // lean back and close your eyes
+  p.body = Math.min(p.body, 0.85);                                     // fold over your knees
+  p.sit = "";
+}
+
+// ---------- live arms and legs ----------
+// People have bones: we know how thick an arm is and what color the sleeve has. So the arms are drawn fresh in every pose.
+// A hero you drew has no bones. Then your own drawing of the arm turns to the place, and gets a bit longer.
+
+const ARM_BONE = 47;       // from the shoulder to the elbow, and from the elbow to the hand
+
+function handPlace(hero, id, p) {
+  const front = id === "armFront", joint = hero.parts[id], [x, y] = front ? p.front : p.back;
+  const wider = joint.x - (front ? 240 : 164), hip = hero.parts.body || { x: 202, y: 300 };
+  if (!p.free) return [x + wider, y];
+  const turn = -p.body, dx = x - hip.x, dy = y - hip.y;                // the brush leans with the body. This place does not
+  return [hip.x + dx * Math.cos(turn) - dy * Math.sin(turn), hip.y + dx * Math.sin(turn) + dy * Math.cos(turn)];
+}
+
+// Where the elbow is, so that both halves of the arm fit. out says how much it points away from the body.
+function elbowPlace(joint, hand, front, out, straight) {
+  const dx = hand[0] - joint.x, dy = hand[1] - joint.y, far = Math.hypot(dx, dy) || 1, bone = Math.max(ARM_BONE, far / 2 * 1.02);
+  const bend = Math.sqrt(bone * bone - far * far / 4) * (straight ? 0.25 : 1) * out * (front ? 1 : -1);
+  return [joint.x + dx / 2 + dy / far * bend, joint.y + dy / 2 - dx / far * bend];
+}
+
+function drawLiveArm(ctx, hero, id, p) {
+  const joint = hero.parts[id], front = id === "armFront", hand = handPlace(hero, id, p);
+  if (!hero.bones) return turnArmTo(ctx, hero, id, hand);
+  const [ex, ey] = elbowPlace(joint, hand, front, front ? p.frontOut : p.backOut, p.straight);
+  const soft = [2 * ex - (joint.x + hand[0]) / 2, 2 * ey - (joint.y + hand[1]) / 2];         // the curve goes right through the elbow
+  const paint = b => hero.bones.paintArm(b, [joint.x, joint.y, ...soft, ...hand]);
+  if (front || p.near) paint(ctx); else HeroKit.farLeg(paint, 0)(ctx);
+}
+
+// Your own drawing of an arm: it hangs down on the page. We turn it to the hand, and stretch it a little.
+function turnArmTo(ctx, hero, id, [x, y]) {
+  if (y < 140) x += (x - 202) * 0.7;                                   // up and a little out, so the head does not hide it
+  const part = hero.parts[id], front = id === "armFront", hangs = Math.atan2(80, front ? 22 : -26);
+  const turn = Math.atan2(y - part.y, x - part.x) - hangs, long = Math.max(0.8, Math.min(1.5, Math.hypot(x - part.x, y - part.y) / 84));
+  ctx.save();
+  ctx.translate(part.x, part.y);
+  ctx.rotate(turn + hangs);
+  ctx.scale(long, 1);
+  ctx.rotate(-hangs);
+  ctx.translate(-part.x, -part.y);
+  ctx.drawImage(part.image, part.left, part.top);
+  ctx.restore();
+}
+
+// Legs that are folded, dangle from a stoop, or turn the pedals.
+function drawLiveLegs(ctx, hero, p, far) {
+  const { bones } = hero, hip = { x: hero.parts[far ? "legBack" : "legFront"].x, y: 304 };
+  if (!bones || p.sit === "lie" || bones.skirt && p.sit === "cross") return;
+  const spots = {
+    cross: far ? [312, 262, 322, 326, 188, 314] : [92, 262, 82, 326, 216, 314],
+    edge: [hip.x + 84, 292, hip.x + 88, 318, hip.x + 72 + p.kick * (far ? -46 : 46), 366],
+    bike: pedalLeg(hip, p.spin + (far ? Math.PI : 0))
+  }[p.sit];
+  const paint = b => bones.paintLeg(b, [hip.x, p.sit === "cross" ? 290 : hip.y, ...spots], far);
+  if (far) HeroKit.farLeg(paint, 0)(ctx); else paint(ctx);
+}
+
+function pedalLeg(hip, turn) {
+  const foot = [PEDALS.x + Math.cos(turn) * PEDALS.r, PEDALS.y + Math.sin(turn) * PEDALS.r];
+  return [(hip.x + foot[0]) / 2 + 40, (hip.y + foot[1]) / 2 - 22, foot[0], foot[1] - 14];
+}
+const PEDALS = { x: 232, y: 424, r: 26 };                              // under the seat of a bike. The bike itself is in neighbors.js
+
+// Another face for the same head: "closed" eyes, or eyes that look at "you". It is painted once and kept.
+function headFor(hero, face) {
+  const head = hero.parts.head;
+  if (!face || !hero.paintHead && !hero.headWith) return head;
+  hero.heads = hero.heads || {};
+  if (hero.headWith) return { ...head, ...(hero.heads[face] = hero.heads[face] || hero.headWith(face)) };
+  if (!hero.heads[face]) {
+    const page = blankPage(head.image.width, head.image.height);
+    page.brush.translate(-head.left, -head.top);
+    HeroKit.setFace(face);
+    hero.paintHead(page.brush);
+    HeroKit.setFace("");
+    hero.heads[face] = page;
+  }
+  return { ...head, image: hero.heads[face] };
 }
 
 // ---------- poses on wheels ----------
@@ -346,16 +521,23 @@ function keepWheelsRound(ctx, h) {
   ctx.scale(1 / (1 + squash * 0.28), 1 / (1 - squash * 0.3));
 }
 
+// Some heroes can not lift an arm: a flipbook, the wooden top, Xochi, or a drawing without arms. Then the whole picture does the move.
+function hasNoArms(hero) {
+  if (hero.kind !== "puppet") return true;
+  return Boolean(hero.armsUp) || !["armFront", "armBack"].some(id => hero.parts[id] && hero.parts[id].image && paintedArea(hero.parts[id].image));
+}
+
 // ---------- drawing a puppet ----------
 
 function drawPuppet(ctx, hero, h, t) {
-  const p = puppetPose(h, t, hero.feel, hero.rolls);
-  if (hero.armsUp) p.armFront = (p.armBack = Math.max(-0.35, Math.min(0.35, p.armBack * 0.3))) * -1;   // these arms already point up
+  const p = puppetPose(h, t, hero.feel, hero.rolls, hero.bones);
+  if (hero.armsUp && !p.class) p.armFront = (p.armBack = Math.max(-0.35, Math.min(0.35, p.armBack * 0.3))) * -1;   // these arms already point up
   const scale = (hero.size || 64) / PAGE;
   const middle = -PAGE_FLOOR + 215;
 
   ctx.save();
   ctx.imageSmoothingQuality = "high";
+  ctx.lineCap = ctx.lineJoin = "round";
   ctx.translate(h.x || 0, h.y || 0);
   if (hero.rolls) keepWheelsRound(ctx, h);
   ctx.rotate(hero.rolls ? h.angle || 0 : hillLean(h));       // wheels always stand flat on the hill
@@ -363,9 +545,69 @@ function drawPuppet(ctx, hero, h, t) {
   ctx.translate(p.shake, footDrop(hero, p) - p.lift);
   if (p.turn) { ctx.translate(0, middle); ctx.rotate(p.turn); ctx.translate(0, -middle); }
   if (!hero.rolls) ctx.scale(p.wide * p.twist, p.tall);
+  if (p.sit === "lie") { ctx.translate(0, -70); ctx.rotate(Math.PI / 2); ctx.scale(-1, 1); ctx.translate(0, 190); }    // flat on your back
   ctx.translate(-PAGE / 2, -PAGE_FLOOR);
   if (hero.rolls) drawOnWheels(ctx, hero, h, p);
+  else if (p.class) drawInPose(ctx, hero, h, p);
   else for (const id of paintOrder(hero)) drawPart(ctx, hero, id, p);
+  ctx.restore();
+}
+
+// A class pose has its own order: folded legs lie in front, and arms that reach up go behind the head.
+function drawInPose(ctx, hero, h, p) {
+  const sits = p.sit && p.sit !== "lie" && hero.bones, order = [];
+  if (!p.near) order.push("armBack");
+  if (p.both) order.push("otherThing");
+  if (!sits) order.push("legBack");
+  order.push("extra");
+  if (!sits) order.push("legFront");
+  order.push("body");
+  if (h.over) order.push("over");
+  if (sits) order.push("farLeg", "nearLeg");
+  if (p.near) order.push("armBack");
+  order.push(...(p.up ? ["thing", "armFront", "head"] : ["head", "thing", "armFront"]));
+  if (hero.extraInFront) order.splice(order.indexOf("extra"), 1) && order.push("extra");
+  if (p.up && !hero.bones) order.push(...["armBack", "armFront"].map(id => order.splice(order.indexOf(id), 1)[0]));        // drawn arms are short: they go over the head
+  ctx.translate(p.slide, p.down);
+  for (const id of order) {
+    if (id === "farLeg" || id === "nearLeg") drawLiveLegs(ctx, hero, p, id === "farLeg");
+    else if (id === "thing" || id === "otherThing") drawThing(ctx, hero, h, p, id === "thing" ? "armFront" : "armBack");
+    else if (id === "over") { ctx.save(); turnAround(ctx, hero.parts.body, p.body); h.over(ctx); ctx.restore(); }
+    else drawPart(ctx, hero, id, p);
+    if (id === "head" && h.hat) drawHat(ctx, hero, h, p);
+  }
+}
+
+// Where the middle of the head is on the page, and how big the head is. 1 is a founder without her bigger head.
+function headSpot(hero) {
+  if (hero.headSpot) return hero.headSpot;
+  const { headSize } = hero.bones || {}, head = hero.parts.head;
+  if (headSize) return hero.headSpot = { x: 204 + 6 * headSize, y: 178 - 66 * headSize, size: headSize };
+  const area = head && head.image && paintedArea(head.image) || { left: 140, top: 40, wide: 120, tall: 140 };
+  return hero.headSpot = { x: (head ? head.left : 0) + area.left + area.wide / 2, y: (head ? head.top : 0) + area.top + area.tall * 0.52, size: Math.max(0.6, Math.min(1.6, area.wide / 124)) };
+}
+
+// h.hat is a paint function, too: (brush) => ... 0, 0 is the middle of the head, and the head is about 104 wide and 132 tall.
+function drawHat(ctx, hero, h, p) {
+  const spot = headSpot(hero);
+  ctx.save();
+  turnAround(ctx, hero.parts.body, p.body);
+  turnAround(ctx, hero.parts.head, p.head);
+  ctx.translate(spot.x, spot.y);
+  ctx.scale(spot.size, spot.size);
+  h.hat(ctx);
+  ctx.restore();
+}
+
+// h.thing is a small paint function: (brush, x, y) => ... It gets the place of the front hand, and stands up straight there.
+function drawThing(ctx, hero, h, p, hand = "armFront") {
+  if (!h.thing || !hero.parts[hand]) return;
+  const { x, y } = hero.parts.body, [hx, hy] = handPlace(hero, hand, p);
+  ctx.save();
+  turnAround(ctx, { x, y }, p.body);
+  ctx.translate(hx, hy);
+  ctx.rotate(-p.body);
+  h.thing(ctx);
   ctx.restore();
 }
 
@@ -382,10 +624,14 @@ function paintOrder(hero) {
 }
 
 function drawPart(ctx, hero, id, p) {
-  const part = hero.parts[id];
+  const part = id === "head" ? headFor(hero, p.face || (p.closed ? "closed" : "")) : hero.parts[id];
   if (!part || !part.image) return;
   ctx.save();
   if (id !== "legFront" && id !== "legBack" && hero.parts.body) turnAround(ctx, hero.parts.body, p.body);
+  if (p.class && (id === "armFront" || id === "armBack")) {
+    drawLiveArm(ctx, hero, id, p);
+    return ctx.restore();
+  }
   if (id !== "body") turnAround(ctx, part, p[id]);
   ctx.drawImage(part.image, part.left, part.top);
   ctx.restore();
@@ -404,6 +650,9 @@ function drawOnWheels(ctx, hero, h, p) {
   drawWheel(ctx, hero.parts.wheelBack, side, -front, roll);
   sitDown(ctx, hero, p, wide, ["armBack", "legBack", "extra", "body", "legFront", "head"]);
   drawWheel(ctx, hero.parts.wheel, side, front, roll);
+  if (h.over) sitDown(ctx, hero, p, wide, ["over"], h);
+  if (h.hat) sitDown(ctx, hero, p, wide, ["hat"], h);
+  if (h.thing) sitDown(ctx, hero, p, wide, ["thing"], h);
   sitDown(ctx, hero, p, wide, ["armFront"]);
   if (p.swoosh) drawSwoosh(ctx, p.swoosh, 0);
 }
@@ -438,7 +687,7 @@ function drawWheel(ctx, part, side, front, roll) {
 }
 
 // Everything that sits in the chair. tall is a breath: it only moves the person, never the chair.
-function sitDown(ctx, hero, p, wide, ids) {
+function sitDown(ctx, hero, p, wide, ids, h) {
   for (const id of ids) {
     ctx.save();
     ctx.translate(PAGE / 2 + 2, 0);
@@ -449,7 +698,10 @@ function sitDown(ctx, hero, p, wide, ids) {
       ctx.translate(0, CHAIR.sit + 300 * (1 - p.tall));
       ctx.scale(1, p.tall);
     }
-    drawPart(ctx, hero, id, p);
+    if (id === "thing") drawThing(ctx, hero, h, p);
+    else if (id === "hat") drawHat(ctx, hero, h, p);
+    else if (id === "over") { turnAround(ctx, hero.parts.body, p.body); h.over(ctx); }
+    else drawPart(ctx, hero, id, p);
     ctx.restore();
   }
 }
@@ -548,6 +800,8 @@ function buildPreset(preset) {
     brush.restore();
   }
   if (hero.rolls) buildWheels(hero, preset);
+  Object.assign(hero, { bones: preset.bones, plan: preset.plan, paintHead: preset.founder === undefined ? null : preset.paint.head });
+  hero.noArms = hasNoArms(hero);
   builtPresets[preset.id] = hero;
   return hero;
 }
@@ -604,6 +858,7 @@ async function unpackHero(packed) {
   const hero = { ...packed, feel: { ...NORMAL_FEEL, ...packed.feel }, stats: { ...NORMAL_STATS, ...packed.stats } };
   if (packed.kind === "flipbook") {
     hero.strip = await pictureToPage(packed.strip);
+    hero.noArms = true;
     return hero;
   }
   hero.parts = newPuppet("").parts;
@@ -617,6 +872,7 @@ async function unpackHero(packed) {
     const picture = await pictureToPage(saved.png);
     mine.image.brush.drawImage(picture, saved.left, saved.top);
   }
+  hero.noArms = hasNoArms(hero);
   return hero;
 }
 
@@ -671,9 +927,13 @@ const HeroBackup = {
 const FIRST_HERO = "margarita";                  // who you play as until you pick somebody
 
 const HeroShelf = {
+  // A broken shelf is an empty shelf. A broken hero is left out, and the good ones stay.
   read() {
-    try { return JSON.parse(localStorage.getItem("brinco-shelf")) || { chosen: FIRST_HERO, heroes: [] }; }
-    catch (error) { return { chosen: FIRST_HERO, heroes: [] }; }
+    try {
+      const shelf = JSON.parse(localStorage.getItem("brinco-shelf"));
+      const isHero = one => one && typeof one === "object" && typeof one.id === "string" && (one.kind === "flipbook" ? typeof one.strip === "string" : one.parts && typeof one.parts === "object");
+      return { ...shelf, chosen: typeof shelf.chosen === "string" ? shelf.chosen : FIRST_HERO, heroes: Array.isArray(shelf.heroes) ? shelf.heroes.filter(isHero) : [] };
+    } catch (error) { return { chosen: FIRST_HERO, heroes: [] }; }          // nothing saved yet, or it is broken
   },
   write(shelf) {
     const words = JSON.stringify(shelf);
@@ -718,6 +978,6 @@ async function findHero(id) {
   if (preset) return buildPreset(preset);
   const saved = HeroShelf.all().find(one => one.id === id);
   if (saved) { try { return await unpackHero(saved); } catch (error) { /* use the first hero */ } }
-  if (id === "trompo") return { id, name: TWEAKS.heroName, kind: "top", stats: { ...NORMAL_STATS } };
+  if (id === "trompo") return { id, name: TWEAKS.heroName, kind: "top", noArms: true, stats: { ...NORMAL_STATS } };
   return buildPreset(presets.find(one => one.id === FIRST_HERO) || presets[0]);
 }

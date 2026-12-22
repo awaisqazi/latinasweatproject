@@ -139,7 +139,7 @@ function drawMove(ctx, id, t, x, y) {
     ctx.stroke();
   }
   ctx.translate(s.x, -s.up);
-  drawAnyHero(ctx, chosenHero, { ...actor(s.pose, t), dir: s.dir, charge: s.charge || 0 }, t);
+  drawAnyHero(ctx, heroNow(), { ...actor(s.pose, t), dir: s.dir, charge: s.charge || 0 }, t);
   ctx.restore();
   drawHands(ctx, id, now, x + 92, y - 48);
 }
@@ -320,7 +320,7 @@ function updateCoach(world, h, dt) {
   if (lesson) return;                                                    // the board already shows it
   if (h.x > coach.farthest + 24) { Object.assign(coach, { farthest: h.x, stuck: 0, hint: null, falls: 0 }); return; }
   coach.stuck += dt;
-  if (coach.stuck > (world.warmup ? 2 : STUCK_TIME) && (h.onGround || !coach.hint)) coach.hint = whatNow(world, h);      // no new idea in the middle of a jump
+  if (coach.stuck > (world.lessons ? 2 : STUCK_TIME) && (h.onGround || !coach.hint)) coach.hint = whatNow(world, h);      // no new idea in the middle of a jump
   if (coach.stuck > 12 && !coach.told && SLIDERS.some(({ name }) => TWEAKS[name] !== FIRST_NUMBERS[name])) {
     coach.told = true;
     xochiSays("Is it too hard now? Pause, and put the numbers back.");
@@ -400,7 +400,7 @@ function drawBigThumbs(ctx) {
   const flat = (view.sky + view.h + view.soil) * view.scale < 480, tablet = !flat && view.w * view.scale > 700;      // flat: a phone held sideways
   const now = bigThumbs.since % move.seconds, px = (tablet ? 1.4 : 1) / view.scale;           // px: one dot of the screen
   const across = flat ? view.w * 0.36 : Math.min(view.w * 0.3, 190 * px);
-  const box = canvas.getBoundingClientRect(), buttons = tablet && !world.warmup ? document.querySelectorAll("#steer, #act") : [];
+  const box = canvas.getBoundingClientRect(), buttons = tablet && !world.lessons ? document.querySelectorAll("#steer, #act") : [];
   const fromEdge = side => buttons.length ? (side === "left" ? buttons[0].getBoundingClientRect().right - box.left : box.right - buttons[1].getBoundingClientRect().left) / view.scale + 80 * px : 0;
   const floor = heroHeight() + 14, wordsY = floor + (flat ? 16 : 26) * px, y = floor + (flat ? 50 : 86) * px;     // in the ground, under the hero's feet
   for (const side of ["left", "right"]) {
@@ -434,7 +434,11 @@ function bigWords(ctx, text, x, y, size) {
 // ==========================================================
 //  THE WARM-UP
 //  Every class starts with one. Seven boards, seven moves, then the bell.
+//  Another level can have lessons, too: { lessons: true, build(t) { buildLessons(t); } }
+//  boards: { paper: "#e6e6ec" } gives its boards other colors.
 // ==========================================================
+
+const BOARD_LOOK = { paper: "#fff4e1", done: "#d9f2e1", post: "#a8713f", curtain: ["#e4572e", "#ffd23f", "#17b890"] };
 
 const LESSON_DONE = {
   run:     (world, h, g) => h.x > g.x + 140,                             // you kept running, all the way to the coins
@@ -450,7 +454,7 @@ const PATIENCE = 18;                                                     // seco
 
 // The board you are learning from right now.
 function lessonFor(world, h) {
-  return world.warmup ? world.gadgets.find(g => g.kind === "lesson" && !g.done && h.x > g.x - 420 && h.x < g.x + 760) : null;
+  return world.lessons ? world.gadgets.find(g => g.kind === "lesson" && !g.done && h.x > g.x - 420 && h.x < g.x + 760) : null;
 }
 
 // move: a name from MOVES.   gate: how far behind the board the way is closed (if it is).
@@ -506,12 +510,12 @@ function finishLesson(world, g, h) {
 }
 
 function drawBoard(ctx, g, t) {
-  const top = g.y - 276, dark = "#2b1b33";
+  const top = g.y - 276, dark = "#2b1b33", look = { ...BOARD_LOOK, ...world.boards };
   for (const side of [-1, 1]) Art.kit.line(ctx, g.x + side * 120, g.y, g.x + side * 120, top + 20, 12, dark);
-  for (const side of [-1, 1]) Art.kit.line(ctx, g.x + side * 120, g.y, g.x + side * 120, top + 20, 6, "#a8713f");
+  for (const side of [-1, 1]) Art.kit.line(ctx, g.x + side * 120, g.y, g.x + side * 120, top + 20, 6, look.post);
   ctx.beginPath();
   Art.kit.roundBox(ctx, g.x - 164, top, 328, 176, 12);
-  ctx.fillStyle = g.done ? "#d9f2e1" : "#fff4e1";
+  ctx.fillStyle = g.done ? look.done : look.paper;
   ctx.strokeStyle = dark;
   ctx.lineWidth = 6;
   ctx.fill();
@@ -544,7 +548,7 @@ function drawCheck(ctx, x, y, size) {
 function drawGate(ctx, g) {
   const open = g.done ? Math.min(1, g.since * 3) : 0, x = g.box.x, tall = 420 * (1 - open), top = g.box.y;
   if (open === 1) return;
-  const colors = ["#e4572e", "#ffd23f", "#17b890"];
+  const colors = { ...BOARD_LOOK, ...world.boards }.curtain;
   for (let i = 0; i < 14; i++) {
     const y = top + i * 30;
     if (y > top + tall) break;
@@ -556,45 +560,46 @@ function drawGate(ctx, g) {
   ctx.strokeRect(x, top, g.box.w, tall);
 }
 
+// Seven boards, one move each, then a hill down to the bell.
+function buildLessons(t) {
+  t.flat(760);
+  t.gadget("lesson", 380, 0, { move: "run" });
+  t.coinRow(5, 520);
+
+  t.flat(780);
+  t.gadget("lesson", 230, 0, { move: "jump" });
+  t.wall(520, 70, 76);
+  t.coinArc(5, 440, 230, 70, 90);
+
+  t.flat(860);
+  t.gadget("lesson", 230, 0, { move: "whirl" });
+  t.wall(560, 80, 170);
+  t.coinRow(3, 565, 230);
+
+  t.flat(920);
+  t.gadget("lesson", 230, 0, { move: "spin", gate: 540 });
+  t.crates(600, 2, 6);
+
+  t.flat(900);
+  t.gadget("lesson", 230, 0, { move: "drill", gate: 400 });
+  t.crates(480, 2, 1);
+
+  t.flat(860);
+  t.gadget("lesson", 230, 0, { move: "breathe", gate: 530 });
+
+  t.flat(1000);
+  t.gadget("lesson", 230, 0, { move: "launch", gate: 330 });
+  t.crates(720, 3, 2);
+
+  t.down(500, 120);
+  t.coinRow(9, 40);
+  t.flat(1100);
+  t.goal(640);
+}
+
 addLevel({
-  id: "warmup", world: "Studio Story", warmup: true, name: "Warm-up",
-  theme: "parks", music: "parks",
-
-  build(t) {
-    t.flat(760);
-    t.gadget("lesson", 380, 0, { move: "run" });
-    t.coinRow(5, 520);
-
-    t.flat(780);
-    t.gadget("lesson", 230, 0, { move: "jump" });
-    t.wall(520, 70, 76);
-    t.coinArc(5, 440, 230, 70, 90);
-
-    t.flat(860);
-    t.gadget("lesson", 230, 0, { move: "whirl" });
-    t.wall(560, 80, 170);
-    t.coinRow(3, 565, 230);
-
-    t.flat(920);
-    t.gadget("lesson", 230, 0, { move: "spin", gate: 540 });
-    t.crates(600, 2, 6);
-
-    t.flat(900);
-    t.gadget("lesson", 230, 0, { move: "drill", gate: 400 });
-    t.crates(480, 2, 1);
-
-    t.flat(860);
-    t.gadget("lesson", 230, 0, { move: "breathe", gate: 530 });
-
-    t.flat(1000);
-    t.gadget("lesson", 230, 0, { move: "launch", gate: 330 });
-    t.crates(720, 3, 2);
-
-    t.down(500, 120);
-    t.coinRow(9, 40);
-    t.flat(1100);
-    t.goal(640);
-  }
+  id: "warmup", world: "Studio Story", warmup: true, lessons: true, name: "Warm-up",
+  theme: "parks", music: "parks", build: buildLessons
 });
 
 BOOK.warmup = {

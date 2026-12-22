@@ -14,29 +14,65 @@ function writeSaved(name, value) {
   try { localStorage.setItem(name, value); } catch (error) { /* that's ok */ }
 }
 
+// Reads something that was saved. Broken or strange? Then you get null.
+function readThing(name) {
+  try { return JSON.parse(readSaved(name)); } catch (error) { return null; }
+}
+const isBox = thing => Boolean(thing) && typeof thing === "object" && !Array.isArray(thing);
+const goodNumber = (number, other) => Number.isFinite(number) && number >= 0 ? number : other;
+
+// Your best time, coins and mats in every level you finished. A broken piece is left out, the good pieces stay.
 function loadBest() {
-  try { return JSON.parse(readSaved("brinco-best-2")) || {}; } catch (error) { return {}; }
+  const saved = readThing("brinco-best-2"), best = {};
+  for (const id in isBox(saved) ? saved : {}) {
+    const one = saved[id];
+    if (!isBox(one)) continue;
+    const mats = Array.isArray(one.mats) ? one.mats : [];
+    best[id] = { ...one, time: goodNumber(one.time, 5999), coins: goodNumber(one.coins, 0), mats: [0, 1, 2].map(i => Boolean(mats[i])) };
+  }
+  return best;
 }
 
 
 // ---------- your savings ----------
 
+let purseText = null;            // how the purse looked in the browser when we last saw it
 const savings = loadSavings();
 let homePowers = addUpPowers();
 
 function loadSavings() {
-  let saved = null;
-  try { saved = JSON.parse(readSaved("brinco-home")); } catch (error) { /* start fresh */ }
-  if (saved && Number.isFinite(saved.coins) && Array.isArray(saved.owned)) return saved;
-  const best = loadBest();                               // played before there was a shop? Those coins count, too
-  return { coins: Object.values(best).reduce((sum, level) => sum + (level.coins || 0), 0), owned: [] };
+  purseText = readSaved("brinco-home");
+  const saved = isBox(readThing("brinco-home")) ? readThing("brinco-home") : {};
+  const before = Object.values(loadBest()).reduce((sum, level) => sum + level.coins, 0);      // played before there was a shop? Those coins count, too
+  return { ...saved, coins: goodNumber(saved.coins, before), owned: Array.isArray(saved.owned) ? [...new Set(saved.owned)].filter(id => typeof id === "string") : [] };
 }
 
-function keepSavings() { writeSaved("brinco-home", JSON.stringify(savings)); }
+function keepSavings() {
+  writeSaved("brinco-home", JSON.stringify(savings));
+  purseText = readSaved("brinco-home");
+}
+
+// Two open tabs share one purse. Did the other one change it? Then look again before you pay or save.
+function lookInPurse() {
+  if (readSaved("brinco-home") === purseText || !readSaved("brinco-home")) return;
+  Object.assign(savings, loadSavings());
+  homePowers = addUpPowers();
+}
+
+// The only place where coins go away. true: paid and saved. false: not enough, and nothing happened.
+//   if (payCoins(5)) my.given += 5;
+function payCoins(howMany) {
+  lookInPurse();
+  if (!(howMany >= 0) || savings.coins < howMany) return false;
+  savings.coins -= howMany;
+  keepSavings();
+  return true;
+}
 
 // Moves new coins from the level into your savings. It remembers what it moved, so nothing counts twice.
 function bankCoins(world) {
-  if (!world) return;
+  if (!world || (world.extra && !world.keepsCoins)) return;
+  lookInPurse();
   savings.coins += world.coinCount - (world.banked || 0);
   world.banked = world.coinCount;
   keepSavings();
@@ -66,8 +102,7 @@ function canBuy(item) { return !savings.owned.includes(item.id) && savings.coins
 
 function buy(item) {
   if (savings.owned.includes(item.id)) return Sound.play("tick");
-  if (!canBuy(item)) { Sound.play("nocoins"); return tellShop("You need " + (item.cost - savings.coins) + " more coins for that."); }
-  savings.coins -= item.cost;
+  if (!payCoins(item.cost)) { Sound.play("nocoins"); return tellShop("You need " + (item.cost - savings.coins) + " more coins for that."); }
   savings.owned.push(item.id);
   keepSavings();
   homePowers = addUpPowers();
@@ -85,13 +120,22 @@ function tellShop(words) { document.getElementById("homeWords").textContent = wo
 
 const homeTiles = [];
 
-function openHome() {
+let afterHome = null;             // where Back goes, when it is not the first screen
+
+// openHome(after): the Story waits while you look at your room, and Back calls after().
+function openHome(after = null) {
+  afterHome = after;
   bankCoins(world && scene !== "title" ? world : null);
+  Rooms.close();
+  if (!after) Story.leave();
+  document.querySelector("#home h2").textContent = Story.isLit("muralpark") ? "Our new home" : "My room";
   Object.assign(justBought, { id: null, pointing: null });
   showHome();
   tellShop(!loadBest().popups ? "One day we'll need a new home. Let's get it ready!" : savings.owned.length ? "Pick something for the room." : "The room is empty. Your coins can change that!");
   setScene("home");
 }
+
+function leaveHome() { if (afterHome) afterHome(); else goToTitle(); }
 
 function showHome() {
   const list = document.getElementById("homeList");

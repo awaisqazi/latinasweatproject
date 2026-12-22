@@ -10,7 +10,7 @@ const view = { x: 0, y: 0, w: 960, h: 540, zoom: 1, sky: 0, soil: 0 };
 const STEP = 1 / 120;
 const calmMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-let scene = "title";     // title, map, heroes, maker, naming, stickers, home, card, play, pause, won, over
+let scene = "title";     // title, string, map, heroes, maker, naming, stickers, home, card, play, pause, won, over
 let levelNumber = 0;
 let world = null;
 let hero = null;
@@ -21,74 +21,203 @@ let leftover = 0;
 LEVELS.sort((a, b) => (a.order || 99) - (b.order || 99));
 for (const level of LEVELS) level.id = level.id || level.theme;
 
+// A level of a chapter (extra: true) brings its own people. No crowd? Then nobody stands there, only Xochi flies along.
+const NOBODY = { style: "street", poses: ["stand"], group: 0, hush: 0, spark: 0.4 };
+const CLASSMATES_THERE = { style: "yoga", poses: ["breathe", "reach", "tree"], group: 3 };
+for (const level of LEVELS) if (level.extra) CROWDS[level.id] = { ...NOBODY, ...(level.lessons ? CLASSMATES_THERE : {}), ...level.crowd };
+
+// Things that sit on the hero while you play: a hat, a bag. A chapter adds a painter, and a new level starts without them.
+const onHero = [];
+
 // ---------- starting a level ----------
 
-function startLevel(number) {
+// how.pages === false: no pages first, the Story shows its own.
+function startLevel(number, how = {}) {
+  Rooms.close();
   bankCoins(world);                                     // coins from the level before are safe
   levelNumber = number;
   const level = LEVELS[number];
   world = new Track();
+  onHero.length = 0;
   level.build(world);
   if (!world.bell) world.goal(200);
   world.finish();
-  document.body.classList.toggle("warmup", Boolean(level.warmup));
+  document.body.classList.toggle("warmup", Boolean(level.lessons));
   Object.assign(world, {
-    id: level.id, warmup: Boolean(level.warmup), theme: level.theme, name: level.name, music: level.music || level.theme,
+    id: level.id, how, extra: Boolean(level.extra), keepsCoins: Boolean(level.keepsCoins), warmup: Boolean(level.warmup), lessons: Boolean(level.lessons),
+    boards: level.boards, calm: Boolean((CHAPTERS[level.lamp] || {}).calm), theme: level.theme, name: level.name, music: level.music || level.theme,
     hearts: startHearts(), coinCount: 0, marbleCount: 0, falls: [],
     looseCoins: [], sparkles: [], words: [],
     time: 0, shake: 0, freeze: 0, won: false, wonFor: 0, checkpoint: null,
     tally: { bops: 0, bopsInARow: 0, crates: 0, powers: 0, hits: 0 }
   });
   for (const p of world.platforms) p.dx = p.dy = 0;
-  addFriends(world, level, chosenHero.id);
+  addFriends(world, level, heroNow().id);
   addMoments(world, level);                             // first the big things, then the small ones, then the people
   addHomeThings(world, level);
   addLife(world, level);
   addCrowd(world, level);
-  hero = newHero(120, groundAt(world, 120), chosenHero.stats);
+  addStoryThings(world, level);
+  hero = newHero(120, groundAt(world, 120), heroNow().stats);
   meetBuddy(world, hero);
   resetCoach();
   snapCamera();
   updateThings(world, hero, 0);                         // everything takes its place before the first picture
   Sound.music(world.music);
-  Sound.place(level.order ? level.id : null);
+  Sound.place(level.place || (level.order ? level.id : null));
   shareLight();
   const page = BOOK[level.id];
+  if (how.pages === false) return setScene("play");
   if (level.warmup) return showPages(newThumbs() ? [{ ...page.pages[0], words: NEW_THUMBS }] : page.pages, startWarmup);
   if (page) return showPages(loadBest()[level.id] ? page.pages.slice(-1) : page.pages, () => setScene("play"));
   say(world, 330, 230, level.name);
   setScene("play");
 }
 
+// ---------- rooms ----------
+// A room is a place where you stand still (rooms.js). It gets a world with nothing in it.
+
+function startRoom(id, after, how = {}) {
+  if (!ROOMS[id]) { console.warn("There is no room called", id); return after(); }
+  bankCoins(world);
+  world = Object.assign(new Track(), {
+    id, room: true, warmup: false, lessons: false, name: ROOMS[id].name, coinCount: 0, marbleCount: 0, hearts: 1, time: 0, shake: 0, freeze: 0, won: false,
+    again: () => { const waiting = waitingLevel; startRoom(id, after, how); waitingLevel = waiting; }
+  });
+  waitingLevel = null;
+  document.body.classList.remove("warmup");
+  setScene("play");
+  Rooms.open(id, after, how);
+  nameThePause();
+}
+
+// A room in the middle of a running level, for example the fence with the lights. It opens at the start of the next tiny step.
+// The level waits, with you in it and its clock standing still. After the room you stand where you stood.
+let waitingLevel = null;                                 // { world, hero, spot }
+
+function visitRoom(id, how = {}) {
+  if (!world.room && !world.won) world.visit = { id, how };
+}
+
+function openVisit() {
+  const { id, how } = world.visit, spot = { x: view.x, y: view.y };
+  world.visit = null;
+  letGoOfEverything();
+  const waiting = { world, hero, spot };
+  Story.visiting(id);
+  startRoom(id, backToLevel, how);
+  waitingLevel = waiting;
+}
+
+function backToLevel() {
+  if (!waitingLevel) return;
+  const { spot } = waitingLevel;
+  ({ world, hero } = waitingLevel);
+  waitingLevel = null;
+  Object.assign(view, spot, { zoom: 1 });
+  Object.assign(world, { breath: null, calmFor: 0 });
+  Story.visiting(null);
+  Sound.music(world.music);
+  Sound.place(LEVELS[levelNumber].place || (LEVELS[levelNumber].order ? world.id : null));
+  shareLight();
+  setScene("play");
+}
+
+function inRoom() { return scene === "play" && Boolean(world && world.room); }
+
+// A finger or the mouse, told in steps of the picture.
+function roomTouch(kind, event) {
+  const box = canvas.getBoundingClientRect();
+  if (kind === "down") useTouch(event.pointerType !== "mouse");
+  Rooms.touch(kind, (event.clientX - box.left) / view.scale, (event.clientY - box.top) / view.scale - view.sky, event.pointerId);
+}
+
 // ---------- the pages of the storybook ----------
 
 const cardBrush = document.getElementById("cardPicture").getContext("2d");
-const book = { pages: [], now: 0, since: 0, after: null };
+const book = { pages: [], now: 0, since: 0, after: null, place: null };
 
-function showPages(pages, after) {
-  Object.assign(book, { pages, now: 0, after });
-  const level = LEVELS[levelNumber];
-  document.getElementById("cardYear").textContent = level.year || "";
-  document.getElementById("cardName").textContent = level.name;
-  document.getElementById("cardSkip").hidden = pages.length < 2 && !level.warmup;
-  document.getElementById("cardSkip").textContent = level.warmup && !newThumbs() ? "I know the moves" : level.warmup ? "Not now" : "Skip";
+// after() runs when you turned the last page, or skipped them.
+// place says where the pages happen: a level, or a chapter of the Story. Both have a year, a name and a theme.
+//   place.skip === false hides the Skip button.   place.later = { words, go } makes a second way out of it.
+// A page can have, besides everything in book.js:
+//   button   the word on the button      es     the same words in Spanish
+//   quote    real words somebody said    truth  one true thing: { big, after, small }    note   a small question you can tap
+//   draw     its own picture: draw(brush, wide, tall, t)
+function showPages(pages, after, place = LEVELS[levelNumber]) {
+  Object.assign(book, { pages, now: 0, after, place });
+  document.body.classList.remove("warmup");
+  const skip = document.getElementById("cardSkip");
+  document.getElementById("cardName").textContent = place.name;
+  skip.parentElement.classList.toggle("same", Boolean(place.later));      // two ways, and none of them is the big one
+  skip.textContent = place.later ? place.later.words : place.warmup && !newThumbs() ? "I know the moves" : place.warmup ? "Not now" : "Skip";
   showPage();
   setScene("card");
 }
 
 function showPage() {
+  const page = book.pages[book.now], last = book.now === book.pages.length - 1, words = (id, text) => { document.getElementById(id).textContent = text || ""; };
   book.since = clock;
-  const last = book.now === book.pages.length - 1;
-  document.getElementById("cardText").textContent = book.pages[book.now].words;
-  document.getElementById("cardGo").textContent = !last ? "Next" : world.won ? "The end" : "Let's go";
-  document.getElementById("cardDots").textContent = book.pages.length > 1 ? "Page " + (book.now + 1) + " of " + book.pages.length : "";
+  justNow = performance.now();
+  words("cardYear", page.year ?? book.place.year);
+  words("cardText", (Story.spanish && page.es) || page.words);
+  words("cardGo", page.button || (last ? "Let's go" : "Next"));
+  document.getElementById("cardSkip").hidden = !canSkip(last);
+  words("cardDots", book.pages.length > 1 ? "Page " + (book.now + 1) + " of " + book.pages.length : "");
+  showPaper(page.quote || page.truth && { words: page.truth.big, under: page.truth.after, small: page.truth.small }, Boolean(page.truth));
+  showNote(page.note);
+  document.querySelector("#card > div").scrollTop = 0;
 }
 
+// On the last page there is nothing left to skip.
+function canSkip(last) {
+  const { later, warmup, skip } = book.place;
+  return last ? Boolean(warmup || later && book.pages.length < 2) : Boolean(later) || skip !== false;
+}
+
+// Real words of a real person, and who said them. Or one true thing: then the first line is big and red.
+function showPaper(paper, isTruth) {
+  const box = document.getElementById("cardQuote");
+  box.hidden = !paper;
+  box.classList.toggle("truth", isTruth);
+  box.classList.toggle("long", isTruth && paper.words.length > 20);
+  document.getElementById("cardText").hidden = Boolean(paper);
+  if (paper) ["words", "under", "small"].forEach((name, i) => { box.children[i].textContent = paper[name] || ""; });
+}
+
+// A small question. Tap it, and it tells you. Tap again, and it folds up. It only shows after a grown-up checked it (checked: true in her-story.js).
+function showNote(note) {
+  const button = document.getElementById("cardNote"), box = document.getElementById("cardTell");
+  const { ask, tell } = Story.spanish && note && note.es || note || {};
+  button.hidden = !note || note.checked !== true;
+  box.hidden = true;
+  if (button.hidden) return;
+  button.textContent = ask;
+  button.onclick = () => {
+    Sound.play("paper");
+    box.hidden = !box.hidden;
+    box.replaceChildren(...tell.map(text => { const line = document.createElement("p"); line.textContent = text; return line; }));
+  };
+}
+
+// Two fast taps are one tap: a new page does not listen for a moment.
+let justNow = 0;                                         // when this page came
+function tooFast() { return performance.now() - justNow < A_MOMENT; }
+
 function nextPage() {
+  if (tooFast()) return;
   Sound.play("paper");
   if (book.now === book.pages.length - 1) return closeBook();
   book.now++;
   showPage();
+}
+
+function skipPages() {
+  if (tooFast()) return;
+  Sound.play("select");
+  if (book.place.later) book.place.later.go();
+  else if (book.place.warmup) skipWarmup();
+  else closeBook();
 }
 
 function closeBook() {
@@ -106,7 +235,7 @@ function shareLight() {
 function keepGoing() {
   const spot = world.checkpoint || { x: 120, y: groundAt(world, 120) };
   Powers.stop(world, hero);
-  hero = newHero(spot.x, spot.y, chosenHero.stats);
+  hero = newHero(spot.x, spot.y, heroNow().stats);
   hero.safeTime = 2;
   world.hearts = startHearts();
   snapCamera();
@@ -125,6 +254,8 @@ function buzz(howLong) {
 // ---------- one tiny step of time ----------
 
 function step(dt) {
+  if (world.visit) openVisit();
+  if (world.room) { if (Rooms.now()) Rooms.step(dt); return; }
   if (world.freeze > 0) { world.freeze -= dt; return; }
   updateThings(world, hero, dt);
   updateHero(hero, world, keys, dt);
@@ -148,7 +279,8 @@ function step(dt) {
   if (world.won) {
     world.wonFor += dt;
     const party = (BOOK[world.id] || {}).ending ? 6 : 2.6;            // the last room is worth a longer look
-    if (world.wonFor > party) levelDone();
+    const talking = world.extra && !xochiIsDone() && world.wonFor < 9;     // in a chapter, Xochi may finish what she says
+    if (world.wonFor > party && !talking) levelDone();
   }
 }
 
@@ -163,16 +295,19 @@ function gameOver() {
   bankCoins(world);
   Sound.music(null);
   Sound.play("gameover");
+  document.getElementById("overQuit").textContent = Story.isOn() ? "Stop for now" : "Back to the map";
   setScene("over");
 }
 
 function levelDone() {
   Sound.play("win");
-  if (everybodyJoined(world)) world.coinCount += FULL_ROOM_COINS;
+  if (everybodyJoined(world) && !world.extra) world.coinCount += FULL_ROOM_COINS;
   const best = saveBest(world), level = LEVELS[levelNumber], ending = (BOOK[level.id] || {}).ending;
   bankCoins(world);
   checkStickers("won", world, hero);
-  if (level.warmup) thumbsLearned();
+  if (level.lessons) movesLearned();
+  if (Story.isOn()) return nextStep();                      // the Story knows what comes next
+  if (level.extra) return goToMap();                         // somebody only tried it out
   if (level.warmup) return storyDone() === 9 ? goToMap() : startLevel(nextNewLevel());      // warm? Then on with the story
   fillWonPage(level, best);
   if (ending) showPages(ending, () => setScene("won"));
@@ -182,22 +317,45 @@ function levelDone() {
 const FULL_ROOM_COINS = 25;                                // a thank-you for waking up everybody
 function everybodyJoined(world) { return world.folks > 0 && world.awake === world.folks; }
 
-function fillWonPage(level, best) {
+// The won page as a step of the Story. You closed the game right before it? Then it shows your best time, without coins.
+function showWonPage(id) {
+  const number = LEVELS.findIndex(level => level.id === id), level = LEVELS[number], best = loadBest()[id] || { time: 0, coins: 0, mats: [] };
+  if (world && world.id === id && world.won) fillWonPage(level, best);
+  else {
+    levelNumber = number;
+    fillWonPage(level, best, { name: level.name, coinCount: 0, marbleCount: best.mats.filter(Boolean).length, marbles: [0, 1, 2], time: best.time, folks: 0, awake: 0 });
+    document.getElementById("wonCoins").textContent = "";
+  }
+  setScene("won");
+}
+
+// The next level that counts. After the last one comes -1.
+function nextLevelNumber(number) { return LEVELS.findIndex((level, i) => i > number && !level.extra && !level.warmup); }
+
+function fillWonPage(level, best, ran = world) {
   const words = (id, text) => { document.getElementById(id).textContent = text; };
   document.getElementById("nextLevel").classList.toggle("main", level.order !== 9);       // after the story, go and see the new home
   document.getElementById("wonHome").classList.toggle("main", level.order === 9);
-  words("wonTitle", level.ending || world.name + " complete!");
-  words("wonCoins", world.coinCount + (world.coinCount === 1 ? " coin" : " coins"));
-  words("wonMarbles", world.marbleCount + " of " + world.marbles.length + (level.order ? " yoga mats" : " marbles"));
-  words("wonTime", niceTime(world.time));
+  words("wonTitle", level.ending || ran.name + " complete!");
+  words("wonCoins", ran.coinCount + (ran.coinCount === 1 ? " coin" : " coins"));
+  words("wonMarbles", ran.marbleCount + " of " + ran.marbles.length + (level.order ? " yoga mats" : " marbles"));
+  words("wonTime", niceTime(ran.time));
   words("wonBest", "Best time: " + niceTime(best.time));
-  words("wonJoined", everybodyJoined(world) ? "Everybody joined in! " + FULL_ROOM_COINS + " extra coins." : "You woke up " + world.awake + " of " + world.folks + " people.");
-  document.getElementById("wonJoined").hidden = !world.folks;
+  words("wonJoined", everybodyJoined(ran) ? "Everybody joined in! " + FULL_ROOM_COINS + " extra coins." : "You woke up " + ran.awake + " of " + ran.folks + " people.");
+  document.getElementById("wonJoined").hidden = !ran.folks;
   showTruth(BOOK[level.id]);
-  const last = levelNumber === LEVELS.length - 1, news = shopNews();
-  words("nextLevel", last ? "Back to the map" : "Next level");
+  const last = !Story.isOn() && nextLevelNumber(LEVELS.indexOf(level)) < 0;
+  words("nextLevel", last ? "Back to the map" : Story.isOn() ? "Next" : "Next level");
+  words("wonMap", Story.isOn() ? "All lamps" : "Levels");
+  document.getElementById("wonHome").hidden = Story.isOn() && !Story.isLit("studio");      // in the Story you have no room before you got the key of Morgan Street
   document.getElementById("wonMap").hidden = last;
-  words("wonHome", news ? "New home (" + news + " new)" : "New home");
+  document.getElementById("nextLevel").hidden = Story.stopsHere();        // after a heavy chapter nothing hurries you on
+  nameWonHome();
+}
+
+function nameWonHome() {
+  const news = shopNews();
+  document.getElementById("wonHome").textContent = news ? "My room (" + news + " new)" : "My room";
 }
 
 // One true thing about the story, after each story level.
@@ -218,7 +376,7 @@ function cameraGoal() {
 }
 
 // How far down the picture the hero runs. On a phone held sideways a bit higher, above the thumb buttons.
-function heroHeight() { return !world.warmup && view.w > 700 && document.body.classList.contains("touching") ? 330 : 350; }
+function heroHeight() { return !world.lessons && view.w > 700 && document.body.classList.contains("touching") ? 330 : 350; }
 
 function snapCamera() {
   const goal = cameraGoal();
@@ -249,7 +407,10 @@ function keepCameraInside() {
 
 function draw() {
   if (scene === "maker") return;                        // the mirror page covers everything
-  if (!world || ["title", "map", "heroes", "stickers", "home", "moves", "tinker"].includes(scene)) return drawTitle();
+  if (scene === "string") return Lamps.drawSky(ctx, clock);
+  if (world && world.room && ["play", "pause", "still"].includes(scene)) { if (Rooms.now()) Rooms.draw(ctx); return; }      // between two rooms the last picture stays. "still" is for the test tools
+  if (scene === "card" && (!world || world.id !== book.place.id)) return Art.background(ctx, { x: clock * 12, y: 0, w: view.w, h: view.h, sky: view.sky, soil: view.soil }, book.place.theme, clock);
+  if (!world || world.room || ["title", "map", "heroes", "stickers", "home", "moves", "tinker"].includes(scene)) return drawTitle();
 
   ctx.save();
   leanIn();
@@ -283,6 +444,66 @@ function leanIn() {
   ctx.translate(-x, -y);
 }
 
+// The Story button on the first screen says with a picture what it is, for kids who do not read yet.
+// The small one next to it opens the string of lamps. It is there as soon as one of them shines, or you began the Story.
+const storyButton = { face: null };                      // who looks out of the book
+
+async function showStoryButton() {
+  document.getElementById("storyWhere").textContent = Story.whereWords();
+  document.getElementById("toLamps").hidden = Story.isFresh() && !LAMPS.some(id => CHAPTERS[id] && Story.isLit(id));
+  storyButton.face = await Story.findFace();
+}
+
+function drawStoryButton(t) {
+  const book = document.getElementById("storyPicture").getContext("2d");
+  book.clearRect(0, 0, 320, 200);
+  drawOpenBook(book, storyButton.face, t);
+  if (!document.getElementById("toLamps").hidden) Lamps.paintButton(document.getElementById("lampPicture").getContext("2d"), t);
+}
+
+// An open book, and somebody looks out of it.
+function drawOpenBook(brush, one, t) {
+  brush.save();
+  brush.lineJoin = brush.lineCap = "round";
+  brush.strokeStyle = "#2b1b33";
+  brush.lineWidth = 7;
+  const page = (side, lift, color) => {
+    brush.beginPath();
+    brush.moveTo(160, 186);
+    brush.quadraticCurveTo(160 + side * 62, 156 - lift, 160 + side * 138, 176 - lift);
+    brush.lineTo(160 + side * 138, 82 - lift);
+    brush.quadraticCurveTo(160 + side * 62, 60 - lift, 160, 92);
+    brush.closePath();
+    brush.fillStyle = color;
+    brush.fill();
+    brush.stroke();
+  };
+  for (const side of [-1, 1]) { page(side, -8, "#e4572e"); page(side, 0, "#fff4e1"); }
+  if (one) {
+    const size = 150 / (one.size || 64);
+    brush.save();
+    brush.beginPath();
+    brush.rect(0, -20, 320, 178);                         // the rest of her is still inside the book
+    brush.clip();
+    brush.translate(160, 196 + Math.sin(t * 2) * 3);
+    brush.scale(size * 1.12, size * 1.12);
+    drawAnyHero(brush, one, actor("stand", t), t);
+    brush.restore();
+  }
+  brush.beginPath();                                       // the lower edge of the pages, in front of her
+  brush.moveTo(22, 170);
+  brush.quadraticCurveTo(98, 142, 160, 178);
+  brush.quadraticCurveTo(222, 142, 298, 170);
+  brush.lineTo(298, 177);
+  brush.quadraticCurveTo(222, 158, 160, 187);
+  brush.quadraticCurveTo(98, 158, 22, 177);
+  brush.closePath();
+  brush.fillStyle = "#fff4e1";
+  brush.fill();
+  brush.stroke();
+  brush.restore();
+}
+
 // The title picture shows whichever hero you picked.
 const SHOW_OFF = ["stand", "run", "jump", "spin", "dance", "happy"];
 function drawTitle() {
@@ -308,7 +529,7 @@ function drawTitle() {
   const spot = titleFloor(), tall = chosenHero.me && spot.upright ? 285 : 380;         // big hair needs room under the words
   const size = Math.min(5.4, tall / (chosenHero.size || 64)) * spot.size;
   ctx.save();
-  ctx.translate(view.w * (spot.upright ? 0.5 : 0.74), spot.floor);
+  ctx.translate(spot.from ? (spot.from + view.w) / 2 : view.w * (spot.upright ? 0.5 : 0.74), spot.floor);
   ctx.scale(size, size);
   drawAnyHero(ctx, chosenHero, actor(action, clock), clock);
   ctx.restore();
@@ -317,22 +538,33 @@ function drawTitle() {
 // All three founders. The one you picked stands in the middle.
 function drawTitleTrio(action) {
   const others = FOUNDERS.filter(id => id !== chosenHero.id);
-  const { upright, size, floor } = titleFloor();
-  const spots = upright ? [0.17, 0.52, 0.86, 0.345] : [0.55, 0.76, 0.915, 0.655];
-  drawFounder(ctx, others[0], "stand", view.w * spots[0], floor - 10, 2.9 * size, clock + 0.5);
-  drawFounder(ctx, others[1], "stand", view.w * spots[2], floor - 10, 2.9 * size, clock + 1.1);
-  drawFounder(ctx, chosenHero.id, action, view.w * spots[1], floor, 3.8 * size, clock);
+  const { upright, size, floor, from = 0 } = titleFloor(), wide = view.w - from;
+  const spots = (upright ? [0.17, 0.52, 0.86, 0.345] : from ? [0.13, 0.51, 0.87, 0.3] : [0.57, 0.77, 0.92, 0.665]).map(part => from + wide * part);
+  drawFounder(ctx, others[0], "stand", spots[0], floor - 10, 2.9 * size, clock + 0.5);
+  drawFounder(ctx, others[1], "stand", spots[2], floor - 10, 2.9 * size, clock + 1.1);
+  drawFounder(ctx, chosenHero.id, action, spots[1], floor, 3.8 * size, clock);
   // The mascot bounces along in front.
   const hop = Math.abs(Math.sin(clock * 3.2));
-  drawFounder(ctx, "mascot", hop > 0.25 ? "jump" : "stand", view.w * spots[3], floor + 12 * size - hop * 26 * size, 1.75 * size, clock);
+  drawFounder(ctx, "mascot", hop > 0.25 ? "jump" : "stand", spots[3], floor + 12 * size - hop * 26 * size, 1.75 * size, clock);
 }
 
 // Where the heroes stand on the title page, and how big they are.
-// On a phone held upright, they fit between the words and the Play button.
+// On a phone held upright, they fit between the words and the Story button.
+// Held sideways they stand to the right of the buttons. Not enough room there? Then they are smaller, and from says where the room begins.
+const TRIO_WIDE = 470;
 function titleFloor() {
-  if (view.w >= 700) return { upright: false, size: Math.min(1, view.w / 960), floor: view.h * 0.9 };
-  const top = titleSpot("#title p", "bottom"), floor = Math.min(view.h * 0.96 + view.soil, titleSpot("#playNow", "top") - 16);
+  if (view.w >= 700) {
+    const size = Math.min(1, view.w / 960), from = buttonsEnd() + 8, tight = from > view.w * 0.57 - 56 * size;
+    return { upright: false, size: tight ? Math.min(size, (view.w - from) / TRIO_WIDE) : size, floor: view.h * 0.9, from: tight ? from : 0 };
+  }
+  const top = titleSpot("#title p", "bottom"), floor = Math.min(view.h * 0.96 + view.soil, titleSpot("#storyRow", "top") - 16);
   return { upright: true, size: Math.max(0.35, Math.min(0.86, (floor - top) / 330)), floor };
+}
+
+// How far to the right the buttons of the title page go, in picture steps.
+function buttonsEnd() {
+  const rows = [...document.querySelectorAll("#title .row, #storyRow")].map(row => row.getBoundingClientRect().right);
+  return (Math.max(...rows) - ctx.canvas.getBoundingClientRect().left) / view.scale;
 }
 
 // Where something on the title page is, measured in picture steps.
@@ -341,6 +573,13 @@ function titleSpot(name, side) {
   return (document.querySelector(name).getBoundingClientRect()[side] - picture.top) / view.scale - view.sky;
 }
 
+// On a small screen the whole picture is smaller, and the words in it, too. So there they are painted bigger.
+// size: steps of the picture. Gives back at least so many steps that the letters are SMALLEST_LETTERS pixels tall.
+const SMALLEST_LETTERS = 16;
+function readable(size) { return Math.max(size, SMALLEST_LETTERS / view.scale); }
+
+function drawSign(brush, sign, theme) { Art.sign(brush, { ...sign, text: signWords(sign.text), letters: readable(15) }, theme); }
+
 function onScreen(x, extra = 120) {
   return x > view.x - extra && x < view.x + view.w + extra;
 }
@@ -348,7 +587,7 @@ function onScreen(x, extra = 120) {
 function drawWorld() {
   const w = world, theme = w.theme, t = w.time;
 
-  for (const s of w.signs) if (onScreen(s.x, 200)) Art.sign(ctx, { ...s, text: signWords(s.text) }, theme);
+  for (const s of w.signs) if (onScreen(s.x, 200)) drawSign(ctx, s, theme);
   for (const l of w.lanterns) if (onScreen(l.x)) Art.lantern(ctx, l, t);
   if (onScreen(w.bell.x, 200)) Art.bell(ctx, w.bell, t);
   for (const p of w.platforms) if (onScreen(p.x + p.w / 2, 200)) Art.platform(ctx, p, theme, t);
@@ -480,7 +719,7 @@ function label(text, x, y, size, align = "left") {
 
 // Hearts, coins and mats sit in the top corners of the window.
 function drawScore() {
-  if (world.warmup) return;                                              // nothing to count while you learn
+  if (world.warmup || world.extra) return;                               // nothing to count while you learn
   ctx.save();
   ctx.translate(0, view.notch - view.sky);
   const hearts = Math.max(startHearts(), world.hearts), apart = Math.min(36, 200 / hearts);            // lots of hearts? Closer together
@@ -539,11 +778,13 @@ function drawHero() {
     ctx.scale(1 + squash * 0.28, 1 - squash * 0.3);
     ctx.translate(-hero.x, -hero.y);
   }
-  drawAnyHero(ctx, chosenHero, hero, clock);
+  drawAnyHero(ctx, heroNow(), hero, clock);
   if (hero.hurtTime > 0.45) {                            // ouch: one white flash
     ctx.globalCompositeOperation = "lighter";
-    drawAnyHero(ctx, chosenHero, hero, clock);
+    drawAnyHero(ctx, heroNow(), hero, clock);
   }
+  const tall = heroNow().size || 64, at = { head: { x: hero.x, y: hero.y - tall }, hand: { x: hero.x + hero.dir * tall * 0.3, y: hero.y - tall * 0.42 } };
+  for (const paint of onHero) { ctx.save(); paint(ctx, hero, at); ctx.restore(); }
   ctx.restore();
 }
 
@@ -569,6 +810,20 @@ async function showHeroes() {
   describeHero();
 }
 
+// Four people live on this phone, and the Story needs a new one: which of them may change? then(slot) opens the mirror.
+async function askWhoChanges(then) {
+  document.getElementById("whoChanges").replaceChildren();
+  setScene("changing");
+  const tiles = [];
+  for (const slot of Me.people().keys()) {
+    const one = await findHero("me-" + (slot + 1)), tile = heroTile(one, nameOfHero(one));
+    tile.button.onclick = () => { if (!tooFast()) then(slot); };
+    tiles.push(tile);
+  }
+  heroTiles.splice(0, heroTiles.length, ...tiles);
+  document.getElementById("whoChanges").replaceChildren(...tiles.map(tile => tile.button));
+}
+
 function heroTile(one, words) {
   const button = document.createElement("button"), picture = document.createElement("canvas"), name = document.createElement("span");
   picture.width = picture.height = 180;
@@ -577,8 +832,8 @@ function heroTile(one, words) {
   return { one, button, brush: picture.getContext("2d") };
 }
 
-function slotOf(one) { return Number(one.id.slice(3)) - 1; }      // "me-2" is slot 1
-function nameOfHero(one) { return one.me ? one.look.name || ME_NAMES[slotOf(one)] : one.name || "My hero"; }
+function slotOf(one) { return one.id === "story" ? Story.mySlot() : Number(one.id.slice(3)) - 1; }      // "me-2" is slot 1
+function nameOfHero(one) { return one.me ? one.look.name || ME_NAMES[slotOf(one)] || ME_NAMES[0] : one.name || "My hero"; }
 
 // Opens the page. First it does not listen for a moment, so the second half of a double tap does nothing.
 // After "That's me!" that moment is longer: a finger that still taps there would pick somebody else.
@@ -620,7 +875,8 @@ document.getElementById("heroes").addEventListener("click", event => {
 function makeMe(slot, click, back = () => openHeroes(A_MOMENT)) {
   if (slot === undefined && Me.people().length >= ME_NAMES.length) return fullHouse();
   const keys = Boolean(click) && click.isTrusted && click.detail === 0;      // isTrusted: not one of the clicks phone.js makes
-  Maker.open({ slot, keys, bye: sayBye, back, after: async (look, place) => {
+  const bye = slot !== undefined && slot === Story.mySlot() ? null : sayBye;       // the Story still needs this one
+  Maker.open({ slot, keys, bye, back, after: async (look, place) => {
     pickHero(await findHero("me-" + (place + 1)));
     if (slot === undefined) openNaming(); else openHeroes(AFTER_MIRROR);
   } });
@@ -677,6 +933,7 @@ function fullHouse() {
 async function sayBye(slot) {
   whoLeft = Me.people()[slot];
   Me.remove(slot);
+  Story.movedUp(slot);
   if (chosenHero.me) pickHero(await findHero(Me.people().length ? "me-" + (Me.now() + 1) : FIRST_HERO));
   openHeroes(AFTER_MIRROR);
 }
@@ -712,6 +969,7 @@ function describeHero() {
   nameMe.textContent = chosenHero.me && chosenHero.look.name ? "Change name" : "Give a name";
   const about = chosenHero.kind === "top" ? "A wooden top who can't stop spinning." : chosenHero.about || "Drawn by you!";
   document.getElementById("heroAbout").textContent = about + " " + statWords(chosenHero.stats);
+  document.getElementById("heroStory").hidden = chosenHero.id === "margarita" || !Story.isHers();
 }
 
 function statWords(stats) {
@@ -742,7 +1000,12 @@ const KEY_NAMES = {
   ArrowDown: "spin", KeyS: "spin", KeyX: "spin", ShiftLeft: "spin", ShiftRight: "spin"
 };
 
+// Enter presses the button with the white ring. No button has it? Then on a page and in a room it goes on, like Space.
+const isEnter = event => event.code === "Enter" || event.code === "NumpadEnter";
+function enterGoesOn(event) { return isEnter(event) && !(document.activeElement && document.activeElement.closest("button, a, input")); }
+
 function press(name, down) {
+  if (inRoom()) return Rooms.key(name, down);
   if (down && !keys[name]) {
     if (name === "jump") keys.jumpHit = true;
     if (name === "spin") keys.spinHit = true;
@@ -751,6 +1014,7 @@ function press(name, down) {
 }
 
 function letGoOfEverything() {
+  Rooms.letGo();
   for (const name in keys) keys[name] = false;
   Thumbs.forget();
 }
@@ -763,8 +1027,8 @@ addEventListener("keydown", event => {
   if (["moves", "tinker"].includes(scene) && event.code === "Escape") return leavePage();
   if (scene === "naming" && event.code === "Escape") return leaveNaming();
   if (event.code === "KeyP" || event.code === "Escape") return pauseOrPlay();
-  if (scene === "card" && KEY_NAMES[event.code]) { event.preventDefault(); return event.repeat ? null : nextPage(); }
-  const name = KEY_NAMES[event.code];
+  if (scene === "card" && (KEY_NAMES[event.code] || enterGoesOn(event))) { event.preventDefault(); return event.repeat ? null : nextPage(); }
+  const name = KEY_NAMES[event.code] || inRoom() && enterGoesOn(event) && "jump";
   if (!name || scene !== "play") return;
   event.preventDefault();
   useTouch(false);
@@ -772,10 +1036,10 @@ addEventListener("keydown", event => {
   else if (name === "left" || name === "right") keys[name] = true;      // still holding it after a menu
 });
 addEventListener("keyup", event => {
-  const name = KEY_NAMES[event.code];
+  const name = KEY_NAMES[event.code] || inRoom() && isEnter(event) && "jump";
   if (name) press(name, false);
 });
-function takeABreak() { if (scene === "play") pauseOrPlay(); }
+function takeABreak() { if (scene === "play" || canRestHere()) pauseOrPlay(); }
 addEventListener("blur", takeABreak);
 addEventListener("pagehide", () => bankCoins(world));
 let quietBefore = false;
@@ -799,12 +1063,13 @@ function useTouch(on) {
 
 addEventListener("pointerdown", event => {
   Sound.unlock();
+  if (inRoom()) return event.target.closest("button") ? null : roomTouch("down", event);      // in a room the mouse is a finger, too
   if (event.pointerType === "mouse") return;
   useTouch(true);
   if (scene === "play" && !event.target.closest("button")) Thumbs.down(event);
 });
-addEventListener("pointermove", event => { if (event.pointerType !== "mouse" && scene === "play") Thumbs.move(event); });
-for (const end of ["pointerup", "pointercancel"]) addEventListener(end, Thumbs.up);
+addEventListener("pointermove", event => { if (inRoom()) roomTouch("move", event); else if (event.pointerType !== "mouse" && scene === "play") Thumbs.move(event); });
+for (const end of ["pointerup", "pointercancel"]) addEventListener(end, event => { if (inRoom()) roomTouch(end === "pointerup" ? "up" : "cancel", event); else Thumbs.up(event); });
 addEventListener("pointerup", () => { if (scene !== "pause") Sound.unlock(); });      // phones only allow sound after a tap ends
 // phone.js keeps the phone's own tricks away, like zooming in when you tap Jump twice.
 addEventListener("contextmenu", event => event.preventDefault());   // no menu on a long press
@@ -823,26 +1088,70 @@ function signWords(text) {
 }
 
 // Game controllers work too: stick or d-pad, A to jump, X or B to spin.
+// On a page the stick walks from button to button, and A presses the one with the white ring.
 let padWas = {};
 function readGamepad() {
   const pad = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean);
-  if (!pad) return;
-  const held = n => Boolean(pad.buttons[n] && pad.buttons[n].pressed);
+  if (!pad) { if (Object.values(padWas).some(Boolean)) letGoOfEverything(); padWas = {}; return; }      // somebody pulled the plug
+  const held = n => Boolean(pad.buttons[n] && pad.buttons[n].pressed), stick = (axis, way) => (pad.axes[axis] || 0) * way > 0.4;
   const now = {
-    left: pad.axes[0] < -0.4 || held(14), right: pad.axes[0] > 0.4 || held(15),
-    jump: held(0), spin: held(1) || held(2)
+    left: stick(0, -1) || held(14), right: stick(0, 1) || held(15), up: stick(1, -1) || held(12), down: stick(1, 1) || held(13),
+    jump: held(0), spin: held(1) || held(2), start: held(9)
   };
-  for (const name in now) if (now[name] !== Boolean(padWas[name])) press(name, now[name]);
+  for (const name in now) if (now[name] !== Boolean(padWas[name])) padButton(name, now[name]);
   padWas = now;
 }
+
+function padButton(name, down) {
+  if (down) { Sound.unlock(); useTouch(false); }
+  if (name === "start") return down ? pauseOrPlay() : null;
+  if (scene === "play") return KEY_WORDS.includes(name) ? press(name, down) : null;
+  if (!down) return KEY_WORDS.includes(name) ? press(name, false) : null;
+  if (scene === "maker") return Maker.key(PAD_IN_MIRROR[name] || name);
+  if (name === "jump") return pressRing();
+  if (name === "spin") return goBackOnePage();
+  moveRing(name);
+}
+const KEY_WORDS = ["left", "right", "jump", "spin"], PAD_IN_MIRROR = { jump: "hop", spin: "back" };
+
+const buttonsHere = () => [...document.querySelectorAll("#" + scene + " :is(button, input, a)")].filter(one => one.checkVisibility() && !one.disabled);
+
+function pressRing() {
+  const all = buttonsHere(), here = all.includes(document.activeElement) ? document.activeElement : all.find(one => one.classList.contains("main")) || all[0];
+  if (here) here.click();
+}
+
+function goBackOnePage() {
+  const back = document.querySelector("#" + scene + " :is(.home, .leavePage)");
+  if (back) back.click();
+}
+
+// The nearest button in that direction.
+function moveRing(name) {
+  const all = buttonsHere(), old = document.activeElement;
+  if (!all.includes(old)) { const first = all.find(one => one.classList.contains("main")) || all[0]; return first && ring(first); }
+  if (old.type === "range" && (name === "left" || name === "right")) { old[name === "left" ? "stepDown" : "stepUp"](); return old.dispatchEvent(new Event("input", { bubbles: true })); }
+  const spot = one => { const box = one.getBoundingClientRect(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; };
+  const from = spot(old), sideways = name === "left" || name === "right", way = name === "left" || name === "up" ? -1 : 1;
+  const far = one => {
+    const to = spot(one), along = (sideways ? to.x - from.x : to.y - from.y) * way, across = Math.abs(sideways ? to.y - from.y : to.x - from.x);
+    return along < 8 ? Infinity : along + across * 2.5;
+  };
+  const best = all.reduce((best, one) => far(one) < far(best) ? one : best, old);
+  if (best !== old && far(best) < Infinity) ring(best);
+}
+function ring(one) { one.focus({ focusVisible: true }); one.scrollIntoView({ block: "nearest" }); }
 
 // ---------- menus ----------
 
 function setScene(name) {
   scene = name;
+  justNow = performance.now();
   if (name !== "play" && name !== "pause") matchMusicSpeed(1);
   letGoOfEverything();
   document.body.dataset.scene = name;
+  if (!inRoom() || name !== "play") document.body.dataset.calm = ["play", "card", "pause"].includes(name) && isCalmNow() ? "yes" : "";
+  nameThePause();
   for (const menu of document.querySelectorAll(".menu")) menu.hidden = menu.id !== name;
   const first = document.querySelector("#" + name + " button.main");
   const pressable = first && name !== "moves" && !document.body.classList.contains("touching");      // on "How to play", kids try the keys
@@ -850,30 +1159,85 @@ function setScene(name) {
   else if (document.activeElement) document.activeElement.blur();
 }
 
+// In a quiet chapter the button says "Break".
+function nameThePause() { document.getElementById("pauseButton").textContent = document.body.dataset.calm ? "Break" : "Pause"; }
+
+let pausedFrom = "play";                                 // or "card", in a quiet chapter
+function canRestHere() { return scene === "card" && Story.isCalm(); }
+
 function pauseOrPlay() {
-  if (scene === "play") {
+  if (scene === "play" || canRestHere()) {
     Sound.play("select");
-    document.getElementById("skipWarmup").hidden = !world.warmup;
+    pausedFrom = scene;
+    showPauseButtons();
     setScene("pause");
     setTimeout(() => { if (scene === "pause") Sound.setPaused(true); }, 150);   // let the click finish
   }
-  else if (scene === "pause") { Sound.setPaused(false); setScene("play"); }
+  else if (scene === "pause") { breaths.since = null; Sound.setPaused(false); setScene(pausedFrom); }
 }
 
-function goToTitle() {
-  bankCoins(world);
-  Sound.place(null);
-  Sound.setPaused(false);
-  Sound.music("title");
-  setScene("title");
+// In a quiet chapter this page is the Break: breathe, go on, go home, and nothing else.
+function showPauseButtons() {
+  const calm = isCalmNow(), show = (id, yes) => { document.getElementById(id).hidden = !yes; }, words = (id, text) => { document.getElementById(id).textContent = text; };
+  words("pauseTitle", calm ? "A little break" : "Paused");
+  words("resume", calm ? "Keep going" : "Keep playing");
+  words("quit", Story.isOn() ? "Stop for now" : "Back to the map");
+  words("skipWarmup", world && world.warmup ? "Skip the warm-up" : "I know the moves");
+  show("skipWarmup", !calm && world && world.lessons);
+  show("breakBreathe", calm);
+  show("breakHome", calm);
+  show("restart", !calm);
+  show("quit", !calm);
+  for (const button of document.querySelectorAll("#pause .toMoves, #pause .toTinker")) button.hidden = calm;
+  for (const button of document.querySelectorAll("#pause .fullScreen")) button.hidden = calm || !document.documentElement.requestFullscreen;
+  stopBreathing();
 }
 
-function goToMap() {
+function isCalmNow() { return Story.isOn() ? Story.isCalm() : Boolean(world && world.calm || Rooms.now() && Rooms.now().calm); }
+
+// Three slow breaths, on the break page. Xochi's light grows and gets small again. You only breathe along.
+const breaths = { since: null };
+const ONE_BREATH = 8, BREATHS = 3;
+
+function startBreathing() { Sound.play("select"); breaths.since = clock; }
+function stopBreathing() {
+  breaths.since = null;
+  document.getElementById("breakWords").hidden = document.getElementById("breakLight").hidden = true;
+}
+
+function drawBreathing() {
+  if (breaths.since === null) return;
+  const time = clock - breaths.since, round = Math.floor(time / ONE_BREATH), part = (time % ONE_BREATH) / ONE_BREATH, over = round >= BREATHS;
+  const words = document.getElementById("breakWords"), light = document.getElementById("breakLight"), brush = light.getContext("2d");
+  words.hidden = light.hidden = false;
+  words.textContent = over ? "That was good. Take all the time you need." : part < 0.5 ? "Breathe in" : "And out";
+  const grown = over ? 0.45 : (1 - Math.cos(part * Math.PI * 2)) / 2;
+  brush.clearRect(0, 0, 240, 240);
+  Art.kit.glow(brush, 120, 120, 62 + grown * 58, "255, 210, 63", 0.8);
+  drawFounder(brush, "mascot", "happy", 120, 128 + grown * 42, 0.8 + grown * 0.75, clock);
+}
+
+// The level, the room and the Story stop here. What you found is saved.
+function leaveTheGame() {
+  Rooms.close();
+  waitingLevel = null;
+  Story.leave();
   if (world && world.won) saveBest(world);               // left during the party? It still counts
   bankCoins(world);
   Sound.place(null);
   Sound.setPaused(false);
   Sound.music("title");
+}
+
+function goToTitle() {
+  leaveTheGame();
+  showStoryButton();
+  Lamps.hello();
+  setScene("title");
+}
+
+function goToMap() {
+  leaveTheGame();
   showMap();
   setScene("map");
 }
@@ -883,6 +1247,7 @@ function showMap() {
   const story = document.getElementById("storyLevels"), toys = document.getElementById("toyLevels");
   story.textContent = toys.textContent = "";
   LEVELS.forEach((level, number) => {
+    if (level.extra) return;                             // it belongs to a chapter of the Story
     const button = document.createElement("button"), saved = best[level.id];
     const top = document.createElement("small"), bottom = document.createElement("small"), name = document.createElement("span");
     top.textContent = level.year || "";
@@ -894,6 +1259,7 @@ function showMap() {
     if (level.warmup) { bottom.textContent = "Learn the moves"; story.prepend(button); }
     else (level.order ? story : toys).append(button);
   });
+  document.getElementById("playWhere").textContent = LEVELS[whereToStart()].name;
   document.getElementById("matCount").textContent = matsFound().length + " of 27 yoga mats found";
 }
 
@@ -938,34 +1304,51 @@ function whereToStart() { return TWEAKS.startLevel === 0 && (isBrandNew() || new
 function startWarmup() { setScene("play"); }
 function thumbsLearned() { if (document.body.classList.contains("touching")) writeSaved("brinco-thumbs", "1"); }
 
+function movesLearned() { thumbsLearned(); writeSaved("brinco-warm", "1"); }      // no more warm-up before you play
+
 let quickTip = false;                                    // you skipped it? Then you get it in one line
 function skipWarmup() {
+  if (Story.isOn()) { movesLearned(); Sound.setPaused(false); bankCoins(world); return nextStep(); }
   quickTip = newThumbs();
-  writeSaved("brinco-warm", "1");
-  thumbsLearned();
+  movesLearned();
   Sound.setPaused(false);
   startLevel(nextNewLevel());
 }
 
 function nextNewLevel() {
   if (TWEAKS.startLevel > 0) return Math.min(LEVELS.length, TWEAKS.startLevel) - 1;
-  const best = loadBest(), number = LEVELS.findIndex(level => !level.warmup && !best[level.id]);
+  const best = loadBest(), number = LEVELS.findIndex(level => !level.warmup && !level.extra && !best[level.id]);
   return number < 0 ? 0 : number;
 }
 
 // Little messages at the top. If a few come at once, they wait their turn.
+// In a quiet moment of a room they wait until it is over.
 const toasts = [];
-function toast(text) {
-  toasts.push(text);
-  if (toasts.length === 1) showToast();
+let toastEnd = 0;                                        // 0: the first one waits
+// page: these words belong to one page. You left it? Then they are gone, too.
+function toast(text, page = "") { toasts.push({ text, page }); }
+
+function moveToasts() {
+  if (toastEnd && (clock > toastEnd || toasts[0].page && toasts[0].page !== scene)) { toasts.shift(); toastEnd = 0; showToast(); }
+  if (toasts.length && !toastEnd && !Rooms.isQuiet()) showToast();
+  placeToast();
 }
 
 function showToast() {
   const box = document.getElementById("toast");
   box.hidden = toasts.length === 0;
   if (toasts.length === 0) return;
-  box.textContent = toasts[0];
-  setTimeout(() => { toasts.shift(); showToast(); }, 1900);
+  box.textContent = toasts[0].text;
+  toastEnd = clock + Math.max(1.9, 0.8 + toasts[0].text.length * 0.06);      // long words stay longer
+}
+
+// On the first screen and on the page with the lamps, a message takes the place of the small words at the top for a moment.
+// So it never lies on somebody's face, on a name or on a button.
+function placeToast() {
+  const box = document.getElementById("toast"), words = toastEnd ? document.querySelector("#" + scene + " .smallWords") : null, spot = words && words.getBoundingClientRect();
+  document.body.classList.toggle("message", Boolean(words));
+  const away = words && spot.top < 0;                      // you scrolled, and the small words are gone. Then it may be as wide as the page
+  Object.assign(box.style, words ? { left: spot.left + "px", top: Math.max(6, spot.top) + "px", maxWidth: (away ? innerWidth - spot.left * 2 : spot.width) + "px" } : { left: "", top: "", maxWidth: "" });
 }
 
 function showMute(muted) {
@@ -975,7 +1358,10 @@ function showMute(muted) {
 function onClick(id, action) {
   document.getElementById(id).addEventListener("click", () => { Sound.unlock(); action(); });
 }
-onClick("playNow", () => startLevel(whereToStart()));
+onClick("playStory", () => { Sound.play("select"); if (!Lamps.askStart()) Story.goOn(); });
+onClick("toLamps", () => Lamps.open());
+onClick("stringHome", () => openHome());
+onClick("playNow", () => { Sound.play("select"); startLevel(whereToStart()); });
 onClick("toMap", goToMap);
 onClick("homeMap", goToMap);
 onClick("toHeroes", () => { whoLeft = null; openHeroes(A_MOMENT); });
@@ -991,9 +1377,11 @@ nameBox.addEventListener("keydown", event => {
 onClick("toStickers", () => { showStickers(); setScene("stickers"); });
 onClick("cardGo", nextPage);
 onClick("cardPicture", nextPage);
-onClick("cardSkip", () => { Sound.play("select"); if (world.warmup) skipWarmup(); else closeBook(); });
+onClick("cardSkip", skipPages);
+// A page that just opened does not listen for a moment. So the second half of a double tap never presses what lies under it.
+for (const id of ["title", "string", "map", "won", "over"]) document.getElementById(id).addEventListener("click", event => { if (tooFast()) event.stopPropagation(); }, true);
 onClick("toHome", () => openHome());
-onClick("wonHome", () => openHome());
+onClick("wonHome", () => openHome(Story.isOn() ? () => { nameWonHome(); setScene("won"); } : null));      // in the Story, Back goes back to this page
 onClick("mapHome", () => openHome());
 // Pages you can open from the first screen or from the pause menu. Back goes to where you came from.
 let cameFrom = "title";
@@ -1014,17 +1402,24 @@ onClick("tinkerPlay", () => { if (cameFrom === "pause") { setScene("pause"); pau
 
 onClick("resume", pauseOrPlay);
 onClick("skipWarmup", skipWarmup);
-onClick("restart", () => { if (world.won) saveBest(world); Sound.setPaused(false); startLevel(levelNumber); });
-onClick("quit", goToMap);
+onClick("restart", () => { if (world.won) saveBest(world); Sound.setPaused(false); if (world.again) world.again(); else startLevel(levelNumber, world.how); });
+onClick("quit", () => { if (Story.isOn()) goToTitle(); else goToMap(); });
+onClick("breakBreathe", startBreathing);
+onClick("breakHome", () => {
+  Sound.setPaused(false);
+  Sound.place(null);
+  Sound.music("title");
+  openHome();                                              // the Story keeps its place
+});
 onClick("tryAgain", keepGoing);
-onClick("overQuit", goToMap);
-onClick("nextLevel", () => levelNumber + 1 < LEVELS.length ? startLevel(levelNumber + 1) : goToMap());
-onClick("playAgain", () => startLevel(levelNumber));
-onClick("wonMap", goToMap);
+onClick("overQuit", () => { if (Story.isOn()) goToTitle(); else goToMap(); });
+onClick("nextLevel", () => { const next = nextLevelNumber(levelNumber); if (Story.isOn()) nextStep(); else if (next > 0) startLevel(next); else goToMap(); });
+onClick("playAgain", () => { if (Story.isOn()) Story.levelAgain(); else startLevel(levelNumber); });
+onClick("wonMap", () => { if (Story.isOn()) Story.toLamps(); else goToMap(); });
 onClick("mute", () => showMute(Sound.toggleMute()));
 onClick("pauseButton", pauseOrPlay);
 for (const button of document.querySelectorAll(".drawHero")) button.addEventListener("click", () => { location.href = "draw.html"; });
-for (const button of document.querySelectorAll(".home")) button.addEventListener("click", goToTitle);
+for (const button of document.querySelectorAll(".home")) button.addEventListener("click", button.closest("#home") ? leaveHome : goToTitle);
 for (const button of document.querySelectorAll(".fullScreen")) {
   button.addEventListener("click", fullScreen);
   button.hidden = !document.documentElement.requestFullscreen;      // iPhones can't do this
@@ -1041,6 +1436,7 @@ async function fullScreen() {
 // ---------- saving best scores ----------
 
 function saveBest(w) {
+  if (w.extra) return { time: w.time, coins: 0, mats: [] };                // a level of a chapter is not a race
   const all = loadBest();
   const old = all[w.id] || { time: Infinity, coins: 0, mats: [] };
   const best = {
@@ -1136,21 +1532,24 @@ function loop(now) {
   lastTime = now;
   clock += passed;
   readGamepad();
+  moveToasts();
   if (scene === "play") {
     keepItSmooth(passed);
-    Thumbs.feelRest(performance.now());
+    if (!world.room) Thumbs.feelRest(performance.now());
     const slowMotion = world.won && world.wonFor < 0.5 && !calmMotion;      // the big moment at the bell
     leftover += passed * (slowMotion ? 0.35 : 1);
     while (leftover >= STEP && scene === "play") { step(STEP); leftover -= STEP; }
   }
   draw();
-  if (scene === "heroes") drawHeroTiles();
-  if (scene === "card") drawBookPage(cardBrush, LEVELS[levelNumber], book.pages[book.now], clock, clock - book.since);
+  if (scene === "title") drawStoryButton(clock);
+  if (scene === "heroes" || scene === "changing") drawHeroTiles();
+  if (scene === "card") drawBookPage(cardBrush, book.place, book.pages[book.now], clock, clock - book.since);
   if (scene === "home") drawHomePage();
   if (scene === "moves") drawMovesPage(clock);
   if (scene === "tinker") drawTinkerPage(passed);
   if (scene === "maker") Maker.draw(clock);
   if (scene === "naming") drawNaming();
+  if (scene === "pause") drawBreathing();
   if (scene === "map") paintNextMapPicture();
   requestAnimationFrame(loop);
 }
@@ -1169,6 +1568,7 @@ fitWindow();
 showMute(Sound.muted);
 loadHero();
 goToTitle();
+justNow = -A_MOMENT;                                     // the game has just opened, so nobody tapped twice. Your very first tap counts right away
 if (location.hash === "#make-me") makeMeFromStudio();
 requestAnimationFrame(loop);
 

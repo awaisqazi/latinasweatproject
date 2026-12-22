@@ -1,0 +1,45 @@
+// ============================================================
+//  HER STORY: every sentence about Margarita's own life. TRIMMED FOR THE WEBSITE.
+//  She is a real person. Every sentence here comes from what she said in public, or from the news.
+//  Change one only with a public source.
+// ============================================================
+
+const HER = herTable({
+  princess: "It starts on Halloween night, 1993. A three year old in a princess dress was on her way to Chicago.",
+  airplane: "Then came an airplane, her very first. In Chicago, her dad was waiting.",
+  magic: "To her, the plane felt like magic.",
+  herName: "Her name is Margarita. She grew up in Little Village, and Chicago was home.",
+  officeDoor: "She finished college. But the office door said: no work paper, no job.",
+  flyer: "Then one day, on a city bus, she saw a flyer. One week of yoga!",
+  grayPlant: "So she went. It was a big yoga place, and even the plant was gray.",
+  foundYoga: "That is how she found yoga.",
+  notThere: "She looked around the room. Her neighbors were not there.",
+  bringHome: "She learned every move. And she knew her job: bring yoga home.",
+  daca: "One day she got a paper called DACA. It let her work.",
+  engineer: "She is a software engineer, and a yoga teacher. Here she is, at the front.",
+  sameWords: "She ended her classes with the same words.",
+  dreamer: "She is a Dreamer. She came here as a kid, and this is home.",
+  herBlocks: "Little Village. She grew up on these blocks.",
+  about: "She leads the studio. She is an engineer too, and she wrote a children's book!",
+  said: herTable({
+    A: {"words":"“You just took a class by an immigrant that lives here in Chicago.”","under":"Margarita, at the end of the classes she taught at a big yoga chain.","small":"The gray room in this game is made up."},
+    D: {"words":"“It has always been the people standing in this room.”","under":"Margarita, talking about LSP in the Chicago Reader."}
+  }),
+  notes: herTable({
+    immigrant: {"checked":false,"ask":"","tell":[]},
+    dreamer: {"checked":false,"ask":"","tell":[]}
+  })
+});
+
+// A name that is not in the table gives an empty line and one warning. So a typo never stops the game.
+function herTable(table) {
+  const warned = new Set();
+  return new Proxy(table, {
+    get(all, name) {
+      if (name in all || typeof name !== "string") return all[name];
+      if (!warned.has(name)) console.warn("her-story.js has no line called", name);
+      warned.add(name);
+      return "";
+    }
+  });
+}

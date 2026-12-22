@@ -38,7 +38,11 @@ const HEROES = (function () {
   function dark(color, howMuch = 0.28) { return mix(color, INK, howMuch); }
   function light(color, howMuch = 0.35) { return mix(color, "#ffffff", howMuch); }
 
+  // setGray(color => gray) paints everything without colors. setGray(null) brings them back.
+  let grayer = null;
+
   function tone(color) {
+    if (grayer && color[0] === "#") return grayer(color);
     return dim && color[0] === "#" && color !== INK ? mix(color, "#000000", dim) : color;
   }
 
@@ -367,14 +371,25 @@ const HEROES = (function () {
       cheek(b, 182, 142, 13, look.blush);
       cheek(b, 246, 140, 11, look.blush);
     });
+    b.save();
+    if (faceNow === "you") b.translate(-8, 0);                                                 // a bit to the middle: now she looks at you
     founderEye(b, 197, 116, 10, 13, -1, look);
-    founderEye(b, 239, 116, 9, 13, 1, look);
+    founderEye(b, 239, 116, faceNow === "you" ? 10 : 9, 13, 1, look);
     bend(b, [184, 95, 196, 88, 208, 93], 6, look.brow);
     bend(b, [230, 93, 241, 88, 250, 94], 6, look.brow);
-    bend(b, [221, 128, 226, 134, 219, 136], 5, dark(look.skin, 0.4));                          // nose
+    bend(b, faceNow === "you" ? [213, 131, 218, 136, 223, 131] : [221, 128, 226, 134, 219, 136], 5, dark(look.skin, 0.4));    // nose
+    b.restore();
   }
 
+  // Which face is painted now: "" is the everyday face, "closed" has the eyes shut, "you" looks out of the picture.
+  let faceNow = "";
+
   function founderEye(b, x, y, wide, tall, side, look) {
+    if (faceNow === "closed") {                                                                // a soft, happy line
+      if (look.eyeRim) bend(b, [x - wide - 2, y + 1, x, y + 11, x + wide + 2, y + 1], 12, look.eyeRim);
+      bend(b, [x - wide - 2, y, x, y + 11, x + wide + 2, y], 6.5, INK);
+      return;
+    }
     if (look.eyeRim) spot(b, x, y, wide + 3.5, tall + 3.5, look.eyeRim);                       // a soft rim, so dark eyes show on dark skin
     buttonEye(b, x, y, wide, tall);
     if (look.lashes === false) return;
@@ -404,6 +419,48 @@ const HEROES = (function () {
   // A wider body has its arms further out.
   function moved(paint, x) { return b => { b.translate(x, 0); paint(b); }; }
 
+  // ---------- bones: arms and legs that are drawn fresh in every pose (puppet.js, class poses) ----------
+
+  // Another arm in another place. dots: the shoulder, the bend and the hand.
+  // sleeve: "long", "tee" (it ends above the elbow) or "strap" (only at the shoulder).
+  function liveArm(b, dots, { skin, top, trim, sleeve, thick = 22, hand: handSize = 17 }) {
+    const [x, y, bx, by, hx, hy] = dots, long = sleeve === "long";
+    limb(b, dots, thick, long ? top : skin);
+    if (sleeve === "tee") {
+      const x1 = x + (bx - x) * 0.42, y1 = y + (by - y) * 0.42, x2 = bx + (hx - bx) * 0.42, y2 = by + (hy - by) * 0.42;     // the first piece of the same curve
+      limb(b, [x, y, x1, y1, x1 + (x2 - x1) * 0.42, y1 + (y2 - y1) * 0.42], thick + 7, top);
+    }
+    if (sleeve === "strap") spot(b, x - 1, y - 2, thick * 0.56, thick * 0.5, top);
+    if (long && trim) {
+      const back = Math.hypot(hx - bx, hy - by) || 1, ux = (hx - bx) / back, uy = (hy - by) / back, cx = hx - ux * 17, cy = hy - uy * 17;
+      bend(b, [cx - uy * thick * 0.42, cy + ux * thick * 0.42, cx + uy * thick * 0.42, cy - ux * thick * 0.42], 6, trim);
+    }
+    hand(b, hx, hy, handSize, skin);
+  }
+
+  // Another leg in another place. bare: from here on you see skin (shorts and skirts).
+  function liveLeg(b, dots, { skin, cloth, shoes, thick = 28, kind = "leggings" }) {
+    const [x, y, bx, by, fx, fy] = dots, bare = kind !== "leggings", dir = Math.atan2(fy - by, fx - bx), flat = Math.abs(Math.sin(dir)) < 0.75;
+    limb(b, dots, bare ? thick - 5 : thick, bare ? skin : cloth);
+    if (kind === "shorts") limb(b, [x, y, x + (bx - x) * 0.5, y + (by - y) * 0.5, x + (bx - x) * 0.75 + (fx - bx) * 0.1, y + (by - y) * 0.75], thick + 6, cloth);
+    b.save();
+    b.translate(fx, fy);
+    if (flat) b.rotate(fx > bx ? -0.5 : 0.5);                  // a foot that lies on its side
+    b.translate(-220 - (flat && fx < bx ? 12 : 0), -358);
+    if (flat && fx < bx) { b.translate(440, 0); b.scale(-1, 1); }
+    shoe(b, 220, shoes, WHITE);
+    b.restore();
+  }
+
+  // paintArm and paintLeg are what puppet.js asks for. skirt: a long skirt hides folded legs.
+  function bonesOf(arm, leg, more = {}) {
+    return { paintArm: (b, dots) => liveArm(b, dots, arm), paintLeg: (b, dots) => liveLeg(b, dots, leg), arm, leg, ...more };
+  }
+  function founderBones(look) {
+    return bonesOf({ skin: look.skin, top: look.sleeve === look.skin ? look.top : look.sleeve, sleeve: look.sleeve === look.skin ? "strap" : "long" },
+                   { skin: look.skin, cloth: look.leggings, shoes: look.shoes });
+  }
+
   // Puts one founder together from a list of colors and a few hair brushes.
   // me.js uses this for you, too. It brings its own arm, leg, body and mouth, and changes the sizes.
   function founder(look) {
@@ -414,6 +471,7 @@ const HEROES = (function () {
     const { hairPin } = look;
     return {
       id: look.id, name: look.name, size, founder: look.founder !== false, about: look.about, feel: look.feel, stats: look.stats,
+      plan: look, bones: { ...(look.bones || founderBones(look)), headSize },
       joints: {
         armBack: { x: out(164), y: 208 }, armFront: { x: out(240), y: 208 }, legBack: { x: out(186), y: 296 }, legFront: { x: out(220), y: 296 },
         extra: { x: 204 + (hairPin.x - 204) * headSize, y: 178 + (hairPin.y - 178) * headSize }, body: { x: 202, y: 300 }, head: { x: 204, y: 176 }
@@ -425,8 +483,12 @@ const HEROES = (function () {
         body,
         head: bigger(b => {
           look.hairBehind(b);
+          if (look.faceless) return look.hairInFront(b);
           founderFace(b, look);
+          b.save();
+          if (faceNow === "you") b.translate(-8, 0);
           mouth(b);
+          b.restore();
           look.hairInFront(b);
         }, headSize)
       }
@@ -439,7 +501,7 @@ const HEROES = (function () {
 
   const margarita = founder({
     id: "margarita", name: "Margarita",
-    about: "She leads the studio. She is an engineer too, and she wrote a children's book!",
+    about: HER.about,
     feel: { bounce: 0.55, flop: 0.8, steps: 0.75, arms: 0.7 },
     stats: { run: 1.05, jump: 1.05, float: 1, launch: 1.05 },
     skin: "#f0b78f", brow: "#6d4326", top: "#453d63", sleeve: "#453d63", trim: "#ffd23f",
@@ -1157,7 +1219,7 @@ const HEROES = (function () {
 
   // The brushes, for people you make yourself. me.js and wheels.js use them.
   window.HeroKit = {
-    founder, founderArm, founderLeg, founderBody, founderFace, faceShape, ear, INK, LINE, SHADOW, SHINE, WHITE, TAU,
+    founder, bonesOf, setFace: face => { faceNow = face; }, setGray: how => { grayer = how; }, founderArm, founderLeg, founderBody, founderFace, faceShape, ear, INK, LINE, SHADOW, SHINE, WHITE, TAU,
     mix, dark, light, tone,
     oval, roundBox, zigzag, curve,
     fill, stroke, spot, bend, toy, shade, shadeSide, tube, limb,

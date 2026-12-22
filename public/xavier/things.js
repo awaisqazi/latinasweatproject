@@ -65,7 +65,7 @@ function addCoin(world, coin) {
   world.coinCount++;
   Sound.play("coin");
   burst(world, coin.x, coin.y, 4, ["#ffe27a", "#ffffff"]);
-  if (world.coinCount % TWEAKS.coinsPerHeart === 0 && world.hearts < 6) {
+  if (world.coinCount % TWEAKS.coinsPerHeart === 0 && world.hearts < 6 && !world.extra) {
     world.hearts++;
     Sound.play("heart");
     say(world, coin.x, coin.y - 34, "Extra heart!");
@@ -74,6 +74,7 @@ function addCoin(world, coin) {
 
 // Coins that pop out of pinatas. They bounce, then fly to the hero.
 function dropCoins(world, x, y, howMany) {
+  if (world.calm) return;                                // in the quiet chapters nobody is paid
   for (let i = 0; i < howMany; i++) {
     const angle = Math.PI * (1.15 + 0.7 * (howMany === 1 ? 0.5 : i / (howMany - 1)));
     const push = 260 + (i % 3) * 90;

@@ -18,6 +18,9 @@
 //    crowd   how many people, and their poses are in people.js. They wake up when there is more light.
 //    who     what Margarita, Vanessa and Vero are doing (leave it out and they are not there)
 //    props   things around them: [what, how far from the middle, how high]
+//    button  the word on its button. Without it: "Next", and "Let's go" on the last page
+//    draw    draw(brush, wide, tall, t): a picture of its own, on top of the place
+//    xochi   how big Xochi is, alone in the middle. false: she is not on this page
 // talk: what Xochi says while you play. When: "start", "lantern 1", "lantern 2", "bell", or a place from 0 to 1.
 //    Some kids skip the pages, so these lines should tell the story, too.
 // big and after: what really happened.   ending: pages after the level.
@@ -31,7 +34,7 @@ const BOOK = {
     ],
     talk: [["start", "I'm Xochi! See that gray cloud? That's the Hush."], [0.065, "They woke up, and I grew! Let's wake everybody!"], [0.12, "Some people are shy. Do what they ask!"], [0.185, "Stand still next to new friends. Let's breathe!"], ["lantern 1", "Look back! Everybody's moving."],
            ["lantern 2", "I feel bigger already."], ["bell", "Ring the bell! They're waiting for us."]],
-    big: "2022", after: "is when it all began. They brought help and movement into migrant shelters, too."
+    big: "2022", after: "is when it all began, with a few yoga mats in Little Village."
   },
   parks: {
     pages: [
@@ -84,7 +87,7 @@ const BOOK = {
         who: ["run", "run", "run"], props: [["marble", -142, 20]] }
     ],
     talk: [["start", "We left our room. And I'm so little again."], [0.155, "I can't see. Are you still there?"], [0.2, "Wait. A light! Somebody's there!"], ["lantern 1", "No arches here. But look who came!"], ["lantern 2", "Golden walls! I'm warm again."], ["bell", "We're still us!"]],
-    big: "“It has always been the people standing in this room.”", after: "Margarita, talking about LSP in the Chicago Reader."
+    big: HER.said.D.words, after: HER.said.D.under
   },
   ddlm: {
     pages: [
@@ -105,7 +108,7 @@ const BOOK = {
     ending: [
       { words: "And my light? Look around. My light is everybody.", light: 1, hush: 0, crowd: 9, poses: ["cheer", "dance", "clap"], who: ["happy", "happy", "happy"] },
       { words: "The Hush? It stayed! It comes at the end of every class, when everybody lies down and rests. That is the good kind of quiet.", light: 0.8, hush: 0.35, crowd: 6, poses: ["rest"], face: true, mats: true },
-      { words: "This story is true. (Okay, I'm made up.) And somewhere, right now, somebody is rolling out a mat. Maybe next time it's you.", light: 1, hush: 0, crowd: 0, xochi: 1.45 }
+      { words: "This story is true. (Okay, I'm made up.) And somewhere, right now, somebody is rolling out a mat. Maybe next time it's you.", light: 1, hush: 0, crowd: 0, xochi: 1.45, button: "The end" }
     ]
   }
 };
@@ -122,6 +125,7 @@ const PAGE_ZOOM = 2.35;
 
 // age is how long we have been on this page, so things can wake up while you read.
 function drawBookPage(brush, level, page, t, age = 9) {
+  page = { light: page.draw ? 0 : 0.5, hush: 0, poses: ["stand"], ...page };                    // whatever a page leaves out
   const wide = brush.canvas.width / PAGE_ZOOM, tall = brush.canvas.height / PAGE_ZOOM;
   const middle = wide / 2, floor = tall - 24;
   brush.save();
@@ -135,11 +139,13 @@ function drawBookPage(brush, level, page, t, age = 9) {
   drawPageHush(brush, page, wide, tall, t);
   Art.ground(brush, [{ x: -60, y: floor }, { x: middle, y: floor }, { x: wide + 60, y: floor }], tall + 60, page.theme || level.theme);
 
-  drawPageLight(brush, page, middle, floor, t, age);
+  if (page.draw) { brush.save(); page.draw(brush, wide, tall, t, age); brush.restore(); }      // a picture of its own
+  const xochi = page.xochi !== false && (!page.draw || page.xochi || page.light > 0);             // xochi: false? Then she is not here
+  if (xochi) drawPageLight(brush, page, middle, floor, t, age);
   drawPageCrowd(brush, level, page, middle, floor, t, age);
   for (const [what, x, up] of page.props || []) drawProp(brush, what, middle + x, floor - 2 - up, level.theme, t);
   if (page.who) drawPageFounders(brush, page, middle, floor, t);
-  drawPageXochi(brush, page, middle, floor, t);
+  if (xochi) drawPageXochi(brush, page, middle, floor, t);
   brush.fillStyle = "rgba(43, 27, 51, " + Math.max(0, 1 - age * 2.5) + ")";      // a soft page turn
   brush.fillRect(0, 0, wide, tall);
   brush.restore();
@@ -160,12 +166,12 @@ function drawPageHush(brush, page, wide, tall, t) {
 
 // People stand behind the founders. When there is light, they wake up one after another.
 function drawPageCrowd(brush, level, page, middle, floor, t, age) {
-  const style = CROWDS[level.id].style, howMany = page.crowd || 0, spread = 318;
+  const style = (CROWDS[level.id] || level).style || "street", howMany = page.crowd || 0, spread = 318;
   for (let i = 0; i < howMany; i++) {
     const x = middle - spread / 2 + (i + 0.5) * spread / howMany, pose = page.poses[i % page.poses.length];
     const lit = page.light > 0.15 ? Math.max(0, Math.min(1, (age - 0.5 - Math.abs(x - middle) / 130) * 2)) : 0;
     if (page.mats || page.poses.includes("dog")) People.mat(brush, x, floor - 4, 0.8, Art.kit.pick(["#17b890", "#e4572e", "#7a5bb0", "#4c86c6"], i, 3));
-    People.draw(brush, People.make(level.order * 40 + i, style), pose, x, floor - 5 - (i % 2) * 3, t + i, { size: 0.86, awake: lit, flip: i % 3 === 1 });
+    People.draw(brush, People.make((level.seed || level.order * 40) + i, style), pose, x, floor - 5 - (i % 2) * 3, t + i, { size: 0.86, awake: lit, flip: i % 3 === 1 });
   }
 }
 
@@ -269,7 +275,7 @@ function drawFounder(brush, id, action, x, y, size, t) {
 
 // The founders you are not playing as. Margarita waits at the bell.
 function addFriends(world, level, heroId) {
-  if (!BOOK[level.id]) return;
+  if (level.friends === false || (!BOOK[level.id] && !level.extra)) return;
   const friends = ["vanessa", "vero", "margarita"].filter(id => id !== heroId);
   world.lanterns.slice(0, 2).forEach((lantern, i) => putFriend(world, friends[i], lantern.x, [62, -62, 100, -100]));
   if (heroId !== "margarita") putFriend(world, "margarita", world.bell.x, [-160, -120, 160], true);

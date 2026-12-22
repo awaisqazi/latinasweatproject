@@ -13,6 +13,7 @@
 //    then buildPreset(person). If you paint the pages yourself: hero.rolls = true, and buildWheels(hero, person) at the end.
 //    Leave out a skirt that is painted on the body. A sitting skirt is in here.
 //  A blade is one leg: b => Wheels.blade(b, look, HeroKit)
+//  When somebody sits or rides a bike: Wheels.liveBlade(b, dots, look, HeroKit)
 //
 //  look is the small list from me.js. Real colors work, too:
 //    { leggings: "#2f2a3a", skin: "#cf935f", shoes: "#ffd23f", frame: "#17b890", bottom: "shorts" }
@@ -55,6 +56,23 @@ window.Wheels = (function () {
     paintBlade(b, kit);
     kit.limb(b, BLADE.thigh, wear.thick, wear.kind === "skirt" ? wear.skin : wear.cloth);
     kit.toy(b, wear.frame, () => kit.roundBox(b, 205, 317, 38, 22, 9), () => kit.shadeSide(b, 230), 9);     // the cup that holds the knee
+  }
+
+  // The same leg in another place. dots is the line of the whole leg: from the hip, over the knee, to the foot.
+  function liveBlade(b, dots, look, kit) {
+    const wear = clothes(look), [x, y] = dots, [fx, fy] = dots.slice(-2), far = dots.length > 6;
+    const [ax, ay, cx, cy] = far ? dots.slice(2, 6) : [...dots.slice(2, 4), ...dots.slice(2, 4)];
+    const knee = far ? [(x + 3 * ax + 3 * cx + fx) / 8, (y + 3 * ay + 3 * cy + fy) / 8] : [(x + 2 * ax + fx) / 4, (y + 2 * ay + fy) / 4];
+    const long = Math.max(0.8, Math.min(1.25, Math.hypot(fx - knee[0], fy - knee[1]) / 62));
+    b.save();
+    b.translate(...knee);
+    b.rotate(Math.atan2(fy - knee[1], fx - knee[0]) - Math.PI / 2);
+    b.scale(fx < knee[0] - 20 ? -1 : 1, long);
+    b.translate(-224, -328);
+    paintBlade(b, kit);
+    b.restore();
+    kit.limb(b, [x, y, (x + ax) / 2, (y + ay) / 2, ...knee], wear.thick, wear.kind === "skirt" ? wear.skin : wear.cloth);
+    kit.toy(b, wear.frame, () => kit.oval(b, ...knee, 17, 15), null, 9);
   }
 
   function paintBlade(b, kit) {
@@ -162,5 +180,5 @@ window.Wheels = (function () {
     };
   }
 
-  return { parts, blade, BLADE };
+  return { parts, blade, liveBlade, BLADE };
 })();

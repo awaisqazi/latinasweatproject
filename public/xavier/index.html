@@ -75,12 +75,18 @@
   .levels small, .levels span { display: block; padding-inline: 16px; }
   .levels button.done { background: #ffd23f; }
   .levels small { margin-block: 2px; }
+  #changing { grid-template-columns: minmax(0, 1fr); }
+  #whoChanges { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 38vw), 1fr)); gap: 14px; width: 100%; max-width: 640px; margin-inline: auto; }
+  #whoChanges button { min-width: 0; padding: 8px; }
+  #whoChanges canvas { width: 100%; }
+  #whoChanges span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #heroList { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 42vw), 1fr)); gap: 14px; }
   #heroList button { min-width: 0; padding: 8px; }
   #heroList button.on { background: #ffd23f; }
   #heroList canvas { width: 100%; max-width: 210px; margin: 0 auto; }
   #heroList span { display: block; }
   #heroes p { min-height: 2.8em; font-size: 20px; }
+  #heroStory { display: block; margin-top: 6px; font-size: 17px; color: #ffd23f; }
   #heroName { font-size: 26px; margin-right: 14px; overflow-wrap: anywhere; }
   #nameMe { min-height: 44px; min-width: 0; padding: 4px 14px; font-size: 17px; vertical-align: middle; }
   #heroList span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -126,20 +132,79 @@
   #homeList .mine { background: #ffd23f; }
   #homeList .notYet { background: #d8cfc0; }
 
+  /* The big Story button on the first screen, and the lamp next to it. */
+  #storyRow { display: flex; align-items: stretch; gap: 14px; }
+  #storyRow button { min-width: 0; line-height: 1.12; }
+  #playStory { display: grid; grid-template-columns: 150px auto; align-items: center; gap: 14px; padding: 8px 20px 8px 12px; text-align: left; }
+  #storyRow canvas { width: 100%; }
+  #playStory canvas { aspect-ratio: 320 / 200; }
+  #playStory b { display: block; font-size: 42px; font-weight: inherit; }
+  #playStory small { font-size: 18px; margin-top: 4px; }
+  #toLamps { display: grid; grid-template-columns: 78px; justify-content: center; justify-items: center; align-content: center; padding: 6px 14px; font-size: 18px; }
+
+  /* The string of paper lamps (lamps.js). Behind it you see the evening. */
+  #string { background: none; overflow-x: hidden; }
+  #string h2, #string p { text-shadow: 0 2px 0 #2b1b33; }
+  #string h2 { margin-right: 10px; }
+  #string p { flex: 1 1 0; }
+  #lampList { display: grid; grid-template-columns: repeat(auto-fit, minmax(clamp(136px, 20vw, 230px), 1fr)); gap: 22px 0; margin: 4px calc(-1 * max(16px, 5vw)) 10px; }
+  .lamp { min-width: 0; padding: 0 8px 4px; background: none; border: 0; box-shadow: none; color: #fff4e1; position: relative; display: grid; justify-items: center; align-content: start; line-height: 1.15; text-shadow: 0 2px 0 #2b1b33; }
+  .lamp:active { transform: none; box-shadow: none; }
+  .lamp svg { position: absolute; top: 0; left: -1px; width: calc(100% + 2px); height: 34px; overflow: visible; }
+  .lamp path { fill: none; stroke: #2b1b33; stroke-width: 5px; vector-effect: non-scaling-stroke; }
+  .lamp b { max-width: 7.6em; font-size: 19px; font-weight: inherit; text-wrap: balance; }
+  .lamp small { font-size: 15px; margin-top: 2px; }
+  .swing { display: block; position: relative; width: min(100%, 250px); margin-top: 26px; transform-origin: 50% 0; }
+  .swing .off, .swing .on { width: 100%; }
+  .swing .on { position: absolute; inset: 0; opacity: 0; }
+  .lit .on { opacity: 1; }
+  .extra { position: absolute; width: 27%; right: 5%; top: 14%; }
+  .extra.here { width: 47%; right: -5%; top: 48%; }
+  .lamp:active .swing { scale: .95; }
+  @media (prefers-reduced-motion: no-preference) {
+    .swing { animation: swing 2.6s ease-in-out calc(var(--i) * -.9s) infinite alternate; }
+    .lit .on { animation: lightUp .45s calc(var(--i) * .14s) backwards; }
+    .here { animation: hover 1.4s ease-in-out infinite alternate; }
+  }
+  @keyframes swing { from { rotate: -2.4deg; } to { rotate: 2.4deg; } }
+  @keyframes lightUp { 0% { opacity: 0; } 40% { opacity: .9; } 60% { opacity: .3; } }
+  @keyframes hover { to { translate: 0 -7px; } }
+
+  /* Play on the Levels page says which level is next. */
+  #playNow { min-width: 0; line-height: 1.1; padding-block: 6px; }
+
   #card { justify-items: center; background: rgba(43, 18, 48, .35); }
   #card > div { background: #fff4e1; color: #2b1b33; border: 4px solid #2b1b33; padding: clamp(18px, 2.6vw, 30px); max-width: 700px; display: grid; gap: 14px; }
   #card h2 { font-size: clamp(30px, 4vw, 44px); }
   #card article { display: grid; gap: 10px; justify-items: start; align-content: center; }
   #cardPicture { display: block; width: 100%; border: 3px solid #2b1b33; background: #2b1b33; }
   #cardText { font-size: 22px; line-height: 1.35; min-height: 4.05em; }
+  #card .same button { min-width: 0; min-height: 50px; padding: 6px 14px; font-size: 19px; }      /* two ways: none of them is smaller */
+  #cardQuote { display: grid; gap: 6px; }
+  #cardQuote b { font-size: 24px; line-height: 1.3; font-weight: normal; }      /* the words somebody really said */
+  #cardQuote span { font-size: 18px; }
+  #cardQuote small { font-size: 14px; }
+  #cardQuote.truth { gap: 4px; }
+  #cardQuote.truth b { font-size: 40px; line-height: 1.1; font-weight: bold; color: #b3261e; }
+  #cardQuote.truth.long b { font-size: 25px; line-height: 1.2; }
+  #cardQuote.truth span { font-size: 20px; line-height: 1.35; }
+  #breakLight { width: min(200px, 30vh); }
+  #breakWords { font-size: 24px; min-height: 1.4em; }
+  #cardNote { min-height: 44px; min-width: 0; padding: 4px 16px; font-size: 18px; background: #fff; }
+  #cardTell { display: grid; gap: 6px; font-size: 19px; line-height: 1.35; }
   #wonTrue { background: #fff4e1; color: #2b1b33; border: 4px solid #2b1b33; padding: 14px 22px; max-width: 560px; text-align: center; font-size: 19px; line-height: 1.35; }
   #wonTrue b { display: block; font-size: 30px; line-height: 1.15; color: #b3261e; }
   #wonTrue.quote b { font-size: 22px; }
   #wonTrue b, #cardText { text-wrap: balance; }
   #toast {
     position: fixed; bottom: calc(18px + var(--bottom)); left: 50%; transform: translateX(-50%); background: #ffd23f; color: #2b1b33;
-    border: 3px solid #2b1b33; padding: 8px 20px; font-size: 20px; pointer-events: none; z-index: 5; white-space: nowrap;
+    border: 3px solid #2b1b33; padding: 8px 20px; font-size: 20px; line-height: 1.25; pointer-events: none; z-index: 5;
+    width: max-content; max-width: min(92vw, 640px); text-align: center; text-wrap: balance;
   }
+
+  /* On the first screen and on the page with the lamps it takes the place of the small words for a moment (placeToast in game.js). */
+  body.message #toast { bottom: auto; transform: none; padding: 6px 14px; font-size: 17px; }
+  body.message .smallWords { visibility: hidden; }
 
   #touch, #pauseButton { display: none; }
   body[data-scene="play"] #pauseButton {
@@ -147,9 +212,22 @@
     min-width: 0; min-height: 44px; padding: 4px 18px; font-size: 15px; opacity: .8; box-shadow: none;
   }
 
+  @media (orientation: landscape) and (max-height: 560px) {      /* a phone held sideways: Xochi's words are up there, so Pause moves next to the mats */
+    body[data-scene="play"] #pauseButton { left: auto; right: calc(100px + var(--right)); transform: none; }
+  }
   @media (orientation: landscape) {      /* the warm-up has words up there, so Pause moves to the corner */
     body.warmup[data-scene="play"] #pauseButton { left: auto; right: calc(12px + var(--right)); transform: none; }
   }
+
+  /* The quiet chapters have a Break button on their pages, too. */
+  body[data-calm="yes"][data-scene="card"] #pauseButton {
+    display: block; position: fixed; top: calc(10px + var(--top)); right: calc(12px + var(--right)); z-index: 3;
+    min-width: 0; min-height: 44px; padding: 4px 18px; font-size: 15px; box-shadow: none;
+  }
+
+  /* In a room (rooms.js) there is nothing to run from: no big buttons, and Pause moves out of the way. */
+  body[data-room="yes"] #touch { display: none !important; }
+  body[data-room="yes"][data-scene="play"] #pauseButton { left: auto; right: calc(12px + var(--right)); transform: none; }
 
   /* The big thumb buttons rest on the ground under the hero. Sliding, tapping and flicking works everywhere else, too (thumbs.js). */
   body.touching[data-scene="play"] #touch {
@@ -185,12 +263,28 @@
     h2 { font-size: 30px; }
     button { min-height: 44px; min-width: 0; padding: 6px 16px; }
     button.main { font-size: 20px; }
-    #playNow { min-width: 200px; }
+    #title { gap: 7px; }
+    #storyRow { gap: 10px; }
+    #playStory { grid-template-columns: 92px auto; gap: 10px; height: 60px; padding: 2px 14px 2px 8px; }
+    #playStory b { font-size: 26px; }
+    #playStory small { font-size: 14px; margin-top: 1px; }
+    #toLamps { grid-template-columns: 38px auto; align-items: center; gap: 3px; padding: 2px 10px 2px 5px; font-size: 16px; }
+    #lampList { grid-template-columns: repeat(auto-fit, minmax(clamp(122px, 19vw, 170px), 1fr)); gap: 14px 0; margin-block: 0; }
+    .swing { width: min(100%, 150px); margin-top: 22px; }
+    .lamp b { font-size: 17px; }
+    .lamp small { font-size: 14px; margin-top: 0; }
     .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 640px; }
     .score { font-size: 20px; }
     #card > div { padding: 12px 16px; gap: 12px; max-width: 800px; align-items: center; }
     #card article { gap: 6px; }
     #cardText { font-size: 16px; line-height: 1.3; }
+    #cardQuote { gap: 3px; }
+    #cardQuote b { font-size: 17px; }
+    #cardQuote.truth b { font-size: 26px; }
+    #cardQuote.truth.long b { font-size: 18px; }
+    #cardQuote.truth span { font-size: 16px; }
+    #cardQuote span { font-size: 15px; }
+    #cardTell { font-size: 15px; }
     #wonTrue { padding: 6px 16px; font-size: 15px; line-height: 1.25; }
     #wonTrue b { display: inline; font-size: 19px; }
     #wonTrue.quote b { font-size: 16px; }
@@ -204,6 +298,7 @@
     .levels { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
     #act span:last-child { margin-bottom: 26px; }
     #toast { bottom: calc(8px + var(--bottom)); padding: 5px 18px; font-size: 17px; }
+    body.message #toast { padding: 3px 12px; font-size: 15px; line-height: 1.15; }
   }
 
   /* A phone held sideways: the sliders sit next to the picture. */
@@ -217,11 +312,22 @@
 
   /* An iPhone held sideways with its tab bar open is very flat. */
   @media (max-height: 335px) and (orientation: landscape) {
-    #title { gap: 6px; padding-block: 6px; }
-    #title h1 { font-size: 36px; }
-    #title p { line-height: 1.15; font-size: 15px; }
-    #title .row button { min-height: 38px; padding-block: 3px; }
-    #title #playNow { min-height: 42px; padding-block: 3px; }
+    #title { gap: 5px; padding-block: 4px; }
+    #title h1 { font-size: 32px; }
+    #title p { line-height: 1.1; font-size: 13.5px; max-width: none; }
+    #title .row { gap: 8px; }
+    #title .row button { padding: 2px 11px; }
+    #playStory { height: 54px; grid-template-columns: 76px auto; }
+    #playStory b { font-size: 23px; }
+    #playStory small { font-size: 13px; }
+    .swing { width: min(100%, 112px); margin-top: 12px; scroll-margin-bottom: 6px; }
+    #string h2 { font-size: 26px; margin-right: 0; }                        /* the top on one line, and all the lamps under it */
+    #string header { gap: 10px; }
+    #string p { white-space: nowrap; font-size: 15px; }
+  }
+  @media (max-height: 335px) and (min-width: 701px) and (orientation: landscape) {      /* the small words are only one line here, so a message hangs in the sky */
+    body.message[data-scene="title"] #toast { left: auto !important; top: calc(8px + var(--top)) !important; right: calc(14px + var(--right)); max-width: 290px !important; }
+    body.message #title .smallWords { visibility: visible; }
   }
 
   /* A small folding phone held sideways: smaller buttons, so nobody on the title page is covered. */
@@ -230,6 +336,20 @@
     #title p { max-width: 17em; }
     #title .row { gap: 7px; }
     #title .row button { padding: 5px 9px; font-size: 15px; }
+    #storyRow { gap: 7px; }
+    #playStory { height: 58px; grid-template-columns: 66px auto; gap: 8px; padding: 2px 10px 2px 5px; }
+    #playStory b { font-size: 22px; }
+    #playStory small { font-size: 12.5px; }
+    #toLamps { grid-template-columns: 54px; row-gap: 0; padding: 1px 5px; font-size: 13px; }
+    #string h2 { font-size: 22px; margin-right: 0; }                        /* everything on one line, so the lamps have room */
+    #string header { gap: 9px; }
+    #string header button { padding: 5px 10px; font-size: 15px; }
+    #string p { line-height: 1.15; font-size: 15px; white-space: normal; }
+    body.message #toast { padding-inline: 8px; }
+    #lampPicture { height: 36px; object-fit: contain; }
+    body[data-scene="play"]:not(.warmup, [data-room="yes"]) #pauseButton { right: calc(84px + var(--right)); }
+    #won .choices { display: flex; gap: 8px; }                              /* all four on one line, so a sticker message has room under them */
+    #won .choices button { min-width: 0; padding: 6px 11px; font-size: 15px; white-space: nowrap; }
   }
 
   @media (max-height: 560px) and (min-width: 560px) {
@@ -250,6 +370,11 @@
     body.touching #turnIt { display: block; }
     #title { justify-items: stretch; gap: 11px; padding: calc(10vh + var(--top)) 20px calc(18px + var(--bottom)); grid-template-rows: auto 1fr; align-content: stretch; }
     #title .row button { flex: 1 1 auto; padding-inline: 8px; white-space: nowrap; }
+    #storyRow { gap: 12px; }
+    #playStory { flex: 1; grid-template-columns: minmax(96px, 42%) auto; justify-content: start; gap: 14px; padding: 8px 12px 8px 10px; }
+    #playStory b { font-size: 36px; }
+    #playStory small { font-size: 16px; }
+    #toLamps { padding: 4px 8px; font-size: 16px; grid-template-columns: 74px; }
     #title h1 { font-size: 60px; }
     #title .fullScreen { display: none; }
     #won { align-content: start; gap: 12px; padding-top: calc(9vh + var(--top)); }
@@ -261,6 +386,10 @@
     #wonTrue { padding: 12px 16px; font-size: 17px; }
     #cardText { font-size: 19px; }
     .page h2 { font-size: 28px; }
+    #string h2 { flex: 1 0 55%; font-size: min(28px, 7.2vw); }
+    #string p { order: 1; }                                                 /* Back stays next to the big words, and My room gets the line below */
+    #string #stringHome { order: 2; }
+    .swing { width: min(100%, 140px, 21vh); margin-top: 22px; }              /* so two rows of lamps fit, with their names */
     #heroes h2 { flex: 1 0 55%; }
     #heroes .home { order: 1; }                                             /* Done stays at the top, and the two ways to make a hero share a line */
     #heroes #makeMe, #heroes .drawHero { order: 2; flex: 1 0 40%; padding-inline: 8px; white-space: nowrap; }
@@ -274,6 +403,27 @@
     body.touching[data-scene="play"] #touch { padding-bottom: calc(4vh + var(--bottom)); }
     #toast { font-size: 16px; }
     body[data-scene="won"] #toast { top: calc(6px + var(--top)); bottom: auto; }
+  }
+
+  /* A small upright phone: the name on one line, and everything a bit smaller, so the heroes still have a place. */
+  @media (orientation: portrait) and (max-width: 639px) and (max-height: 640px) {
+    #title { gap: 8px; padding-top: calc(3vh + var(--top)); padding-bottom: calc(10px + var(--bottom)); }
+    #title h1 { font-size: 44px; }
+    #title p { font-size: 15px; line-height: 1.25; }
+    #title .row { gap: 7px; }
+    #title .row button { min-height: 44px; padding: 4px 6px; font-size: 14.5px; }
+    #title #turnIt { display: none; }
+    #card > div { gap: 10px; padding: 14px; }
+    #card h2 { font-size: 25px; }
+    #cardQuote b { font-size: 19px; line-height: 1.25; }
+    #cardQuote span { font-size: 15px; }
+    #cardQuote small { font-size: 13px; }
+    #cardTell { font-size: 16px; line-height: 1.25; }
+    #storyRow { gap: 8px; }
+    #playStory { grid-template-columns: 76px auto; gap: 9px; padding: 5px 6px; }
+    #playStory b { font-size: 27px; }
+    #playStory small { font-size: 13.5px; margin-top: 1px; }
+    #toLamps { grid-template-columns: 56px; padding: 2px 6px; font-size: 13px; }
   }
 
   /* ---------- The mirror where you make yourself (maker.js). It never scrolls, only its rows slide sideways. ---------- */
@@ -423,16 +573,24 @@
 
 <section id="title" class="menu">
   <h1>LSP Quest</h1>
-  <p>The true story of the Latina Sweat Project. Run, jump and spin to wake up the city!</p>
-  <button id="playNow" class="main">Play</button>
+  <p class="smallWords">The true story of the Latina Sweat Project. Run, jump and spin to wake up the city!</p>
+  <div id="storyRow">
+    <button id="playStory" class="main"><canvas id="storyPicture" width="320" height="200"></canvas><span><b>Story</b><small id="storyWhere"></small></span></button>
+    <button id="toLamps" hidden><canvas id="lampPicture" width="200" height="200"></canvas><span>Chapters</span></button>
+  </div>
   <div class="row"><button id="toMap">Levels</button><button id="toHeroes">Pick a hero</button><button class="drawHero">Draw a hero</button></div>
-  <div class="row"><button class="toMoves">How to play</button><button id="toHome">New home</button><button id="toStickers">Stickers</button></div>
+  <div class="row"><button class="toMoves">How to play</button><button id="toHome">My room</button><button id="toStickers">Stickers</button></div>
   <div class="row"><button class="toTinker">Change the game</button><button class="fullScreen">Full screen</button></div>
   <p id="turnIt">Turn sideways to see farther ahead.</p>
 </section>
 
+<section id="string" class="menu page" hidden>
+  <header><h2>The story so far</h2><p class="smallWords">Tap a lamp and play its chapter.</p><button id="stringHome">My room</button><button class="home">Back</button></header>
+  <div id="lampList"></div>
+</section>
+
 <section id="map" class="menu page" hidden>
-  <header><h2>The studio story</h2><button id="mapHome">New home</button><button class="home">Back</button></header>
+  <header><h2>Levels</h2><button id="playNow" class="main">Play<small id="playWhere"></small></button><button id="mapHome">My room</button><button class="home">Back</button></header>
   <p id="matCount"></p>
   <div id="storyLevels" class="levels"></div>
   <h3>Toy Town</h3>
@@ -441,8 +599,13 @@
 
 <section id="heroes" class="menu page" hidden>
   <header><h2>Pick a hero</h2><button id="makeMe">Make me</button><button class="drawHero">Draw a hero</button><button class="home main">Done</button></header>
-  <p><b id="heroName"></b><button id="nameMe" hidden></button><br><span id="heroAbout"></span></p>
+  <p><b id="heroName"></b><button id="nameMe" hidden></button><br><span id="heroAbout"></span><small id="heroStory" hidden>In the Story you are Margarita first. Your hero plays in Levels.</small></p>
   <div id="heroList"></div>
+</section>
+
+<section id="changing" class="menu page" hidden>
+  <header><h2>Who should change?</h2></header>
+  <div id="whoChanges"></div>
 </section>
 
 <section id="naming" class="menu page" hidden>
@@ -475,7 +638,7 @@
 </section>
 
 <section id="home" class="menu page" hidden>
-  <header><h2>Our new home</h2><b id="homeCoins"></b><button id="homeMap">Levels</button><button class="home">Back</button></header>
+  <header><h2>My room</h2><b id="homeCoins"></b><button id="homeMap">Levels</button><button class="home">Back</button></header>
   <div id="homeTop"><canvas id="homePicture"></canvas><p id="homeWords"></p></div>
   <div id="homeList"></div>
 </section>
@@ -501,6 +664,9 @@
       <p id="cardYear"></p>
       <h2 id="cardName"></h2>
       <p id="cardText"></p>
+      <div id="cardQuote" hidden><b></b><span></span><small></small></div>
+      <button id="cardNote" hidden></button>
+      <div id="cardTell" hidden></div>
       <div class="row"><button id="cardGo" class="main">Let's go</button><button id="cardSkip">Skip</button></div>
       <small id="cardDots"></small>
     </article>
@@ -508,9 +674,12 @@
 </section>
 
 <section id="pause" class="menu" hidden>
-  <h2>Paused</h2>
+  <h2 id="pauseTitle">Paused</h2>
+  <canvas id="breakLight" width="240" height="240" hidden></canvas>
+  <p id="breakWords" hidden></p>
   <div class="choices">
     <button id="resume" class="main">Keep playing</button>
+    <button id="breakBreathe" hidden>Breathe with me</button>
     <button id="skipWarmup" hidden>Skip the warm-up</button>
     <button class="toMoves">How to play</button>
     <button class="toTinker">Change the game</button>
@@ -518,6 +687,7 @@
     <button id="mute">Sound is on</button>
     <button class="fullScreen">Full screen</button>
     <button id="quit">Back to the map</button>
+    <button id="breakHome" hidden>Go home</button>
   </div>
 </section>
 
@@ -532,7 +702,7 @@
   <p id="wonTrue"><b></b> <span></span></p>
   <div class="choices">
     <button id="nextLevel" class="main">Next level</button>
-    <button id="wonHome">New home</button>
+    <button id="wonHome">My room</button>
     <button id="playAgain">Play it again</button>
     <button id="wonMap">Levels</button>
   </div>
@@ -578,77 +748,99 @@
   }
 </script>
 
-<script src="phone.js?v=22d87f4d"></script>
+<script src="phone.js?v=38fd292a"></script>
 <script>check("phone.js", window.Phone);</script>
-<script src="tweaks.js?v=22d87f4d"></script>
+<script src="tweaks.js?v=38fd292a"></script>
 <script>check("tweaks.js", window.TWEAKS);</script>
-<script src="sound.js?v=22d87f4d"></script>
+<script src="sound.js?v=38fd292a"></script>
 <script>check("sound.js", window.Sound);</script>
-<script src="art.js?v=22d87f4d"></script>
+<script src="art.js?v=38fd292a"></script>
 <script>check("art.js", window.Art);</script>
-<script src="people.js?v=22d87f4d"></script>
+<script src="people.js?v=38fd292a"></script>
 <script>check("people.js", window.People);</script>
-<script src="builder.js?v=22d87f4d"></script>
+<script src="builder.js?v=38fd292a"></script>
 <script>check("builder.js", typeof Track !== "undefined");</script>
-<script src="powers.js?v=22d87f4d"></script>
+<script src="powers.js?v=38fd292a"></script>
 <script>check("powers.js", window.Powers);</script>
-<script src="puppet.js?v=22d87f4d"></script>
+<script src="puppet.js?v=38fd292a"></script>
 <script>check("puppet.js", typeof drawAnyHero !== "undefined");</script>
-<script src="heroes.js?v=22d87f4d"></script>
+<script src="her-story.js?v=38fd292a"></script>
+<script>check("her-story.js", typeof HER !== "undefined");</script>
+<script src="heroes.js?v=38fd292a"></script>
 <script>check("heroes.js", typeof HEROES !== "undefined");</script>
-<script src="wheels.js?v=22d87f4d"></script>
+<script src="wheels.js?v=38fd292a"></script>
 <script>check("wheels.js", window.Wheels);</script>
-<script src="me.js?v=22d87f4d"></script>
+<script src="me.js?v=38fd292a"></script>
 <script>check("me.js", window.Me);</script>
-<script src="levels.js?v=22d87f4d"></script>
+<script src="levels.js?v=38fd292a"></script>
 <script>check("levels.js", LEVELS.length > 0);</script>
-<script src="story/1-villita.js?v=22d87f4d"></script>
+<script src="story/1-villita.js?v=38fd292a"></script>
 <script>check("story/1-villita.js", LEVELS.some(level => level.id === "villita"));</script>
-<script src="story/2-parks.js?v=22d87f4d"></script>
+<script src="story/2-parks.js?v=38fd292a"></script>
 <script>check("story/2-parks.js", LEVELS.some(level => level.id === "parks"));</script>
-<script src="story/3-studio.js?v=22d87f4d"></script>
+<script src="story/3-studio.js?v=38fd292a"></script>
 <script>check("story/3-studio.js", LEVELS.some(level => level.id === "studio"));</script>
-<script src="story/4-graduation.js?v=22d87f4d"></script>
+<script src="story/4-graduation.js?v=38fd292a"></script>
 <script>check("story/4-graduation.js", LEVELS.some(level => level.id === "graduation"));</script>
-<script src="story/5-sweatfest.js?v=22d87f4d"></script>
+<script src="story/5-sweatfest.js?v=38fd292a"></script>
 <script>check("story/5-sweatfest.js", LEVELS.some(level => level.id === "sweatfest"));</script>
-<script src="story/6-gala.js?v=22d87f4d"></script>
+<script src="story/6-gala.js?v=38fd292a"></script>
 <script>check("story/6-gala.js", LEVELS.some(level => level.id === "gala"));</script>
-<script src="story/7-popups.js?v=22d87f4d"></script>
+<script src="story/7-popups.js?v=38fd292a"></script>
 <script>check("story/7-popups.js", LEVELS.some(level => level.id === "popups"));</script>
-<script src="story/8-ddlm.js?v=22d87f4d"></script>
+<script src="story/8-ddlm.js?v=38fd292a"></script>
 <script>check("story/8-ddlm.js", LEVELS.some(level => level.id === "ddlm"));</script>
-<script src="story/9-muralpark.js?v=22d87f4d"></script>
+<script src="story/9-muralpark.js?v=38fd292a"></script>
 <script>check("story/9-muralpark.js", LEVELS.some(level => level.id === "muralpark"));</script>
-<script src="book.js?v=22d87f4d"></script>
+<script src="book.js?v=38fd292a"></script>
 <script>check("book.js", typeof BOOK !== "undefined");</script>
-<script src="crowd.js?v=22d87f4d"></script>
+<script src="crowd.js?v=38fd292a"></script>
 <script>check("crowd.js", typeof claim !== "undefined");</script>
-<script src="front.js?v=22d87f4d"></script>
+<script src="front.js?v=38fd292a"></script>
 <script>check("front.js", typeof FrontRow !== "undefined");</script>
-<script src="life.js?v=22d87f4d"></script>
+<script src="life.js?v=38fd292a"></script>
 <script>check("life.js", window.addLife);</script>
-<script src="moments.js?v=22d87f4d"></script>
+<script src="moments.js?v=38fd292a"></script>
 <script>check("moments.js", window.addMoments);</script>
-<script src="home.js?v=22d87f4d"></script>
+<script src="home.js?v=38fd292a"></script>
 <script>check("home.js", window.Home);</script>
-<script src="hero.js?v=22d87f4d"></script>
+<script src="hero.js?v=38fd292a"></script>
 <script>check("hero.js", typeof updateHero !== "undefined");</script>
-<script src="things.js?v=22d87f4d"></script>
+<script src="things.js?v=38fd292a"></script>
 <script>check("things.js", typeof updateThings !== "undefined");</script>
-<script src="moves.js?v=22d87f4d"></script>
+<script src="moves.js?v=38fd292a"></script>
 <script>check("moves.js", window.drawMovesPage);</script>
-<script src="tinker.js?v=22d87f4d"></script>
+<script src="tinker.js?v=38fd292a"></script>
 <script>check("tinker.js", window.drawTinkerPage);</script>
-<script src="shop.js?v=22d87f4d"></script>
+<script src="shop.js?v=38fd292a"></script>
 <script>check("shop.js", typeof buy !== "undefined");</script>
-<script src="stickers.js?v=22d87f4d"></script>
+<script src="stickers.js?v=38fd292a"></script>
 <script>check("stickers.js", typeof STICKERS !== "undefined");</script>
-<script src="thumbs.js?v=22d87f4d"></script>
+<script src="thumbs.js?v=38fd292a"></script>
 <script>check("thumbs.js", typeof Thumbs !== "undefined");</script>
-<script src="maker.js?v=22d87f4d"></script>
+<script src="maker.js?v=38fd292a"></script>
 <script>check("maker.js", window.Maker);</script>
-<script src="game.js?v=22d87f4d"></script>
+<script src="saves.js?v=38fd292a"></script>
+<script>check("saves.js", typeof boxes !== "undefined");</script>
+<script src="neighbors.js?v=38fd292a"></script>
+<script>check("neighbors.js", typeof drawPerson !== "undefined");</script>
+<script src="rooms.js?v=38fd292a"></script>
+<script>check("rooms.js", typeof Rooms !== "undefined");</script>
+<script src="story.js?v=38fd292a"></script>
+<script>check("story.js", typeof Story !== "undefined");</script>
+<script src="news.js?v=38fd292a"></script>
+<script>check("news.js", typeof News !== "undefined");</script>
+<script src="lamps.js?v=38fd292a"></script>
+<script>check("lamps.js", typeof Lamps !== "undefined");</script>
+<script src="quick.js?v=38fd292a"></script>
+<script>check("quick.js", typeof Quick !== "undefined");</script>
+<script src="story/lamp-opening.js?v=38fd292a"></script>
+<script>check("story/lamp-opening.js", CHAPTERS.opening || UNWRITTEN.opening);</script>
+<script src="story/lamp-chain.js?v=38fd292a"></script>
+<script>check("story/lamp-chain.js", CHAPTERS.chain || UNWRITTEN.chain);</script>
+<script src="story/lamp-villita.js?v=38fd292a"></script>
+<script>check("story/lamp-villita.js", CHAPTERS.villita || UNWRITTEN.villita);</script>
+<script src="game.js?v=38fd292a"></script>
 <script>check("game.js", typeof startLevel !== "undefined" && document.body.dataset.scene);</script>
 </body>
 </html>

@@ -51,6 +51,7 @@
   //  melodySound and harmonySound can be marimba, musicBox,
   //  kalimba, recorder, pluck or brass.
   //  chordSound can be strum, pad, pluck or brass.
+  //  steady: true plays the whole band all the time, dark or light.
   // ==========================================================
 
   const SONGS = {
@@ -1363,6 +1364,133 @@
     }
   };
 
+  // ---------- the gray yoga room: the same four notes, again and again ----------
+  // In the last line it almost falls asleep. Then: the same four notes!
+  // steady: true means the light changes nothing here. It is always the same.
+  SONGS.gray = {
+    speed: 240,
+    home: "C5",
+    volume: 0.6,
+    steady: true,
+    melodySound: "kalimba",
+    chordSound: "pad",
+    melody: [
+      "E4 _ G4 _ A4 _ G4 _ - - - - - - - -",
+      "E4 _ G4 _ A4 _ G4 _ - - - - - - - -",
+      "E4 _ G4 _ A4 _ G4 _ - - - - - - - -",
+      "E4 _ G4 _ A4 _ -  - - - - - G4 _ - -"
+    ],
+    bass: [
+      "C3 _ _ _ - - - - G2 _ _ _ - - - -"
+    ],
+    chords: [
+      "C _ _ _ _ _ _ _ _ _ _ _ _ _ _ -"
+    ],
+    drum: ["- - - - - - - - - - - - t - - -"],
+    shaker: ["- - x - - - x - - - x - - - x -"]
+  };
+
+  // ---------- a kitchen at night: warm and slow, for two people and a pot ----------
+  // Count it like this: ONE two three, ONE two three
+  SONGS.kitchen = {
+    speed: 172,
+    home: "C5",
+    volume: 0.8,
+    melodySound: "kalimba",
+    chordSound: "pad",
+    melody: [
+      "E4 _ G4 _ C5 _",
+      "B4 _ A4 _ _  _",
+      "A4 _ G4 _ F4 _",
+      "E4 _ _  _ -  -",
+      "F4 _ A4 _ C5 _",
+      "B4 _ G4 _ _  _",
+      "D4 _ F4 _ E4 _",
+      "C4 _ _  _ -  -"
+    ],
+    bass: [
+      "C3 _ _ _ G2 _",
+      "A2 _ _ _ E2 _",
+      "F2 _ _ _ C3 _",
+      "C3 _ _ _ -  -",
+      "F2 _ _ _ C3 _",
+      "E2 _ _ _ B2 _",
+      "D3 _ _ _ G2 _",
+      "C3 _ _ _ -  -"
+    ],
+    chords: [
+      "C  _ _ _ _ _",
+      "Am _ _ _ _ _",
+      "F  _ _ _ _ _",
+      "C  _ _ _ _ _",
+      "F  _ _ _ _ _",
+      "Em _ _ _ _ _",
+      "Dm _ _ _ G _",
+      "C  _ _ _ _ _"
+    ],
+    sparkle: [
+      "- - - - - -",
+      "- - - - E5 _",
+      "- - - - - -",
+      "- - G5 - E5 _",
+      "- - - - - -",
+      "- - - - D5 _",
+      "- - - - - -",
+      "- - E5 - G5 _"
+    ]
+  };
+
+  // ---------- Loud Again: finally a song that is fast enough ----------
+  // Four beats in every line, and each beat has four steps.
+  SONGS.loud = {
+    speed: 500,
+    home: "C5",
+    melodySound: "brass",
+    harmonySound: "marimba",
+    chordSound: "pluck",
+    melody: [
+      "E5 - E5 - D5 - E5 - -  - G5 - E5 - -  -",
+      "C5 - C5 - D5 - C5 - -  - A4 - -  - -  -",
+      "E5 - E5 - D5 - E5 - -  - G5 - A5 - -  -",
+      "G5 - -  - D5 - -  - B4 - D5 - -  - -  -",
+      "A5 - A5 - G5 - E5 - -  - G5 - E5 - -  -",
+      "F5 - -  - E5 - C5 - -  - A4 - C5 - -  -",
+      "E5 - G5 - -  - E5 - D5 - C5 - -  - D5 -",
+      "D5 - -  - B4 - D5 - G5 _ _  _ -  - -  -"
+    ],
+    harmony: [
+      "C5 - C5 - B4 - C5 - -  - E5 - C5 - -  -",
+      "A4 - A4 - A4 - A4 - -  - F4 - -  - -  -",
+      "C5 - C5 - B4 - C5 - -  - E5 - E5 - -  -",
+      "D5 - -  - B4 - -  - G4 - B4 - -  - -  -",
+      "E5 - E5 - E5 - C5 - -  - E5 - C5 - -  -",
+      "A4 - -  - A4 - A4 - -  - F4 - A4 - -  -",
+      "C5 - E5 - -  - C5 - B4 - G4 - -  - B4 -",
+      "B4 - -  - G4 - B4 - D5 _ _  _ -  - -  -"
+    ],
+    bass: [
+      "A2 - - A2 - - A2 - A2 - - A2 - - G2 -",
+      "F2 - - F2 - - F2 - F2 - - F2 - - G2 -",
+      "C3 - - C3 - - C3 - C3 - - C3 - - B2 -",
+      "G2 - - G2 - - G2 - G2 - - G2 - - B2 -"
+    ],
+    chords: [
+      "- - Am - - - Am - - - Am - - - Am -",
+      "- - F  - - - F  - - - F  - - - F  -",
+      "- - C  - - - C  - - - C  - - - C  -",
+      "- - G  - - - G  - - - G  - - - G  -"
+    ],
+    sparkle: [
+      "- - - - - - - - - - - - - -  -  -",
+      "- - - - - - - - - - - - - A5 C6 E6",
+      "- - - - - - - - - - - - - -  -  -",
+      "- - - - - - - - - - - - - D6 B5 G5"
+    ],
+    drum:   ["o - - t o - t - o - - t o - t -"],
+    claps:  ["- - - - c - - - - - - - c - - -"],
+    shaker: ["x - X - x - X -"]
+  };
+
   // Three notes played together make a chord.
   const CHORDS = {
     "C":     ["G3", "C4", "E4"],
@@ -1478,6 +1606,29 @@
     // our new home, full of friends
     muralpark: {
       sound: "murmur", shape: "lowpass", pitch: 700, loud: 1, swell: 0.2, grows: 0.7
+    },
+
+    // ---------- places of the Story ----------
+
+    // the gray yoga room: only the machine that blows cold air
+    gray: { sound: "fan", shape: "lowpass", pitch: 260, loud: 1, swell: 0, grows: 0 },
+
+    // an airport: a big hall, many people, a soft bing far away
+    airport: {
+      sound: "murmur", shape: "lowpass", pitch: 520, loud: 0.9, swell: 0.3, grows: 0,
+      little: [{ sound: "tinyBell", every: 9, notes: ["E5", "G5"] }]
+    },
+
+    // a kitchen at night: a pot bubbles on the stove
+    kitchen: {
+      sound: "air", shape: "lowpass", pitch: 240, loud: 0.8, swell: 0.2, grows: 0,
+      little: [{ sound: "pot", every: 3 }]
+    },
+
+    // outside in the evening: a little wind, crickets
+    evening: {
+      sound: "air", shape: "lowpass", pitch: 300, loud: 0.8, swell: 0.4, grows: 0,
+      little: [{ sound: "cricket", every: 4, notes: ["A6", "B6"] }]
     }
   };
 
@@ -1917,6 +2068,106 @@
       const pitch = 150 + Math.random() * 40;
       tone({ time: t, from: pitch, to: pitch * 0.6, length: 0.05, loud: 0.06 });
       puff({ time: t, from: 520 + pitch, to: 420, length: 0.035, loud: 0.05 });
+    },
+
+    // ---------- sounds of the Story ----------
+    // Never in this file: a knock, a siren, a helicopter, a sharp whistle.
+
+    // the gray room, every four seconds: a polite bing, bong. It fits its song
+    same: function (t) {
+      [["E5", 0], ["C5", 0.32]].forEach(function (note) {
+        tone({ time: t + note[1], from: pitchOf(note[0]), length: 1.1, loud: 0.13, attack: 0.03 });
+        tone({ time: t + note[1], from: pitchOf(note[0]) * 2, length: 0.4, loud: 0.02, attack: 0.03 });
+      });
+    },
+
+    // an airplane glides by, high up. It feels like magic
+    airplane: function (t) {
+      puff({ time: t, from: 260, to: 520, length: 2, loud: 0.4, attack: 0.8, hold: true });
+      puff({ time: t + 1.5, from: 500, to: 200, length: 2.2, loud: 0.34, attack: 0.6, hold: true });
+      tone({ time: t, from: 124, to: 98, length: 3.4, loud: 0.12, attack: 0.8, hold: true });
+      ["C5", "E5", "G5", "C6", "E6"].forEach(function (name, i) {
+        bellNote(pitchOf(name), t + 1.1 + i * 0.22, 1.3, 0.1);
+      });
+    },
+
+    // a very big hug: one soft bump, two hearts, and a warm chord
+    hug: function (t) {
+      puff({ time: t, from: 420, to: 180, length: 0.3, loud: 0.3, attack: 0.05 });
+      [0.05, 0.3, 0.95, 1.2].forEach(function (wait, i) {
+        tone({ time: t + wait, from: 92, to: 62, length: 0.24, loud: i % 2 ? 0.2 : 0.28, attack: 0.03 });
+      });
+      ["F3", "C4", "F4", "A4", "C5"].forEach(function (name, i) {
+        tone({ time: t + 0.1 + i * 0.07, wave: "triangle", from: pitchOf(name), length: 2.4, loud: 0.085, attack: 0.35, hold: true, lowpass: 1500 });
+      });
+      bellNote(pitchOf("F5"), t + 0.75, 1.4, 0.08);
+    },
+
+    // pshhh: the lid is up, and out comes the good smell
+    steam: function (t) {
+      puff({ time: t, from: 1500, to: 2600, length: 0.5, loud: 0.26, attack: 0.16, hold: true });
+      puff({ time: t + 0.35, from: 2400, to: 900, length: 0.8, loud: 0.2, attack: 0.12 });
+    },
+
+    // the hand bell on the tamale cart: ring-ring, ring!
+    cartBell: function (t) {
+      [[0, 1], [0.15, 0.7], [0.42, 1]].forEach(function (ring) {
+        bellNote(pitchOf("A5"), t + ring[0], 0.7, 0.15 * ring[1]);
+        bellNote(pitchOf("E6"), t + ring[0], 0.4, 0.06 * ring[1]);
+      });
+    },
+
+    // a neighbor's bicycle: ring ring!
+    bikeRing: function (t) {
+      [0, 0.06, 0.12, 0.18, 0.4, 0.46, 0.52, 0.58].forEach(function (wait) {
+        tone({ time: t + wait, from: pitchOf("E6"), length: 0.3, loud: 0.07, attack: 0.012 });
+        tone({ time: t + wait, from: pitchOf("B5"), length: 0.24, loud: 0.06, attack: 0.012 });
+      });
+    },
+
+    // the hammer behind the wall: low, round and far away, never sharp
+    thump: function (t) {
+      tone({ time: t, from: 105, to: 58, length: 0.32, loud: 0.42, attack: 0.04 });
+      tone({ time: t, wave: "triangle", from: 170, to: 120, length: 0.18, loud: 0.12, attack: 0.04, lowpass: 400 });
+    },
+
+    // a yoga mat rolls out and flops on the floor
+    mat: function (t) {
+      puff({ time: t, from: 500, to: 1100, length: 0.22, loud: 0.2, attack: 0.06, hold: true });
+      tone({ time: t + 0.18, from: 150, to: 80, length: 0.16, loud: 0.34, attack: 0.01 });
+      puff({ time: t + 0.18, from: 700, to: 300, length: 0.14, loud: 0.3, attack: 0.01 });
+    },
+
+    // the lid of a pot: clink, and it wobbles until it lies still
+    lid: function (t) {
+      [0, 0.14, 0.23, 0.29, 0.33].forEach(function (wait, i) {
+        const loud = 0.13 - i * 0.02;
+        tone({ time: t + wait, from: 610, length: 0.3, loud: loud, attack: 0.01 });
+        tone({ time: t + wait, from: 1010, length: 0.16, loud: loud * 0.4, attack: 0.01 });
+      });
+    },
+
+    // rrrip! a piece of tape
+    tape: function (t) {
+      for (let i = 0; i < 9; i++) {
+        puff({ time: t + i * 0.028, from: 1300 + i * 170, to: 1200 + i * 170, length: 0.035, loud: 0.4, attack: 0.008 });
+      }
+      puff({ time: t + 0.32, from: 800, to: 400, length: 0.08, loud: 0.26, attack: 0.01 });
+    },
+
+    // keys: jingle, jingle, and the lock turns
+    key: function (t) {
+      ["E6", "B6", "G6", "D7"].forEach(function (name, i) {
+        tone({ time: t + i * 0.07, from: pitchOf(name), length: 0.22, loud: 0.07, attack: 0.01 });
+      });
+      tone({ time: t + 0.42, wave: "triangle", from: 240, to: 170, length: 0.08, loud: 0.3, attack: 0.008 });
+      puff({ time: t + 0.42, from: 900, to: 600, length: 0.05, loud: 0.16, attack: 0.008 });
+    },
+
+    // the elevator is here
+    ding: function (t) {
+      tone({ time: t, from: pitchOf("E5"), length: 1.6, loud: 0.2, attack: 0.015 });
+      tone({ time: t, from: pitchOf("E6"), length: 0.8, loud: 0.05, attack: 0.015 });
     }
   };
 
@@ -1978,6 +2229,49 @@
     tinyBell: function (t, pitch, bus) {
       tone({ time: t, from: pitch, length: 1.4, loud: 0.24, attack: 0.01, bus: bus });
       tone({ time: t, from: pitch * 2.76, length: 0.3, loud: 0.04, attack: 0.01, bus: bus });
+    },
+
+    // bloop, blub: something good is cooking
+    pot: function (t, pitch, bus) {
+      for (let i = 0; i < 3; i++) {
+        const low = 190 + Math.random() * 120;
+        tone({ time: t + i * 0.19 + Math.random() * 0.08, from: low, to: low * 1.7, length: 0.09, loud: 0.5, attack: 0.02, bus: bus });
+      }
+    },
+
+    // cri-cri, cri-cri
+    cricket: function (t, pitch, bus) {
+      [0, 0.07, 0.14, 0.5, 0.57, 0.64].forEach(function (wait) {
+        tone({ time: t + wait, from: pitch, length: 0.05, loud: 0.1, attack: 0.015, hold: true, bus: bus });
+      });
+    }
+  };
+
+
+  // ==========================================================
+  //  SOFT NOTES AND TUNES: the whistle game
+  //  A tune is a list like [{ long: false, pitch: 2 }, { long: true, pitch: 4 }].
+  //  pitch is 0 to 4: five steps of one friendly ladder. Every
+  //  tune you make with these five sounds nice.
+  //
+  //  This whistle only ever says hello. It is soft and slow, and
+  //  it has to stay that way. Two notes that come too fast wait.
+  // ==========================================================
+
+  const TUNE_LADDER = ["C5", "D5", "E5", "G5", "A5"];
+  const NOTE_SHORT = 0.26, NOTE_LONG = 0.62;   // seconds
+  const NOTE_REST = 0.1;                       // a little air between two notes
+  const WHISTLE_GAP = 0.25;                    // whistle notes never start closer together than this
+
+  const VOICES = {
+    whistle: function (pitch, t, length, bus) {
+      const blow = Math.max(0.2, length);
+      tone({ time: t, from: pitch * 0.97, to: pitch, length: blow, loud: 0.17, attack: 0.05, hold: true, bus: bus });
+      puff({ time: t, from: pitch * 1.5, length: blow, loud: 0.03, attack: 0.06, hold: true, bus: bus });
+    },
+    bell: function (pitch, t, length, bus) {
+      tone({ time: t, from: pitch, length: Math.max(0.5, length * 2), loud: 0.17, attack: 0.045, bus: bus });
+      tone({ time: t, from: pitch * 2, length: 0.3, loud: 0.03, attack: 0.045, bus: bus });
     }
   };
 
@@ -2368,6 +2662,7 @@
     if (place >= 0) bus.voices.splice(place, 1);
     voice.source.onended = null;
     voice.parts.forEach(function (part) { part.disconnect(); });
+    if (bus.once && !bus.voices.length) bus.input.disconnect();
   }
 
   // ---------- notes ----------
@@ -2409,17 +2704,63 @@
   const lastPlayed = {};
 
   function play(name, amount) {
-    if (!canPlayEffects()) return;
     const effect = EFFECTS[name];
     if (!effect) {
       warnOnce("there is no sound called " + name);
       return;
     }
+    if (!canPlayEffects()) return;
     // The same sound twice in one blink would just be loud.
     const now = audio.currentTime;
     if (now - lastPlayed[name] < 0.03) return;
     lastPlayed[name] = now;
     effect(now + 0.005, zeroToOne(amount));
+  }
+
+  // ---------- soft notes and tunes ----------
+
+  let nextWhistleAt = 0;
+
+  // One soft note: note("whistle", 2, 0.3)
+  function note(voice, pitch, seconds) {
+    if (!VOICES[voice]) return warnOnce("there is no voice called " + voice);
+    if (!canPlayEffects()) return;
+    let t = audio.currentTime + 0.005;
+    if (voice === "whistle") {
+      if (nextWhistleAt - t > WHISTLE_GAP) return;     // one may wait, a whole crowd of them may not
+      t = Math.max(t, nextWhistleAt);
+      nextWhistleAt = t + WHISTLE_GAP;
+    }
+    VOICES[voice](ladderPitch(pitch), t, Math.min(2, Number(seconds) || NOTE_SHORT), effects);
+  }
+
+  function ladderPitch(pitch) {
+    const step = Math.round(Number(pitch) || 0);
+    return pitchOf(TUNE_LADDER[Math.max(0, Math.min(TUNE_LADDER.length - 1, step))]);
+  }
+
+  // Plays a tune. It tells how many seconds it takes, and it can be
+  // stopped. With the sound off it takes just as long, so a picture
+  // that shows the notes still fits.
+  function tune(list, voice) {
+    const notes = (Array.isArray(list) ? list : []).filter(Boolean);
+    const play = VOICES[voice || "whistle"] || VOICES.whistle;
+    const pipe = canPlayEffects() && notes.length ? makeBus(EFFECTS_VOLUME, 40) : null;
+    let seconds = 0;
+    if (pipe) pipe.once = true;                        // after the last note it is thrown away
+    notes.forEach(function (one) {
+      const length = one.long ? NOTE_LONG : NOTE_SHORT;
+      if (pipe) play(ladderPitch(one.pitch), audio.currentTime + 0.02 + seconds, length, pipe);
+      seconds += length + NOTE_REST;
+    });
+    return { seconds: seconds, stop: function () { stopTune(pipe); } };
+  }
+
+  // Fades out in a blink, so there is no click.
+  function stopTune(pipe) {
+    if (!pipe || !pipe.voices.length) return;
+    pipe.input.gain.setTargetAtTime(0, audio.currentTime, 0.03);
+    setTimeout(function () { throwAway(pipe); }, 200);
   }
 
   function canPlayEffects() {
@@ -2453,10 +2794,10 @@
   let speedNow = 1;        // glides toward wantedSpeed
 
   function music(name) {
-    const nextSong = name || null;
+    let nextSong = name || null;
     if (nextSong && !SONGS[nextSong]) {
-      warnOnce("there is no song called " + nextSong);
-      return;
+      warnOnce("there is no song called " + nextSong + " yet, so you hear the studio song");
+      nextSong = "studio";
     }
     if (nextSong === wantedSong) return;
     wantedSong = nextSong;
@@ -2584,14 +2925,16 @@
   }
 
   // Where are we in the beat of the song that is playing?
-  // since = seconds after the last beat, every = seconds between beats.
+  // since = seconds after the last beat, every = seconds between beats,
+  // count = 0, 1, 2, 3 and then 0 again.
   // Gives back null when no song is playing.
   function beat() {
     if (!song || !audio || audio.state !== "running") return null;
     const steps = song.stepSeconds * 2 < 0.42 ? 4 : 2;     // fast songs count every 4 steps
     const place = song.step - (song.nextTime - audio.currentTime) / song.stepSeconds;
     const part = ((place % steps) + steps) % steps;
-    return { since: part * song.stepSeconds, every: steps * song.stepSeconds };
+    const count = Math.max(0, Math.floor(place / steps)) % 4;
+    return { since: part * song.stepSeconds, every: steps * song.stepSeconds, count: count };
   }
 
   // Each step moves part of the way there, so the beat never jumps.
@@ -2710,7 +3053,7 @@
   }
 
   function followLight() {
-    const light = lightNow();
+    const light = song.data.steady ? 1 : lightNow();
     Object.keys(JOINING).forEach(function (name) { followWithPart(name, light); });
     followWithBlanket(light);
   }
@@ -2970,6 +3313,8 @@
   window.Sound = {
     unlock: unlock,
     play: play,
+    note: note,
+    tune: tune,
     music: music,
     setLight: setLight,
     place: setPlace,

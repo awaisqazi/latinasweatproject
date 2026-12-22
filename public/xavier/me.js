@@ -16,6 +16,7 @@
 //    Me.people()  Me.save(look, slot)  Me.remove(slot)  Me.rename(slot, name)
 //    Me.now()  Me.choose(slot)               which person is you: 0 to 3
 //    Me.look()                               the look of that person, or null when nobody is made yet
+//    Me.byUid(uid)                           { look, slot } of one person, wherever they moved to, or null. Every saved person has a uid
 // ============================================================
 
 window.Me = (function () {
@@ -778,8 +779,8 @@ window.Me = (function () {
   // ==========================================================
 
   // All the colors of one look, ready to paint with.
-  function colorsOf(look) {
-    const hair = ME.hair[look.hair], cloth = ME.cover[look.cover], top = ME.top[look.topColor], bottom = ME.bottom[look.bottomColor];
+  function colorsOf(look, shirt) {
+    const hair = ME.hair[look.hair], cloth = ME.cover[look.cover], top = shirt || ME.top[look.topColor], bottom = ME.bottom[look.bottomColor];
     const glow = HAIR_GLOW[look.hair], isDark = brightness(hair) < 70;
     return {
       skin: ME.skin[look.skin], deepSkin: look.skin >= 5, shoes: ME.shoes[look.shoes],
@@ -796,9 +797,20 @@ window.Me = (function () {
     return part(1) * 0.3 + part(3) * 0.59 + part(5) * 0.11;
   }
 
+  // For the class poses: arms and legs that bend (heroes.js, bonesOf).
+  function bonesFor(look, c) {
+    const sleeve = { tank: "none", tee: "tee", long: "long" }[look.top];
+    const bones = kit.bonesOf({ skin: c.skin, top: c.top, trim: c.trim, sleeve, thick: ARM[look.build] },
+                       { skin: c.skin, cloth: c.bottom, shoes: c.shoes, thick: LEG[look.build], kind: look.bottom }, { skirt: look.bottom === "skirt" });
+    const { paintLeg } = bones, bladeIsFar = look.legs === "bladeLeft";
+    if (!look.legs.startsWith("blade") || typeof Wheels === "undefined") return bones;
+    return { ...bones, paintLeg: (b, dots, far) => Boolean(far) === bladeIsFar ? Wheels.liveBlade(b, dots, look, kit) : paintLeg(b, dots) };
+  }
+
   // What founder() in heroes.js needs to know to put a person together.
-  function planFor(look) {
-    const c = colorsOf(look), hairdo = HAIRDOS[look.hairdo], nothing = () => {};
+  // top: another color for the shirt (neighbors.js, dressed).
+  function planFor(look, top) {
+    const c = colorsOf(look, top), hairdo = HAIRDOS[look.hairdo], nothing = () => {};
     const leg = paintLeg(look, c), blade = typeof Wheels !== "undefined" ? b => Wheels.blade(b, look, kit) : leg;
     return {
       founder: false, name: "Me", about: "You, made by you.",
@@ -807,7 +819,7 @@ window.Me = (function () {
       stats: { run: 1.05, jump: 1.05, float: 1, launch: 1.05 },
       skin: c.skin, brow: mix(c.hair, INK, 0.3), eyeRim: look.skin >= 5 ? mix(c.skin, "#e0a878", 0.15) : undefined, lashes: look.extras.includes("lashes"),
       blush: c.deepSkin ? "rgba(224, 84, 74, 0.42)" : undefined,
-      arm: paintArm(look, c), body: paintBody(look, c),
+      arm: paintArm(look, c), body: paintBody(look, c), bones: bonesFor(look, c),
       leg: look.legs === "bladeRight" ? blade : leg, farSideLeg: look.legs === "bladeLeft" ? blade : leg,
       mouth: b => paintMouth(b, look, c),
       hairPin: hairdo.pin || { x: 176, y: 104 },
@@ -836,12 +848,12 @@ window.Me = (function () {
   const made = {};
 
   function hero(anyLook, id = "me-1") {
-    const look = tidy(anyLook), words = JSON.stringify(look);
+    const look = tidy(anyLook), words = JSON.stringify({ ...look, uid: undefined });       // the uid is not in the picture
     if (made[id] && made[id].words === words) return made[id];
     const me = made[id] || (made[id] = freshPages()), plan = planFor(look), body = kit.founder(plan);
     const rolls = look.legs === "wheels" && typeof Wheels !== "undefined";
     if (rolls) Object.assign(body.paint, Wheels.parts(look, kit));
-    Object.assign(me, { id, name: look.name || "Me", about: plan.about, preset: true, me: true, look, words, size: body.size, rolls,
+    Object.assign(me, { id, name: look.name || "Me", about: plan.about, preset: true, me: true, look, words, size: body.size, rolls, bones: body.bones, paintHead: body.paint.head, heads: {},
                         feel: { ...NORMAL_FEEL, ...body.feel }, stats: { ...NORMAL_STATS, ...body.stats } });
     for (const { id: name } of PART_LIST) {
       Object.assign(me.parts[name], body.joints[name]);
@@ -895,6 +907,10 @@ window.Me = (function () {
     return typeof name === "string" ? [...name.replace(/\s+/g, " ").trim()].slice(0, NAME_LETTERS).join("").trim() : "";
   }
 
+  // Every saved person gets a secret name of their own, a uid. The places 1 to 4 can move, a uid never does.
+  const isUid = uid => typeof uid === "string" && /^u-[\w-]{1,40}$/.test(uid);
+  const newUid = () => "u-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+
   // Repairs a look: anything missing or strange turns into the first friendly look.
   function tidy(look) {
     const first = start(), from = look && typeof look === "object" ? look : {};
@@ -903,6 +919,7 @@ window.Me = (function () {
     const hairdo = word("hairdo", Object.keys(HAIRDOS)), cover = number("cover", ME.cover.length);
     const extras = EXTRAS.filter(extra => Array.isArray(from.extras) && from.extras.includes(extra));
     return {
+      ...(isUid(from.uid) ? { uid: from.uid } : {}),
       name: cleanName(from.name),
       skin: number("skin", ME.skin.length), hairdo, hair: number("hair", ME.hair.length), cover: hairdo === "tail" && cover === RED ? YELLOW : cover,
       smile: word("smile", SMILES), extras: extras.includes("roundGlasses") ? extras.filter(extra => extra !== "squareGlasses") : extras,
@@ -968,8 +985,21 @@ window.Me = (function () {
     try {
       const saved = kept || JSON.parse(localStorage.getItem("brinco-me"));
       const people = saved.people.filter(look => look && typeof look === "object").slice(0, MOST).map(tidy);
-      return { now: Math.max(0, Math.min(people.length - 1, Math.floor(saved.now) || 0)), people };
+      const good = { now: Math.max(0, Math.min(people.length - 1, Math.floor(saved.now) || 0)), people };
+      if (nameEverybody(people)) write(good);                  // somebody from before the uids: write it down at once
+      return good;
     } catch (error) { return { now: 0, people: [] }; }         // nothing saved yet, or it is broken
+  }
+
+  // Says true when somebody had no uid yet, or the same one as somebody else.
+  function nameEverybody(people) {
+    let news = false;
+    people.forEach((look, i) => {
+      if (look.uid && !people.slice(0, i).some(other => other.uid === look.uid)) return;
+      look.uid = newUid();
+      news = true;
+    });
+    return news;
   }
 
   function write(saved) {
@@ -982,7 +1012,9 @@ window.Me = (function () {
   function save(look, slot) {
     const saved = read(), last = Math.min(saved.people.length, MOST - 1);
     const place = Number.isInteger(slot) && slot >= 0 ? Math.min(slot, last) : last;
-    saved.people[place] = tidy(look);
+    const { uid } = saved.people[place] || {}, mine = tidy(look);         // a new look, but still the same person
+    const free = mine.uid && !saved.people.some(other => other.uid === mine.uid);              // somebody who left and comes back
+    saved.people[place] = { ...mine, uid: uid || (free ? mine.uid : newUid()) };
     saved.now = place;
     write(saved);
     return place;
@@ -1015,7 +1047,8 @@ window.Me = (function () {
   return {
     ME, HAIRDOS, EXTRAS, SMILES, LEGS, TOPS, BOTTOMS, SIZE,
     NAME_LETTERS, start, mix: mixUp, tidy, hero, face, save, rename, remove, choose,
-    people: () => read().people,
+    people: () => read().people, planFor,
+    byUid(uid) { const { people } = read(), slot = people.findIndex(look => look.uid === uid); return slot < 0 ? null : { look: people[slot], slot }; },
     now: () => read().now,
     look: () => { const saved = read(); return saved.people[saved.now] || null; },
     matColor: look => ME.mat[tidy(look).mat]

@@ -511,7 +511,7 @@ window.addMoments = function (world, level) {
     draw(ctx, g) {
       for (const p of g.runners) show(ctx, p, p.stride - p.off);
       for (const s of g.signs) {                             // signs stay in front, so you can always read them
-        if (onScreen(s.x, 200)) Art.sign(ctx, { ...s, text: signWords(s.text) }, "sweatfest");
+        if (onScreen(s.x, 200)) drawSign(ctx, s, "sweatfest");
       }
     },
 

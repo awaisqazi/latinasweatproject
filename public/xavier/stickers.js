@@ -25,12 +25,13 @@ const STICKERS = [
   { id: "deep-calm",    name: "Deep calm",       how: "Breathe with 4 groups in one level",    now: w => w.breaths >= 4 },
   { id: "everybody",    name: "Everybody up",    how: "Wake up everybody in one level",        won: w => everybodyJoined(w) },
   { id: "furnished",    name: "Welcome home",    how: "Put all ten things in the new home",    won: () => savings.owned.length >= Home.ITEMS.length },
-  { id: "new-friend",   name: "New friend",      how: "Finish a level as somebody new",         won: () => chosenHero.id !== FIRST_HERO },
-  { id: "my-own",       name: "I made this",     how: "Finish a level as a hero you drew",     won: () => !chosenHero.preset && chosenHero.kind !== "top" }
+  { id: "new-friend",   name: "New friend",      how: "Finish a level as somebody new",         won: () => !Story.isOn() && chosenHero.id !== FIRST_HERO },
+  { id: "my-own",       name: "I made this",     how: "Finish a level as a hero you drew",     won: () => !heroNow().preset && heroNow().kind !== "top" }
 ];
 
 function stickersWon() {
-  try { return JSON.parse(readSaved("brinco-stickers")) || []; } catch (error) { return []; }
+  const saved = readThing("brinco-stickers");
+  return Array.isArray(saved) ? [...new Set(saved)].filter(id => typeof id === "string") : [];
 }
 
 function giveSticker(sticker) {
@@ -41,6 +42,7 @@ function giveSticker(sticker) {
 
 // when = "now" or "won"
 function checkStickers(when, world, h) {
+  if (world.extra || world.room) return;                                 // chapters of the Story are not a race for stickers
   const have = world.stickersHave || (world.stickersHave = stickersWon());
   for (const sticker of STICKERS) {
     if (world.warmup && sticker.id !== "warmed-up") continue;            // the warm-up is only practice

@@ -1,0 +1,148 @@
+// ============================================================
+//  SAVES: small boxes that remember things on this phone.
+//  A box keeps what is good and throws away what is broken.
+//
+//  boxes.fall.hat = "cat";      change something in a box
+//  keepBox("fall");             and save it
+// ============================================================
+
+// What a fresh box looks like. "story" is saved as "brinco-story", and so on.
+const BOX_KEYS = {
+  story:  { me: "", lamp: "opening", step: 0, stepName: "", done: [], seen: [], teams: [], stamps: 0, sentence: "", signature: [] },
+  class:  { friends: [] },
+  carry:  { owned: [], bag: [], van: [], outfit: "" },
+  fall:   { tune: [], hat: "", carried: false },
+  news:   { hung: [] },
+  gentle: { on: false },
+  maybe:  { door: "", lines: [] },
+  quick:  { who: "", where: "", how: "play" }
+};
+
+// Lists that only ever grow. Two open tabs put them together, so nothing gets lost.
+const BOX_JOINS = ["done", "seen", "hung"];
+// These three are one thing, the bookmark. They always come from the same tab.
+const BOOKMARK = ["lamp", "step", "stepName"];
+
+const MOST_FRIENDS = 24, MOST_STAMPS = 25, MOST_NEWS = 13, MOST_POCKETS = 2, MOST_SEATS = 4;
+const READY_TUNE = [{ long: false, pitch: 1 }, { long: true, pitch: 3 }, { long: false, pitch: 1 }];      // short, long, short: your tune until you make one
+
+// ---------- is it good? ----------
+
+const isId = one => typeof one === "string" && one !== "";
+const isPart = one => Number.isFinite(one) && one >= 0 && one <= 1;
+const isDot = one => Array.isArray(one) && isPart(one[0]) && isPart(one[1]);
+const isNote = one => kindOf(one) === "box" && typeof one.long === "boolean" && [0, 1, 2, 3, 4].includes(one.pitch);
+const isFriend = one => kindOf(one) === "box" && ["style", "cut", "top", "bottom", "legs", "skin", "hair", "hairdo"].every(key => isId(one[key])) && Number.isFinite(one.size);
+const once = list => [...new Set(list)];
+const wholeNumber = (number, most) => Number.isInteger(number) ? Math.max(0, Math.min(most, number)) : 0;
+// Lines you drew are dots with a null between two lines.
+const goodLines = (list, most) => list.filter(one => one === null || isDot(one)).slice(0, most);
+
+// More checks for one box: (box) => box. They run when the page opens, and once more when all files are there.
+const BOX_TIDY = {
+  story(box) {
+    box.done = once(box.done).filter(id => typeof LAMPS === "undefined" ? isId(id) : LAMPS.includes(id));      // only lamps that exist
+    box.seen = once(box.seen).filter(isId);
+    box.teams = once(box.teams).filter(isId);
+    box.step = wholeNumber(box.step, 999);
+    box.stamps = wholeNumber(box.stamps, MOST_STAMPS);
+    box.signature = goodLines(box.signature, 200);
+    return box;
+  },
+  class(box) {
+    box.friends = box.friends.filter(isFriend).slice(0, MOST_FRIENDS).map(({ colors, ...look }) => look);      // colors is only a memory of People.draw
+    return box;
+  },
+  carry(box) {
+    // Is it packed but not yours? Then it goes back. A thing nobody knows may come from a newer game, so it stays.
+    const mayCome = id => {
+      const thing = typeof CARRY === "undefined" ? null : CARRY.find(one => one.id === id);
+      return isId(id) && (!thing || thing.given || thing.lent || box.owned.includes(id));
+    };
+    box.owned = once(box.owned).filter(isId);
+    box.bag = once(box.bag).filter(mayCome).slice(0, MOST_POCKETS);
+    box.van = once(box.van).filter(mayCome).slice(0, MOST_SEATS);
+    return box;
+  },
+  fall(box) {
+    box.tune = box.tune.filter(isNote).slice(0, 5);
+    if (box.tune.length < 3) box.tune = READY_TUNE.map(note => ({ ...note }));
+    return box;
+  },
+  news(box) {
+    box.hung = once(box.hung).filter(number => Number.isInteger(number) && number >= 1 && number <= MOST_NEWS);
+    return box;
+  },
+  maybe(box) {
+    box.lines = goodLines(box.lines, 600);
+    return box;
+  },
+  quick(box) {
+    if (!["play", "practice", "turns"].includes(box.how)) box.how = "play";
+    return box;
+  }
+};
+
+// ---------- opening the boxes ----------
+
+const boxes = {}, boxTexts = {};         // boxTexts: how each box looked in the browser when we last saw it
+for (const name in BOX_KEYS) boxes[name] = openBox(name);
+addEventListener("DOMContentLoaded", () => { for (const name in BOX_TIDY) BOX_TIDY[name](boxes[name]); });
+
+function openBox(name) {
+  boxTexts[name] = readSaved("brinco-" + name);
+  return tidyBox(name, readBox(boxTexts[name]));
+}
+
+function readBox(text) {
+  try { return JSON.parse(text); } catch (error) { return null; }      // broken? Then it starts fresh
+}
+
+function tidyBox(name, saved) {
+  const fresh = JSON.parse(JSON.stringify(BOX_KEYS[name])), box = { ...fresh };
+  if (kindOf(saved) === "box") {
+    Object.assign(box, saved, fresh);                      // things from a newer game stay in the box
+    for (const key in fresh) if (kindOf(saved[key]) === kindOf(fresh[key])) box[key] = saved[key];
+  }
+  return BOX_TIDY[name] ? BOX_TIDY[name](box) : box;
+}
+
+function kindOf(thing) {
+  if (Array.isArray(thing)) return "list";
+  if (thing === null || thing === undefined || Number.isNaN(thing)) return "nothing";
+  return typeof thing === "object" ? "box" : typeof thing;
+}
+
+// ---------- saving ----------
+
+// Gives back false when the browser can't save. Then the box lives until you close the page.
+// keepBox("maybe", { empty: ["lines"] }) empties a list on purpose, also when another tab has something in it.
+function keepBox(name, { empty = [] } = {}) {
+  const box = boxes[name], text = readSaved("brinco-" + name);
+  for (const key of empty) box[key] = JSON.parse(JSON.stringify(BOX_KEYS[name][key]));
+  if (text && text !== boxTexts[name]) joinBox(name, text, empty);
+  try { localStorage.setItem("brinco-" + name, JSON.stringify(box)); } catch (error) { return false; }
+  boxTexts[name] = JSON.stringify(box);
+  return true;
+}
+
+// Another tab saved this box, too. What you changed here is yours. The rest comes from there, and lists that only grow are put together.
+function joinBox(name, text, empty) {
+  const box = boxes[name], theirs = tidyBox(name, readBox(text)), before = tidyBox(name, readBox(boxTexts[name]));
+  const changed = key => JSON.stringify(box[key]) !== JSON.stringify(before[key]), newMark = BOOKMARK.some(changed);
+  for (const key in theirs) {
+    if (empty.includes(key)) continue;
+    if (BOX_JOINS.includes(key)) box[key] = once([...theirs[key], ...box[key]]);
+    else if (!(BOOKMARK.includes(key) ? newMark : changed(key))) box[key] = theirs[key];
+  }
+}
+
+// Two open tabs: when the other one saves something, this one hears about it.
+addEventListener("storage", event => {
+  const name = String(event.key).replace("brinco-", "");
+  if (BOX_KEYS[name] && event.key === "brinco-" + name && event.newValue) {
+    joinBox(name, event.newValue, []);
+    boxTexts[name] = event.newValue;
+  }
+  if (event.key === "brinco-home" && typeof lookInPurse === "function") lookInPurse();
+});

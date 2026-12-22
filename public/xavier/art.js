@@ -2064,28 +2064,30 @@
   }
 
   // A wooden sign. The board grows to fit the words.
-  const SIGN_FONT = "bold 15px 'Trebuchet MS', 'Avenir Next', Verdana, sans-serif";
+  const SIGN_FONT = "px 'Trebuchet MS', 'Avenir Next', Verdana, sans-serif";
   const signSizes = {};   // remembers how wide each text is
 
-  function signSize(ctx, text) {
-    if (signSizes[text]) return signSizes[text];
+  function signSize(ctx, text, letters) {
+    const key = letters + text, high = letters * 19 / 15;
+    if (signSizes[key]) return signSizes[key];
     const lines = text.split("\n");
     let widest = 30;
     for (let i = 0; i < lines.length; i++) {
       widest = Math.max(widest, num(ctx.measureText(lines[i]).width, 60));
     }
-    signSizes[text] = { lines: lines, w: widest + 30, h: lines.length * 19 + 17 };
-    return signSizes[text];
+    signSizes[key] = { lines: lines, w: widest + letters * 2, h: lines.length * high + 17, high: high };
+    return signSizes[key];
   }
 
+  // s.letters: how big the letters are. 15 is enough on a big screen, a phone needs more.
   function sign(ctx, s, theme) {
-    const c = themeOf(theme);
+    const c = themeOf(theme), letters = Math.ceil(num(s.letters, 15));
     const text = s.text === undefined || s.text === null ? "" : String(s.text);
     begin(ctx, s.x, s.y);
-    ctx.font = SIGN_FONT;
+    ctx.font = "bold " + letters + SIGN_FONT;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    const size = signSize(ctx, text);
+    const size = signSize(ctx, text, letters);
     const boardTop = -78 - size.h;            // high enough that the hero does not cover the words
     const wood = "#f3cb8a";
 
@@ -2106,7 +2108,7 @@
     rivet(ctx, size.w / 2 - 9, boardTop + 9, 2.2);
     ctx.fillStyle = "#3b1a2e";
     for (let i = 0; i < size.lines.length; i++) {
-      ctx.fillText(size.lines[i], 0, boardTop + 17 + i * 19);
+      ctx.fillText(size.lines[i], 0, boardTop + 7.5 + (i + 0.5) * size.high);
     }
     ctx.restore();
   }

@@ -65,7 +65,7 @@ const LIFE = {
       if (!spot) return waiting.push([words, i]);
       used.push(spot.x);
       const people = plug.people(what).map((p, n) => ({
-        y: 0, size: 1, ...p, who: makePerson(level.order * 100 + i * 7 + n, place.clothes, p.size < 0.9, p.cut), awake: 0, clock: hash(i, n) * 6
+        y: 0, size: 1, ...p, who: makePerson((level.seed || level.order * 100) + i * 7 + n, place.clothes, p.size < 0.9, p.cut), awake: 0, clock: hash(i, n) * 6
       }));
       world.lifePeople += people.length;
       world.gadgets.push({ kind, what, x: spot.x, y: spot.y, homeX: spot.x, homeY: spot.y, clock: hash(i, 3) * 5, number: i, people,
