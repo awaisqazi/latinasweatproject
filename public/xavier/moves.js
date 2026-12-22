@@ -151,7 +151,8 @@ const KEY_SHAPES = {
 function drawKeys(ctx, names, pressed, x, y) {
   const touch = document.body.classList.contains("touching");
   const wide = name => !touch && name === "jump" ? 86 : 46;
-  const rows = names.length > 2 ? [names.slice(0, 2), names.slice(2)] : [names];
+  const tooWide = names.reduce((sum, name) => sum + wide(name) + 8, 0) > 116;                  // then we use two rows
+  const rows = tooWide ? [names.slice(0, -1), names.slice(-1)] : [names];
   rows.forEach((row, r) => {
     const all = row.reduce((sum, name) => sum + wide(name) + 8, -8);
     let left = x - all / 2;
