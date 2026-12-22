@@ -662,8 +662,7 @@ addEventListener("pointermove", event => {
 });
 for (const end of ["pointerup", "pointercancel"]) addEventListener(end, event => moveFinger(event, null));
 addEventListener("pointerup", () => { if (scene !== "pause") Sound.unlock(); });      // phones only allow sound after a tap ends
-addEventListener("touchmove", event => { if (scene === "play") event.preventDefault(); }, { passive: false });   // no scrolling while playing
-addEventListener("gesturestart", event => event.preventDefault());                    // no zooming on an iPhone
+// phone.js keeps the phone's own tricks away, like zooming in when you tap Jump twice.
 addEventListener("contextmenu", event => event.preventDefault());   // no menu on a long press
 if (matchMedia("(pointer: coarse)").matches) useTouch(true);
 

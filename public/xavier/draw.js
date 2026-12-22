@@ -2061,7 +2061,6 @@
     if (key === "y" || event.shiftKey) timeTravel(future, past); else timeTravel(past, future);
   });
   addEventListener("contextmenu", event => { if (event.target !== get("name")) event.preventDefault(); });
-  addEventListener("gesturestart", event => event.preventDefault());       // no page zoom on iPads
   addEventListener("resize", fitEverything);
   addEventListener("pagehide", saveNow);
   document.addEventListener("visibilitychange", () => {

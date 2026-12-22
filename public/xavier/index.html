@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>LSP Quest</title>
 <meta name="description" content="Run, jump and spin through the true story of the Latina Sweat Project. Play it on a phone, tablet or computer.">
 <meta name="robots" content="noindex, nofollow">
@@ -25,8 +25,10 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://latinasweatproject.com/xavier/share.png">
 <style>
-  * { box-sizing: border-box; margin: 0; }
-  html { height: 100%; }
+  * { box-sizing: border-box; margin: 0; touch-action: pan-x pan-y; }      /* fingers may scroll, but never zoom */
+  html { height: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }      /* phones: don't blow up the words sideways */
+  #screen, #touch, #touch * { touch-action: none; }
+  html.zoomed * { touch-action: auto !important; }      /* somebody got zoomed in: let them out (phone.js) */
   body {
     background: #2b1b33; color: #fff; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
     overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;
@@ -40,7 +42,7 @@
   canvas { display: block; }
   [hidden] { display: none !important; }
 
-  .menu { position: fixed; inset: 0; display: grid; grid-auto-rows: max-content; align-content: safe center; gap: 14px; padding: calc(24px + var(--top)) calc(24px + var(--right)) calc(24px + var(--bottom)) calc(24px + var(--left)); overflow-y: auto; }
+  .menu { position: fixed; inset: 0; display: grid; grid-auto-rows: max-content; align-content: safe center; overscroll-behavior: contain; gap: 14px; padding: calc(24px + var(--top)) calc(24px + var(--right)) calc(24px + var(--bottom)) calc(24px + var(--left)); overflow-y: auto; }
   #pause, #won, #over { background: rgba(43, 27, 51, .82); justify-items: center; text-align: center; }
   #title { justify-items: start; padding-left: max(calc(20px + var(--left)), 7vw); }
   h1 { font-size: clamp(52px, 10vw, 112px); line-height: 1; text-shadow: 0 5px 0 #2b1b33; }
@@ -140,7 +142,7 @@
     --edge: clamp(14px, 3vw, 40px); pointer-events: none;
     padding: 0 max(var(--edge), var(--right)) max(var(--edge), var(--bottom)) max(var(--edge), var(--left));
   }
-  #touch div { display: flex; pointer-events: auto; touch-action: none; }
+  #touch div { display: flex; pointer-events: auto; }
   #touch span {
     display: grid; place-items: center; width: clamp(76px, 10vw, 118px); height: clamp(76px, 10vw, 118px);
     background: rgba(255, 244, 225, .56); color: #2b1b33; border: 3px solid #2b1b33; font-size: 20px;
@@ -203,7 +205,7 @@
     #home { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 16px; }
     #home header { grid-column: 1 / -1; }
     #homeTop { align-self: start; top: calc(-14px - var(--top)); }
-    #homePicture { height: calc(100vh - 128px - var(--top) - var(--bottom)); min-height: 170px; }
+    #homePicture { height: calc(100vh - 128px - var(--top) - var(--bottom)); height: calc(100dvh - 128px - var(--top) - var(--bottom)); min-height: 170px; }
     #homeWords { font-size: 16px; margin-top: 4px; }
     #homeList { grid-template-columns: 1fr; gap: 9px; padding-top: 8px; }
     #homeList canvas { width: 62px; height: 62px; }
@@ -385,67 +387,69 @@
   }
 </script>
 
-<script src="tweaks.js?v=48f22d38"></script>
+<script src="phone.js?v=78c3444b"></script>
+<script>check("phone.js", window.Phone);</script>
+<script src="tweaks.js?v=78c3444b"></script>
 <script>check("tweaks.js", window.TWEAKS);</script>
-<script src="sound.js?v=48f22d38"></script>
+<script src="sound.js?v=78c3444b"></script>
 <script>check("sound.js", window.Sound);</script>
-<script src="art.js?v=48f22d38"></script>
+<script src="art.js?v=78c3444b"></script>
 <script>check("art.js", window.Art);</script>
-<script src="people.js?v=48f22d38"></script>
+<script src="people.js?v=78c3444b"></script>
 <script>check("people.js", window.People);</script>
-<script src="builder.js?v=48f22d38"></script>
+<script src="builder.js?v=78c3444b"></script>
 <script>check("builder.js", typeof Track !== "undefined");</script>
-<script src="powers.js?v=48f22d38"></script>
+<script src="powers.js?v=78c3444b"></script>
 <script>check("powers.js", window.Powers);</script>
-<script src="puppet.js?v=48f22d38"></script>
+<script src="puppet.js?v=78c3444b"></script>
 <script>check("puppet.js", typeof drawAnyHero !== "undefined");</script>
-<script src="heroes.js?v=48f22d38"></script>
+<script src="heroes.js?v=78c3444b"></script>
 <script>check("heroes.js", typeof HEROES !== "undefined");</script>
-<script src="levels.js?v=48f22d38"></script>
+<script src="levels.js?v=78c3444b"></script>
 <script>check("levels.js", LEVELS.length > 0);</script>
-<script src="story/1-villita.js?v=48f22d38"></script>
+<script src="story/1-villita.js?v=78c3444b"></script>
 <script>check("story/1-villita.js", LEVELS.some(level => level.id === "villita"));</script>
-<script src="story/2-parks.js?v=48f22d38"></script>
+<script src="story/2-parks.js?v=78c3444b"></script>
 <script>check("story/2-parks.js", LEVELS.some(level => level.id === "parks"));</script>
-<script src="story/3-studio.js?v=48f22d38"></script>
+<script src="story/3-studio.js?v=78c3444b"></script>
 <script>check("story/3-studio.js", LEVELS.some(level => level.id === "studio"));</script>
-<script src="story/4-graduation.js?v=48f22d38"></script>
+<script src="story/4-graduation.js?v=78c3444b"></script>
 <script>check("story/4-graduation.js", LEVELS.some(level => level.id === "graduation"));</script>
-<script src="story/5-sweatfest.js?v=48f22d38"></script>
+<script src="story/5-sweatfest.js?v=78c3444b"></script>
 <script>check("story/5-sweatfest.js", LEVELS.some(level => level.id === "sweatfest"));</script>
-<script src="story/6-gala.js?v=48f22d38"></script>
+<script src="story/6-gala.js?v=78c3444b"></script>
 <script>check("story/6-gala.js", LEVELS.some(level => level.id === "gala"));</script>
-<script src="story/7-popups.js?v=48f22d38"></script>
+<script src="story/7-popups.js?v=78c3444b"></script>
 <script>check("story/7-popups.js", LEVELS.some(level => level.id === "popups"));</script>
-<script src="story/8-ddlm.js?v=48f22d38"></script>
+<script src="story/8-ddlm.js?v=78c3444b"></script>
 <script>check("story/8-ddlm.js", LEVELS.some(level => level.id === "ddlm"));</script>
-<script src="story/9-muralpark.js?v=48f22d38"></script>
+<script src="story/9-muralpark.js?v=78c3444b"></script>
 <script>check("story/9-muralpark.js", LEVELS.some(level => level.id === "muralpark"));</script>
-<script src="book.js?v=48f22d38"></script>
+<script src="book.js?v=78c3444b"></script>
 <script>check("book.js", typeof BOOK !== "undefined");</script>
-<script src="crowd.js?v=48f22d38"></script>
+<script src="crowd.js?v=78c3444b"></script>
 <script>check("crowd.js", typeof claim !== "undefined");</script>
-<script src="front.js?v=48f22d38"></script>
+<script src="front.js?v=78c3444b"></script>
 <script>check("front.js", typeof FrontRow !== "undefined");</script>
-<script src="life.js?v=48f22d38"></script>
+<script src="life.js?v=78c3444b"></script>
 <script>check("life.js", window.addLife);</script>
-<script src="moments.js?v=48f22d38"></script>
+<script src="moments.js?v=78c3444b"></script>
 <script>check("moments.js", window.addMoments);</script>
-<script src="home.js?v=48f22d38"></script>
+<script src="home.js?v=78c3444b"></script>
 <script>check("home.js", window.Home);</script>
-<script src="hero.js?v=48f22d38"></script>
+<script src="hero.js?v=78c3444b"></script>
 <script>check("hero.js", typeof updateHero !== "undefined");</script>
-<script src="things.js?v=48f22d38"></script>
+<script src="things.js?v=78c3444b"></script>
 <script>check("things.js", typeof updateThings !== "undefined");</script>
-<script src="moves.js?v=48f22d38"></script>
+<script src="moves.js?v=78c3444b"></script>
 <script>check("moves.js", window.drawMovesPage);</script>
-<script src="tinker.js?v=48f22d38"></script>
+<script src="tinker.js?v=78c3444b"></script>
 <script>check("tinker.js", window.drawTinkerPage);</script>
-<script src="shop.js?v=48f22d38"></script>
+<script src="shop.js?v=78c3444b"></script>
 <script>check("shop.js", typeof buy !== "undefined");</script>
-<script src="stickers.js?v=48f22d38"></script>
+<script src="stickers.js?v=78c3444b"></script>
 <script>check("stickers.js", typeof STICKERS !== "undefined");</script>
-<script src="game.js?v=48f22d38"></script>
+<script src="game.js?v=78c3444b"></script>
 <script>check("game.js", typeof startLevel !== "undefined" && document.body.dataset.scene);</script>
 </body>
 </html>
