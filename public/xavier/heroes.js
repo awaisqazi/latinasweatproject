@@ -203,7 +203,7 @@ const HEROES = (function () {
     spot(b, x + wide * 0.32, y + tall * 0.36, wide * 0.18, wide * 0.18, WHITE);
   }
 
-  function cheek(b, x, y, r = 12) { spot(b, x, y, r, r * 0.75, "rgba(255, 110, 120, 0.6)"); }
+  function cheek(b, x, y, r = 12, color = "rgba(255, 110, 120, 0.6)") { spot(b, x, y, r, r * 0.75, color); }
 
   function smile(b, x, y, wide, deep) { bend(b, [x - wide, y, x, y + deep * 2, x + wide, y], 8, INK); }
 
@@ -349,29 +349,35 @@ const HEROES = (function () {
     });
   }
 
+  function faceShape(b) {
+    b.moveTo(158, 106);
+    b.bezierCurveTo(158, 44, 262, 44, 262, 106);
+    b.bezierCurveTo(262, 152, 240, 176, 212, 176);
+    b.bezierCurveTo(182, 176, 158, 152, 158, 106);
+    b.closePath();
+  }
+
+  function ear(b, skin) { toy(b, skin, () => oval(b, 164, 126, 11, 14), null, 9); }
+
   // The face. Hair goes behind it first, and in front of it after.
   function founderFace(b, look) {
-    toy(b, look.skin, () => oval(b, 164, 126, 11, 14), null, 9);                               // ear
-    toy(b, look.skin, () => {
-      b.moveTo(158, 106);
-      b.bezierCurveTo(158, 44, 262, 44, 262, 106);
-      b.bezierCurveTo(262, 152, 240, 176, 212, 176);
-      b.bezierCurveTo(182, 176, 158, 152, 158, 106);
-      b.closePath();
-    }, () => {
+    ear(b, look.skin);
+    toy(b, look.skin, () => faceShape(b), () => {
       shade(b, 202, 104, 58, 66);
-      cheek(b, 182, 142, 13);
-      cheek(b, 246, 140, 11);
+      cheek(b, 182, 142, 13, look.blush);
+      cheek(b, 246, 140, 11, look.blush);
     });
-    founderEye(b, 197, 116, 10, 13, -1);
-    founderEye(b, 239, 116, 9, 13, 1);
+    founderEye(b, 197, 116, 10, 13, -1, look);
+    founderEye(b, 239, 116, 9, 13, 1, look);
     bend(b, [184, 95, 196, 88, 208, 93], 6, look.brow);
     bend(b, [230, 93, 241, 88, 250, 94], 6, look.brow);
     bend(b, [221, 128, 226, 134, 219, 136], 5, dark(look.skin, 0.4));                          // nose
   }
 
-  function founderEye(b, x, y, wide, tall, side) {
+  function founderEye(b, x, y, wide, tall, side, look) {
+    if (look.eyeRim) spot(b, x, y, wide + 3.5, tall + 3.5, look.eyeRim);                       // a soft rim, so dark eyes show on dark skin
     buttonEye(b, x, y, wide, tall);
+    if (look.lashes === false) return;
     bend(b, [x + side * wide * 0.7, y - tall * 0.7, x + side * (wide + 8), y - tall - 3], 5, INK);   // lashes
   }
 
@@ -385,35 +391,44 @@ const HEROES = (function () {
     }, () => spot(b, 220, 172, wide * 0.6, 9, "#e8606b"), 7);
   }
 
-  // Founders have big heads, so you can see who is who from far away.
-  function bigger(paintHair) {
+  // Founders have big heads, so you can see who is who from far away. Small people have even bigger ones.
+  function bigger(paintHair, headSize) {
     return b => {
       b.translate(204, 178);
-      b.scale(1.16, 1.16);
+      b.scale(headSize, headSize);
       b.translate(-204, -178);
       paintHair(b);
     };
   }
 
+  // A wider body has its arms further out.
+  function moved(paint, x) { return b => { b.translate(x, 0); paint(b); }; }
+
   // Puts one founder together from a list of colors and a few hair brushes.
+  // me.js uses this for you, too. It brings its own arm, leg, body and mouth, and changes the sizes.
   function founder(look) {
+    const { size = 80, headSize = 1.16, wide = 1 } = look;
+    const arm = look.arm || founderArm(look), leg = look.leg || founderLeg(look), farSideLeg = look.farSideLeg || leg;
+    const body = look.body || (b => founderBody(b, look)), mouth = look.mouth || (b => bigSmile(b, look.smile));
+    const out = x => 202 + (x - 202) * wide;                   // a pin on a wide body moves away from the middle
+    const { hairPin } = look;
     return {
-      id: look.id, name: look.name, size: 80, founder: true, about: look.about, feel: look.feel, stats: look.stats,
+      id: look.id, name: look.name, size, founder: look.founder !== false, about: look.about, feel: look.feel, stats: look.stats,
       joints: {
-        armBack: { x: 164, y: 208 }, armFront: { x: 240, y: 208 }, legBack: { x: 186, y: 296 }, legFront: { x: 220, y: 296 },
-        extra: { x: 204 + (look.hairPin.x - 204) * 1.16, y: 178 + (look.hairPin.y - 178) * 1.16 }, body: { x: 202, y: 300 }, head: { x: 204, y: 176 }
+        armBack: { x: out(164), y: 208 }, armFront: { x: out(240), y: 208 }, legBack: { x: out(186), y: 296 }, legFront: { x: out(220), y: 296 },
+        extra: { x: 204 + (hairPin.x - 204) * headSize, y: 178 + (hairPin.y - 178) * headSize }, body: { x: 202, y: 300 }, head: { x: 204, y: 176 }
       },
       paint: {
-        armBack: farArm(founderArm(look)), armFront: founderArm(look),
-        legBack: farLeg(founderLeg(look), -36), legFront: founderLeg(look),
-        extra: bigger(look.swingingHair),
-        body(b) { founderBody(b, look); },
+        armBack: moved(farArm(arm), out(164) - 164), armFront: moved(arm, out(240) - 240),
+        legBack: moved(farLeg(farSideLeg, -36), out(186) - 186), legFront: moved(leg, out(220) - 220),
+        extra: bigger(look.swingingHair, headSize),
+        body,
         head: bigger(b => {
           look.hairBehind(b);
           founderFace(b, look);
-          bigSmile(b, look.smile);
+          mouth(b);
           look.hairInFront(b);
-        })
+        }, headSize)
       }
     };
   }
@@ -1139,6 +1154,15 @@ const HEROES = (function () {
     }, 10);
   }
 
+
+  // The brushes, for people you make yourself. me.js and wheels.js use them.
+  window.HeroKit = {
+    founder, founderArm, founderLeg, founderBody, founderFace, faceShape, ear, INK, LINE, SHADOW, SHINE, WHITE, TAU,
+    mix, dark, light, tone,
+    oval, roundBox, zigzag, curve,
+    fill, stroke, spot, bend, toy, shade, shadeSide, tube, limb,
+    hand, peg, shoe, farLeg, farArm, eye, buttonEye, cheek, smile, laugh, bigSmile
+  };
 
   // Everyone on this list shows up in the game.
   return [margarita, vanessa, vero, mascot, enrolla, nanaPesa, cuenco, chiqui, liga, retumbo, abani];

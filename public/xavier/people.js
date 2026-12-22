@@ -16,6 +16,8 @@ window.People = (function () {
   const HAIRS = ["#2a1a1c", "#3a221c", "#1f1720", "#5a3320", "#7c4a26", "#a86a34", "#b9b4b8"];
   const HAIRDOS = ["long", "long", "tail", "bun", "curls", "short", "short", "braids", "bald", "cap"];
 
+  const FRAMES = ["#17b890", "#e4572e", "#f2b134", "#4c86c6", "#d9567a"];      // bright chairs
+
   // What people wear. tops and bottoms are colors, cut is the shape.
   const CLOTHES = {
     yoga:  { tops: ["#e4572e", "#17b890", "#4c86c6", "#2f2a3a", "#f2b134", "#d9567a", "#f4efe6", "#7a5bb0"],
@@ -28,12 +30,15 @@ window.People = (function () {
              bottoms: ["#22222e", "#6b2f4e", "#b3213a"], cuts: ["gown", "skirt", "pants"] }
   };
 
-  // The same number always makes the same person.
-  function make(number, style = "yoga") {
+  // Most people walk on two feet. In every 24 there is one who rolls, and one who runs on a blade.
+  function legsOf(number) { return { 18: "wheels", 16: "blade" }[number % 24] || "shoes"; }
+
+  // The same number always makes the same person. legs can ask for "wheels", "blade" or "shoes".
+  function make(number, style = "yoga", legs = legsOf(number)) {
     const closet = CLOTHES[style] || CLOTHES.yoga;
     const top = pick(closet.tops, number, 3), cut = pick(closet.cuts, number, 5);
     return {
-      number, style, cut, top,
+      number, style, cut, top, legs, frame: pick(FRAMES, number, 11),
       skin: pick(SKINS, number, 1), hair: pick(HAIRS, number, 2), hairdo: pick(HAIRDOS, number, 7),
       bottom: cut === "gown" || cut === "suit" ? top : pick(closet.bottoms, number, 4),
       shoes: style === "yoga" ? null : pick(["#2f2a3a", "#f4efe6", "#7a5a3c"], number, 6),
@@ -127,6 +132,40 @@ window.People = (function () {
     })
   };
 
+  // ---------- the same poses, on wheels ----------
+  // The arms and the chest do the pose. The legs stay on the foot rest.
+
+  const TOP_JOINTS = ["hip", "chest", "head", "elbowL", "elbowR", "handL", "handR"], SEAT = [-2, -24];
+
+  // Moves somebody from the floor, or from their feet, into the chair. When they hop, the chair hops.
+  function onSeat(j) {
+    const up = j.floor ? 0 : Math.max(0, Math.min(-j.footL[1], -j.footR[1]));
+    const now = Object.assign({}, j, { floor: false, up: [0, up] }), dx = SEAT[0] - j.hip[0], dy = SEAT[1] - up - j.hip[1];
+    for (const joint of TOP_JOINTS) now[joint] = [j[joint][0] + dx, j[joint][1] + dy];
+    return now;
+  }
+
+  // These moves are different in a chair: push and roll, bend over your knees, lift yourself up on strong arms.
+  const ON_WHEELS = {
+    jog: t => {
+      const push = wave(t, 7, 1);
+      return onSeat(upright({ chest: [6 + push, -53], head: [11 + push, -70], elbowL: [-10 + push * 5, -44], elbowR: [2 + push * 7, -42], handL: [-9 + push * 9, -35], handR: [4 + push * 11, -36], roll: t * 7 }));
+    },
+    dog: t => onSeat(upright({ chest: [13, -45], head: [24, -50 + wave(t, 1.2, 1)], elbowL: [15, -34], elbowR: [18, -34], handL: [19, -21], handR: [22, -21] })),
+    pushup: t => {
+      const lift = Math.max(0, wave(t, 4, 7)), j = onSeat(upright({ elbowL: [-15, -46], elbowR: [15, -46], handL: [-9, -37], handR: [9, -37] }));
+      for (const joint of ["hip", "chest", "head"]) j[joint][1] -= lift;
+      return j;
+    },
+    rest: () => onSeat(upright({ chest: [8, -51], head: [16, -63], handL: [6, -34], handR: [12, -34] }))
+  };
+
+  function poseOf(who, pose, t) {
+    const known = POSES[pose] ? pose : "stand";
+    if (who.legs !== "wheels") return POSES[known](t);
+    return ON_WHEELS[known] ? ON_WHEELS[known](t) : onSeat(POSES[known](t));
+  }
+
   // Lonely people. Heads down, and nothing moves.
   function lonely(pose) {
     const j = POSES[pose] ? POSES[pose](0) : POSES.stand(0);
@@ -156,6 +195,7 @@ window.People = (function () {
     who.colors[key] = {
       skin, skinDark: mix(skin, "#2b1230", 0.16), hair: paint(who.hair), top: paint(who.top), topDark: paint(mix(who.top, "#2b1230", 0.22)),
       bottom: paint(who.bottom), bottomDark: paint(mix(who.bottom, "#2b1230", 0.25)), shoes: who.shoes ? paint(who.shoes) : skin,
+      frame: paint(who.frame), tire: paint("#3f3850"), steel: paint("#a9aec0"),
       ink: paint("#2b1b33"), white: paint("#fff6e6"), flower: paint("#f59a1b"), flowerDark: paint("#d8641a"), gold: paint("#ffd23f"), box: paint("#c98a4b")
     };
     return who.colors[key];
@@ -176,9 +216,9 @@ window.People = (function () {
   //   size, flip, awake (0 to 1), air and howMuchAir (a tint), from and blend (coming out of an older pose)
   function draw(ctx, who, pose, x, y, t = 0, more = {}) {
     const awake = more.awake ?? 1, size = (more.size || 1) * who.size;
-    let joints = (POSES[pose] || POSES.stand)(t);
-    if (more.from && more.blend < 1) joints = between((POSES[more.from] || POSES.stand)(t), joints, more.blend);
-    if (awake < 1) joints = between(lonely(pose), joints, awake);
+    let joints = poseOf(who, pose, t);
+    if (more.from && more.blend < 1) joints = between(poseOf(who, more.from, t), joints, more.blend);
+    if (awake < 1) joints = between(who.legs === "wheels" ? onSeat(lonely("stand")) : lonely(pose), joints, awake);
     const c = colorsOf(who, awake, more.air || "", more.howMuchAir || 0);
     ctx.save();
     ctx.translate(x, y);
@@ -206,11 +246,12 @@ window.People = (function () {
 
   function body(ctx, who, j, c, asleep) {
     const shoulderL = [j.chest[0] - 8, j.chest[1] + 3], shoulderR = [j.chest[0] + 8, j.chest[1] + 3];
-    const sleeve = who.cut === "suit" ? c.topDark : c.skin;
+    const sleeve = who.cut === "suit" ? c.topDark : c.skin, rolls = who.legs === "wheels";
 
     backHair(ctx, who, j, c);
     if (j.floor) limb(ctx, shoulderL, j.elbowL, j.handL, 6.5, sleeve);
-    legs(ctx, who, j, c);
+    if (rolls) chair(ctx, who, j, c);
+    else legs(ctx, who, j, c);
 
     // The body is one fat line from the hips to the chest.
     ctx.beginPath();
@@ -220,11 +261,12 @@ window.People = (function () {
     ctx.strokeStyle = c.top;
     ctx.stroke();
     if (who.cut === "suit" && !j.floor) shirt(ctx, j, c);
-    if (who.cut === "gown" && !j.floor) gown(ctx, j, c);
+    if (who.cut === "gown" && !j.floor && !rolls) gown(ctx, j, c);
 
     limb(ctx, [j.chest[0], j.chest[1]], [(j.chest[0] + j.head[0]) / 2, (j.chest[1] + j.head[1]) / 2], j.head, 7, c.skinDark);
     if (!j.floor) limb(ctx, shoulderL, j.elbowL, j.handL, 6.5, sleeve);
     head(ctx, who, j, c, asleep);
+    if (rolls) wheel(ctx, -3, j, c);
     limb(ctx, shoulderR, j.elbowR, j.handR, 6.5, sleeve);
     dot(ctx, j.handL[0], j.handL[1], 3.6, c.skin);
     dot(ctx, j.handR[0], j.handR[1], 3.6, c.skin);
@@ -234,8 +276,9 @@ window.People = (function () {
   function legs(ctx, who, j, c) {
     const bare = who.cut === "shorts" || who.cut === "skirt";
     limb(ctx, [j.hip[0] - 4, j.hip[1]], j.kneeL, j.footL, 8.5, bare ? c.skinDark : c.bottomDark);
-    limb(ctx, [j.hip[0] + 4, j.hip[1]], j.kneeR, j.footR, 8.5, bare ? c.skin : c.bottom);
-    for (const foot of [j.footL, j.footR]) {
+    if (who.legs === "blade") blade(ctx, j, c, bare);
+    else limb(ctx, [j.hip[0] + 4, j.hip[1]], j.kneeR, j.footR, 8.5, bare ? c.skin : c.bottom);
+    for (const foot of who.legs === "blade" ? [j.footL] : [j.footL, j.footR]) {
       ctx.beginPath();
       ctx.ellipse(foot[0] + 2, foot[1] - 2.4, 5.4, 2.8, 0, 0, TAU);
       ctx.fillStyle = c.shoes;
@@ -252,6 +295,59 @@ window.People = (function () {
     ctx.closePath();
     ctx.fillStyle = c.bottom;
     ctx.fill();
+  }
+
+  // One leg ends at the knee, and a springy blade does the rest.
+  function blade(ctx, j, c, bare) {
+    const [kx, ky] = j.kneeR, [fx, fy] = j.footR;
+    ctx.beginPath();
+    ctx.moveTo(kx, ky);
+    ctx.quadraticCurveTo(kx - 9, (ky + fy) / 2 + 3, fx - 1, fy - 2);
+    ctx.lineTo(fx + 7, fy - 2);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = c.steel;
+    ctx.stroke();
+    limb(ctx, [j.hip[0] + 4, j.hip[1]], [j.kneeR[0] / 1.12, (j.hip[1] + ky) / 2], j.kneeR, 8.5, bare ? c.skin : c.bottom);
+  }
+
+  // A chair: the far wheel, the low back, two legs on the foot rest. The near wheel comes later, on top.
+  function chair(ctx, who, j, c) {
+    const up = j.up[1], bare = who.cut === "shorts" || who.cut === "skirt", hip = [j.hip[0] + 2, -22 - up];
+    wheel(ctx, -9, j, c);
+    limb(ctx, [-13, -20 - up], [-12, -30 - up], [-15, -42 - up], 5, c.frame);
+    limb(ctx, [0, -14 - up], [13, -15 - up], [20, -3 - up], 3, c.frame);
+    limb(ctx, hip, [17, -27 - up], [15, -7 - up], 8.5, bare ? c.skinDark : c.bottomDark);
+    limb(ctx, hip, [21, -27 - up], [18, -6 - up], 8.5, bare ? c.skin : c.bottom);
+    if (bare) limb(ctx, hip, hip, [who.cut === "skirt" ? 14 : 9, -23 - up], 10, c.bottom);
+    ctx.beginPath();
+    ctx.ellipse(20, -5.5 - up, 5.4, 2.8, 0, 0, TAU);
+    ctx.fillStyle = c.shoes;
+    ctx.fill();
+    dot(ctx, 12, -4 - up, 4, c.tire);
+  }
+
+  function wheel(ctx, x, j, c) {
+    const y = -14.5 - j.up[1], roll = j.roll || 0;
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+      const turn = roll + i * TAU / 6, dx = Math.cos(turn) * 10, dy = Math.sin(turn) * 10;
+      ctx.moveTo(x - dx, y - dy);
+      ctx.lineTo(x + dx, y + dy);
+    }
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = c.white;
+    ctx.stroke();
+    ring(ctx, x, y, 12.5, 4, c.tire);
+    ring(ctx, x, y, 9.4, 2.2, c.frame);
+    dot(ctx, x, y, 3, c.frame);
+  }
+
+  function ring(ctx, x, y, r, wide, color) {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.lineWidth = wide;
+    ctx.strokeStyle = color;
+    ctx.stroke();
   }
 
   function gown(ctx, j, c) {

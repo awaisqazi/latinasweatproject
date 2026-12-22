@@ -10,7 +10,7 @@ const view = { x: 0, y: 0, w: 960, h: 540, zoom: 1, sky: 0, soil: 0 };
 const STEP = 1 / 120;
 const calmMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-let scene = "title";     // title, map, heroes, stickers, home, card, play, pause, won, over
+let scene = "title";     // title, map, heroes, maker, stickers, home, card, play, pause, won, over
 let levelNumber = 0;
 let world = null;
 let hero = null;
@@ -248,6 +248,7 @@ function keepCameraInside() {
 // ---------- drawing ----------
 
 function draw() {
+  if (scene === "maker") return;                        // the mirror page covers everything
   if (!world || ["title", "map", "heroes", "stickers", "home", "moves", "tinker"].includes(scene)) return drawTitle();
 
   ctx.save();
@@ -304,7 +305,8 @@ function drawTitle() {
   ctx.fillRect(0, -sky, view.w * 0.62, all);
   const action = SHOW_OFF[Math.floor(clock / 1.6) % SHOW_OFF.length];
   if (FOUNDERS.includes(chosenHero.id)) return drawTitleTrio(action);
-  const spot = titleFloor(), size = Math.min(5.4, 380 / (chosenHero.size || 64)) * spot.size;
+  const spot = titleFloor(), tall = chosenHero.me && spot.upright ? 285 : 380;         // big hair needs room under the words
+  const size = Math.min(5.4, tall / (chosenHero.size || 64)) * spot.size;
   ctx.save();
   ctx.translate(view.w * (spot.upright ? 0.5 : 0.74), spot.floor);
   ctx.scale(size, size);
@@ -547,35 +549,127 @@ function drawHero() {
 
 // The page where you pick a hero. Each one gets a small moving picture.
 const heroTiles = [];
+const ME_NAMES = ["Me", "Me too", "Me three", "Me four"];      // the people you made, in a row. There is room for four
+
+// The look of somebody who just said bye. They wait at the end of your people until you tap "Done", in case you want them back.
+let whoLeft = null;
 
 async function showHeroes() {
-  const box = document.getElementById("heroList");
-  box.textContent = "";
-  heroTiles.length = 0;
-  const ids = [...HEROES.map(one => one.id), "trompo", ...HeroShelf.all().map(one => one.id)];
+  const mine = Me.people().map((look, slot) => "me-" + (slot + 1));                      // the people you made stand first
+  const ids = [...mine, ...HEROES.map(one => one.id), "trompo", ...HeroShelf.all().map(one => one.id)];
+  const tiles = [];
   for (const id of ids) {
-    const one = await findHero(id);
-    const button = document.createElement("button"), picture = document.createElement("canvas"), name = document.createElement("span");
-    picture.width = picture.height = 180;
-    name.textContent = one.name || "My hero";
-    button.append(picture, name);
-    button.onclick = () => pickHero(one);
-    box.append(button);
-    heroTiles.push({ one, button, brush: picture.getContext("2d") });
+    const one = await findHero(id), tile = heroTile(one, nameOfHero(one));
+    tile.button.onclick = () => pickHero(one);
+    tiles.push(tile);
   }
+  if (whoLeft && mine.length < ME_NAMES.length) tiles.splice(mine.length, 0, comeBackTile(whoLeft));      // is there still a place?
+  heroTiles.splice(0, heroTiles.length, ...tiles);
+  document.getElementById("heroList").replaceChildren(...tiles.map(tile => Maker.withPencil(tile.button, tile.one.id)));
   describeHero();
+}
+
+function heroTile(one, words) {
+  const button = document.createElement("button"), picture = document.createElement("canvas"), name = document.createElement("span");
+  picture.width = picture.height = 180;
+  name.textContent = words;
+  button.append(picture, name);
+  return { one, button, brush: picture.getContext("2d") };
+}
+
+function nameOfHero(one) { return one.me ? ME_NAMES[one.id.slice(3) - 1] : one.name || "My hero"; }
+
+// Opens the page. First it does not listen for a moment, so the second half of a double tap does nothing.
+// After "That's me!" that moment is longer: a finger that still taps there would pick somebody else.
+// If it goes on and on in that same spot (or on the Enter key), it has to rest first, but never longer than STILL_TAPPING. All other taps count.
+const A_MOMENT = 350, AFTER_MIRROR = 1000, STILL_TAPPING = 5000, A_REST = 1200;      // in milliseconds
+const mirrorTap = { x: 0, y: 0, last: 0, until: 0 };         // where that finger is, when it last tapped, and until when we wait for it
+let heroesListenAt = 0, tooEarly = false;
+
+function openHeroes(wait) {
+  const now = performance.now();
+  setScene("heroes");
+  heroesListenAt = now + wait;
+  mirrorTap.until = wait === AFTER_MIRROR ? now + STILL_TAPPING : 0;
+  return showHeroes();
+}
+
+function isTooEarly(sameSpot) {
+  const now = performance.now();
+  const goesOn = sameSpot && now - mirrorTap.last < A_REST && now < mirrorTap.until;
+  if (goesOn) mirrorTap.last = now;
+  else mirrorTap.until = 0;                                  // it rested, or it went somewhere else
+  return goesOn || now < heroesListenAt;
+}
+
+addEventListener("pointerdown", event => {
+  if (scene === "maker") Object.assign(mirrorTap, { x: event.clientX, y: event.clientY, last: performance.now() });
+}, true);
+document.getElementById("heroes").addEventListener("pointerdown", event => {
+  tooEarly = isTooEarly(Math.hypot(event.clientX - mirrorTap.x, event.clientY - mirrorTap.y) < 60);
+}, true);
+document.getElementById("heroes").addEventListener("click", event => {
+  const isKey = event.isTrusted && event.detail === 0;       // see makeMe
+  if (isKey ? isTooEarly(true) : tooEarly) event.stopPropagation();       // this finger came down before we listened
+  tooEarly = false;
+}, true);
+
+// Opens the mirror (maker.js). slot is the person you want to change, 0 to 3. No slot makes a new one.
+// click is what opened it. A click without a finger or a mouse (detail 0) was a key, so the mirror shows its keyboard cursor.
+function makeMe(slot, click) {
+  if (slot === undefined && Me.people().length >= ME_NAMES.length) return fullHouse();
+  const keys = Boolean(click) && click.isTrusted && click.detail === 0;      // isTrusted: not one of the clicks phone.js makes
+  Maker.open({ slot, keys, bye: sayBye, back: () => openHeroes(A_MOMENT), after: async (look, place) => {
+    pickHero(await findHero("me-" + (place + 1)));
+    openHeroes(AFTER_MIRROR);
+  } });
+}
+
+// All four places are taken. The pencils wiggle: behind each one somebody can change, or say bye.
+function fullHouse() {
+  document.getElementById("heroName").textContent = "You made four people!";
+  document.getElementById("heroAbout").textContent = "Tap a pencil. One can say bye.";
+  Sound.play("boing");
+  for (const pencil of document.querySelectorAll("#heroList .pencil")) {
+    pencil.animate({ background: ["#ffd23f", "#ffd23f", "#fff4e1"] }, 2200);
+    if (!calmMotion) pencil.animate({ rotate: ["0deg", "-14deg", "14deg", "-14deg", "14deg", "0deg"] }, { duration: 550, iterations: 2 });
+  }
+}
+
+// Somebody you made leaves. The others move up one place, so you may have a new number.
+async function sayBye(slot) {
+  whoLeft = Me.people()[slot];
+  Me.remove(slot);
+  if (chosenHero.me) pickHero(await findHero(Me.people().length ? "me-" + (Me.now() + 1) : FIRST_HERO));
+  openHeroes(AFTER_MIRROR);
+}
+
+// A pale picture of the one who left. One tap, and they are back.
+function comeBackTile(look) {
+  const tile = heroTile(Me.hero(look, "gone"), "Come back!");
+  tile.button.className = "gone";
+  tile.button.insertAdjacentHTML("beforeend", document.querySelector("#makerUndo svg").outerHTML);
+  tile.button.onclick = async () => {
+    tile.button.onclick = null;                              // only once
+    whoLeft = null;
+    pickHero(await findHero("me-" + (Me.save(look) + 1)));
+    Sound.play("join");
+    showHeroes();
+  };
+  return tile;
 }
 
 function pickHero(one) {
   chosenHero = one;
   HeroShelf.choose(one.id);
+  if (one.me) Me.choose(Number(one.id.slice(3)) - 1);      // one of the people you made: that one is you now
   Sound.play("pop");
   describeHero();
 }
 
 function describeHero() {
   for (const tile of heroTiles) tile.button.classList.toggle("on", tile.one.id === chosenHero.id);
-  document.getElementById("heroName").textContent = chosenHero.name || "My hero";
+  document.getElementById("heroName").textContent = nameOfHero(chosenHero);
   const about = chosenHero.kind === "top" ? "A wooden top who can't stop spinning." : chosenHero.about || "Drawn by you!";
   document.getElementById("heroAbout").textContent = about + " " + statWords(chosenHero.stats);
 }
@@ -590,8 +684,9 @@ function drawHeroTiles() {
     const brush = tile.brush, picked = tile.one.id === chosenHero.id;
     brush.clearRect(0, 0, 180, 180);
     brush.save();
-    const size = Math.min(2.2, 146 / (tile.one.size || 64));       // tall heroes have to fit, too
-    brush.translate(90, 164);
+    const size = Math.min(2.2, (tile.one.me ? 132 : 146) / (tile.one.size || 64));       // tall heroes have to fit, too
+    brush.translate(tile.one.me ? 74 : 90, 164);                   // a bit to the side, so the pencil has room
+    if (tile.one.me) Maker.paintMat(brush, Me.matColor(tile.one.look), 118, 20);      // your own mat, so you find yourself faster
     brush.scale(size, size);
     drawAnyHero(brush, tile.one, actor(picked ? "dance" : "stand", clock), clock);
     brush.restore();
@@ -623,6 +718,7 @@ function letGoOfEverything() {
 addEventListener("keydown", event => {
   Sound.unlock();
   if (event.code === "KeyM") return showMute(Sound.toggleMute());
+  if (scene === "maker") { mirrorTap.last = performance.now(); if (Maker.key(Maker.KEYS[event.code], event.repeat)) event.preventDefault(); return; }
   if (["moves", "tinker"].includes(scene) && event.code === "Escape") return leavePage();
   if (event.code === "KeyP" || event.code === "Escape") return pauseOrPlay();
   if (scene === "card" && KEY_NAMES[event.code]) { event.preventDefault(); return event.repeat ? null : nextPage(); }
@@ -840,7 +936,8 @@ function onClick(id, action) {
 onClick("playNow", () => startLevel(whereToStart()));
 onClick("toMap", goToMap);
 onClick("homeMap", goToMap);
-onClick("toHeroes", () => { showHeroes(); setScene("heroes"); });
+onClick("toHeroes", () => { whoLeft = null; openHeroes(A_MOMENT); });
+document.getElementById("makeMe").addEventListener("click", event => { Sound.unlock(); Sound.play("select"); makeMe(undefined, event); });
 onClick("toStickers", () => { showStickers(); setScene("stickers"); });
 onClick("cardGo", nextPage);
 onClick("cardPicture", nextPage);
@@ -1002,6 +1099,7 @@ function loop(now) {
   if (scene === "home") drawHomePage();
   if (scene === "moves") drawMovesPage(clock);
   if (scene === "tinker") drawTinkerPage(passed);
+  if (scene === "maker") Maker.draw(clock);
   if (scene === "map") paintNextMapPicture();
   requestAnimationFrame(loop);
 }

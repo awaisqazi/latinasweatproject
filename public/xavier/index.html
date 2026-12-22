@@ -245,6 +245,9 @@
     #wonTrue { padding: 12px 16px; font-size: 17px; }
     #cardText { font-size: 19px; }
     .page h2 { font-size: 28px; }
+    #heroes h2 { flex: 1 0 55%; }
+    #heroes .home { order: 1; }                                             /* Done stays at the top, and the two ways to make a hero share a line */
+    #heroes #makeMe, #heroes .drawHero { order: 2; flex: 1 0 40%; padding-inline: 8px; white-space: nowrap; }
     .levels { grid-template-columns: 1fr 1fr; gap: 12px; }
     .levels button { font-size: 16px; }
     .levels small, .levels span { padding-inline: 10px; }
@@ -255,6 +258,140 @@
     body.touching[data-scene="play"] #touch { padding-bottom: calc(4vh + var(--bottom)); }
     #toast { font-size: 16px; }
     body[data-scene="won"] #toast { top: calc(6px + var(--top)); bottom: auto; }
+  }
+
+  /* ---------- The mirror where you make yourself (maker.js). It never scrolls, only its rows slide sideways. ---------- */
+  #maker {
+    --zone: clamp(162px, 25vh, 250px); --dot: 46px; --gap: 9px;
+    gap: var(--gap); padding: calc(8px + var(--top)) calc(14px + var(--right)) calc(12px + var(--bottom)) calc(14px + var(--left));
+    grid-template: "head" auto "glass" minmax(0, 1fr) "rows" var(--zone) "steps" auto "done" auto / minmax(0, 1fr);
+    align-content: stretch; overflow: hidden;
+  }
+  #maker button { min-width: 0; }
+  #maker header { grid-area: head; flex-wrap: nowrap; gap: 8px; min-height: 48px; }
+  #maker h2 { font-size: 21px; line-height: 1.15; text-wrap: balance; }
+  #makerXochi { width: 50px; height: 50px; flex: none; }
+  #makerBack { flex: none; min-height: 44px; padding: 4px 12px 4px 9px; display: flex; align-items: center; gap: 6px; }
+  #makerBack svg { width: 20px; fill: #2b1b33; }
+  #makerGlass { grid-area: glass; position: relative; min-height: 0; }
+  #makerMirror { display: block; position: absolute; inset: 0; width: 100%; height: 100%; border: 4px solid #2b1b33; background: #dfe7ec; touch-action: none; }
+  #makerUndo { position: absolute; top: 16px; right: 16px; width: 50px; height: 50px; padding: 9px; }
+  #makerBye { position: absolute; bottom: 16px; right: 16px; width: 50px; height: 50px; padding: 3px; }
+  #makerBye canvas { width: 100%; height: 100%; }
+  #maker.asking :is(#makerRows, #makerSteps, #makerButtons, #makerUndo, #makerBye), #maker.leaving :is(#makerUndo, #makerBye, #makerBack) { visibility: hidden; }
+  #makerAsk { grid-area: rows-start / rows-start / done-end / rows-end; contain: size; display: flex; gap: 12px; z-index: 1; }      /* two big pictures, over everything below the mirror. contain: they never push the mirror */
+  #makerAsk button { flex: 1; min-height: 0; padding: 8px; font-size: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  #makerAsk canvas { flex: 0 1 300px; min-height: 0; width: 100%; object-fit: contain; }
+  #makerUndo svg, .pencil svg, .gone svg { display: block; width: 100%; fill: #2b1b33; }
+  #makerRows { grid-area: rows; display: grid; align-content: space-evenly; min-height: 0; margin-inline: -14px; --pic: calc((var(--zone) - 30px) / 2); }
+  #makerRows[data-kind="colors"] { --pic: min(104px, calc(var(--zone) - var(--dot) - 32px)); }
+  #makerRows[data-kind="three"] { --air: clamp(2px, calc((var(--zone) / 3 - 44px) / 2), 5px); --pic: max(44px, calc(var(--zone) / 3 - 10px)); --ring: min(4px, var(--air)); }      /* clothes: a row for shirts, one for pants, one for shoes */
+  .makerRow { display: flex; gap: 10px; padding: 7px 14px; overflow: auto hidden; touch-action: pan-x; overscroll-behavior: contain; scrollbar-width: none; position: relative; -webkit-overflow-scrolling: touch; }
+  .makerRow::-webkit-scrollbar { display: none; }
+  .makerRow > :first-child { margin-left: auto; }
+  .makerRow > :last-child { margin-right: auto; }
+  .makerRow i { flex: none; align-self: stretch; width: 4px; margin: 12px 3px; background: rgba(255, 244, 225, .4); }
+  #makerRows[data-kind="one"] .makerRow { flex-wrap: wrap; justify-content: center; margin-inline: auto; max-width: calc(var(--many) * (var(--pic) + 12px) + 24px); }
+  #makerRows[data-step="skin"] { --many: 4; }
+  #makerRows[data-step="mat"] { --many: 3; }
+  #makerRows[data-kind="one"] .makerRow > * { margin-inline: 0; }
+  #maker .makerRow button { flex: none; width: var(--pic); height: var(--pic); min-height: 0; padding: 0; border-radius: 50%; overflow: hidden; box-shadow: none; }
+  #maker .makerRow button.on { box-shadow: 0 0 0 var(--ring, 6px) #ffd23f; }
+  #makerRows[data-step="body"] .makerRow { align-items: center; gap: 8px; }      /* the pictures get smaller until all six fit in the row */
+  #makerRows[data-step="body"] .makerRow button { flex-shrink: 1; min-width: 45px; height: auto; aspect-ratio: 1; }
+  .makerRow canvas, #makerSteps canvas { display: block; width: 100%; height: 100%; }
+  #maker .makerRow .dot { width: var(--dot); height: var(--dot); background: none; border: 0; }
+  #maker .makerRow .dot.on { background: #ffd23f; }
+  #makerRows[data-kind="three"] .makerRow { align-items: center; gap: 8px; padding-block: var(--air); }
+  #makerRows[data-kind="three"] button.on { background: #ffd23f; }
+  #makerRows[data-kind="three"] .makerRow > :first-child { margin-left: 0; }
+  #makerRows[data-kind="three"] i { margin-block: 6px; }
+  #makerSteps { grid-area: steps; display: grid; grid-template-columns: repeat(6, minmax(44px, 64px)); justify-content: space-between; }
+  #makerSteps button { height: 54px; padding: 3px; display: grid; place-items: center; }
+  #makerSteps canvas { width: 42px; height: 42px; }
+  #makerSteps button.on { background: #ffd23f; }
+  #makerButtons { grid-area: done; display: flex; gap: 12px; }
+  #makerButtons button { flex: 1; padding: 6px 4px; white-space: nowrap; font-size: 22px; min-height: 54px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  #makerButtons canvas { width: 34px; height: 34px; }
+  #maker.keys .here { outline: 4px solid #fff; outline-offset: 3px; }
+  #maker:has(button:focus-visible) .here:not(:focus-visible) { outline: none; }      /* walking with Tab: only one white ring */
+  @media (orientation: portrait) and (max-width: 440px) {
+    #makerRows[data-step="body"] .makerRow + .makerRow { --pic: calc(var(--zone) - 88px); }      /* six small ones on top leave room for three big ones */
+  }
+  @media (max-width: 499px) { #makerRows[data-kind="colors"] { --pic: min(78px, calc(var(--zone) - var(--dot) - 32px)); } }      /* four and a half hairdos: the half one says there is more */
+  @media (max-width: 385px) { #makerButtons button { font-size: 20px; gap: 6px; } #makerButtons canvas { width: 30px; height: 30px; } }
+  .myself { position: relative; display: grid; }
+  #heroList .gone { background: none; border-style: dashed; border-color: #fff4e1; color: #fff4e1; box-shadow: none; position: relative; }
+  #heroList .gone canvas { opacity: .4; }
+  #heroList .gone svg { position: absolute; width: 52px; height: 52px; left: calc(50% - 26px); top: calc(45% - 26px); padding: 9px; background: #fff4e1; border: 3px solid #2b1b33; border-radius: 12px; }
+  #heroList .pencil { position: absolute; top: 8px; right: 8px; width: 48px; height: 48px; padding: 8px; }
+
+  /* A phone held sideways: the mirror on the left, everything else on the right. */
+  @media (orientation: landscape) and (max-height: 560px) {
+    #maker {
+      --gap: 6px; --zone: calc(100vh - 178px - var(--top) - var(--bottom)); --dot: 44px;
+      padding: calc(6px + var(--top)) calc(12px + var(--right)) calc(8px + var(--bottom)) calc(12px + var(--left)); column-gap: 14px;
+      grid-template: "glass head" 44px "glass rows" minmax(0, 1fr) "glass steps" auto "glass done" auto / minmax(250px, 36%) minmax(0, 1fr);
+    }
+    #maker header { min-height: 44px; }
+    #maker h2 { font-size: 19px; }
+    #makerXochi { width: 44px; height: 44px; }
+    #makerRows { margin-inline: 0; }
+    .makerRow { padding: 6px; }
+    .makerRow.dots { gap: 6px; }
+    #makerSteps button { height: 46px; min-height: 0; padding: 1px; }
+    #makerSteps canvas { width: 36px; height: 36px; }
+    #makerButtons button { min-height: 46px; padding-block: 2px; font-size: 20px; }
+    #makerButtons canvas { width: 32px; height: 32px; }
+    #makerBye { width: 44px; height: 44px; right: 13px; bottom: 13px; padding: 1px; }
+    #makerUndo { width: 44px; height: 44px; right: 13px; top: 13px; padding: 7px; }
+  }
+  @supports (height: 100dvh) {
+    @media (orientation: landscape) and (max-height: 560px) { #maker { --zone: calc(100dvh - 178px - var(--top) - var(--bottom)); } }
+  }
+  /* Very flat: Back is only an arrow and sits on the mirror, and the words get thin, so the round pictures can stay big. */
+  @media (orientation: landscape) and (max-height: 360px) {
+    #maker { --zone: calc(100vh - 156px - var(--top) - var(--bottom)); grid-template-rows: 26px minmax(0, 1fr) auto auto; }
+    #maker header { min-height: 0; }
+    #maker h2 { white-space: nowrap; }
+    #makerXochi { width: 32px; height: 32px; margin-block: -3px; }
+    #maker #makerBack { position: absolute; top: calc(20px + var(--top)); left: calc(26px + var(--left)); width: 44px; padding: 2px 8px; z-index: 1; }
+    #makerBack span { display: none; }
+    #makerRows { --pic: calc((var(--zone) - 26px) / 2); }
+    #makerRows[data-kind="colors"] { --pic: min(84px, calc(var(--zone) - var(--dot) - 26px)); }
+    #makerSteps button { height: 44px; }
+    #makerButtons button { min-height: 44px; }
+  }
+  @supports (height: 100dvh) {
+    @media (orientation: landscape) and (max-height: 360px) { #maker { --zone: calc(100dvh - 156px - var(--top) - var(--bottom)); } }
+  }
+
+  /* A tablet or a laptop: everything is bigger. */
+  @media (orientation: landscape) and (min-width: 900px) and (min-height: 561px) {
+    #maker {
+      --gap: 14px; --zone: 230px; --dot: 58px; padding: calc(18px + var(--top)) calc(28px + var(--right)) calc(22px + var(--bottom)) calc(28px + var(--left)); column-gap: 28px;
+      grid-template: "glass head" auto "glass rows" minmax(0, 1fr) "glass steps" auto "glass done" auto / minmax(0, 1fr) minmax(0, 1.15fr);
+    }
+    #maker h2 { font-size: 30px; }
+    #makerXochi { width: 72px; height: 72px; }
+    #makerRows { margin-inline: 0; align-content: center; gap: 14px; }
+    #makerRows[data-kind="colors"] { --pic: 120px; }
+    #makerSteps { grid-template-columns: repeat(6, minmax(60px, 92px)); }
+    #makerSteps button { height: 72px; }
+    #makerSteps canvas { width: 58px; height: 58px; }
+    #makerButtons button { min-height: 64px; font-size: 26px; }
+    #makerButtons canvas { width: 42px; height: 42px; }
+    #makerAsk { align-items: center; }
+    #makerAsk button { height: 100%; max-height: 420px; }
+  }
+  /* And tall, too: room for every picture, so nothing has to slide. */
+  @media (orientation: landscape) and (min-width: 900px) and (min-height: 800px) {
+    #makerRows, #makerRows[data-kind="colors"] { --pic: 84px; }
+    #makerRows[data-kind="one"] { --pic: 112px; }
+    #makerRows[data-kind="two"] { --pic: 104px; }
+    .makerRow, #makerRows[data-kind="one"] .makerRow { flex-wrap: wrap; justify-content: center; gap: 13px; overflow: visible; }
+    .makerRow > :first-child, .makerRow > :last-child { margin-inline: 0; }
+    .makerRow i { width: 100%; margin: 0; background: none; }      /* each group gets its own line */
   }
 
   #oops {
@@ -287,9 +424,22 @@
 </section>
 
 <section id="heroes" class="menu page" hidden>
-  <header><h2>Pick a hero</h2><button class="drawHero">Draw a hero</button><button class="home main">Done</button></header>
+  <header><h2>Pick a hero</h2><button id="makeMe">Make me</button><button class="drawHero">Draw a hero</button><button class="home main">Done</button></header>
   <p><b id="heroName"></b><br><span id="heroAbout"></span></p>
   <div id="heroList"></div>
+</section>
+
+<section id="maker" class="menu page" hidden>
+  <header><canvas id="makerXochi" width="112" height="112"></canvas><h2 id="makerSays"></h2><button id="makerBack" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M12 3v6h10v6H12v6L2 12z"/></svg><span>Back</span></button></header>
+  <div id="makerGlass">
+    <canvas id="makerMirror"></canvas>
+    <button id="makerUndo" aria-label="Go back to the one before" hidden><svg viewBox="0 0 24 24"><path d="M10 4v4.500h3.500a7 7 0 0 1 0 14H6v-3.500h7.500a3.500 3.500 0 0 0 0-7H10v4.500L1.500 10.200z"/></svg></button>
+    <button id="makerBye" aria-label="Say bye bye" hidden><canvas width="100" height="100"></canvas></button>
+  </div>
+  <div id="makerRows"></div>
+  <div id="makerSteps"></div>
+  <div id="makerButtons"><button id="makerMix"><canvas width="100" height="100"></canvas>Mix it up</button><button id="makerDone" class="main"><canvas width="100" height="100"></canvas>That's me!</button></div>
+  <div id="makerAsk" hidden><button id="makerGo"><canvas width="240" height="260"></canvas>Bye bye</button><button id="makerStay" class="main"><canvas width="240" height="260"></canvas>Stay!</button></div>
 </section>
 
 <section id="stickers" class="menu page" hidden>
@@ -402,71 +552,77 @@
   }
 </script>
 
-<script src="phone.js?v=f2c58402"></script>
+<script src="phone.js?v=de00eb2f"></script>
 <script>check("phone.js", window.Phone);</script>
-<script src="tweaks.js?v=f2c58402"></script>
+<script src="tweaks.js?v=de00eb2f"></script>
 <script>check("tweaks.js", window.TWEAKS);</script>
-<script src="sound.js?v=f2c58402"></script>
+<script src="sound.js?v=de00eb2f"></script>
 <script>check("sound.js", window.Sound);</script>
-<script src="art.js?v=f2c58402"></script>
+<script src="art.js?v=de00eb2f"></script>
 <script>check("art.js", window.Art);</script>
-<script src="people.js?v=f2c58402"></script>
+<script src="people.js?v=de00eb2f"></script>
 <script>check("people.js", window.People);</script>
-<script src="builder.js?v=f2c58402"></script>
+<script src="builder.js?v=de00eb2f"></script>
 <script>check("builder.js", typeof Track !== "undefined");</script>
-<script src="powers.js?v=f2c58402"></script>
+<script src="powers.js?v=de00eb2f"></script>
 <script>check("powers.js", window.Powers);</script>
-<script src="puppet.js?v=f2c58402"></script>
+<script src="puppet.js?v=de00eb2f"></script>
 <script>check("puppet.js", typeof drawAnyHero !== "undefined");</script>
-<script src="heroes.js?v=f2c58402"></script>
+<script src="heroes.js?v=de00eb2f"></script>
 <script>check("heroes.js", typeof HEROES !== "undefined");</script>
-<script src="levels.js?v=f2c58402"></script>
+<script src="wheels.js?v=de00eb2f"></script>
+<script>check("wheels.js", window.Wheels);</script>
+<script src="me.js?v=de00eb2f"></script>
+<script>check("me.js", window.Me);</script>
+<script src="levels.js?v=de00eb2f"></script>
 <script>check("levels.js", LEVELS.length > 0);</script>
-<script src="story/1-villita.js?v=f2c58402"></script>
+<script src="story/1-villita.js?v=de00eb2f"></script>
 <script>check("story/1-villita.js", LEVELS.some(level => level.id === "villita"));</script>
-<script src="story/2-parks.js?v=f2c58402"></script>
+<script src="story/2-parks.js?v=de00eb2f"></script>
 <script>check("story/2-parks.js", LEVELS.some(level => level.id === "parks"));</script>
-<script src="story/3-studio.js?v=f2c58402"></script>
+<script src="story/3-studio.js?v=de00eb2f"></script>
 <script>check("story/3-studio.js", LEVELS.some(level => level.id === "studio"));</script>
-<script src="story/4-graduation.js?v=f2c58402"></script>
+<script src="story/4-graduation.js?v=de00eb2f"></script>
 <script>check("story/4-graduation.js", LEVELS.some(level => level.id === "graduation"));</script>
-<script src="story/5-sweatfest.js?v=f2c58402"></script>
+<script src="story/5-sweatfest.js?v=de00eb2f"></script>
 <script>check("story/5-sweatfest.js", LEVELS.some(level => level.id === "sweatfest"));</script>
-<script src="story/6-gala.js?v=f2c58402"></script>
+<script src="story/6-gala.js?v=de00eb2f"></script>
 <script>check("story/6-gala.js", LEVELS.some(level => level.id === "gala"));</script>
-<script src="story/7-popups.js?v=f2c58402"></script>
+<script src="story/7-popups.js?v=de00eb2f"></script>
 <script>check("story/7-popups.js", LEVELS.some(level => level.id === "popups"));</script>
-<script src="story/8-ddlm.js?v=f2c58402"></script>
+<script src="story/8-ddlm.js?v=de00eb2f"></script>
 <script>check("story/8-ddlm.js", LEVELS.some(level => level.id === "ddlm"));</script>
-<script src="story/9-muralpark.js?v=f2c58402"></script>
+<script src="story/9-muralpark.js?v=de00eb2f"></script>
 <script>check("story/9-muralpark.js", LEVELS.some(level => level.id === "muralpark"));</script>
-<script src="book.js?v=f2c58402"></script>
+<script src="book.js?v=de00eb2f"></script>
 <script>check("book.js", typeof BOOK !== "undefined");</script>
-<script src="crowd.js?v=f2c58402"></script>
+<script src="crowd.js?v=de00eb2f"></script>
 <script>check("crowd.js", typeof claim !== "undefined");</script>
-<script src="front.js?v=f2c58402"></script>
+<script src="front.js?v=de00eb2f"></script>
 <script>check("front.js", typeof FrontRow !== "undefined");</script>
-<script src="life.js?v=f2c58402"></script>
+<script src="life.js?v=de00eb2f"></script>
 <script>check("life.js", window.addLife);</script>
-<script src="moments.js?v=f2c58402"></script>
+<script src="moments.js?v=de00eb2f"></script>
 <script>check("moments.js", window.addMoments);</script>
-<script src="home.js?v=f2c58402"></script>
+<script src="home.js?v=de00eb2f"></script>
 <script>check("home.js", window.Home);</script>
-<script src="hero.js?v=f2c58402"></script>
+<script src="hero.js?v=de00eb2f"></script>
 <script>check("hero.js", typeof updateHero !== "undefined");</script>
-<script src="things.js?v=f2c58402"></script>
+<script src="things.js?v=de00eb2f"></script>
 <script>check("things.js", typeof updateThings !== "undefined");</script>
-<script src="moves.js?v=f2c58402"></script>
+<script src="moves.js?v=de00eb2f"></script>
 <script>check("moves.js", window.drawMovesPage);</script>
-<script src="tinker.js?v=f2c58402"></script>
+<script src="tinker.js?v=de00eb2f"></script>
 <script>check("tinker.js", window.drawTinkerPage);</script>
-<script src="shop.js?v=f2c58402"></script>
+<script src="shop.js?v=de00eb2f"></script>
 <script>check("shop.js", typeof buy !== "undefined");</script>
-<script src="stickers.js?v=f2c58402"></script>
+<script src="stickers.js?v=de00eb2f"></script>
 <script>check("stickers.js", typeof STICKERS !== "undefined");</script>
-<script src="thumbs.js?v=f2c58402"></script>
+<script src="thumbs.js?v=de00eb2f"></script>
 <script>check("thumbs.js", typeof Thumbs !== "undefined");</script>
-<script src="game.js?v=f2c58402"></script>
+<script src="maker.js?v=de00eb2f"></script>
+<script>check("maker.js", window.Maker);</script>
+<script src="game.js?v=de00eb2f"></script>
 <script>check("game.js", typeof startLevel !== "undefined" && document.body.dataset.scene);</script>
 </body>
 </html>

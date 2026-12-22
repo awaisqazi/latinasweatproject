@@ -22,8 +22,14 @@ const PART_LIST = [
 ];
 
 // How the hero moves. Every number goes from 0 to 1.
+// A feel can also say openArms: true. Then the arms stay clear of the face (people you make yourself do that).
 const NORMAL_FEEL = { bounce: 0.5, flop: 0.5, steps: 0.5, arms: 0.5 };
 const NORMAL_STATS = { run: 1, jump: 1, float: 1, launch: 1 };
+
+// Where the wheels of a sports chair are (x, y) and how big they are (r). wheels.js paints them.
+//   sit: how much lower you are in the chair.   apart: from the middle to a wheel, seen from the front.
+//   slant: how much the big wheels lean.
+const CHAIR = { wheel: { x: 194, y: 328, r: 58 }, caster: { x: 264, y: 371, r: 15 }, sit: 8, apart: 64, slant: 0.24 };
 
 function newPuppet(name) {
   const hero = { id: "hero-" + Date.now(), name, kind: "puppet", size: 64, extraInFront: false,
@@ -46,11 +52,12 @@ function blankPage(wide = PAGE, tall = PAGE) {
 // ---------- poses ----------
 // Turns are in radians. Minus swings a hanging arm or leg forward. Plus swings it back.
 
-function puppetPose(h, t, feel) {
+function puppetPose(h, t, feel, rolls) {
   const f = { ...NORMAL_FEEL, ...feel };
   const p = { lift: 0, shake: 0, wide: 1, tall: 1, turn: 0, twist: 1,
               body: 0, head: 0, armFront: 0, armBack: 0, legFront: 0, legBack: 0, extra: 0 };
 
+  if (rolls) return poseOnWheels(p, h, t, f);
   if (h.hurt)           poseHurt(p, t);
   else if (h.happy)     poseHappy(p, t, f);
   else if (h.dancing)   poseDance(p, t, f);
@@ -101,6 +108,7 @@ function poseAir(p, t, vy, f) {
   p.legBack = mix(0.55, 0.35) - kick;
   p.armFront = mix(-1.9, -2.5) + wave;
   p.armBack = mix(-1.5, -2.8) - wave;
+  if (f.openArms) p.armFront = mix(-1.7, -1.9) + wave * 0.6;           // your own face stays in sight
   p.head = mix(-0.08, 0.1);
   p.extra = mix(-0.25, 1.3) * f.flop * 1.4 + wave * 0.3;
 }
@@ -156,6 +164,10 @@ function poseHappy(p, t, f) {
   p.lift = hop * (30 + 60 * f.bounce);
   p.armFront = -2.7 + Math.sin(t * 14) * 0.35;
   p.armBack = -2.9 - Math.sin(t * 14) * 0.35;
+  if (f.openArms) {                                    // arms up and wide, like a big Y. They never cover the face
+    p.armFront = -1.85 + Math.sin(t * 14) * 0.2;
+    p.armBack = 2.2 + Math.sin(t * 14) * 0.2;
+  }
   p.legFront = -0.3 * hop;
   p.legBack = 0.3 * hop;
   p.head = Math.sin(t * 6) * 0.12;
@@ -169,15 +181,175 @@ function poseDance(p, t, f) {
   p.lift = Math.abs(Math.cos(t * 7)) * 40 * f.bounce;
   p.armFront = -1.5 + beat * 1.1;
   p.armBack = -1.5 - beat * 1.1;
+  if (f.openArms) {
+    p.armFront = -1.15 + beat * 0.7;
+    p.armBack = 1.4 + beat * 0.8;
+  }
   p.legFront = -Math.max(0, beat) * 0.6;
   p.legBack = Math.max(0, -beat) * 0.6;
   p.extra = beat * 0.7 * f.flop;
 }
 
+// ---------- poses on wheels ----------
+// Same moves, but the chair does the work and the legs stay still.
+//   tip: tips the chair. Minus is front wheel up.   flat: turns it like a top.
+//   slide: rolls it a bit forward or back.          rev: turns the big wheels on the spot.
+//   swoosh: two white lines that race around the wheels.
+// Made a new move up there? Give it a line here, too. Then everybody can do it.
+
+function poseOnWheels(p, h, t, f) {
+  Object.assign(p, { tip: 0, flat: 0, slide: 0, rev: 0, swoosh: 0 });
+  const pace = Math.abs(h.vx || 0);
+  if (h.hurt)           rollHurt(p, t);
+  else if (h.happy)     rollHappy(p, t, f);
+  else if (h.dancing)   rollDance(p, t, f);
+  else if (h.drilling)  rollDrill(p, t);
+  else if (h.spinning)  rollSpin(p, t);
+  else if (h.winding)   rollWind(p, t, h.charge || 0);
+  else if (h.onGround === false) rollAir(p, t, h.vy || 0, f);
+  else if (h.skidding)  rollSkid(p, t);
+  else if (pace > 25)   rollAlong(p, h.run || 0, pace, f);
+  else                  rollStand(p, t, f);
+  if (h.onGround !== false && !h.happy) landSoftly(p, h);
+  return p;
+}
+
+// Hands on the wheels, rocking a tiny bit. Nobody who rolls ever sits quite still.
+function rollStand(p, t, f) {
+  const breath = Math.sin(t * 2.6), rock = Math.sin(t * 1.3), trick = Math.max(0, Math.sin(t * 0.9) - 0.8) * 5;
+  p.tall = 1 + breath * 0.035 * f.bounce;
+  p.slide = rock * 7;
+  p.tip = -trick * 0.15;                               // now and then: lean back, front wheel up
+  p.armFront = 0.3 - rock * 0.13;
+  p.armBack = -0.12 - rock * 0.13;
+  p.body = rock * 0.03;
+  p.head = Math.sin(t * 1.3) * 0.09 * f.flop;
+  p.extra = Math.sin(t * 2.1) * 0.3 * f.flop;
+}
+
+// Push, push! Both hands grab the wheels at the back and send them forward.
+function rollAlong(p, run, pace, f) {
+  const phase = run * 0.5, strong = Math.min(1, 0.35 + pace / 400);
+  const hands = Math.cos(phase + 0.6 * Math.sin(phase)) * strong;      // 1 = far back, -1 = far forward
+  p.body = 0.1 + Math.min(0.3, pace / 1500) - hands * 0.1;
+  p.head = -p.body * 0.55 + Math.sin(phase * 2) * 0.1 * f.flop;
+  p.armFront = 0.45 + hands * (0.35 + 0.3 * f.arms);
+  p.armBack = -0.4 + hands * 0.4;
+  p.tip = -Math.max(0, Math.sin(phase)) * 0.1 * strong;
+  p.extra = (0.35 + Math.min(1, pace / 600) * 0.7 + Math.sin(phase * 2) * 0.3) * f.flop * 1.4;
+}
+
+// A hop: the front wheel goes first. On the way down, both arms fly up.
+function rollAir(p, t, vy, f) {
+  const down = Math.max(0, Math.min(1, (vy + 420) / 640)), mix = (up, fall) => up + (fall - up) * down;
+  const wave = Math.sin(t * 22) * mix(0.03, 0.3) * (0.3 + f.arms);
+  p.tip = mix(-0.5, 0.04);
+  p.body = mix(0.2, -0.06);
+  p.tall = 1 + mix(0.1, 0) * f.bounce;
+  p.armFront = mix(0.5, -1.8) + wave * 0.7;
+  p.armBack = mix(0.1, 2.3) + wave;
+  p.head = mix(0.1, 0.08);
+  p.extra = mix(-0.2, 1.3) * f.flop * 1.4 + wave * 0.3;
+}
+
+function rollSkid(p, t) {
+  p.body = -0.24;
+  p.head = 0.14;
+  p.tip = -0.16 + Math.sin(t * 34) * 0.03;
+  p.armFront = 0.3;
+  p.armBack = 0;
+  p.extra = -0.5;
+}
+
+// Pull the wheels far back, lean back, front wheel up... and let go!
+function rollWind(p, t, charge) {
+  p.shake = Math.sin(t * 60) * 7 * charge;
+  p.slide = -40 * charge;
+  p.tip = -0.52 * charge;
+  p.rev = Math.sin(t * 50) * 0.12 * charge;
+  p.body = 0.1 - 0.2 * charge;
+  p.armFront = 0.5 + charge * 0.6;
+  p.armBack = 0.1 + charge * 0.5;
+  p.head = -0.1 + charge * 0.4;                        // the eyes stay on the road
+  p.extra = 0.4 + Math.sin(t * 40) * 0.2 * charge;
+}
+
+// Round and round, or just a little turn when somebody asked for less motion.
+function whirlAround(p, turn) {
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  p.flat = calm ? 0.6 : turn;
+  p.swoosh = calm ? 0 : turn;
+}
+
+// Chairs do this best of all: they turn like a top, arms out.
+function rollSpin(p, t) {
+  whirlAround(p, t * 19);
+  p.armFront = -1.45 + Math.sin(t * 11) * 0.12;
+  p.armBack = 1.45 + Math.sin(t * 11) * 0.12;
+  p.head = 0.08;
+  p.extra = 1.1;
+}
+
+function rollDrill(p, t) {
+  whirlAround(p, t * 28);
+  p.tall = 1.1;
+  p.armFront = -2.5;
+  p.armBack = 2.5;
+  p.extra = 1.7;
+}
+
+function rollHurt(p, t) {
+  p.tip = -0.34 + Math.sin(t * 24) * 0.06;
+  p.body = -0.12;
+  p.head = -0.2 + Math.sin(t * 30) * 0.12;
+  p.armFront = -1.7 + Math.sin(t * 26) * 0.3;
+  p.armBack = 1.4;
+}
+
+// The best trick: balance on the big wheels with both arms up.
+function rollHappy(p, t, f) {
+  const hop = Math.abs(Math.sin(t * 6));
+  p.lift = hop * (20 + 45 * f.bounce);
+  p.tip = -0.36 + Math.sin(t * 6) * 0.1;
+  p.body = 0.24;
+  p.armFront = -1.85 + Math.sin(t * 14) * 0.2;
+  p.armBack = 2.3 + Math.sin(t * 14) * 0.2;
+  p.head = Math.sin(t * 6) * 0.12;
+  p.extra = Math.sin(t * 12) * 0.5 * f.flop;
+}
+
+// Swing left, swing right, swing left, and then one whole turn.
+function rollDance(p, t, f) {
+  const beat = Math.sin(t * 7), bar = (t * 7 / Math.PI) % 8;
+  p.flat = bar > 6 ? (bar - 6) * Math.PI : Math.sin(t * 3.5) * 0.5;
+  p.tip = -Math.max(0, beat) * 0.26;
+  p.body = beat * 0.14;
+  p.head = -beat * 0.22;
+  p.lift = Math.max(0, beat) * 16 * f.bounce;
+  p.armFront = -1.2 + beat * 0.7;
+  p.armBack = 1.6 + beat * 0.8;
+  p.extra = beat * 0.7 * f.flop;
+}
+
+// After a fall the arms and the back catch you. On a hill you sit up straight.
+function landSoftly(p, h) {
+  const soft = h.squash || 0;
+  p.tall *= 1 - soft * 0.22;
+  if (h.spinning) return;
+  p.body += soft * 0.3 - (h.angle || 0) * (h.dir || 1) * 0.6;
+  p.head += soft * 0.1;
+}
+
+// game.js squashes a hero who lands. Rubber wheels stay round, so this stretches the chair back.
+function keepWheelsRound(ctx, h) {
+  const squash = h.squash || 0;
+  ctx.scale(1 / (1 + squash * 0.28), 1 / (1 - squash * 0.3));
+}
+
 // ---------- drawing a puppet ----------
 
 function drawPuppet(ctx, hero, h, t) {
-  const p = puppetPose(h, t, hero.feel);
+  const p = puppetPose(h, t, hero.feel, hero.rolls);
   if (hero.armsUp) p.armFront = (p.armBack = Math.max(-0.35, Math.min(0.35, p.armBack * 0.3))) * -1;   // these arms already point up
   const scale = (hero.size || 64) / PAGE;
   const middle = -PAGE_FLOOR + 215;
@@ -185,13 +357,15 @@ function drawPuppet(ctx, hero, h, t) {
   ctx.save();
   ctx.imageSmoothingQuality = "high";
   ctx.translate(h.x || 0, h.y || 0);
-  ctx.rotate(hillLean(h));
+  if (hero.rolls) keepWheelsRound(ctx, h);
+  ctx.rotate(hero.rolls ? h.angle || 0 : hillLean(h));       // wheels always stand flat on the hill
   ctx.scale((h.dir || 1) * scale, scale);
   ctx.translate(p.shake, footDrop(hero, p) - p.lift);
   if (p.turn) { ctx.translate(0, middle); ctx.rotate(p.turn); ctx.translate(0, -middle); }
-  ctx.scale(p.wide * p.twist, p.tall);
+  if (!hero.rolls) ctx.scale(p.wide * p.twist, p.tall);
   ctx.translate(-PAGE / 2, -PAGE_FLOOR);
-  for (const id of paintOrder(hero)) drawPart(ctx, hero, id, p);
+  if (hero.rolls) drawOnWheels(ctx, hero, h, p);
+  else for (const id of paintOrder(hero)) drawPart(ctx, hero, id, p);
   ctx.restore();
 }
 
@@ -215,6 +389,74 @@ function drawPart(ctx, hero, id, p) {
   if (id !== "body") turnAround(ctx, part, p[id]);
   ctx.drawImage(part.image, part.left, part.top);
   ctx.restore();
+}
+
+// ---------- drawing somebody who rolls ----------
+
+// The far wheel, the person, the near wheel, and the near arm on top.
+function drawOnWheels(ctx, hero, h, p) {
+  const side = Math.cos(p.flat), front = Math.sin(p.flat) * (side < 0 ? -1 : 1);
+  const wide = (side < 0 ? -1 : 1) * Math.max(0.62, Math.abs(side));                  // nobody is flat like paper
+  const roll = rolledSoFar(hero, h, p);
+  ctx.translate(p.slide - 14, 0);                      // so the middle of the chair is the middle of the hero
+  turnAround(ctx, CHAIR.wheel, p.tip);
+  if (p.swoosh) drawSwoosh(ctx, p.swoosh, Math.PI);
+  drawWheel(ctx, hero.parts.wheelBack, side, -front, roll);
+  sitDown(ctx, hero, p, wide, ["armBack", "legBack", "extra", "body", "legFront", "head"]);
+  drawWheel(ctx, hero.parts.wheel, side, front, roll);
+  sitDown(ctx, hero, p, wide, ["armFront"]);
+  if (p.swoosh) drawSwoosh(ctx, p.swoosh, 0);
+}
+
+// A white line that races around the wheels. from 0 is the half in front, from Math.PI the half behind.
+function drawSwoosh(ctx, turn, from) {
+  const start = from + (turn * 0.7) % 1.6;
+  ctx.beginPath();
+  ctx.ellipse(PAGE / 2, 350, 128, 26, 0, start, start + 1.5);
+  ctx.lineWidth = 9;
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "rgba(255, 253, 244, 0.8)";
+  ctx.stroke();
+}
+
+// How far did the big wheels turn? It fits the distance: hero.js adds 0.055 to run for every step you move.
+function rolledSoFar(hero, h, p) {
+  const radius = CHAIR.wheel.r * hero.size / PAGE;
+  return (h.run || 0) / 0.055 / radius + p.slide / CHAIR.wheel.r + p.rev;
+}
+
+// A big wheel. side is 1 when you see all of it, and 0 when the chair looks at you.
+function drawWheel(ctx, part, side, front, roll) {
+  const { x, y } = CHAIR.wheel, middle = PAGE / 2 + 2;
+  ctx.save();
+  ctx.translate(middle + (x - middle + part.behind) * side + CHAIR.apart * front, y);
+  ctx.rotate(-CHAIR.slant * front);
+  ctx.scale(Math.max(0.26, Math.abs(side)) * 0.94, 1);
+  ctx.rotate(side < 0 ? -roll : roll);
+  ctx.drawImage(part.image, part.left, part.top);
+  ctx.restore();
+}
+
+// Everything that sits in the chair. tall is a breath: it only moves the person, never the chair.
+function sitDown(ctx, hero, p, wide, ids) {
+  for (const id of ids) {
+    ctx.save();
+    ctx.translate(PAGE / 2 + 2, 0);
+    ctx.scale(wide, 1);
+    ctx.translate(-PAGE / 2 - 2, 0);
+    if (id === "legFront") drawSmallWheel(ctx, hero, p);
+    if (id !== "legFront" && id !== "legBack") {
+      ctx.translate(0, CHAIR.sit + 300 * (1 - p.tall));
+      ctx.scale(1, p.tall);
+    }
+    drawPart(ctx, hero, id, p);
+    ctx.restore();
+  }
+}
+
+function drawSmallWheel(ctx, hero, p) {
+  const part = hero.parts.caster;
+  ctx.drawImage(part.image, CHAIR.caster.x + part.left, CHAIR.caster.y + part.top);
 }
 
 function turnAround(ctx, joint, turn) {
@@ -293,7 +535,7 @@ function buildPreset(preset) {
   if (builtPresets[preset.id]) return builtPresets[preset.id];
   const hero = newPuppet(preset.name);
   Object.assign(hero, { id: preset.id, about: preset.about, preset: true, size: preset.size || 64,
-                        extraInFront: Boolean(preset.extraInFront), armsUp: Boolean(preset.armsUp),
+                        extraInFront: Boolean(preset.extraInFront), armsUp: Boolean(preset.armsUp), rolls: Boolean(preset.rolls),
                         feel: { ...NORMAL_FEEL, ...preset.feel }, stats: { ...NORMAL_STATS, ...preset.stats } });
   for (const part of PART_LIST) {
     const joint = preset.joints && preset.joints[part.id];
@@ -305,8 +547,24 @@ function buildPreset(preset) {
     paint(brush);
     brush.restore();
   }
+  if (hero.rolls) buildWheels(hero, preset);
   builtPresets[preset.id] = hero;
   return hero;
+}
+
+// Wheels get small pages of their own, with the middle of the wheel in the middle of the page.
+// Painting the same hero again uses the same pages.
+function buildWheels(hero, preset) {
+  for (const id of ["wheelBack", "wheel", "caster"]) {
+    const far = (id === "caster" ? CHAIR.caster.r : CHAIR.wheel.r) + 2;
+    const image = hero.parts[id] ? hero.parts[id].image : blankPage(far * 2, far * 2), brush = image.brush;
+    brush.save();
+    brush.clearRect(0, 0, far * 2, far * 2);
+    brush.translate(far, far);
+    preset.paint[id](brush);
+    brush.restore();
+    hero.parts[id] = { image, left: -far, top: -far, behind: id === "wheelBack" ? -24 : 0 };
+  }
 }
 
 // ---------- packing heroes small enough to save ----------
@@ -451,7 +709,10 @@ const HeroShelf = {
 
 // Finds a hero by id: a ready-made one, a saved one, or the wooden top.
 // If it is not there any more, you get the first hero.
+// "me-1" to "me-4" are the people you made yourself (me.js).
 async function findHero(id) {
+  const look = typeof Me !== "undefined" && /^me-[1-4]$/.test(id) ? Me.people()[id.slice(3) - 1] : null;
+  if (look) return Me.hero(look, id);
   const presets = typeof HEROES === "undefined" ? [] : HEROES;
   const preset = presets.find(one => one.id === id);
   if (preset) return buildPreset(preset);
