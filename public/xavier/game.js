@@ -54,6 +54,7 @@ function startLevel(number) {
   Sound.place(level.order ? level.id : null);
   shareLight();
   const page = BOOK[level.id];
+  if (level.warmup) return showPages(newThumbs() ? [{ ...page.pages[0], words: NEW_THUMBS }] : page.pages, startWarmup);
   if (page) return showPages(loadBest()[level.id] ? page.pages.slice(-1) : page.pages, () => setScene("play"));
   say(world, 330, 230, level.name);
   setScene("play");
@@ -70,7 +71,7 @@ function showPages(pages, after) {
   document.getElementById("cardYear").textContent = level.year || "";
   document.getElementById("cardName").textContent = level.name;
   document.getElementById("cardSkip").hidden = pages.length < 2 && !level.warmup;
-  document.getElementById("cardSkip").textContent = level.warmup ? "I know the moves" : "Skip";
+  document.getElementById("cardSkip").textContent = level.warmup && !newThumbs() ? "I know the moves" : "Skip";
   showPage();
   setScene("card");
 }
@@ -266,6 +267,7 @@ function draw() {
   drawBuddyWords(ctx, view);
   ctx.restore();
   drawScore();
+  if (scene === "play") drawBigThumbs(ctx);
   Thumbs.draw(ctx);
 }
 
@@ -651,7 +653,7 @@ document.addEventListener("visibilitychange", () => {                    // some
 function useTouch(on) {
   document.body.classList.toggle("touching", on);
   document.getElementById("howTo").textContent = on
-    ? "Slide a thumb to run. Tap to jump. Flick to spin. It works anywhere on the screen, and the buttons work, too."
+    ? "Run with one thumb and jump with the other. It works anywhere on the screen. Only one thumb free? Flick up to jump. The buttons work, too."
     : "Arrow keys to run, Space to jump, Down to spin. P to pause.";
 }
 
@@ -788,8 +790,19 @@ function paintNextMapPicture() {
 function isBrandNew() { return TWEAKS.startLevel === 0 && !readSaved("brinco-warm") && Object.keys(loadBest()).length === 0; }
 function warmupNumber() { return LEVELS.findIndex(level => level.warmup); }
 
+// You played before, but not since your thumbs can slide, tap and flick? Then we show you, once.
+const NEW_THUMBS = "New! Now your thumbs can play anywhere on the screen: slide, tap and flick. Want to try it?";
+function newThumbs() { return document.body.classList.contains("touching") && !isBrandNew() && !readSaved("brinco-thumbs"); }
+function whereToStart() { return TWEAKS.startLevel === 0 && (isBrandNew() || newThumbs()) ? warmupNumber() : nextNewLevel(); }
+
+function startWarmup() {
+  setScene("play");
+  if (document.body.classList.contains("touching")) writeSaved("brinco-thumbs", "1");
+}
+
 function skipWarmup() {
   writeSaved("brinco-warm", "1");
+  if (document.body.classList.contains("touching")) writeSaved("brinco-thumbs", "1");
   Sound.setPaused(false);
   startLevel(nextNewLevel());
 }
@@ -822,7 +835,7 @@ function showMute(muted) {
 function onClick(id, action) {
   document.getElementById(id).addEventListener("click", () => { Sound.unlock(); action(); });
 }
-onClick("playNow", () => startLevel(isBrandNew() ? warmupNumber() : nextNewLevel()));
+onClick("playNow", () => startLevel(whereToStart()));
 onClick("toMap", goToMap);
 onClick("homeMap", goToMap);
 onClick("toHeroes", () => { showHeroes(); setScene("heroes"); });
@@ -848,7 +861,7 @@ for (const button of document.querySelectorAll(".toTinker")) button.addEventList
 for (const button of document.querySelectorAll(".leavePage")) button.addEventListener("click", leavePage);
 onClick("goWarmup", () => { Sound.setPaused(false); bankCoins(world); startLevel(warmupNumber()); });
 onClick("tinkerBack", putItBack);
-onClick("tinkerPlay", () => { if (cameFrom === "pause") { setScene("pause"); pauseOrPlay(); } else startLevel(isBrandNew() ? warmupNumber() : nextNewLevel()); });
+onClick("tinkerPlay", () => { if (cameFrom === "pause") { setScene("pause"); pauseOrPlay(); } else startLevel(whereToStart()); });
 
 onClick("resume", pauseOrPlay);
 onClick("skipWarmup", skipWarmup);

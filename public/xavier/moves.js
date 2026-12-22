@@ -4,7 +4,8 @@
 //    1. MOVES      every move, with a tiny show of how to do it
 //    2. drawMove   plays that show: the hero does it, the keys light up
 //    3. the coach  sees that you are stuck, and shows the right keys
-//    4. warm-up    a short level where you try each move once
+//    4. big thumbs on a touch screen: see-through thumbs, right where yours go
+//    5. warm-up    a short level where you try each move once
 //
 //  Want to teach a new move? Add it to MOVES. It shows up on the
 //  "How to play" page by itself.
@@ -14,9 +15,12 @@
 //   x, up: where the hero is.   pose: see actor() in puppet.js.   press: which keys are down.
 //   Some shows have a wall, a crate, a beetle or friends, too.
 // thumb(t): the same move on a touch screen. x, y: where the finger is (0, 0 is the middle).   down: is it on the glass?
+//   say: what stands next to the big thumb.   side: which thumb ("right" if you leave it out).
+//   runs: true if your other thumb keeps running while you do it.
 const MOVES = {
   run: {
     name: "Run", keys: ["left", "right"], how: "Hold an arrow key.", touch: "Slide a thumb and keep it there. Slide back to turn around.", seconds: 2.6,
+    say: "Slide, and keep it there", side: "left",
     thumb: t => ({ x: t < 1.3 ? -14 + part(t, 0.05, 0.3) * 42 : 28 - part(t, 1.3, 1.5) * 52, y: 0, down: t < 2.5 }),
     show(t) {
       const back = t > 1.3, part = (back ? t - 1.3 : t) / 1.3;
@@ -24,7 +28,8 @@ const MOVES = {
     }
   },
   jump: {
-    name: "Jump", keys: ["jump"], how: "Press Space. Hold it to go higher.", touch: "Tap anywhere. Keep your finger down to go higher.", seconds: 1.9, wall: 40,
+    name: "Jump", keys: ["jump"], how: "Press Space. Hold it to go higher.", touch: "Run with one thumb. Tap with the other! Hold it to go higher.", seconds: 1.9, wall: 40,
+    say: "Tap!", runs: true,
     thumb: t => ({ x: 0, y: 0, down: t > 0.5 && t < 0.95 }),
     show(t) {
       const fly = part(t, 0.55, 1.25);
@@ -32,7 +37,8 @@ const MOVES = {
     }
   },
   whirl: {
-    name: "Jump twice", keys: ["jump"], how: "In the air, press Space again. Hold it!", touch: "Tap, then tap again in the air. Keep it down!", seconds: 2.3, wall: 92,
+    name: "Jump twice", keys: ["jump"], how: "In the air, press Space again. Hold it!", touch: "Tap, then tap again in the air. Hold the second one!", seconds: 2.3, wall: 92,
+    say: "Tap, tap!", runs: true,
     thumb: t => ({ x: 0, y: 0, down: (t > 0.36 && t < 0.6) || (t > 0.78 && t < 1.4) }),
     show(t) {
       const one = part(t, 0.4, 1), two = part(t, 0.78, 1.7);
@@ -42,6 +48,7 @@ const MOVES = {
   },
   spin: {
     name: "Spin", keys: ["right", "spin"], how: "While you run, hold the down arrow. It breaks crates!", touch: "Flick to the side, quick! You spin that way and break crates.", seconds: 2, crate: 0.95,
+    say: "Flick!",
     thumb: t => ({ x: -30 + part(t, 0.38, 0.56) * 66, y: 0, down: t > 0.3 && t < 0.56 }),
     show(t) {
       const spinning = t > 0.55 && t < 1.55;
@@ -50,11 +57,13 @@ const MOVES = {
   },
   breathe: {
     name: "Breathe together", keys: ["left", "right", "jump"], how: "Let go of everything. Stand still next to friends.", touch: "Lift your thumbs. Stand still next to friends.", seconds: 4,
+    say: "Let go of everything",
     thumb: () => ({ x: 0, y: 0, down: false }), friends: [-62, 62],
     show(t) { return { x: 0, pose: "stand", ring: 0.5 - Math.cos(t / 4 * Math.PI * 2) / 2, awake: 1, press: [] }; }
   },
   launch: {
     name: "Launch", keys: ["spin"], how: "Stand still. Hold the down arrow. Now let go!", touch: "Stand still. Pull down and hold. Now let go!", seconds: 2.4,
+    say: "Pull down... let go!",
     thumb: t => ({ x: 0, y: -24 + part(t, 0.4, 0.65) * 46, down: t > 0.3 && t < 1.5 }),
     show(t) {
       if (t < 0.4) return { x: -80, pose: "stand", press: [] };
@@ -64,6 +73,7 @@ const MOVES = {
   },
   drill: {
     name: "Drill", keys: ["jump", "spin"], how: "Jump, then press the down arrow in the air.", touch: "Jump, then flick down in the air.", seconds: 2, crate: 1.12,
+    say: "Tap, then flick down",
     thumb: t => ({ x: 0, y: t < 0.7 ? 0 : -26 + part(t, 0.86, 1) * 54, down: (t > 0.26 && t < 0.5) || (t > 0.8 && t < 1.02) }),
     show(t) {
       const rise = part(t, 0.3, 0.85), drop = part(t, 0.95, 1.12), up = 44 * (1 - drop) + Math.sin(rise * Math.PI / 2) * 46 * (1 - drop);
@@ -73,6 +83,7 @@ const MOVES = {
   },
   bop: {
     name: "Bop", keys: ["jump"], how: "Jump on top of a baddie.", touch: "Jump on top of a baddie.", seconds: 2, beetle: 1.02,
+    say: "Tap!", runs: true,
     thumb: t => ({ x: 0, y: 0, down: t > 0.36 && t < 0.7 }),
     show(t) {
       const first = part(t, 0.4, 1.02), second = part(t, 1.02, 1.5), up = second > 0 ? 26 * (1 - second) + arc(second) * 46 : arc(first) * 74 + first * 26;
@@ -81,6 +92,7 @@ const MOVES = {
   },
   wake: {
     name: "Wake people up", keys: ["right"], how: "Run past them. Shy people tell you what they want.", touch: "Run past them. Shy people tell you what they want.", seconds: 2.6,
+    say: "Slide over to your friends", side: "left",
     thumb: t => ({ x: -14 + part(t, 0.05, 0.3) * 42, y: 0, down: t < 2.5 }), friends: [-30, 24, 78],
     show(t) { return { x: -110 + t * 88, pose: "run", awake: null, press: ["right"] }; }
   }
@@ -152,33 +164,40 @@ function drawBits(ctx, age, x = 0) {
 function drawHands(ctx, id, now, x, y) {
   const move = MOVES[id], touch = document.body.classList.contains("touching");
   if (id === "breathe") ctx.globalAlpha = 0.35;                          // press nothing!
-  if (touch) drawThumb(ctx, move, now, x, y - 10);
+  if (touch && move.runs) { drawThumb(ctx, runningThumb, now, x - 34, y - 8, 0.8); drawThumb(ctx, move.thumb, now, x + 32, y - 8, 0.8); }
+  else if (touch) drawThumb(ctx, move.thumb, now, x, y - 10, 1);
   else drawKeys(ctx, move.keys, move.show(now).press, x, y);
   ctx.globalAlpha = 1;
 }
 
-function drawThumb(ctx, move, now, x, y) {
-  const thumb = move.thumb(now), lift = thumb.down ? 0 : 1, tipX = x + thumb.x + lift * 7, tipY = y + thumb.y + lift * 9;
+// The thumb that keeps you running while the other one does the trick.
+const runningThumb = t => ({ x: -16 + part(t, 0, 0.25) * 30, y: 0, down: true });
+
+// path: where the thumb is after "now" seconds. See thumb(t) in MOVES.
+function drawThumb(ctx, path, now, x, y, size) {
+  const thumb = path(now), lift = thumb.down ? 0 : 1;
   ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size, size);
   ctx.lineCap = ctx.lineJoin = "round";
   if (thumb.down) {
     ctx.beginPath();                                                     // the ring where it touches, and the way it came
-    ctx.arc(x + thumb.x, y + thumb.y, 19 + Math.sin(now * 9) * 2, 0, Math.PI * 2);
+    ctx.arc(thumb.x, thumb.y, 19 + Math.sin(now * 9) * 2, 0, Math.PI * 2);
     ctx.lineWidth = 4;
     ctx.strokeStyle = "#17876f";
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(x + thumb.x, y + thumb.y);
+    ctx.moveTo(thumb.x, thumb.y);
     for (let ago = 0.02; ago < 0.3; ago += 0.02) {
-      const before = move.thumb(Math.max(0, now - ago));
+      const before = path(Math.max(0, now - ago));
       if (!before.down) break;
-      ctx.lineTo(x + before.x, y + before.y);
+      ctx.lineTo(before.x, before.y);
     }
     ctx.lineWidth = 11;
     ctx.strokeStyle = "#ffb627";
     ctx.stroke();
   }
-  ctx.translate(tipX, tipY);
+  ctx.translate(thumb.x + lift * 7, thumb.y + lift * 9);
   ctx.rotate(-0.28);
   ctx.beginPath();
   Art.kit.roundBox(ctx, -12, -9, 24, 62, 12);
@@ -293,7 +312,8 @@ function resetCoach() { Object.assign(coach, { farthest: 0, stuck: 0, falls: 0, 
 
 function updateCoach(world, h, dt) {
   const lesson = lessonFor(world, h);
-  teachThumb(lesson ? lesson.move : coach.hint);
+  teachThumb(lesson ? lesson.waited > 9 && lesson.move : Thumbs.onButtons() && coach.hint);
+  fadeBigThumbs(lesson ? whatToShow(world, h, lesson) : Thumbs.onButtons() ? null : coach.hint, dt);
   coach.still = Math.abs(h.x - coach.lastX) < 0.3 ? coach.still + dt : 0;
   coach.lastX = h.x;
   if (world.won || world.breath) return;
@@ -305,6 +325,12 @@ function updateCoach(world, h, dt) {
     coach.told = true;
     xochiSays("Is it too hard now? Pause, and put the numbers back.");
   }
+}
+
+// To breathe together you first go to your friends. Then you let go.
+function whatToShow(world, h, lesson) {
+  if (lesson.move !== "breathe" || world.breath) return lesson.move;
+  return world.gadgets.some(g => g.kind === "crowd" && Math.abs(g.x - h.x) < g.half + 30) ? "breathe" : "wake";
 }
 
 // What is in the way?
@@ -323,7 +349,7 @@ function whatNow(world, h) {
 function drawCoach(ctx, t) {
   if (!coach.hint || world.won || world.breath || hero.y > hero.safeY + 90) return;
   const move = MOVES[coach.hint], x = hero.x, y = hero.y - 132 + Math.sin(t * 4) * 3;
-  const wide = move.keys.includes("jump") ? 118 : 132;
+  const wide = move.keys.includes("jump") && !move.runs ? 118 : 140;
   ctx.save();
   ctx.beginPath();
   Art.kit.roundBox(ctx, x - wide / 2, y - 38, wide, 76, 14);
@@ -345,8 +371,62 @@ function teachThumb(id) {
 
 
 // ==========================================================
+//  THE BIG THUMBS
+//  On a touch screen, see-through thumbs do the move right where your own thumbs go.
+//  Put your thumb down, and the big one makes room for it.
+// ==========================================================
+
+const bigThumbs = { move: null, since: 0, left: 0, right: 0 };           // left, right: how well you can see each one, 0 to 1
+
+function fadeBigThumbs(id, dt) {
+  if (id && id !== bigThumbs.move) Object.assign(bigThumbs, { move: id, since: 0 });
+  bigThumbs.since += dt;
+  const move = MOVES[bigThumbs.move], fingers = Thumbs.count(), on = Boolean(id) && document.body.classList.contains("touching");
+  const calm = id === "breathe", left = calm || (move && (move.runs || move.side === "left")), right = calm || (move && move.side !== "left");
+  const show = {
+    left: on && left && (calm || fingers < 1),
+    right: on && right && (calm || fingers < (move.runs ? 2 : 1))        // one thumb runs? Then this one still waits for you
+  };
+  for (const side in show) bigThumbs[side] = show[side] ? Math.min(1, bigThumbs[side] + dt * 3) : Math.max(0, bigThumbs[side] - dt * 7);
+}
+
+function drawBigThumbs(ctx) {
+  const move = MOVES[bigThumbs.move];
+  if (!move || bigThumbs.left + bigThumbs.right < 0.01) return;
+  const flat = (view.sky + view.h + view.soil) * view.scale < 480, tablet = !flat && view.w * view.scale > 700;      // flat: a phone held sideways
+  const now = bigThumbs.since % move.seconds, px = (tablet ? 1.4 : 1) / view.scale;           // px: one dot of the screen
+  const across = flat ? view.w * 0.36 : Math.min(view.w * 0.3, 190 * px);
+  const floor = heroHeight() + 14, wordsY = floor + (flat ? 16 : 26) * px, y = floor + (flat ? 50 : 86) * px;     // in the ground, under the hero's feet
+  for (const side of ["left", "right"]) {
+    if (bigThumbs[side] < 0.01) continue;
+    const x = side === "left" ? across : view.w - across - (view.w < 640 && !flat ? 24 * px : 0), runner = side === "left" && move.runs;
+    ctx.save();
+    ctx.globalAlpha = bigThumbs[side] * 0.92;
+    drawThumb(ctx, runner ? runningThumb : move.thumb, now, x, y, (flat ? 1.5 : 1.9) * px);
+    if (bigThumbs.move !== "breathe") bigWords(ctx, runner ? "Slide" : move.say, x, wordsY, (flat ? 16 : 20) * px);
+    else if (side === "left") bigWords(ctx, move.say, view.w / 2, wordsY, (flat ? 16 : 20) * px);
+    ctx.restore();
+  }
+}
+
+function bigWords(ctx, text, x, y, size) {
+  ctx.font = "bold " + size + 'px "Arial Rounded MT Bold", "Trebuchet MS", sans-serif';
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  const half = ctx.measureText(text).width / 2 + size * 0.7;
+  const at = Math.max(half, Math.min(view.w - half, x));
+  ctx.lineWidth = size * 0.36;
+  ctx.strokeStyle = "#2b1b33";
+  ctx.strokeText(text, at, y);
+  ctx.fillStyle = "#fff4e1";
+  ctx.fillText(text, at, y);
+}
+
+
+// ==========================================================
 //  THE WARM-UP
-//  Every class starts with one. Six boards, six moves, then the bell.
+//  Every class starts with one. Seven boards, seven moves, then the bell.
 // ==========================================================
 
 const LESSON_DONE = {
@@ -354,10 +434,11 @@ const LESSON_DONE = {
   jump:    (world, h, g) => h.x > g.x + 300,                             // you are over the wall
   whirl:   (world, h, g) => h.x > g.x + 340,
   spin:    (world, h) => h.spinning && h.onGround && Math.abs(h.speed) > 140,
+  drill:   (world, h) => h.drilling,
   breathe: world => world.breaths > 0,
   launch:  world => world.time - world.launchedAt < 0.5
 };
-const WELL_DONE = ["Yes!", "¡Eso!", "Wow!", "You got it!", "So calm.", "Whoosh!"];
+const WELL_DONE = ["Yes!", "¡Eso!", "Wow!", "You got it!", "Boom!", "So calm.", "Whoosh!"];
 const PATIENCE = 18;                                                     // seconds. Then Xochi clears the way
 
 // The board you are learning from right now.
@@ -407,9 +488,12 @@ function finishLesson(world, g, h) {
   g.since = 0;
   if (g.box) g.box.gone = true;
   buddy.joy = 1;
+  buddy.waiting = [];                                                    // no more words about this one
+  buddy.left = 0;
   Sound.play("lantern");
   burst(world, g.x, g.y - 180, 26, ["#ffd23f", "#ff5d8f", "#17b890", "#4cc9f0"]);
   if (g.waited < PATIENCE) say(world, h.x, h.y - 100, WELL_DONE[Object.keys(LESSON_DONE).indexOf(g.move)]);
+  if (g.move === "launch" && document.body.classList.contains("touching")) xochiSays("Slide and tap, or use the buttons. You choose!");
 }
 
 function drawBoard(ctx, g, t) {
@@ -485,6 +569,10 @@ addLevel({
     t.flat(920);
     t.gadget("lesson", 230, 0, { move: "spin" });
     t.crates(600, 2, 6);
+
+    t.flat(900);
+    t.gadget("lesson", 230, 0, { move: "drill", gate: 400 });
+    t.crates(480, 2, 1);
 
     t.flat(860);
     t.gadget("lesson", 230, 0, { move: "breathe", gate: 530 });

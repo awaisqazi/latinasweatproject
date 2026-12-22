@@ -18,7 +18,7 @@ const FEEL = {
   flickTime: 130,   // ...in this many milliseconds
   pull: 32,         // how far down you pull to wind up or drill
   tapTime: 240,     // a touch shorter than this is a tap
-  tapJump: 170,     // how long a tap "holds" the jump
+  tapJump: 170,     // even the quickest tap "holds" the jump this long, so it is a real jump
   rest: 45,         // your other thumb is running? Then a finger that rests this long jumps at once
   restAlone: 160    // nobody is running: it takes a bit longer, because you may still want to slide
 };
@@ -27,7 +27,7 @@ const Thumbs = (() => {
   const fingers = new Map();           // finger number -> what that finger is doing
   const held = {};                     // the keys our fingers hold down right now
   const flashes = [];                  // the bright streak behind a flick
-  let tapUntil = 0;
+  let tapUntil = 0, lastOnButton = false;
 
   // ---------- a finger comes down, moves, and goes up ----------
 
@@ -35,7 +35,9 @@ const Thumbs = (() => {
     const { clientX: x, clientY: y, timeStamp: time } = event, key = buttonUnder(x, y);
     const finger = { x, y, time, startX: x, startY: y, key, run: 0, far: x, path: [{ x, y, time }], jump: false, pull: false, used: Boolean(key) };
     if (key === "left" || key === "right") finger.run = key === "left" ? -1 : 1;
+    if (key === "jump") finger.jumpedAt = time;
     fingers.set(event.pointerId, finger);
+    lastOnButton = Boolean(key);
     document.body.classList.toggle("sliding", !key);         // the buttons step back when you don't need them
     pressKeys(time);
   }
@@ -55,6 +57,7 @@ const Thumbs = (() => {
     const finger = fingers.get(event.pointerId);
     if (!finger) return;
     fingers.delete(event.pointerId);
+    if (finger.jumpedAt) tapUntil = Math.max(tapUntil, finger.jumpedAt + FEEL.tapJump);
     if (event.type === "pointerup" && scene === "play") letGo(finger, event.timeStamp);
     pressKeys(event.timeStamp);
   }
@@ -73,7 +76,7 @@ const Thumbs = (() => {
     }
 
     if (across) return;
-    if (swipe.y < -FEEL.flick && !finger.jump) jump(finger);                                      // up!
+    if (swipe.y < -FEEL.flick && !finger.jump) jump(finger, time);                                      // up!
     if (swipe.y > FEEL.pull && !finger.pull) Object.assign(finger, { pull: true, jump: false, used: true, low: y });    // down!
     if (finger.pull) finger.low = Math.max(finger.low, y);
     if (finger.pull && finger.low - y > FEEL.pull) finger.pull = false;                           // pushed back up: never mind
@@ -84,13 +87,14 @@ const Thumbs = (() => {
     const still = Math.hypot(finger.x - finger.startX, finger.y - finger.startY) < FEEL.slide + 4;
     if (finger.key || finger.pull) return;
     if (Math.abs(swipe.x) > FEEL.flick && Math.abs(swipe.x) > Math.abs(swipe.y) * 1.2) flick(finger, Math.sign(swipe.x), time);
-    else if (quick && still && !finger.used) { jump(finger); tapUntil = time + FEEL.tapJump; }
+    else if (quick && still && !finger.used) { jump(finger, time); tapUntil = time + FEEL.tapJump; }
   }
 
   // ---------- what fingers can do ----------
 
-  function jump(finger) {
+  function jump(finger, time) {
     finger.jump = finger.used = true;
+    finger.jumpedAt = time;
     keys.jumpHit = true;
   }
 
@@ -107,7 +111,7 @@ const Thumbs = (() => {
     for (const finger of fingers.values()) {
       if (finger.used || Math.hypot(finger.x - finger.startX, finger.y - finger.startY) > FEEL.slide / 2) continue;
       const runs = someoneElseRuns(finger), rightSide = finger.startX > innerWidth * 0.5;
-      if (runs || rightSide) if (now - finger.time > (runs ? FEEL.rest : FEEL.restAlone)) jump(finger);
+      if (runs || rightSide) if (now - finger.time > (runs ? FEEL.rest : FEEL.restAlone)) jump(finger, now);
     }
     pressKeys(now);
   }
@@ -141,6 +145,8 @@ const Thumbs = (() => {
     return name === "jump" || name === "spin" ? name : null;
   }
 
+  function count() { return fingers.size; }
+  function onButtons() { return lastOnButton; }              // do you like the buttons better?
   function someoneElseRuns(finger) { return [...fingers.values()].some(other => other !== finger && (other.run || other.pull)); }
 
   // How far did this finger move just now?
@@ -205,5 +211,5 @@ const Thumbs = (() => {
     }
   }
 
-  return { down, move, up, feelRest, forget, draw };
+  return { down, move, up, feelRest, forget, draw, count, onButtons };
 })();

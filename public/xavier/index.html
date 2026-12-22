@@ -152,9 +152,10 @@
     background: rgba(255, 244, 225, .5); color: #2b1b33; border: 3px solid #2b1b33; font-size: 20px; transition: opacity .4s;
   }
   body.sliding #touch span { opacity: .42; }      /* you slide and tap by yourself: the buttons step back */
+  body.warmup #touch span { opacity: .3; }        /* first, try it without the buttons */
   #touch #steer span.down, #touch #act span.down { background: #ffd23f; opacity: 1; transition: none; }
   body[data-teach~="left"] [data-key="left"], body[data-teach~="right"] [data-key="right"],
-  body[data-teach~="jump"] [data-key="jump"], body[data-teach~="spin"] [data-key="spin"] { animation: look 1s infinite; }
+  body[data-teach~="jump"] [data-key="jump"], body[data-teach~="spin"] [data-key="spin"] { animation: look 1s infinite; opacity: 1 !important; }
   @keyframes look { 50% { background: #ffd23f; box-shadow: 0 0 0 7px rgba(255, 210, 63, .5); } }
   #steer span:first-child { border-radius: 24px 0 0 24px; border-right-width: 1px; }
   #steer span:last-child { border-radius: 0 24px 24px 0; border-left-width: 1px; }
@@ -400,71 +401,71 @@
   }
 </script>
 
-<script src="phone.js?v=660473c3"></script>
+<script src="phone.js?v=5885f6e9"></script>
 <script>check("phone.js", window.Phone);</script>
-<script src="tweaks.js?v=660473c3"></script>
+<script src="tweaks.js?v=5885f6e9"></script>
 <script>check("tweaks.js", window.TWEAKS);</script>
-<script src="sound.js?v=660473c3"></script>
+<script src="sound.js?v=5885f6e9"></script>
 <script>check("sound.js", window.Sound);</script>
-<script src="art.js?v=660473c3"></script>
+<script src="art.js?v=5885f6e9"></script>
 <script>check("art.js", window.Art);</script>
-<script src="people.js?v=660473c3"></script>
+<script src="people.js?v=5885f6e9"></script>
 <script>check("people.js", window.People);</script>
-<script src="builder.js?v=660473c3"></script>
+<script src="builder.js?v=5885f6e9"></script>
 <script>check("builder.js", typeof Track !== "undefined");</script>
-<script src="powers.js?v=660473c3"></script>
+<script src="powers.js?v=5885f6e9"></script>
 <script>check("powers.js", window.Powers);</script>
-<script src="puppet.js?v=660473c3"></script>
+<script src="puppet.js?v=5885f6e9"></script>
 <script>check("puppet.js", typeof drawAnyHero !== "undefined");</script>
-<script src="heroes.js?v=660473c3"></script>
+<script src="heroes.js?v=5885f6e9"></script>
 <script>check("heroes.js", typeof HEROES !== "undefined");</script>
-<script src="levels.js?v=660473c3"></script>
+<script src="levels.js?v=5885f6e9"></script>
 <script>check("levels.js", LEVELS.length > 0);</script>
-<script src="story/1-villita.js?v=660473c3"></script>
+<script src="story/1-villita.js?v=5885f6e9"></script>
 <script>check("story/1-villita.js", LEVELS.some(level => level.id === "villita"));</script>
-<script src="story/2-parks.js?v=660473c3"></script>
+<script src="story/2-parks.js?v=5885f6e9"></script>
 <script>check("story/2-parks.js", LEVELS.some(level => level.id === "parks"));</script>
-<script src="story/3-studio.js?v=660473c3"></script>
+<script src="story/3-studio.js?v=5885f6e9"></script>
 <script>check("story/3-studio.js", LEVELS.some(level => level.id === "studio"));</script>
-<script src="story/4-graduation.js?v=660473c3"></script>
+<script src="story/4-graduation.js?v=5885f6e9"></script>
 <script>check("story/4-graduation.js", LEVELS.some(level => level.id === "graduation"));</script>
-<script src="story/5-sweatfest.js?v=660473c3"></script>
+<script src="story/5-sweatfest.js?v=5885f6e9"></script>
 <script>check("story/5-sweatfest.js", LEVELS.some(level => level.id === "sweatfest"));</script>
-<script src="story/6-gala.js?v=660473c3"></script>
+<script src="story/6-gala.js?v=5885f6e9"></script>
 <script>check("story/6-gala.js", LEVELS.some(level => level.id === "gala"));</script>
-<script src="story/7-popups.js?v=660473c3"></script>
+<script src="story/7-popups.js?v=5885f6e9"></script>
 <script>check("story/7-popups.js", LEVELS.some(level => level.id === "popups"));</script>
-<script src="story/8-ddlm.js?v=660473c3"></script>
+<script src="story/8-ddlm.js?v=5885f6e9"></script>
 <script>check("story/8-ddlm.js", LEVELS.some(level => level.id === "ddlm"));</script>
-<script src="story/9-muralpark.js?v=660473c3"></script>
+<script src="story/9-muralpark.js?v=5885f6e9"></script>
 <script>check("story/9-muralpark.js", LEVELS.some(level => level.id === "muralpark"));</script>
-<script src="book.js?v=660473c3"></script>
+<script src="book.js?v=5885f6e9"></script>
 <script>check("book.js", typeof BOOK !== "undefined");</script>
-<script src="crowd.js?v=660473c3"></script>
+<script src="crowd.js?v=5885f6e9"></script>
 <script>check("crowd.js", typeof claim !== "undefined");</script>
-<script src="front.js?v=660473c3"></script>
+<script src="front.js?v=5885f6e9"></script>
 <script>check("front.js", typeof FrontRow !== "undefined");</script>
-<script src="life.js?v=660473c3"></script>
+<script src="life.js?v=5885f6e9"></script>
 <script>check("life.js", window.addLife);</script>
-<script src="moments.js?v=660473c3"></script>
+<script src="moments.js?v=5885f6e9"></script>
 <script>check("moments.js", window.addMoments);</script>
-<script src="home.js?v=660473c3"></script>
+<script src="home.js?v=5885f6e9"></script>
 <script>check("home.js", window.Home);</script>
-<script src="hero.js?v=660473c3"></script>
+<script src="hero.js?v=5885f6e9"></script>
 <script>check("hero.js", typeof updateHero !== "undefined");</script>
-<script src="things.js?v=660473c3"></script>
+<script src="things.js?v=5885f6e9"></script>
 <script>check("things.js", typeof updateThings !== "undefined");</script>
-<script src="moves.js?v=660473c3"></script>
+<script src="moves.js?v=5885f6e9"></script>
 <script>check("moves.js", window.drawMovesPage);</script>
-<script src="tinker.js?v=660473c3"></script>
+<script src="tinker.js?v=5885f6e9"></script>
 <script>check("tinker.js", window.drawTinkerPage);</script>
-<script src="shop.js?v=660473c3"></script>
+<script src="shop.js?v=5885f6e9"></script>
 <script>check("shop.js", typeof buy !== "undefined");</script>
-<script src="stickers.js?v=660473c3"></script>
+<script src="stickers.js?v=5885f6e9"></script>
 <script>check("stickers.js", typeof STICKERS !== "undefined");</script>
-<script src="thumbs.js?v=660473c3"></script>
+<script src="thumbs.js?v=5885f6e9"></script>
 <script>check("thumbs.js", typeof Thumbs !== "undefined");</script>
-<script src="game.js?v=660473c3"></script>
+<script src="game.js?v=5885f6e9"></script>
 <script>check("game.js", typeof startLevel !== "undefined" && document.body.dataset.scene);</script>
 </body>
 </html>
