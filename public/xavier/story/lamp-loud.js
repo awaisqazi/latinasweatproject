@@ -26,10 +26,11 @@
 
   // lifts: how many before your arms wobble.     shakes: after this many you see it coming.     up: seconds until they are all the way up.
   // wakes: how many people one lift wakes up.    roar: how many lifts the loud part has.          Little is always a fine choice.
+  // helps: in a round to play again, "in time" is so much wider with these.
   const WEIGHTS = {
-    little: { name: "Little", price: 0,  wakes: 1, lifts: 3, shakes: 3, up: 0.13, roar: 3, holds: "loudLittle" },
-    middle: { name: "Middle", price: 40, wakes: 2, lifts: 2, shakes: 1, up: 0.28, roar: 4, holds: "loudMiddle", key: "middleWeights" },
-    big:    { name: "Big",    price: 80, wakes: 3, lifts: 2, shakes: 1, up: 0.36, roar: 4, holds: "loudBig",    key: "bigWeights", boom: true }
+    little: { name: "Little", price: 0,  wakes: 1, lifts: 3, shakes: 3, up: 0.13, roar: 3, helps: 1,    holds: "loudLittle" },
+    middle: { name: "Middle", price: 40, wakes: 2, lifts: 2, shakes: 1, up: 0.28, roar: 4, helps: 1.15, holds: "loudMiddle", key: "middleWeights" },
+    big:    { name: "Big",    price: 80, wakes: 3, lifts: 2, shakes: 1, up: 0.36, roar: 4, helps: 1.3,  holds: "loudBig",    key: "bigWeights", boom: true }
   };
   const REST_WAKES = 3;                   // the rest is part of the round: while you breathe, so many wake up all alone
   const LAUGH_WAKES = 2;                  // no rest? Then everybody goes "phew", and the laughing wakes up these two
@@ -45,9 +46,39 @@
   const NEXT_TEACHER = 0.13;              // each new teacher is this much behind the one before
   const BENCH_RESTS = 1.2;                // seconds. Before that, no touch can spend a coin
   const SURE = 0.45;                      // a hand that was still this long before the second touch means it
+  const ARRIVED = 0.8;                    // seconds. Only in front of a round: fast taps on "Go" can run on into the bench. After such a long break they are over
+  const LONG_HERE = 8;                    // seconds. And whoever still taps in that same place so much later means it, too
   const DRUMS = 12;                       // so many touches beside the bench, and the little weights come to you
   const LOOKED = 1.5;                     // or the weights were up in the air for so long. Then a fast touch counts, too
   const NOT_TODAY = 1.7;                  // seconds. Not enough coins? So long the bench says "not today", and the little ones wave
+
+  // A round to play again: nine times four bars, and they get harder. 31 lifts, and 30 of them light the whole string (mats.js).
+  // L  up on one, down on three       S  slow: up on one, down on four       D  double: up on one and three, down on two and four       -  rest
+  // right: so many seconds early or late are still in time.
+  // The lifts of four bars change places in every round (mixed), so the next round is a new one. The first four bars never do.
+  const GROUPS = [
+    { bars: "L-L-", right: 0.26 },
+    { bars: "LLL-", right: 0.24 },
+    { bars: "LLL-", right: 0.20 },
+    { bars: "LSL-", right: 0.17 },
+    { bars: "LLD-", right: 0.15 },
+    { bars: "SLS-", right: 0.13 },
+    { bars: "LDS-", right: 0.12 },
+    { bars: "DLD-", right: 0.11 },
+    { bars: "SDS-", right: 0.10 }
+  ];
+  const LIFTS = { L: [[1, 3]], S: [[1, 4]], D: [[1, 2], [3, 4]], "-": [] };      // up on this dot, down on that one
+  const DOWN_IS_EASIER = 1.7;             // coming down may be so much more early or late than going up
+  const LATE_GLASS = 0.04;                // seconds. A touch on a glass always arrives a bit late. A key does not
+  const WOBBLE = 0.5;                     // seconds your arms wobble when it was not in time
+  const THUMB_AGAIN = 3;                  // so many lifts in a row that did not work, and the see-through thumb comes back
+  const NEXT_SMALL = 0.6;                 // how big the bar that comes next is
+  const ROUND_ARROWS = { up: "#e4572e", down: "#4c86c6", done: "#17b890" };      // red: up. Blue: down. Green: you did it, in time
+  const OVER_ARROW = 17;                  // steps. So high Xochi stands over a dot of a round, and you can see the arrow under the feet
+  const WIRE = 102, HANDS_UP = 124;       // sideways the wire of your friend hangs so many pixels down (mats.js). So high are the weights of somebody who is 1 big. They never touch
+  const APART = 0.05;                     // seconds. After a break the song is ahead. More than this? Then a round catches up fast
+  const THANKS = 0.45;                    // seconds your weights shine when they helped you
+  const BOOM = { soft: 0.35, big: 1, thanks: 1.5 };      // how the floor answers when your weights come down
 
   const TEAL = "#1fa090", YELLOW = "#ffd23f", CREAM = "#fff4e1", PLUM = "#2b1b33";
   const COATS = ["#4c86c6", "#e4572e", "#7a5bb0", "#2f8f83", "#d9567a", "#f2a53a"], SCARVES = ["#ffd23f", "#fff4e1", "#ff9fbd", "#e4572e", "#ffd23f", "#4c86c6"];
@@ -309,7 +340,7 @@
     headSpot("you", "stand", 0, 0);
     Sound.setLight(0.3);                                   // the band starts small. It grows with the class
     return { people, cold: people.map(wrapped), kind: "little", clock: 0, trail: new Array(240).fill(0), frame: 0, up: 0, press: null, pressedAt: -99, tired: 0, shaky: false, warned: 0,
-             rested: 0, flop: -99, boom: -99, boomBig: 0, slips: 0, lookBar: -9, lastBar: -9, strongAt: -99, woke: [], open: -99, cheer: -99, stunt: 0, stuntAt: -99, calls: 0, calledAt: [], turn: -99, door: -99, picked: -99, poor: null, lit: "", litAt: -99, hopAt: -99, touched: -99, calmHand: false, beside: 0 };
+             rested: 0, flop: -99, boom: -99, boomBig: 0, slips: 0, lookBar: -9, lastBar: -9, strongAt: -99, woke: [], open: -99, cheer: -99, stunt: 0, stuntAt: -99, calls: 0, calledAt: [], turn: -99, door: -99, picked: -99, poor: null, lit: "", litAt: -99, hopAt: -99, touched: 0, calmHand: false, arrived: false, beside: 0 };
   }
 
   const kindOf = my => WEIGHTS[my.kind];
@@ -326,7 +357,8 @@
   function stepRoom(room, dt) {
     const { my } = room, song = Sound.beat(), pull = song && !room.beat.call ? ((song.count + song.since / song.every - placeInBar(my) + 6) % 4 - 2) * BEAT : 0;
     const waits = room.beat.call && !my.press && my.clock >= BAR;                                         // the new teachers wait for you
-    if (waits) my.clock = BAR; else my.clock += dt + between(pull, -0.08 * dt, 0.08 * dt);                   // never far away from the music
+    const fast = my.still || my.lifts && Math.abs(pull) > APART, most = dt * (fast ? 0.5 : 0.08);         // a round that waits for you, or that comes back from a break, finds the beat of the song faster
+    if (waits) my.clock = BAR; else my.clock += dt + between(pull, -most, most);                   // never far away from the music
     const p = my.press, { up } = kindOf(my), goal = !p ? 0 : p.waits ? 0.2 : p.weak && !room.beat.call ? 0.5 : 1, long = p ? up : 0.12;
     if (!room.together) my.up = p ? Math.min(goal, my.up + dt / long) : Math.max(0, my.up - dt / long);
     const now = Math.floor(room.time * 60);
@@ -492,7 +524,7 @@
       room.misses = 1;                                                                                    // now the see-through thumb comes at once: once more, and they are yours
       return Sound.play("tick");
     }
-    if (room.beatTime > BENCH_RESTS && (my.calmHand || room.time - my.litAt > LOOKED)) return pickWeights(room, kind);
+    if ((!my.lifts || my.arrived) && room.beatTime > BENCH_RESTS && (my.calmHand || room.time - my.litAt > LOOKED)) return pickWeights(room, kind);
     my.hopAt = room.time;                                                                                 // too fast to be sure. They hop: yes, once more!
     Sound.play("tick");
   }
@@ -506,9 +538,26 @@
     return on || isFree(room, near) ? near : "";
   }
 
+  // The bench in front of a round stands there only once. Two fast presses on Go? The second one is not for the bench, or it is gone
+  // before anybody saw it. (DOUBLE_TAP is in game.js.) A finger that belongs to no beat: rooms.js throws the rest of it away.
+  const goAgain = room => Boolean(room.my.lifts) && room.beatTime < DOUBLE_TAP / 1000;
+
+  // Are the taps on Go over? Yes, after a break, or when the thumb went to another place: whoever drums on Go stays in one spot. (firstTap and SAME_SPOT are in game.js.)
+  const goIsOver = ({ my, time, beatTime }) => time - my.touched > ARRIVED || beatTime > LONG_HERE || Math.hypot(firstTap.x - my.goSpot.x, firstTap.y - my.goSpot.y) > SAME_SPOT;
+
   addHand("loudPick", {
     ...HANDS.tap,
-    down({ my, time }) { my.calmHand = time - my.touched > SURE; my.touched = time; },
+    down(room) {
+      const { my, time } = room;
+      if (goAgain(room)) { room.finger.beat = -1; my.touched = time; return; }
+      my.calmHand = time - my.touched > SURE;
+      if (my.lifts) my.arrived = my.arrived || goIsOver(room);
+      my.touched = time;
+    },
+    key(room, beat, name) {
+      if (name === "left" || name === "right") room.my.arrived = true;                                    // nobody drums on Go with an arrow
+      if (goAgain(room)) room.my.touched = room.time; else HANDS.tap.key.call(this, room, beat, name);
+    },
     tap(room, beat, x, y) {
       const kind = pairAt(room, x, y);
       room.my.touched = room.time;
@@ -533,7 +582,7 @@
 
   function wake(room, howMany) {
     const { my } = room, asleep = my.people.map((_, i) => i).filter(i => my.woke[i] === undefined).slice(0, howMany);
-    if (!awakeNow(my)) meche(room);
+    if (!awakeNow(my) && !my.lifts) meche(room);
     if (my.open < 0) my.open = room.time;                                                                 // your own coat flies first
     asleep.forEach((i, k) => { my.woke[i] = room.time + k * 0.09; });
     if (asleep.length) { Sound.play("pop"); room.later(0.1, () => Sound.play("join")); }
@@ -590,6 +639,219 @@
       start(room) { room.my.cheer = room.time; Sound.setLight(1); Sound.play("cheer"); room.later(1.5, () => { room.my.door = room.time; Sound.play("crate"); }); } }
   ];
 
+  // ---------- a round to play again ----------
+  // The song just goes on, and the arrows on the dots say when to lift. You go up in time and come down in time? Then somebody
+  // wakes up and sends a light to the string. my.lifts is only there in a round, so every line in this file can ask for it.
+
+  function startRound(room) {
+    const my = { ...startRoom(room), kind: ["big", "middle", "little"].find(owned), goSpot: { x: firstTap.x, y: firstTap.y }, lifts: liftsOfRound(), next: 0, still: true, bar: 0, from: 0, by: null, late: LATE_GLASS, tried: 0, lost: 0, good: 0, glad: [], wobbled: -99, giggled: -99, thanked: -99 };
+    showFaces(room, my);
+    return my;
+  }
+
+  // The first picture of a new face takes longer. So everybody shows two faces before the round begins, on a page that nobody sees:
+  // awake in the coat, and then without the coat. Twice, because people.js keeps a head only when somebody needs it again.
+  const HIDDEN = blankPage(1, 1);
+  function showFaces(room, { people, cold }) {
+    const pen = HIDDEN.brush, sharp = canvas.width / view.w, { class: places } = placesOf(room);
+    pen.setTransform(sharp, 0, 0, sharp, 0, 0);
+    for (const time of [0, 0.4]) people.forEach((who, i) => {
+      const { size } = places[i];
+      drawPerson(pen, cold[i], "stand", 0, 0, time, { size, face: "you", holds: "" });
+      drawPerson(pen, who, "cheer", 0, 0, time, { size });
+    });
+  }
+
+  // All lifts in one list. bar: in which bar of the round. up and down: the beat, counted from the first "one" of the round.
+  // was: "" not played yet, "up" you are in the middle of it, "good", "missed", or "gone" (it was played before the round stood still).
+  function liftsOfRound() {
+    const bars = GROUPS.flatMap(({ bars, right }, i) => [...(i ? mixed(bars) : bars)].map(letter => ({ letter, right })));
+    return bars.flatMap(({ letter, right }, bar) => LIFTS[letter].map(([up, down]) => ({ bar, right, up: bar * 4 + up - 1, down: bar * 4 + down - 1, was: "" })));
+  }
+
+  // "LSL-" can become "SLL-" or "LLS-". The rest stays at the end, and it is as hard as before.
+  function mixed(bars) {
+    const lifts = bars.replace("-", "").split("");
+    for (let i = lifts.length - 1; i > 0; i--) {
+      const other = Math.floor(Math.random() * (i + 1));
+      [lifts[i], lifts[other]] = [lifts[other], lifts[i]];
+    }
+    return lifts.join("") + "-";
+  }
+
+  // The words before the first touch. On the smallest phone held sideways the long ones need two lines, and those lie on faces.
+  function wordsOfRound({ box }) {
+    return !box.upright && box.wide * view.scale < 640 ? "Up on red. Down on blue." : "Up on the red arrow. Down on the next one.";
+  }
+
+  // The bench is the only place where the weights are sold. So it stands in front of a round, once, if there is something you can buy.
+  let sawBench = false;
+  function benchFirst() {
+    lookInPurse();
+    if (sawBench || !Object.keys(WEIGHTS).some(kind => !owned(kind) && savings.coins >= WEIGHTS[kind].price)) return [];
+    sawBench = true;
+    return [BEATS[0]];
+  }
+
+  const beatsNow = my => my.clock / BEAT - my.from * 4;                                                     // from: in which bar of the song the round began
+  const barOfRound = my => my.still ? my.bar : Math.max(my.bar, barNow(my) - my.from);                    // still waiting for you, or for "one"? Then it is the bar that comes first
+  const rightOf = (room, lift) => lift.right * kindOf(room.my).helps * Mats.easier(room);
+  const byWeights = (room, lift, away) => Math.abs(away) > rightOf(room, lift) / kindOf(room.my).helps;      // in time, but only because your weights helped? With the little ones this never happens
+
+  addHand("loudRound", {
+    down(room) { this.press(room); },
+    key(room, beat, name) { if (name === "jump") this.press(room); },
+    tap(room) { this.letGo(room); },
+    up(room) { this.letGo(room); },
+    keyUp(room) { this.letGo(room); },
+    end(room) { room.my.press = null; },
+
+    // How many seconds away from that beat are we right now? Too early is less than 0.
+    away: ({ my }, beat) => (beatsNow(my) - beat) * BEAT - my.late,
+
+    // One finger lifts. When it went down in time, the same finger has to come down in time.
+    press(room) {
+      const { my } = room;
+      if (my.press) return;
+      const first = my.still;
+      Mats.touched(room);
+      Object.assign(my, { by: room.finger.id, late: room.finger.name ? 0 : LATE_GLASS, pressedAt: room.time, tried: 1 });
+      if (first) this.begin(room);
+      const lift = my.lifts[my.next], away = this.away(room, lift.up), inTime = Math.abs(away) <= rightOf(room, lift), waits = first && !inTime;
+      my.press = { bar: barNow(my), waits, onBeat: inTime, weak: false, counted: false, alone: false, helped: false, since: room.time, lift: null };
+      if (waits) return Sound.play("tick");
+      if (!inTime) { this.wobble(room); return Sound.play("whoosh"); }                                      // not in time? The weights go up anyway
+      if (byWeights(room, lift, away)) my.thanked = room.time;
+      this.goUp(room, lift);
+    },
+    goUp(room, lift) {
+      const p = room.my.press;
+      Object.assign(p, { lift, since: room.time, helped: p.waits, waits: false, onBeat: true });
+      lift.was = "up";
+      Sound.play("whoosh");
+    },
+
+    // Your first touch. Right on "one"? Then this is your first lift. If not, the round begins on the next "one", and your weights wait for it.
+    begin(room) {
+      const { my } = room, lift = my.lifts[my.next], bars = (my.clock - my.late) / BAR, near = Math.round(bars);
+      const isOne = Math.abs(bars - near) * BAR <= rightOf(room, lift);
+      my.still = false;
+      my.from = (isOne ? near : Math.ceil(bars)) - lift.bar;
+      if (my.open < 0) my.open = room.time;                                                                 // off with your coat
+    },
+
+    letGo(room) {
+      const { my } = room, p = my.press;
+      if (!p || room.fingers.some(finger => finger.id === my.by)) return;                                  // another finger went up, not the one with the weights
+      const { lift } = p, away = lift ? this.away(room, lift.down) / DOWN_IS_EASIER : 0, inTime = Boolean(lift) && Math.abs(away) <= rightOf(room, lift);
+      this.comeDown(room, inTime, inTime && byWeights(room, lift, away));
+      if (!lift) return;
+      this.played(room, lift, inTime);
+    },
+    // thanks: only in time because of the weights you bought. Then they shine, and the whole floor jumps.
+    comeDown(room, inTime, thanks) {
+      const { my } = room, big = thanks || Boolean(kindOf(my).boom);
+      my.press = null;
+      if (!inTime) return;
+      Object.assign(my, { boom: room.time, boomBig: thanks ? BOOM.thanks : big ? BOOM.big : BOOM.soft });
+      if (thanks) my.thanked = room.time;
+      Sound.play(big ? "stomp" : "step");
+    },
+
+    // Not in time. Your arms wobble a little, and somebody giggles. That is all.
+    wobble(room) {
+      const { my, time } = room;
+      my.wobbled = time;
+      if (time - my.giggled < 1) return;
+      my.giggled = time;
+      Sound.play("giggle");
+    },
+
+    // One lift is over, and the next one can come. Not in time? Perhaps the next one in the class did it with you: Mats.caught.
+    played(room, lift, inTime) {
+      const { my } = room, head = nextHead(room);
+      if (inTime) { room.goodAt = head; room.good(); }
+      const isGood = inTime || Mats.caught(room, head);
+      lift.was = isGood ? "good" : "missed";
+      Object.assign(my, { next: my.next + 1, lost: inTime ? 0 : my.lost + my.tried, tried: 0 });             // lost: so many in a row did not work, and you did touch
+      if (isGood) lightUp(room); else if (my.up > 0.2) this.wobble(room);
+      Mats.tried(room);
+      if (Mats.over(room)) return room.done();
+      if (Mats.waits(room)) this.standStill(room);
+    },
+
+    // The song goes on, but the round waits. With your next touch the same bar comes again, without the lifts in it that you did already.
+    standStill(room) {
+      const { my } = room, { bar } = my.lifts[my.next];
+      room.beat.showAfter = 1;                                                                             // the thumb shows it again
+      my.lifts.forEach((lift, i) => { if (lift.bar === bar) lift.was = i < my.next ? "gone" : ""; });
+      Object.assign(my, { still: true, bar, press: null });
+    },
+
+    step(room) {
+      const { my } = room, p = my.press, lift = my.lifts[my.next];
+      if (my.still) return;
+      if (p && !room.fingers.some(finger => finger.id === my.by)) return this.standStill(room);            // a pause, or a turned phone. That is no mistake
+      if (p && p.waits) { if (beatsNow(my) >= lift.up) this.goUp(room, lift); return; }
+      if (p && !p.lift && room.time - p.since > TOO_LONG) this.comeDown(room, false);
+      const late = p && p.lift ? this.away(room, lift.down) - rightOf(room, lift) * DOWN_IS_EASIER : this.away(room, lift.up) - rightOf(room, lift);
+      if (late <= 0) return;                                                                               // there is still time
+      if (p && p.lift) this.comeDown(room, false);
+      this.played(room, lift, false);
+    },
+
+    hint(brush, room) { if (room.my.still && !room.my.press) drawBeatThumb(brush, room); },                // while you play: see showsAgain
+
+    // For the test tools: somebody who hears the beat very well.
+    play({ my }) {
+      const lift = my.lifts[my.next], isOne = my.clock % BAR < 0.06, wait = !my.still ? (lift.up - beatsNow(my)) * BEAT : isOne ? 0 : BAR - my.clock % BAR;
+      if (my.press) return [["wait", 0.1]];
+      return wait > 0.04 ? [["wait", Math.min(wait - 0.03, 0.25)]] : [["hold", (lift.down - (my.still ? lift.bar * 4 : lift.up)) * BEAT]];
+    }
+  });
+
+  // A lift in time. The first ten wake up the class, one after the other. After that each of them sends one more light.
+  const nextInRow = my => my.good % my.people.length;
+  function lightUp(room) {
+    const { my } = room, i = nextInRow(my);
+    my.good++;
+    if (my.woke[i] === undefined) wake(room, 1); else { my.glad[i] = room.time; Sound.play("pop"); }
+  }
+  // Over the head of the one who is next. The light starts there.
+  function nextHead(room) {
+    const { my } = room, i = nextInRow(my), { x, y, size } = placesOf(room).class[i];
+    return { x, y: y - 96 * size * (my.people[i].size || 1) };
+  }
+
+  // The end: everybody is awake, and Doña Meche lifts the bike.
+  function cheerAll({ my, time }) {
+    my.people.forEach((_, i) => { my.woke[i] = my.woke[i] ?? time; });
+    if (my.open < 0) my.open = time;
+    Object.assign(my, { stunt: 9, stuntAt: time, cheer: time });
+    Sound.setLight(1);
+  }
+
+  // What the four dots of a bar say. way: -1 is up, 1 is down, 0 is nothing. holds: the weights are up here. done: you did it in time.
+  function signsOf(my, bar) {
+    const signs = [0, 1, 2, 3].map(() => ({ way: 0, holds: false, done: false }));
+    for (const lift of my.lifts) if (lift.bar === bar && lift.was !== "gone") {
+      const up = lift.up - bar * 4, down = lift.down - bar * 4;
+      for (let i = up; i < down; i++) signs[i].holds = true;
+      Object.assign(signs[up], { way: -1, done: ["up", "good"].includes(lift.was) });
+      Object.assign(signs[down], { way: 1, done: lift.was === "good" });
+    }
+    return signs;
+  }
+
+  // Somebody who only taps, or who holds too long, can not get it from the arrows. So the thumb shows it again, in time with the song, until a lift works.
+  const showsAgain = ({ my, beat }) => beat.hand === "loudRound" && !my.still && my.lost >= THUMB_AGAIN;
+
+  // How high the weights should be right now, 0 to 1. Vero shows it, and so does the see-through thumb.
+  function askedNow(my) {
+    const place = placeInBar(my), bar = barOfRound(my), asked = my.lifts.filter(lift => lift.bar === bar && lift.was !== "gone");
+    return Math.max(0, ...asked.map(lift => soft((place - lift.up + bar * 4) / 0.4) * (1 - soft((place - lift.down + bar * 4) / 0.4))));
+  }
+
 
   // ==========================================================
   //  4. THE PICTURE
@@ -597,16 +859,21 @@
 
   // The last teacher of the row sits on the mat first, so that place needs room on both sides.
   // Where everything is. x is a part of the width (0.5 is the middle), y is steps, then how big.
+  // round: only in a round to play again. How far to the right the dots are (upright), and then the place of the bar that comes next.
+  // roundThumb: there the see-through thumb shows it, beside the dots, so it covers no arrow. See THUMB_LONG.
+  // inRound: sideways, in a round, these places are other ones. The four dots lie between Vero and you then, see dotsBeside.
+  // ride: there Don Beto rides at the end of a round, on a phone held upright. See ridesBehind.
   // class: the first one is Doña Meche, then the row behind you, then the row at the wall. The order is the order of theClass().
   const PLACES = {
     up: {
-      foot: 250, you: [0.5, 625, 1.95], vero: [0.16, 600, 1.5], speaker: [0.11, 742, 1.2], pile: [0.885, 748, 1.1], dots: [0.46, 708, 84], high: 150, thumb: [0.23, 756], callThumb: [0.84, 690],
+      foot: 250, you: [0.5, 625, 1.95], vero: [0.16, 600, 1.5], speaker: [0.11, 742, 1.2], pile: [0.885, 748, 1.1], dots: [0.46, 708, 84], round: [0.46, 0.46, 774], ride: [0.875, 400, 1.15], high: 150, thumb: [0.23, 756], roundThumb: [0.83, 684], callThumb: [0.84, 690],
       class: [[0.84, 600, 1.5], [0.11, 425, 1.15], [0.89, 425, 1.15], [0.3, 425, 1.15], [0.7, 425, 1.15], [0.1, 305, 1], [0.9, 305, 1], [0.3, 305, 1], [0.5, 305, 1], [0.7, 305, 1]],
       pick: { you: [0.5, 560, 1.75], x: [0.18, 0.5, 0.82], y: 698, words: 768, size: 1.72 },
       boss: [0.23, 640, 1.9], horn: [0.09, 752, 1.15], row: [[0.55, 700, 1.45], [0.72, 598, 1.28], [0.83, 510, 1.12], [0.885, 432, 0.98], [0.77, 366, 0.86]], back: [[0.07, 300, 0.9], [0.37, 300, 0.9], [0.48, 300, 0.9], [0.59, 300, 0.9]], door: [0.74, 104, 196], count: [0.42, 786, 84]
     },
     wide: {
-      foot: 218, you: [0.5, 466, 1.6], vero: [0.29, 456, 1.38], speaker: [0.19, 474, 1.15], pile: [0.92, 490, 1.1], dots: [0.5, 513, 80], high: 90, thumb: [0.34, 446], callThumb: [0.285, 446],
+      inRound: { vero: [0.25, 456, 1.38], speaker: [0.155, 474, 1.15], thumb: [0.62, 446] },
+      foot: 218, you: [0.5, 466, 1.6], vero: [0.29, 456, 1.38], speaker: [0.19, 474, 1.15], pile: [0.92, 490, 1.1], dots: [0.5, 513, 80], round: [0.5, 0.72, 513], high: 90, thumb: [0.34, 446], roundThumb: [0.63, 413], callThumb: [0.285, 446],
       class: [[0.72, 456, 1.38], [0.14, 352, 1.1], [0.84, 352, 1.1], [0.35, 352, 1.1], [0.62, 352, 1.1], [0.06, 270, 0.92], [0.93, 270, 0.92], [0.24, 270, 0.92], [0.42, 270, 0.92], [0.55, 270, 0.92]],
       pick: { you: [0.5, 344, 1.1], x: [0.38, 0.5, 0.62], y: 440, words: 500, size: 1.2 },
       boss: [0.18, 466, 1.65], horn: [0.06, 480, 1.15], row: [[0.36, 478, 1.4], [0.495, 466, 1.34], [0.63, 454, 1.28], [0.76, 442, 1.22], [0.885, 430, 1.16]], back: [[0.3, 282, 0.94], [0.43, 282, 0.94], [0.57, 282, 0.94], [0.85, 282, 0.94]], door: [0.71, 92, 148], count: [0.18, 514, 72]
@@ -614,22 +881,32 @@
   };
   // A tablet and a small phone on its side are not so wide: there everybody stands a bit closer together.
   PLACES.close = {
-    ...PLACES.wide, you: [0.5, 466, 1.45], vero: [0.25, 454, 1.22], speaker: [0.09, 474, 1], pile: [0.92, 492, 0.86], dots: [0.455, 513, 80], thumb: [0.66, 462], callThumb: [0.325, 456], boss: [0.21, 466, 1.42], horn: [0.055, 482, 0.95], back: [[0.34, 282, 0.94], [0.46, 282, 0.94], [0.58, 282, 0.94], [0.87, 282, 0.94]],
+    ...PLACES.wide, inRound: { you: [0.53, 466, 1.45], vero: [0.2, 454, 1.22], speaker: [0.075, 474, 1], roundThumb: [0.655, 413] },
+    you: [0.5, 466, 1.45], vero: [0.25, 454, 1.22], speaker: [0.09, 474, 1], pile: [0.92, 492, 0.86], dots: [0.455, 513, 80], round: [0.4, 0.73, 513], thumb: [0.66, 462], roundThumb: [0.635, 413], callThumb: [0.325, 456], boss: [0.21, 466, 1.42], horn: [0.055, 482, 0.95], back: [[0.34, 282, 0.94], [0.46, 282, 0.94], [0.58, 282, 0.94], [0.87, 282, 0.94]],
     pick: { ...PLACES.wide.pick, x: [0.27, 0.5, 0.73], vero: [0.08, 454, 1.22], meche: [0.93, 454, 1.22] },            // the bench needs their places for a moment
     class: [[0.75, 454, 1.22], [0.13, 348, 0.98], [0.87, 348, 0.98], [0.34, 348, 0.98], [0.64, 348, 0.98], [0.06, 268, 0.82], [0.95, 268, 0.82], [0.24, 268, 0.82], [0.43, 268, 0.82], [0.57, 268, 0.82]],
     row: [[0.41, 478, 1.18], [0.54, 466, 1.12], [0.665, 454, 1.06], [0.78, 442, 1], [0.885, 430, 0.95]], count: [0.2, 514, 66]
   };
 
+  // Xochi hops from dot to dot. So in a round, sideways, the dots lie on the free floor between Vero and you, and nobody hops on your feet.
+  const LEGS = 38;                                         // steps. So far from the middle of somebody Xochi has room, when they are 1 big
+  function dotsBeside(vero, you, y, apart) {
+    const from = vero.x + LEGS * vero.size, to = you.x - LEGS * you.size;
+    return { x: (from + to) / 2, y, apart: Math.min(apart, (to - from) / 3) };
+  }
+
   let memory = { key: "" };
-  function placesOf({ box }) {
-    const kind = box.upright ? "up" : box.wide > 1100 ? "wide" : "close", key = kind + " " + Math.round(box.wide) + " " + Math.round(box.bottom);
+  function placesOf({ box, my }) {
+    const kind = box.upright ? "up" : box.wide > 1100 ? "wide" : "close", inRound = !box.upright && Boolean(my && my.lifts), key = [kind, inRound, Math.round(box.wide), Math.round(box.bottom), view.scale].join(" ");
     if (memory.key === key) return memory;
     const low = box.upright ? Math.min(0, box.bottom - 822) : 0;                                            // a phone that is not so tall
-    const put = ([x, y, size]) => ({ x: box.left + box.wide * x, y: y + low, size }), all = PLACES[kind];
+    const put = ([x, y, size]) => ({ x: box.left + box.wide * x, y: y + low, size }), all = inRound ? { ...PLACES[kind], ...PLACES[kind].inRound } : PLACES[kind];
+    const roundDots = inRound ? dotsBeside(put(all.vero), put(all.you), all.dots[1], all.dots[2]) : { ...put([all.round[0], all.dots[1]]), apart: all.dots[2] };
+    const underWire = (one, i) => inRound && i > 4 ? { ...one, y: Math.max(one.y, box.safe + WIRE / view.scale + HANDS_UP * one.size) } : one;      // in a low window the row at the wall comes a bit closer
     const { pick } = all, [bx, tall, high] = [all.door[0], all.door[1], all.door[2]];
     return memory = {
-      key, foot: all.foot, high: all.high, you: put(all.you), vero: put(all.vero), speaker: put(all.speaker), pile: put(all.pile), dots: { ...put(all.dots), apart: all.dots[2] }, thumb: put(all.thumb), callThumb: put(all.callThumb),
-      class: all.class.map(put), row: all.row.map(put), back: all.back.map(put), boss: put(all.boss), horn: put(all.horn), count: { ...put(all.count), apart: all.count[2] },
+      key, foot: all.foot, high: all.high, you: put(all.you), vero: put(all.vero), speaker: put(all.speaker), pile: put(all.pile), dots: { ...put(all.dots), apart: all.dots[2] }, roundDots, ride: all.ride && put(all.ride), next: put(all.round.slice(1)), thumb: put(all.thumb), roundThumb: put(all.roundThumb), callThumb: put(all.callThumb),
+      class: all.class.map(put).map(underWire), row: all.row.map(put), back: all.back.map(put), boss: put(all.boss), horn: put(all.horn), count: { ...put(all.count), apart: all.count[2] },
       door: { x: box.left + box.wide * bx, y: all.foot, wide: tall, tall: high },
       bench: { you: put(pick.you), vero: put(pick.vero || all.vero), meche: put(pick.meche || all.class[0]), x: pick.x.map(part => box.left + box.wide * part), y: pick.y + low, words: pick.words + low, size: pick.size, apart: (pick.x[1] - pick.x[0]) * box.wide }
     };
@@ -713,6 +990,7 @@
 
   // Arms that wobble. For heroes the places are dots on the hero page, for the crowd they are joints.
   const shake = (t, speed, far) => Math.sin(t * (calmMotion ? speed * 0.14 : speed)) * far * (calmMotion ? 0.6 : 1);
+  CLASS_POSES.loudRide = t => ({ ...CLASS_POSES.cheer(t), lift: 0, legFront: 0, legBack: 0 });             // cheers, but sits still: Xavier up on Don Beto's shoulders
   CLASS_POSES.loudHang = t => ({ front: [280 + shake(t, 31, 7), 296 + shake(t, 23, 5)], back: [124 + shake(t, 27, 7), 296 + shake(t, 33, 5)], both: true, body: 0.05, head: 0.1 + shake(t, 19, 0.03), tall: 0.985 });
   CLASS_POSES.loudShaky = t => ({ front: [298 + shake(t, 34, 12), 134 + shake(t, 29, 14)], back: [112 + shake(t, 30, 12), 134 + shake(t, 37, 14)], frontOut: 1.3, backOut: 1.3, up: true, both: true, body: shake(t, 21, 0.05), head: shake(t, 26, 0.08) });
   // For heroes: up goes from 0 to 1, and the pose has no clock at all. The crowd already has a good one, "liftWeight".
@@ -763,10 +1041,12 @@
     const { my } = room, who = my.people[i], { x, y, size } = at.class[i], since = joined(room, i), lag = ONE_AFTER_ANOTHER * (i === 0 ? 1 : i < 5 ? 2 : 3);
     People.mat(brush, x, y + 2, size * 1.05, matOf(who, i));
     if (since < 0) return drawSleeper(brush, room, i, x, y, size, t);
+    if (who === "beto" && ridesBehind(my, at)) return drawRider(brush, at.ride, t);
     if (isAway(my, who)) return;                                                                          // Doña Meche has him
-    if (since < 0.8 || my.stunt === 9 && who !== "meche") return drawPerson(brush, who, "cheer", x, y, t, { size });
+    if (since < 0.8 || my.stunt === 9 && (who !== "meche" || ridesBehind(my, at))) return drawPerson(brush, who, "cheer", x, y, t, { size });
     if (who === "meche" && my.stunt) return drawStrongMeche(brush, room, x, y, size, t);
-    drawLifter(brush, room, who, x, y, size, lag, t);
+    const glad = my.glad ? (room.time - my.glad[i]) / 0.45 : 1;                                           // in a round: this one just sent a light, and hops
+    drawLifter(brush, room, who, x, glad < 1 && !calmMotion ? y - Math.sin(glad * Math.PI) * 24 * size : y, size, lag, t);
   }
 
   // Wrapped up to the nose, and asleep on two feet. When you lift, one eye opens.
@@ -779,19 +1059,32 @@
   // ---------- Doña Meche is too strong ----------
 
   const ORDER = { pot: 1, bike: 2, beto: 3, xavier: 9 };
+  const HIGHER = 9;                                        // steps. At the end of a round the bike is a bit higher, so no wheel is in front of her face
+  const ASIDE = 0.05;                                      // and on a phone on its side she takes a step to the right (a part of the width), so the words are not in front of Xavier
   const isAway = (my, who) => who === "beto" && my.stunt >= ORDER.beto && my.stunt < 10 || who === "xavier" && my.stunt === 9;
+
+  // The end of a round on a phone held upright: over her hands is the next row, so nobody could see that she lifts the bike.
+  // There Don Beto rides on the floor behind her, with Xavier on his shoulders, and she cheers.
+  const ridesBehind = (my, at) => Boolean(my.lifts && my.stunt === 9 && at.ride);
+  function drawRider(brush, { x, y, size }, t) {
+    brush.save();
+    brush.translate(x, y);
+    brush.scale(size, size);
+    drawHeldBike(brush, true, true, t, true);
+    brush.restore();
+  }
 
   function drawStrongMeche(brush, room, x, y, size, t) {
     const { my } = room, since = room.time - my.stuntAt, up = my.stunt === 9 ? 1 : Math.max(0.12, upAgo(my, ONE_AFTER_ANOTHER)), lean = calmMotion ? 0 : Math.sin(t * 3) * 0.05 * Math.min(3, my.stunt);
     drawUp(brush, "meche", x, y, size, up, { holds: "" });
     const top = overHands("meche", x, y, size, up);
     brush.save();
-    brush.translate(x, top);
-    brush.rotate(lean);
+    brush.translate(x, my.lifts ? top - HIGHER * size : top);
+    brush.rotate(my.lifts ? lean * 0.4 : lean);
     const pops = my.stunt === 9 ? 1 : soft(since / 0.16);
     brush.scale(size * pops, size * pops);
     if (my.stunt === 1) paintPot(brush, t);
-    else drawHeldBike(brush, my.stunt >= ORDER.beto, my.stunt === 9, t);
+    else drawHeldBike(brush, my.stunt >= ORDER.beto, my.stunt === 9, t, Boolean(my.lifts));
     brush.restore();
   }
   function paintPot(brush, t) {
@@ -801,8 +1094,10 @@
     inked(brush, () => roundBox(brush, -31, -46 - hop, 62, 9, 4), "#d8deea", 3.4);
     inked(brush, () => circle(brush, 0, -50 - hop, 5), "#e0457b", 3);
   }
-  // The bike lies on her hands. Don Beto keeps riding, of course.
-  function drawHeldBike(brush, beto, xavier, t) {
+  // The bike lies on her hands. Don Beto keeps riding, of course. Xavier is on top.
+  // rides: at the end of a round he sits on Don Beto's shoulders. So he is behind the cap, and nobody thinks that he stands on it.
+  function drawHeldBike(brush, beto, xavier, t, rides) {
+    if (xavier && rides) drawPerson(brush, "xavier", "loudRide", -5, -94, t, { size: 0.86 });
     if (beto) drawPerson(brush, "beto", "rideBike", 0, 0, t, { size: 0.92, bike: "#e4572e" });
     else {
       brush.save();
@@ -813,7 +1108,7 @@
       drawBike(brush, t * 6, "#e4572e", true);
       brush.restore();
     }
-    if (xavier) drawPerson(brush, "xavier", "cheer", -4, -118, t, { size: 0.86 });
+    if (xavier && !rides) drawPerson(brush, "xavier", "cheer", -4, -118, t, { size: 0.86 });
   }
 
   // ---------- you ----------
@@ -865,14 +1160,27 @@
     if (coat || room.beat.hand === "loudPick") return drawPerson(brush, "you", more.pose || "stand", x, y, t, { size, holds: "", ...look });
     if (my.stunt === 9 && !my.calls && my.turn < 0) return drawPerson(brush, "you", "cheer", x, y, t, { size });
     const move = moveOf(room, 0, true), nearly = !room.beat.call && my.tired >= kindOf(my).shakes && !flopped(room);      // heavy weights: your arms begin to shake sooner
+    const off = room.time - my.wobbled < WOBBLE, sway = off ? shake(t, 33, 4) : nearly && move.up > 0.5 ? shake(t, 33, 1.8) : 0;      // off: in a round, and that was not in time
+    if (my.lifts && room.time - my.thanked < THANKS) drawThanks(brush, room, x, y - move.hop, size, move.up, t);
     if (me.noArms) {
       const fold = move.pose === "foldDown" ? move.blend : 0;
       if (fold) for (const side of [-1, 1]) drawWeight(brush, x + (side * 20 - 44) * size, y + ((room.box.upright ? 28 : 6) - UNDER[my.kind] * 1.2) * size, size, my.kind);      // phew. The floor may hold them for a moment
-      drawWholeLift(brush, me, x, y - move.hop, size, move.up, my.kind, t, { fold, shaky: move.shaky });
-    } else if (move.pose === "lift") drawUp(brush, "you", x + (nearly && move.up > 0.5 ? shake(t, 33, 1.8) : 0), y - move.hop, size, move.up, { holds: kindOf(my).holds });
+      drawWholeLift(brush, me, x, y - move.hop, size, move.up, my.kind, t, { fold, shaky: move.shaky || off });
+    } else if (move.pose === "lift") drawUp(brush, "you", x + sway, y - move.hop, size, move.up, { holds: kindOf(my).holds });
     else drawPerson(brush, "you", move.pose, x, y - move.hop, t, { size, holds: move.pose === "foldDown" ? "" : kindOf(my).holds, from: move.from, blend: move.blend });
-    if (move.shaky || nearly) drawSweat(brush, x, y - 84 * size, size * 0.8, t);
+    if (move.shaky || nearly) drawSweat(brush, x, y - 84 * size, size * 0.8, t);                         // not in a round: there nobody gets tired
     if (move.puff) drawPhew(brush, x + 46 * size, y - 60 * size, size, move.puff);
+  }
+
+  // That was only in time because you have good weights. So they shine for a moment. It is painted before you are, so no line is on your face.
+  function drawThanks(brush, room, x, y, size, up, t) {
+    const me = heroNow(), part = (room.time - room.my.thanked) / THANKS, far = (24 + 10 * soft(part * 3)) * size;
+    const high = me.noArms ? y - topOf(me) * size * (0.94 + up * 0.2) : overHands("you", x, y, size, up);
+    const places = me.noArms ? me.armsUp ? [-33, 33].map(side => x + side * size) : [x] : [-1, 1].map(reach => handSpot("you", "loudLift", x, y, { size, reach }).x);
+    brush.save();
+    brush.globalAlpha = Math.min(1, (1 - part) * 3);
+    for (const at of places) drawShine(brush, at, high, far, t);
+    brush.restore();
   }
 
   // The word you say when your arms are done.
@@ -900,23 +1208,49 @@
     const { my } = room, place = placeInBar(my), waits = room.beat.call && !my.press && my.clock >= BAR, still = my.shaky || flopped(room) || waits, now = Math.floor(place), part = place - now, u = apart / 86, letters = Math.max(22 * u, 17.5 / view.scale), high = Math.max(14 * u, letters * 0.56);
     const at = i => x + (i - 1.5) * apart, bar = barNow(my), left = 1 - place / 4, comes = !still && (my.press ? my.press.waits : bar === my.lookBar);
     const here = !still && (bar === my.lookBar + 1 || my.press && my.press.helped) ? between(1 - place / 0.8, 0, 1) : 0;
+    const signs = my.lifts && signsOf(my, barOfRound(my)), flies = my.lifts ? nextIsNear(my) : 0;          // a round has other arrows in every bar, and no numbers
     brush.save();
     brush.lineCap = brush.lineJoin = "round";
     if (comes) drawComingOne(brush, at(0), y, 33 * u, high, left, u);
     for (let i = 0; i < 4; i++) {
-      const on = (!still && i === now ? 1 - part * 0.6 : waits && i === 0 ? 0.6 + 0.4 * Math.sin(t * 5) : 0) + (i ? 0 : here), held = i < 2;
+      const on = (!still && i === now ? 1 - part * 0.6 : waits && i === 0 ? 0.6 + 0.4 * Math.sin(t * 5) : 0) + (i ? 0 : here), held = signs ? signs[i].holds : i < 2;
       brush.globalAlpha = still && !waits ? 0.4 : 1;
       inked(brush, () => oval(brush, at(i), y, 33 * u + on * 4, high + on * 2), on > 0.05 ? kit.mix("#fff4e1", YELLOW, Math.min(1, on)) : held ? "#fff4e1" : "#dfe5ea", 4, PLUM);
+      if (signs) { drawSign(brush, at(i), y, u, signs[i], 1 - flies); continue; }
       const arrow = i % 2 === 0;
       writeNumber(brush, i + 1, at(i) - (arrow ? 14 * u + letters * 0.36 : letters * 0.3), y, letters, PLUM);
       if (arrow) drawArrow(brush, at(i) + 14 * u, y, u * 0.85, i === 0 ? -1 : 1);
     }
     brush.globalAlpha = 1;
+    if (signs && !my.still) drawNextBar(brush, room, { x, y, apart }, flies);
     const next = (now + 1) % 4, go = soft(part), back = next === 0, bx = still ? at(0) + (my.shaky ? apart * 1.5 : 0) : at(now) + (at(next) - at(now)) * go;
-    const jump = still ? 6 + Math.abs(Math.sin(t * 2.4)) * (calmMotion ? 0 : 8) : Math.sin(part * Math.PI) * (back ? 54 : 34) * u;
+    const low = signs ? OVER_ARROW : 0, jump = still ? 6 + Math.abs(Math.sin(t * 2.4)) * (calmMotion ? 0 : 8) : (low + Math.sin(part * Math.PI) * ((back ? 54 : 34) - low)) * u;
     if (heroNow().id !== "mascot") drawPerson(brush, "xochi", "stand", bx, y - 2 - jump, t, { size: 0.52 * u });
     else { inked(brush, () => circle(brush, bx, y - high - 2 * u - jump, 12 * u), YELLOW, 4, PLUM); }
     brush.restore();
+  }
+  // The arrow on a dot of a round. Red is up, blue is down, and green is done.
+  function drawSign(brush, x, y, u, { way, done }, seen) {
+    if (!way || seen <= 0) return;
+    brush.save();
+    brush.globalAlpha *= seen;
+    drawArrow(brush, x, y, u * 1.6, way, done ? ROUND_ARROWS.done : way < 0 ? ROUND_ARROWS.up : ROUND_ARROWS.down);
+    brush.restore();
+  }
+  // The last half beat of a bar: the next bar flies to its place. 0 it waits, 1 it is there.
+  const nextIsNear = my => calmMotion || my.still || barNow(my) - my.from < my.bar ? 0 : soft((placeInBar(my) - 3.5) / 0.45);
+  // The bar that comes next, small and pale, so nobody is surprised.
+  function drawNextBar(brush, room, dots, flies) {
+    const { my } = room, bar = barOfRound(my) + 1, { next } = placesOf(room), size = NEXT_SMALL + (1 - NEXT_SMALL) * flies, u = dots.apart / 86 * size;
+    if (bar > my.lifts[my.lifts.length - 1].bar) return;
+    const x = next.x + (dots.x - next.x) * flies, y = next.y + (dots.y - next.y) * flies;
+    signsOf(my, bar).forEach((sign, i) => {
+      const at = x + (i - 1.5) * dots.apart * size;
+      brush.globalAlpha = 0.65 + 0.35 * flies;
+      inked(brush, () => oval(brush, at, y, 33 * u, 16 * u), sign.holds ? "#fff4e1" : "#dfe5ea", 4 * size, PLUM);
+      drawSign(brush, at, y, u, sign, 1);
+    });
+    brush.globalAlpha = 1;
   }
   // Too early or too late? Then a ring closes around the first dot. When it is there, it is "one". left goes from 1 to 0.
   function drawComingOne(brush, x, y, wide, high, left, u) {
@@ -930,41 +1264,60 @@
     }
   }
   // Up on one. Down on three.
-  function drawArrow(brush, x, y, u, way) {
-    inked(brush, () => polygon(brush, [x, y + way * 9 * u, x - 13 * u, y - way * 1 * u, x - 5 * u, y - way * 1 * u, x - 5 * u, y - way * 7 * u, x + 5 * u, y - way * 7 * u, x + 5 * u, y - way * 1 * u, x + 13 * u, y - way * 1 * u]), "#e4572e", 2.6, PLUM);
+  function drawArrow(brush, x, y, u, way, color = "#e4572e") {
+    inked(brush, () => polygon(brush, [x, y + way * 9 * u, x - 13 * u, y - way * 1 * u, x - 5 * u, y - way * 1 * u, x - 5 * u, y - way * 7 * u, x + 5 * u, y - way * 7 * u, x + 5 * u, y - way * 1 * u, x + 13 * u, y - way * 1 * u]), color, 2.6, PLUM);
   }
 
   // The see-through thumb holds on one and lets go on three, so you see it before you try.
+  const THUMB_LONG = 64;                                   // from its tip to its lower end, when its size is 1. In a round it is so small that all of it is in the picture, on a small phone, too
   function drawBeatThumb(brush, room) {
-    const at = placesOf(room), { my } = room, call = room.beat.call, { x, y } = call ? at.callThumb : at.thumb, place = call ? room.time / BEAT % 6 : placeInBar(my), down = place < 2;
+    const at = placesOf(room), { my } = room, call = room.beat.call, { x, y } = call ? at.callThumb : !my.lifts ? at.thumb : !room.byKeys ? at.roundThumb : room.box.upright && my.still ? { x: at.next.x, y: at.next.y - 4 } : room.box.upright ? at.roundThumb : at.thumb, place = call ? room.time / BEAT % 6 : placeInBar(my), down = my.lifts ? askedNow(my) > 0.5 : place < 2;
+    const plays = showsAgain(room) && !room.box.upright, higher = plays ? 28 : 0;                          // sideways the next bar is under it while you play. So it ends above those dots
+    const size = Math.max(1.4, 1.5 / view.scale), fits = my.lifts ? ((plays ? at.next.y - 20 : room.box.bottom) - y + higher) / THUMB_LONG : size;
     brush.globalAlpha = 0.88;
     if (room.byKeys) drawKeys(brush, SHOW_HOLD.keys, down ? SHOW_HOLD.keys : [], x, y);
-    else drawThumb(brush, () => ({ x: 0, y: 0, down }), room.time, x, y, Math.max(1.4, 1.5 / view.scale));
+    else drawThumb(brush, () => ({ x: 0, y: 0, down }), room.time, x, y - higher, Math.min(size, fits));
   }
 
   // ---------- picking ----------
 
   // The see-through thumb on the button of a pair: touch here. It only comes to the lower corner, and its ring stays off the word.
   // The first button has nobody on its left, so there it is a left thumb. side is -1 (left) or 1 (right).
+  // In front of a round all of it is in the picture, see wholeThumb.
   function drawTapThumb(brush, room, i) {
     const { bench } = placesOf(room), side = i === 0 ? -1 : 1, button = room.spots()[i], now = room.time % 1.6, down = now > 0.6 && now < 1;
     brush.save();
     brush.globalAlpha = 0.88;
     if (room.byKeys) drawKeys(brush, SHOW_TAP.keys, down ? SHOW_TAP.keys : [], bench.x[i], bench.y - 96 * bench.size);
     else {
-      const middle = i === 1, size = (middle ? 0.95 : 1.2) * Math.max(1, 1 / view.scale);                    // the middle one has a neighbor: a smaller thumb, and it never points at that one
+      const middle = i === 1, whole = room.my.lifts && !middle ? wholeThumb(room.box, button, side) : null;
+      const size = whole ? whole.size : (middle ? 0.95 : 1.2) * Math.max(1, 1 / view.scale);                 // the middle one has a neighbor: a smaller thumb, and it never points at that one
       const free = middle ? (bench.apart - button.wide) / 2 : 99, out = Math.min(9 / view.scale, free - 3 * size);      // a real touch right there still counts
       if (middle) keepWord(brush, button);
-      brush.translate(button.x + side * (button.wide / 2 + out), button.y + 10 * size);
+      if (whole) brush.translate(whole.x, whole.y); else brush.translate(button.x + side * (button.wide / 2 + out), button.y + 10 * size);
       brush.scale(side, 1);
+      if (whole) brush.rotate(whole.turn);
       drawThumb(brush, () => ({ x: 0, y: 0, down }), now, 0, 0, size);
     }
     brush.restore();
   }
 
+  // Under the first and the last button there is hardly any floor, so a thumb would only show its tip there.
+  // Upright it stands between the button and the edge of the glass, and it is so small that it covers no word.
+  // Sideways it comes from the side, as your own thumbs do when you hold a phone like that. There is free floor beside the buttons.
+  const THUMB_HALF = 18, THUMB_LOW = 27;                   // when its size is 1: from its middle to its side when it stands, and to its lower side when it comes from the side
+  function wholeThumb(box, button, side) {
+    const pixel = 1 / view.scale, one = Math.max(1, pixel), beside = button.x + side * (button.wide / 2 + 9 * pixel);
+    if (!box.upright) return { size: 1.2 * one, turn: -1.02, x: beside, y: Math.min(button.y, box.bottom - THUMB_LOW * 1.2 * one) };
+    const edge = side < 0 ? box.left : box.right, free = Math.abs(edge - button.x) - halfWord(button) - 2 * pixel;      // so much room there is from the edge to the word
+    const size = Math.min(one, free / 32), last = edge - side * (THUMB_HALF * size + 2 * pixel);
+    return { size, turn: 0.28, x: side < 0 ? Math.max(beside, last) : Math.min(beside, last), y: Math.min(button.y - 10 * size, box.bottom - THUMB_LONG * size) };
+  }
+
   // Middle is the longest word, and its neighbor is close. So there the ring goes behind the word: nothing is painted where the word is.
-  function keepWord(brush, { x, y, wide, letters }) {
-    const half = wide / 2 - letters * 0.7, tall = letters * 0.9;
+  const halfWord = ({ wide, letters }) => wide / 2 - letters * 0.7;
+  function keepWord(brush, button) {
+    const { x, y, letters } = button, half = halfWord(button), tall = letters * 0.9;
     brush.beginPath();
     brush.rect(x - 2000, y - 2000, 4000, 4000);
     brush.rect(x - half, y - tall / 2, half * 2, tall);
@@ -1070,30 +1423,32 @@
   }
 
   function drawFront(brush, room, at, t) {
-    const { my } = room, picking = room.beat.hand === "loudPick", boom = (1 - placeInBar(my) % 1) * (0.35 + 0.65 * awakeNow(my) / my.people.length), landed = between(1 - (room.time - my.boom) / 0.4, 0, 1) * my.boomBig;
+    const { my } = room, picking = room.beat.hand === "loudPick", boom = (1 - placeInBar(my) % 1) * (0.35 + 0.65 * awakeNow(my) / my.people.length), landed = Math.min(1, between(1 - (room.time - my.boom) / 0.4, 0, 1) * my.boomBig);
     room.painted(brush, "loudMirror", paintMirrorSide);
     drawWeather(brush, room, t);
     brush.translate(0, floorJump(room));
     for (let i = at.class.length - 1; i > 0; i--) drawClassmate(brush, room, at, i, t);
     const there = picking ? 0 : soft((room.time - my.picked) / 0.4), spot = glide(at.bench.you, at.you, there);        // picked? Then everybody goes to their mats
     drawVero(brush, room, glide(at.bench.vero, at.vero, there), t);
-    drawClassmate(brush, room, { ...at, class: [glide(at.bench.meche, at.class[0], there)] }, 0, t);
-    if (!picking) { People.mat(brush, spot.x, spot.y + 3, spot.size * 1.1, matColor("you")); drawBoom(brush, spot.x, spot.y + 4, 52 * spot.size, landed); }
+    const atEnd = room.beat.part === "end", meche = glide(at.bench.meche, at.class[0], there);            // the end of a round: mats.js shows you and your friend, so you are not here a second time
+    if (atEnd && !room.box.upright) meche.x += ASIDE * room.box.wide * soft(room.beatTime / 0.4);
+    drawClassmate(brush, room, { ...at, class: [meche] }, 0, t);
+    if (!picking && !atEnd) { People.mat(brush, spot.x, spot.y + 3, spot.size * 1.1, matColor("you")); drawBoom(brush, spot.x, spot.y + 4, 52 * spot.size, landed); }
     if (my.shaky && !my.press && !flopped(room)) drawRing(brush, spot.x, spot.y - 48 * spot.size, 66 * spot.size, my.rested / REST, "#fff4e1");      // rest until the ring is closed
-    drawYou(brush, room, spot, t);
-    if (!picking) { drawSpeaker(brush, at.speaker.x, at.speaker.y, at.speaker.size, boom); drawDots(brush, room, at.dots, t); drawCoats(brush, room, at, t); }
-    drawBench(brush, room, at, t);
+    if (!atEnd) drawYou(brush, room, spot, t);
+    if (!picking) { drawSpeaker(brush, at.speaker.x, at.speaker.y, at.speaker.size, boom); if (!atEnd) drawDots(brush, room, my.lifts ? at.roundDots : at.dots, t); drawCoats(brush, room, at, t); }
+    if (picking || my.picked >= 0 || !my.lifts) drawBench(brush, room, at, t);                             // most rounds have no bench
   }
   const glide = (a, b, part) => ({ x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part, size: a.size + (b.size - a.size) * part });
 
   // Vero is the teacher. She lifts with you, and while you wait she shows it with the music.
   function drawVero(brush, room, { x, y, size }, t) {
-    const { my } = room, shows = room.time - my.pressedAt > BAR * 1.2 && !my.shaky && room.beat.hand === "loudLift";
+    const { my } = room, shows = room.time - my.pressedAt > BAR * 1.2 && !my.shaky && ["loudLift", "loudRound"].includes(room.beat.hand);
     if (heroNow().id === "vero") return;
     People.mat(brush, x, y + 2, size * 1.05, matColor("vero"));
     if (room.beat.hand === "loudPick") drawPerson(brush, "vero", "wave", x, y, t, { size });
     else if (my.stunt === 9) drawPerson(brush, "vero", "cheer", x, y, t, { size });
-    else if (shows) drawUp(brush, "vero", x, y, size, liftAt(placeInBar(my) * BEAT));
+    else if (shows) drawUp(brush, "vero", x, y, size, my.lifts ? askedNow(my) : liftAt(placeInBar(my) * BEAT));
     else drawLifter(brush, room, "vero", x, y, size, 0.03, t);
   }
 
@@ -1155,10 +1510,14 @@
     const { my, box } = room, at = placesOf(room), part = my.turn < 0 ? 0 : calmMotion ? 1 : soft((room.time - my.turn) / 0.8);
     if (part < 1) { brush.save(); brush.translate(-part * box.wide, 0); drawFront(brush, room, at, t); brush.restore(); }
     if (part > 0) { brush.save(); brush.translate((1 - part) * box.wide, 0); drawDoorSide(brush, room, at, t); brush.restore(); }
-    if (my.slips >= 2 && !room.together && !my.press && !my.shaky && room.beat.hand === "loudLift" && room.quiet <= room.beat.showAfter) { brush.save(); drawBeatThumb(brush, room); brush.restore(); }
+    const slipped = my.slips >= 2 && !room.together && !my.press && !my.shaky && room.beat.hand === "loudLift" && room.quiet <= room.beat.showAfter;
+    if (slipped || showsAgain(room)) { brush.save(); drawBeatThumb(brush, room); brush.restore(); }
   }
 
-  addRoom("loudSculpt", { chapter: "loud", name: "Sculpt", music: "loud", youLead: true, start: startRoom, step: stepRoom, draw: drawRoom, beats: BEATS });
+  addRoom("loudSculpt", {
+    chapter: "loud", name: "Sculpt", music: "loud", youLead: true, start: startRoom, step: stepRoom, draw: drawRoom, beats: BEATS,
+    round: () => typeof Mats === "undefined" ? null : Mats.round({ hand: "loudRound", say: wordsOfRound, worth: liftsOfRound().map(() => 1), before: benchFirst, start: startRound, you: room => placesOf(room).you, over: cheerAll })
+  });
 
 
   // ==========================================================

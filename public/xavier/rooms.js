@@ -691,7 +691,7 @@ const Rooms = (() => {
 //    start(room, beat)      when the beat begins              end(room, beat)   when it is over, whoever did it
 //    step(room, beat, dt)   every tiny step of time
 //    down, slide, up, tap   (room, beat, x, y)
-//    move(room, beat, "reachUp" | "turnOut" | "foldDown")
+//    move(room, beat, "reachUp" | "turnOut" | "foldDown", finger)      finger.since is the moment when it went down
 //    key, keyUp             (room, beat, "left" | "right" | "jump" | "spin")
 //    quietIsRight: true     no touch is no mistake            fingerIsRight: true   a finger that rests is doing it right
 //    helped(room, beat)     when "together" begins            together(room, beat, part)   while it goes on, part is 0 to 1

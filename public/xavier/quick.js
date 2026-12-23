@@ -1111,6 +1111,7 @@ const Quick = (() => {
     #quickHow canvas { width: 33px; height: 24px; }
     #quickGo { min-width: 78px; font-size: 22px; }
     #quickGo canvas { display: none; }
+    #quickUnder:has(#quickMirror:not([hidden])) #quickWords span { display: none; }      /* beside your two buttons there is only room for your name */
   }
 
   /* A tablet or a laptop: all faces and all places at once. */

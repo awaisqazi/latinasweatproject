@@ -25,7 +25,8 @@
 //    6. the wave        (when it comes, and what you do with it)
 //    7. the photo       (hold the flag!)
 //    8. from the stage  (for Quick play: now the wave starts with you)
-//    9. the chapter
+//    9. the round       (30 bulbs on a string. Try changing ROUND_WAVES!)
+//   10. the chapter
 // ============================================================
 
 (function () {
@@ -1299,6 +1300,7 @@
   // Your move needs the whole ring to get to the last row. Then it comes home as a cheer.
   function stageDoing(room, k) {
     const { my } = room, now = room.time;
+    if (my.long) return roundDoing(room, k);
     if (room.beat.hand === "breathe") return { pose: "breathe", since: room.beatTime - k * 0.05 };
     if (room.beat.hand === "watch") return lastWave(room.beatTime, k, STAGE_ROWS - 1 - k);
     if (room.waiting) { const at = my.led + (k + 1) / (STAGE_ROWS + 1) * RINGS[room.count] * 0.9; return now >= at ? { pose: my.move, since: now - at } : { pose: "stand", since: 9 }; }
@@ -1314,8 +1316,10 @@
       const { pose, since, light = room.waiting && pose !== "stand" ? 0.14 + 0.5 * Math.max(0, 1 - since * 1.6) : 0 } = stageDoing(room, k);
       drawBand(brush, room, stageRow(room, k + 0.5).y, k ? stageRow(room, k - 0.5).y : box.bottom, k % 2 === 0, light);
     }
-    for (let k = STAGE_ROWS - 1; k >= 0; k--) { const { pose, since } = stageDoing(room, k); drawRow(brush, room, stageRow(room, k), pose, since, null, { top: k < my.shirts ? my.top : undefined }); }
+    if (my.long) drawRoundRows(brush, room);
+    else for (let k = STAGE_ROWS - 1; k >= 0; k--) { const { pose, since } = stageDoing(room, k); drawRow(brush, room, stageRow(room, k), pose, since, null, { top: k < my.shirts ? my.top : undefined }); }
     drawBoards(brush, box, floor, zoom);
+    if (my.long) return drawRoundYou(brush, room, t);
     if (my.sound) drawSpeaker(brush, room, my.sound, box.middle - 98 * you, floor + 34 * zoom, you * (my.van.bigSpeaker ? 1.1 : 0.9), t);
     ["snacks", "warm"].filter(id => my.van[id]).forEach((id, i) => Carry.draw(brush, id, box.middle + (88 + i * 52) * you, floor + 34 * zoom, you * 0.76, t));
     const mine = room.waiting ? my.move : room.beat.hand === "breathe" ? "breathe" : t - my.home < 1.2 ? "cheer" : "stand";
@@ -1341,6 +1345,7 @@
 
   addRoom("lawnStage", {
     chapter: "lawn", name: "The Big Lawn", music: "parks",
+    round: room => typeof Mats === "undefined" ? null : Mats.round(ROUND),          // in Quick play you can play it as a round, see part 9
     start: () => ({ ...startLawn(), home: -9, led: 0, move: "reachUp", shirts: 0 }),
     beats: [
       { hand: "lead", rings: RINGS, say: "Do a move, then wait.",
@@ -1350,7 +1355,7 @@
       ...LAST_BEATS
     ],
     step(room, dt) {
-      const { my } = room, rows = room.waiting ? Math.floor(room.ring / 0.9 * 4) : -1;                // four notes on the way to the last row
+      const { my } = room, rows = room.waiting ? Math.floor(room.ring / (my.long ? 1 : 0.9) * 4) : -1;                // four notes on the way to the last row. In a round your touch is the fifth
       holdFlag(room, dt);
       if (rows > my.ding && rows < 4) { ding(rows); boom(room); }
       my.ding = rows;
@@ -1364,7 +1369,276 @@
 
 
   // ==========================================================
-  //  9. THE CHAPTER
+  //  9. THE ROUND  (Quick play, with the string of 30 bulbs)
+  //  You start a wave. It runs to the last row, and then the
+  //  light runs back to you. Touch again when it is at your
+  //  feet: people light up, and the next wave is on its way.
+  // ==========================================================
+
+  // One line is one wave. long: how many seconds it is away. Touch inside right and two people light up, inside almost it is one.
+  const ROUND_WAVES = [
+    { long: 3.6, right: 0.17,  almost: 0.34 },
+    { long: 3.2, right: 0.14,  almost: 0.28 },
+    { long: 2.8, right: 0.12,  almost: 0.25 },
+    { long: 3.4, right: 0.11,  almost: 0.22 },
+    { long: 2.6, right: 0.10,  almost: 0.20 },
+    { long: 3.1, right: 0.09,  almost: 0.18 },
+    { long: 2.3, right: 0.09,  almost: 0.17 },
+    { long: 3.6, right: 0.085, almost: 0.16 },
+    { long: 2.7, right: 0.08,  almost: 0.16 },
+    { long: 2.2, right: 0.08,  almost: 0.15 },
+    { long: 3.3, right: 0.075, almost: 0.15 },
+    { long: 2.0, right: 0.07,  almost: 0.14 },
+    { long: 2.9, right: 0.07,  almost: 0.14 },
+    { long: 1.8, right: 0.065, almost: 0.13 },
+    { long: 3.5, right: 0.065, almost: 0.13 },
+    { long: 2.4, right: 0.06,  almost: 0.12 },
+    { long: 1.7, right: 0.06,  almost: 0.12 }
+  ];
+  // In every round the seconds are mixed anew, so nobody learns them by heart. Only waves in the same group swap: here 1 and 2, then 3 to 7, and so on.
+  // We count from 0. Wave 0 is in no group, so the first one is always slow.
+  const MIXED = [[1, 3], [3, 8], [8, 13], [13, 17]];
+  const JUMP_LINE = [-1, 2, -2, 1, -3, 4, -4, 3];                          // who lights up, one after the other: -1 is the first person on your left, 2 is the second one on your right
+  const WITH_RING = 8;                                                     // so many waves have the ring around you. Later you watch the people and the light, or you listen to the four notes
+  const ASLEEP = 0.45;                                                     // in the first part of a wave a touch does nothing. So a double tap never eats a wave
+  const TOO_LATE = 0.35;                                                   // so long after your moment the light goes out
+  const PATIENT = 2;                                                       // so many waves tumbled and nobody lit up? Then the next one is patient, see isPatient. With 99 no wave ever is
+  const BODY = 34;                                                         // half as wide as somebody who jumps with both arms up, when a grown-up is 100 tall
+  const RING_FREE = 12;                                                    // steps. The ring around you never comes closer to the lower edge, so you always see all of it
+  const THUMB_LONG = 64;                                                   // the see-through thumb from its tip to its lower end, when its size is 1
+  const TURNS = 0.825;                                                     // at this part of a wave the light turns around and runs home
+  const HOP = { long: 0.6, high: 46 };                                     // somebody lights up: so many seconds, so high
+  const NOBODY = 99;                                                       // nobody touched at all
+
+  // The same cards in a new order.
+  const shuffled = list => list.map(one => [Math.random(), one]).sort((a, b) => a[0] - b[0]).map(([, one]) => one);
+  function longsOfThisRound() {
+    const longs = ROUND_WAVES.map(wave => wave.long);
+    for (const [from, to] of MIXED) longs.splice(from, to - from, ...shuffled(longs.slice(from, to)));
+    return longs;
+  }
+
+  // No van here: what you packed makes no difference in a round.
+  const startRound = () => ({
+    at: 0, long: ROUND_WAVES[0].long, led: 0, move: "reachUp",             // which wave, how long it is away, when it started, and with which move
+    longs: longsOfThisRound(), turn: Math.floor(Math.random() * JUMP_LINE.length),                   // the seconds of all waves, and whose turn it is to light up
+    lit: 0, jumpers: [], cheers: 0, endedAt: -9, before: "stand", tumbled: false,                    // what the last wave brought: who jumps, and how many rows cheer
+    tumbles: 0, rushed: false,                                             // so many waves tumbled since the last light. And did you touch a patient wave too early?
+    wiggledAt: -9, home: -9, ding: -1, sound: "", photoAt: null, ground: 290,
+    toPaint: [...["stand", "reachUp", "cheer", "turnOut", "foldDown"].flatMap(pose => [[pose, false], [pose, true]]), ...JUMP_LINE, "light"]
+  });
+
+  const homeIn = ({ my, time }) => my.led + my.long - time;                // in so many seconds the light is at your feet
+
+  // Somebody who taps and taps would never see a light come home. So a patient wave does not tumble: a touch that is too early only makes you wiggle.
+  // The thumb waits in the air and goes down in the right moment. Did you touch too early and then in time? One person lights up, not two.
+  const isPatient = ({ my }) => my.tumbles >= PATIENT;
+
+  addHand("lawnRound", {
+    down(room) { this.press(room, room.finger); },
+    key(room) { this.press(room, room.finger); },
+
+    // You already pressed. Now we know which move it is, and the lawn does that one.
+    move(room, beat, move, finger) {
+      const { my } = room;
+      if (finger !== my.finger || move === my.move) return;
+      my.move = move;
+      room.moved(move);
+    },
+
+    press(room, finger) {
+      const { my } = room, off = Mats.when(finger) - my.led - my.long, asleep = finger.since < my.led + ASLEEP * my.long;
+      Mats.touched(room);
+      if (room.waiting && (asleep || isPatient(room) && off < -ROUND_WAVES[my.at].almost * Mats.easier(room))) {
+        Object.assign(my, { wiggledAt: room.time, rushed: !asleep });
+        return;
+      }
+      if (room.waiting) this.waveEnds(room, off);
+      if (!Mats.isEnd(room)) this.waveStarts(room, finger);
+    },
+
+    waveStarts(room, finger) {
+      const { my } = room;
+      Object.assign(my, { finger, led: finger.since, long: my.longs[my.at], move: "reachUp", ding: -1, rushed: false });
+      Object.assign(room, { waiting: true, ring: 0 });
+      room.beat.showAfter = Infinity;                                      // now you know how: no thumb
+      room.moved(my.move);
+      if (!my.tumbled) Sound.play("join");
+    },
+
+    // The next two in the line, one on the left and one on the right. On a narrow glass the line is shorter, so you see everybody who jumps, with both arms. (0.1: a tiny step to the middle is fine.)
+    nextTwo(room) {
+      const { size } = stageRow(room, 0), far = Math.max(2, Math.floor(roomToJump(room, size) / (SPACE * size) + 0.1)), line = JUMP_LINE.filter(i => Math.abs(i) <= far);
+      return [0, 1].map(n => line[(room.my.turn + n) % line.length]);
+    },
+
+    // off: how many seconds you were too early (less than 0) or too late. Did nobody touch? Then it is NOBODY.
+    waveEnds(room, off) {
+      const { my } = room, { right, almost } = ROUND_WAVES[my.at], wider = Mats.easier(room), away = Math.abs(off), [one, other] = this.nextTwo(room);
+      const caught = away > almost * wider && off < NOBODY && Mats.caught(room, headOf(room, one, HOP.high));       // not in time, but somebody in the front row did it with you
+      const jumpers = away <= right * wider && !my.rushed ? [one, other] : caught || away <= almost * wider ? [one] : [], before = my.lit;
+      if (!caught) for (const i of jumpers) { room.goodAt = headOf(room, i); room.good(1); }
+      my.lit += jumpers.length;
+      my.turn += jumpers.length;
+      my.tumbles = jumpers.length ? 0 : my.tumbles + (off < 0 ? 1 : 0);
+      const lamp = Math.floor(my.lit / 10) > Math.floor(before / 10);      // ten more? Then the whole lawn cheers
+      Object.assign(my, { at: my.at + 1, endedAt: room.time, before: my.move, jumpers, tumbled: off < 0 && !jumpers.length, cheers: lamp ? STAGE_ROWS : jumpers.length * 3 });
+      if (my.tumbled) Sound.play("boing");
+      room.waiting = false;
+      Mats.tried(room);
+      if (Mats.over(room)) room.done();
+    },
+
+    step(room, beat) {
+      if (!room.waiting) return;                                           // it waits for you, as long as you like
+      const { my } = room, left = homeIn(room);
+      room.ring = Math.max(0, Math.min(1, 1 - left / my.long));
+      if (left > -ROUND_WAVES[my.at].almost - TOO_LATE) return;
+      beat.showAfter = 1;                                                  // the light went out. The thumb shows again
+      this.waveEnds(room, NOBODY);
+    },
+
+    hint(brush, room) { drawRoundThumb(brush, room, room.time % 2.4); },
+
+    // for the test tools: touch when the light is home
+    play(room) {
+      const left = room.waiting ? homeIn(room) + 0.04 : 0;
+      return left > 0.02 ? [["wait", Math.min(left, 1)]] : [["tap", room.box.middle, room.box.bottom - 160]];
+    }
+  });
+
+  const ROUND = {
+    hand: "lawnRound", say: "Start a wave. Catch it when it comes back!", worth: ROUND_WAVES.map(() => 2), start: startRound,
+    over(room) { room.my.home = room.time; },                              // now everybody cheers
+    you(room) { const { x, y, size } = stagePlace(room); return { x, y: y - 2 * size, size: size * 0.98 * yourSize() }; }
+  };
+
+  // ---------- drawing it ----------
+
+  const fading = (since, fast) => Math.max(0, 1 - since * fast);
+
+  // The light runs home from the last row to your feet. At which row is it, and when is it at row k? Your feet are like a row in front of row 0.
+  const LAST = STAGE_ROWS - 0.5, FEET = -0.8;
+  const lightAt = room => LAST + (FEET - LAST) * (1 - homeIn(room) / room.my.long / (1 - TURNS));
+  const lightReaches = (my, k) => my.led + my.long * (TURNS + (1 - TURNS) * (LAST - k) / (LAST - FEET));
+
+  // What a row does in a round, since when, and how much light is on it.
+  function roundDoing(room, k) {
+    const { my } = room, now = room.time, out = now - my.led - (k + 1) / (STAGE_ROWS + 1) * 0.9 * my.long, back = now - lightReaches(my, k);
+    if (Mats.isEnd(room)) { const joy = Math.max(0, now - my.home - k * 0.06); return { pose: "cheer", since: joy % 1.1, light: 0.12 + 0.4 * fading(joy, 1) }; }
+    if (room.waiting && back >= 0) return { pose: my.move, since: back, light: 0.12 + 0.75 * fading(back, 4) };
+    if (room.waiting && out >= 0) return { pose: my.move, since: out, light: 0.12 + 0.5 * fading(out, 1.6) };
+    const joy = now - my.endedAt - k * 0.05, light = 0.4 * fading(Math.max(0, joy), 1.4);               // the new wave is not here yet. This is what the last one brought
+    if (joy < 0) return { pose: my.before, since: 9, light };
+    return k < my.cheers && joy < 0.8 ? { pose: "cheer", since: joy, light } : { pose: "stand", since: joy, light };
+  }
+
+  // Too early? Then the wave tumbles, and all the rows wobble and giggle.
+  function wobble(room, k) {
+    const { my } = room, since = room.time - my.endedAt;
+    return my.tumbled && since < 0.9 && !calmMotion ? Math.sin(since * 16 + k) * 8 * (1 - since / 0.9) : 0;
+  }
+
+  function drawRoundRows(brush, room) {
+    paintRoundAhead(brush, room);
+    for (let k = STAGE_ROWS - 1; k >= 0; k--) {
+      const { pose, since } = stageDoing(room, k), row = stageRow(room, k);
+      row.x += wobble(room, k) * row.size;
+      if (k) drawRow(brush, room, row, pose, since); else drawFrontRow(brush, room, row, pose, since);
+    }
+  }
+
+  // Every picture is painted only once. We do that early, one at a time, while you read the words. So nothing stutters when it counts.
+  function paintRoundAhead(brush, room) {
+    const next = room.my.toPaint.shift(), row = stageRow(room, 0);
+    if (!next) return;
+    if (next === "light") return lightStrip(room);
+    if (Array.isArray(next)) return crowdStrip(room, ...next);
+    brush.save();
+    brush.globalAlpha = 0;                                                 // nobody sees it yet
+    drawJumper(brush, room, row, next, 0);
+    brush.restore();
+  }
+
+  // In the front row everybody stands by themselves. So the ones who light up can jump.
+  const cellOf = (row, i) => (row.seed + i + 90) % NINE;                   // which one of the nine painted people it is
+  function drawFrontRow(brush, room, row, pose, since) {
+    const { my, box } = room, { size } = row, wide = SPACE * size, most = Math.ceil(box.wide / 2 / wide + 0.5), joy = room.time - my.endedAt;
+    const hop = calmMotion ? 0 : jumpUp(since) * 12 * size, squash = calmMotion ? 1 : 1 - 0.14 * landing(since), strip = crowdStrip(room, pose, size < 0.5);
+    for (let i = -most; i <= most; i++) {
+      if (joy < HOP.long && my.jumpers.includes(i)) drawJumper(brush, room, row, i, joy / HOP.long);
+      else stamp(brush, strip, cellOf(row, i), 1, row.x + i * wide, row.y - hop, size, squash);
+    }
+  }
+
+  // So far from the middle there is room for somebody with both arms up.
+  const roomToJump = (room, size) => room.box.wide / 2 - BODY * size;
+
+  // Somebody lights up and jumps for joy. The mat stays on the grass. part goes from 0 to 1.
+  // On a narrow glass the second person stands close to the edge. They jump a bit to the middle, so you see all of them.
+  function drawJumper(brush, room, row, i, part) {
+    const { size } = row, cell = cellOf(row, i), mat = row.x + i * SPACE * size, up = Math.sin(part * Math.PI), high = calmMotion ? 0 : up * HOP.high * size;
+    const most = roomToJump(room, size), inside = Math.max(row.x - most, Math.min(row.x + most, mat)), x = mat + (inside - mat) * (calmMotion ? 1 : up);
+    const who = People.make(760 + cell, "yoga", cell === 6 ? "wheels" : undefined);                    // the same person as on the strip
+    People.mat(brush, mat, row.y, 1.1 * size, pick(ROLLS, cell, 91));
+    kit.glow(brush, x, row.y - 60 * size - high, 96 * size, "255, 226, 120", 1 - part * 0.6);
+    drawSoul(brush, { who, name: "jumper" + i }, "cheer", x, row.y - high, size, 0, { bare: true, flip: cell % 3 === 1, room });
+  }
+
+  // The light on its way home: a bright band over the grass, and over the boards to your feet.
+  const lightStrip = room => room.strip("lawn light home", 40, 90, pen => {
+    const band = pen.createLinearGradient(0, 0, 0, 90);
+    [[0, "rgba(255, 240, 140, 0)"], [0.5, "rgba(255, 246, 168, 0.95)"], [1, "rgba(255, 240, 140, 0)"]].forEach(stop => band.addColorStop(...stop));
+    pen.fillStyle = band;
+    pen.fillRect(0, 0, 50, 90);                                            // a bit too wide, so there is no pale edge
+  });
+  function drawLightHome(brush, room) {
+    const { left, wide } = room.box, row = room.waiting ? lightAt(room) : 99;
+    if (row > LAST || Mats.isEnd(room)) return;
+    const { y, size } = stageRow(room, Math.max(FEET, row)), tall = 90 * size;
+    brush.globalAlpha = row > FEET ? 0.85 : 0.85 * fading(-homeIn(room), 3);                       // it is home. Now it fades
+    brush.drawImage(lightStrip(room), left, y - tall / 2, wide, tall);
+    brush.globalAlpha = 1;
+  }
+
+  // Where the spark starts: the head of somebody in the front row. high: so high they jump.
+  function headOf(room, i, high = 0) {
+    const { x, y, size } = stageRow(room, 0);
+    return { x: x + i * SPACE * size, y: y - (104 + high) * size };
+  }
+
+  // Where you stand on the stage, and how big you are.
+  function stagePlace({ box }) {
+    const zoom = box.upright ? box.tall / 1074 : box.tall / 540;
+    return { x: box.middle, y: box.bottom - (box.upright ? 150 : 44) * zoom, size: (box.upright ? 1.7 : 1.24) * zoom, zoom };
+  }
+
+  // The light on your mat is brightest in the moment when you touch. At the end you are not here: there you stand beside your friend.
+  function drawRoundYou(brush, room, t) {
+    if (Mats.isEnd(room)) return;
+    drawLightHome(brush, room);
+    const { my } = room, { x, y, size, zoom } = stagePlace(room), wiggle = t - my.wiggledAt, near = room.waiting ? homeIn(room) : 9, bright = fading(Math.abs(near), 5);
+    kit.glow(brush, x, y - 40 * zoom - 50 * size, (120 + bright * 40) * size, "255, 250, 200", 0.4 + bright * 0.6);
+    drawSoul(brush, { who: "you", spare: "mate5" }, room.waiting ? my.move : "stand", x, y, size, t, { since: t - room.you.since, lean: wiggle < 0.35 && !calmMotion ? Math.sin(wiggle * 36) * 0.05 : 0 });
+    const middle = y - 74 * zoom, big = Math.min(104 * size, room.box.bottom - RING_FREE - middle);
+    if (room.waiting && (isPatient(room) || Mats.helps(room, WITH_RING))) drawRing(brush, x, middle, big, room.ring);
+    const teach = room.waiting && isPatient(room) || !my.lit && near < 0.9;                          // nobody has a light yet, or this wave is patient? Then the thumb goes down in the right moment
+    if (teach) drawRoundThumb(brush, room, Math.max(0, 0.9 - near));
+  }
+
+  // The see-through thumb beside you, so small that all of it is in the picture. On a keyboard it is a key. now: as in SHOW_TAP, it is down from 0.7 to 1.1.
+  function drawRoundThumb(brush, room, now) {
+    const { middle, bottom, upright } = room.box, x = middle + (upright ? 130 : 150), y = bottom - (upright ? 160 : 140), size = Math.min(Math.max(1.5, 1.7 / view.scale), (bottom - y) / THUMB_LONG);
+    brush.save();
+    brush.globalAlpha = 0.85;
+    if (room.byKeys) drawKeys(brush, SHOW_TAP.keys, now > 0.7 && now < 1.1 ? SHOW_TAP.keys : [], x, y);
+    else drawThumb(brush, SHOW_TAP.thumb, now, x, y, size);
+    brush.restore();
+  }
+
+
+  // ==========================================================
+  //  10. THE CHAPTER
   // ==========================================================
 
   // The lamp picture: the wooden sunrise, and rows of tiny mats in front of it.
