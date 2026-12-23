@@ -11,7 +11,8 @@
 //
 //  Try this: change THUMB_WAY and the doors get heavier or lighter.
 //  Give somebody another place to sit in GUESTS. Or change CROSSING
-//  (in part 6), and the big room takes more launches.
+//  (in part 6), and the big room takes more launches. In part 7
+//  is the round of Quick play: a bigger WAY, and you slide farther.
 // ============================================================
 
 (function () {
@@ -832,7 +833,7 @@
 
   // zoom 1 is close, 0.6 is far away. cam is the place in the hall that you see in the middle.
   function hallView(room) {
-    const { top, tall, wide, middle, upright } = room.box, near = upright ? wide / 640 : tall / 600, s = near * room.my.zoom, foot = top + tall * (upright ? 0.6 : 0.62), seen = wide / s;
+    const { top, tall, wide, middle, upright } = room.box, near = upright ? wide / 640 : tall / 600, s = near * room.my.zoom, foot = top + tall * (room.my.round ? upright ? ROUND_FLOOR.upright : ROUND_FLOOR.side : upright ? 0.6 : 0.62), seen = wide / s;
     const least = seen / 2 / closer(LINE(upright)) - 30, cam = Math.max(least, Math.min(HALL - least, room.my.look));
     return { s, near, foot, seen, cam, middle, upright, wallTop: upright ? -372 : -318, above: (foot - top) / s, below: (top + tall - foot) / s,
              stretch: Math.max(1, Math.min(2.1, wide / near / 640)) };
@@ -999,8 +1000,8 @@
   // A quick pull winds up a bit further by itself, so every launch goes somewhere.
   function letGo(room, seconds = SLIDING) { const { you } = room.my; if (you.does === "wind" && !you.letGo) Object.assign(you, { letGo: true, seconds }); }
 
-  function launch(room) {
-    const { you, marks } = room.my, power = 0.4 + 0.6 * you.charge, far = you.x + you.dir * LAUNCH * power, y = lineOf(room);
+  function launch(room, longest = LAUNCH) {
+    const { you, marks } = room.my, power = 0.4 + 0.6 * you.charge, far = you.x + you.dir * longest * power, y = lineOf(room);
     Sound.play("launch", you.charge);
     puff(room, you.x - you.dir * 20, you.y);
     does(you, "slide", room);
@@ -1306,6 +1307,7 @@
   }
 
   function stepFlow(room, dt) {
+    if (room.my.round) return stepRound(room, dt);         // Quick play: part 7
     const { my } = room, { you } = my, opening = you.does === "walkIn";
     if (my.openAt) itMissedYou(room, dt);
     else if (my.base) goTo(you, spotOf(room, SPOT.you), RUN, dt);
@@ -1331,7 +1333,8 @@
     Sound.play(couch ? "boing" : "hug");
   }
 
-  addRoom("muralFlow", { chapter: "muralpark", name: "Room to Flow", music: null, place: null, start: startFlow, beats: FLOW_BEATS, step: stepFlow, draw: drawFlow });
+  addRoom("muralFlow", { chapter: "muralpark", name: "Room to Flow", music: null, place: null, start: startFlow, beats: FLOW_BEATS, step: stepFlow, draw: drawFlow,
+                          round: () => typeof Mats === "undefined" ? null : Mats.round(ROUND) });
 
 
   // ---------- the picture ----------
@@ -1347,7 +1350,7 @@
     for (const way of [-1, 1]) drawHallEnd(brush, at, way);
     if (at.cam - at.seen / 2 < 760) drawOpenDoors(brush, at);
     for (const mark of my.marks) drawMark(brush, at, mark);
-    put(my.you.y + 0.2, pen => drawFlowYou(pen, room, at, t));
+    if (my.round) drawRound(brush, room, at, put, t); else put(my.you.y + 0.2, pen => drawFlowYou(pen, room, at, t));
     if (my.friendsAt) { putFriends(room, at, put, t); putFounders(room, at, put, t); }
     putThings(room, at, put, t);
     list.sort((a, b) => a.y - b.y).forEach(one => one.draw(brush));
@@ -1701,13 +1704,25 @@
     });
   }
 
+  // The same bricks as all around, right where a window of this piece was. x is the middle of the window.
+  function paintNoWindow(brush, { cam, wallTop }, piece, x) {
+    brush.save();
+    brush.translate(piece * PIECE - cam, 0);
+    brush.beginPath();
+    brush.rect(x - 75, -267, 150, 257);
+    brush.clip();
+    paintBricks(brush, 0, wallTop, PIECE + 4, -wallTop);
+    brush.restore();
+  }
+
   // The card in Quick play: a very big room, and three friends under one box.
   function drawFlowPicture(brush, wide, tall) {
-    const s = tall / 470;
+    const s = tall / 470, at = { cam: 1500, seen: wide / s, wallTop: -300, above: 330, below: 140 };
     brush.save();
     brush.translate(wide / 2, tall * 0.7);
     brush.scale(s, s);
-    paintStillHall(brush, { cam: 1500, seen: wide / s, wallTop: -300, above: 330, below: 140 });
+    paintStillHall(brush, at);
+    for (const x of [285, 475]) paintNoWindow(brush, at, 1, x);                  // here hang the three small lamps, so the wall behind them is plain
     [-58, 0, 58].forEach((x, i) => drawPerson(brush, People.make(6130 + i, "yoga"), "muralLift", x, 62 + (i % 2) * 8, i, { size: 1.05 }));
     brush.translate(0, 66);
     drawFlowBox(brush, { wide: 204, high: OVERHEAD + 8, prints: 3, thing: "speakers", hands: 0 }, 0);
@@ -1716,7 +1731,362 @@
 
 
   // ==========================================================
-  //  7. THE CHAPTER
+  //  7. THE ROUND  (Quick play, with the string of 30 bulbs)
+  //  Two friends stand somewhere in the big empty hall and keep
+  //  a mat free between them. Pull and hold: you wind up. The
+  //  longer you hold, the farther you slide. Let go, and stop
+  //  right next to them!
+  //  Everything the round knows is in room.my.round. In the Story
+  //  there is no such thing, and the room is as it always was.
+  // ==========================================================
+
+  // One line is one try. How far away from the mat may you stop? As a part of your longest slide (WAY).
+  // Stop inside right and both of them light up. Inside almost it is one. At the end you have to be really good.
+  const STOPS = [
+    { right: 0.11,  almost: 0.2 },
+    { right: 0.095, almost: 0.175 },
+    { right: 0.085, almost: 0.155 },
+    { right: 0.07,  almost: 0.13 },
+    { right: 0.065, almost: 0.12 },
+    { right: 0.055, almost: 0.105 },
+    { right: 0.05,  almost: 0.1 },
+    { right: 0.048, almost: 0.095 },
+    { right: 0.048, almost: 0.095 },
+    { right: 0.043, almost: 0.085 },
+    { right: 0.043, almost: 0.085 },
+    { right: 0.04,  almost: 0.08 },
+    { right: 0.04,  almost: 0.08 },
+    { right: 0.037, almost: 0.074 },
+    { right: 0.037, almost: 0.074 },
+    { right: 0.034, almost: 0.07 },
+    { right: 0.034, almost: 0.07 }
+  ];
+  const FIRST = 0.7, CLOSE = 0.48, FAR = 0.95;                 // so far away the first two stand, also as a part of WAY. All the others wait somewhere between CLOSE and FAR
+  const ELSEWHERE = 0.08;                                      // mostly not where one of your last slides ended, but at least so far away from there. So look first, then hold!
+
+  const WAY = { upright: 360, side: 480 };                     // your longest slide in a round, in steps, on a phone held upright or sideways. Shorter means that everybody is bigger
+  const WIND = 1.1, QUICKEST = 0.05, TOO_LONG = 0.6;           // seconds to wind up all the way. Even a quick pull winds up a tiny bit. And so long after WIND it goes off by itself
+  const SLIDES = 1.1;                                          // seconds from letting go until you stand
+  const JOY = 0.95, THEY_GO = 0.5, THEY_RUN = 0.4;             // seconds: from your stop to the next try. The next two set off a bit earlier, and so long they run
+  const LIGHT_HELPS = 4;                                       // so many tries have the light on the floor. It shows where you would stop right now
+  const LOST = 2;                                              // so many tries without a bulb, one after the other? Then the light comes back, and the place gets wider with every lost try, until a bulb shines
+  const EASIER = 4, WIDER = 0.03;                              // how much wider each time? For one bulb you may stop as far away as so many lines higher up in STOPS, and a tiny bit more
+  const APART = 100, BESIDE = 62, WIDE = 88;                   // steps between the two friends. And so close somebody stands beside you (or beside a wide one, like the X, so that you see every face)
+  const ENDS = [300, 3700];                                    // nobody waits closer to a wall than this. Then you turn around
+  const AT_SIDES = 145, NEAREST = 0.95;                        // you see your longest slide and so many more steps of the floor. And the picture never comes closer than this
+  const ROUND_FLOOR = { upright: 0.55, side: 0.66 };           // the floor begins here. 0 is the top of the picture, 1 is the bottom
+  const START = 1150;                                          // here you begin, away from the open doors
+  const CHEER_AT = [-0.6, -0.45, -0.31, 0.31, 0.45, 0.6];      // at the end: so far from the middle your six friends stand, as a part of your longest slide. The middle is free for the two of you
+  const LONG_QUIET = 8;                                        // nobody touched for so many seconds? Then the thumb shows it once more
+  const CLICKS = 5;                                            // you hear yourself wind up: so many clicks, and each one is higher
+  const WOBBLE = { long: 0.7, lean: 0.32, hop: 18 };           // a touch that is no pull makes you wobble: so many seconds, so far to the side, and so many steps up
+  const BOING_EVERY = 1;                                       // seconds. You do not hear it more often than this
+  const LIT_GLOW = "255, 226, 120", FLOOR_GLOW = "255, 214, 60";               // two soft lights: behind somebody who lights up, and on the floor. Red, green, blue
+
+  // slid: where your slides ended, the newest one first. The dice pick one of the last four, and we stay away from that one.
+  // So "always the same" does not work, and "short, long, short, long" brings no more than luck.
+  function nextFar({ at, slid }) {
+    const not = slid[Math.floor(Math.random() * Math.min(4, slid.length))];
+    let far = FIRST;
+    if (at) do far = CLOSE + Math.random() * (FAR - CLOSE); while (Math.abs(far - not) < ELSEWHERE);
+    return far;
+  }
+
+  // How close do you have to stop this time? After some tries without a bulb it is easier to win one. But not two.
+  function stopNow({ at, lost }) {
+    const more = Math.max(0, lost - LOST + 1);
+    return { right: STOPS[at].right, almost: STOPS[Math.max(0, at - more * EASIER)].almost + more * WIDER };
+  }
+
+  // You are in the hall already. No boxes, and nobody but your six friends: they come two and two.
+  function startRound(room) {
+    const my = Object.assign(startFlow(), { founders: {}, boxes: [] }), { upright } = room.box, line = LINE(upright);
+    Object.assign(my.you, { x: START, y: line, does: "stand", seconds: SLIDES, wobbleAt: -9, boingAt: -9 });
+    my.round = { at: 0, way: upright ? WAY.upright : WAY.side, slid: [], pair: 0, x: 0, look: 0, cameAt: 0, goAt: 0, old: null, got: 0, lost: 0, clicks: 0, early: null, thumbAt: -9, thumbSince: 0, tapped: false, over: false };
+    my.friends.forEach(one => Object.assign(one, { x: -500, y: line, run: null }));
+    my.zoom = roundZoom(room.box, my.round);
+    for (const color of [LIT_GLOW, FLOOR_GLOW]) kit.glow(ctx, 0, 0, 0, color, 0);                         // you see nothing yet. But now both are painted, and nobody has to wait for them later
+    room.my = my;
+    callPair(room);
+    my.look = my.round.look;
+    return my;
+  }
+
+  // So near that you and your friends just fit into the picture.
+  function roundZoom({ wide, tall, upright }, { way }) {
+    const near = upright ? wide / 640 : tall / 600;
+    return Math.min(NEAREST, wide / near / closer(LINE(upright)) / (way + AT_SIDES));
+  }
+
+  const besideYou = () => heroNow().noArms ? WIDE : BESIDE;
+  const pairNow = ({ my }) => my.friends.slice(my.round.pair * 2, my.round.pair * 2 + 2);
+
+  // The next two run to their place and keep a mat free. The two from before run off, around behind you.
+  function callPair(room) {
+    const { my } = room, { you, round } = my, far = nextFar(round) * round.way, before = pairNow(room), first = !round.at;
+    const fits = way => you.x + way * far > ENDS[0] && you.x + way * far < ENDS[1];
+    if (!fits(you.dir)) you.dir *= -1;
+    if (!first) before.forEach((one, i) => runTo(room, one, Math.max(60 + i * 50, Math.min(HALL - 60 - i * 50, you.x - you.dir * (1000 + i * 60))), 26, 1.5, true));
+    Object.assign(round, { old: first ? null : { x: round.x, since: room.time }, pair: round.at % 3, x: you.x + you.dir * far, cameAt: room.time, got: 0, stopped: false });
+    round.look = (you.x + round.x) / 2;
+    my.marks = [];
+    pairNow(room).forEach((one, i) => {
+      const spot = round.x + (i ? 1 : -1) * APART / 2, at = hallView(room), edge = at.seen / 2 / closer(you.y) + 60;
+      if (Math.abs(one.x - my.look) > edge) Object.assign(one, { x: Math.max(40, Math.min(HALL - 40, round.look + you.dir * (edge + i * 60))), y: lineOf(room) });       // outside of the picture? Then they come from the side where you look
+      runTo(room, one, spot, lineOf(room), THEY_RUN);
+    });
+  }
+
+  function runTo(room, one, x, y, seconds, around) { one.run = { from: { x: one.x, y: one.y }, to: { x, y }, since: room.time, seconds, around }; }
+  function stepRunner(room, one) {
+    const { run } = one, done = run ? part(room.time - run.since, run.seconds) : 1;
+    one.moves = done < 1;
+    if (!run) return;
+    const across = run.around ? done * done : done, back = run.around ? 1 - (1 - done) ** 4 : done;       // around you: first to the back, and then away. So you see her face over your head
+    Object.assign(one, { x: run.from.x + (run.to.x - run.from.x) * across, y: run.from.y + (run.to.y - run.from.y) * back, left: one.moves ? run.to.x < run.from.x : room.my.you.x < one.x });
+  }
+
+  // Every tiny step of time, also at the end: your friends run, and the picture looks at the middle between you and them.
+  function stepRound(room, dt) {
+    const { my } = room, { you, round } = my;
+    my.zoom = roundZoom(room.box, round);
+    const line = lineOf(room);
+    if (you.y !== line) for (const { run } of pairNow(room)) run.from.y = run.to.y = line;               // you turned the phone: your friends move to the new line too
+    you.y = line;
+    for (const one of my.friends) stepRunner(room, one);
+    const most = hallView(room).seen / 2 / closer(you.y) - 2 * besideYou(), goal = you.dir > 0 ? Math.max(round.look, you.x - most) : Math.min(round.look, you.x + most);      // did you slide much too far? Then it follows you
+    my.look += (goal - my.look) * Math.min(1, dt * (calmMotion ? 12 : 5));
+  }
+
+
+  // ---------- the hand: pull, hold, let go ----------
+
+  addHand("muralRound", {
+    start(room) { getReady(room); Sound.music("muralpark"); Sound.place("muralpark"); },
+
+    // Did you pull a tiny bit too early, when the round was not listening yet? Then this is the same finger, and its pull counts.
+    down(room) {
+      const { round } = room.my, { finger } = room, { early } = round;
+      if (early && early.id === finger.id) Object.assign(finger, { startX: early.startX, startY: early.startY });
+      round.early = null;
+    },
+    up(room) { this.lift(room); },
+    keyUp(room) { this.lift(room); },
+    lift(room) { if (!room.fingers.includes(room.my.you.by)) letGo(room, SLIDES); },
+    tap(room, beat, x, y) {
+      const { you } = room.my;
+      if (you.does === "wind" && !room.fingers.includes(you.by)) return calmDown(you);                   // you pushed back up: you changed your mind
+      const friend = friendUnder(room, x, y);
+      if (friend) { friend.hopAt = room.time; Sound.play("pop"); }
+      else if (!answer(room, x, y)) noPull(room, beat);
+    },
+    // A finger that only rests, or slides to the side or up.
+    move(room, beat, move, finger) {
+      if (move === "foldDown" || !room.fingers.includes(finger)) return;                                // a pull. Or a tap: that one has its own answer
+      if (noPull(room, beat) && room.time - room.my.you.boingAt > BOING_EVERY) { room.my.you.boingAt = room.time; Sound.play("boing"); }
+    },
+
+    step(room, beat, dt) {
+      const { you, round } = room.my, early = room.fingers.find(one => one.beat === -1);
+      if (early) round.early = early;
+      if (you.does === "wind") return windUp(room, dt);
+      if (you.does === "slide") {
+        slideOn(room, Math.min(1, (room.time - you.since) / you.seconds));
+        if (you.does === "stand") youStop(room);
+        return;
+      }
+      const by = pullOf(room);
+      if (!by || by.beat !== room.beatNow || room.time < round.goAt) return;
+      Mats.touched(room);
+      beat.showAfter = LONG_QUIET;                             // now you know how: no thumb
+      Object.assign(round, { clicks: 0, tapped: false });
+      wind(room, by);
+    },
+
+    // There was a break while you held. Nobody can go on in the same moment, so you begin this try again.
+    standStill({ my }) { if (my.you.does === "wind") calmDown(my.you); },
+    hint: drawRoundThumb,
+
+    // for the test tools: hold just as long as it needs
+    play(room) {
+      const { you, round } = room.my, { middle, bottom } = room.box;
+      if (you.does !== "stand" || room.time < round.goAt) return [["wait", 0.2]];
+      return room.byKeys ? [["pull"]] : [["slide", middle, bottom - 200, middle, bottom - 110, holdFor(room) * 1.4]];
+    }
+  });
+
+  // This was no pull. You wobble, and as soon as the finger is up, the thumb shows how it goes. From now on it begins right with the pull:
+  // so you see it pull even when you tap and tap, and each tap starts its little film again.
+  function noPull(room, beat) {
+    const { you, round } = room.my;
+    if (you.does !== "stand" || room.time < round.goAt) return false;
+    beat.showAfter = 0.01;
+    round.tapped = true;
+    if (room.time - you.wobbleAt > WOBBLE.long) { you.wobbleAt = room.time; round.thumbAt = -9; }
+    return true;
+  }
+
+  // So many seconds you have to hold, to stop right between them.
+  const holdFor = ({ my: { you, round } }) => (Math.abs(round.x - you.x) / round.way - 0.4) / 0.6 * WIND;
+
+  function friendUnder(room, x, y) {
+    const at = hallView(room);
+    return pairNow(room).find(one => { const spot = onGlass(at, one.x, one.y), big = closer(one.y) * at.s; return Math.hypot(spot.x - x, spot.y - 44 * big - y) < Math.max(24 / view.scale, 46 * big); });
+  }
+
+  function windUp(room, dt) {
+    const { you, round } = room.my;
+    if (!you.letGo && !room.fingers.includes(you.by)) return calmDown(you);                              // the finger was called away. That is no try
+    you.charge = Math.min(1, you.charge + dt / WIND);
+    if (you.charge * CLICKS >= round.clicks + 1) Sound.play("windup", ++round.clicks / CLICKS);
+    if (!(you.letGo && you.charge > QUICKEST) && room.time - you.since <= WIND + TOO_LONG) return;
+    round.slid.unshift(0.4 + 0.6 * you.charge);
+    launch(room, round.way);
+  }
+
+  // You stand. How far away from the mat are you?
+  function youStop(room) {
+    const { my } = room, { you, round } = my, { right, almost } = stopNow(round), wider = Mats.easier(room), off = Math.abs(you.x - round.x) / round.way;
+    const pair = pairNow(room).sort((a, b) => Math.abs(a.x - you.x) - Math.abs(b.x - you.x)), bulbs = off <= right * wider ? 2 : off <= almost * wider ? 1 : 0;
+    const caught = !bulbs && Mats.caught(room, headOf(room, pair[0]));                                   // too far away? With a bulb of the string Lead somebody lights up after all
+    round.got = bulbs || (caught ? 1 : 0);
+    comeToYou(room, pair);
+    pair.slice(0, bulbs).forEach(one => { room.goodAt = headOf(room, one); room.good(1); });
+    pair.slice(0, round.got).forEach(one => { one.hopAt = one.litAt = room.time; });
+    if (round.got) my.landedAt = room.time; else Sound.play("giggle");
+    Object.assign(round, { at: round.at + 1, stopped: true, goAt: room.time + JOY, lost: round.got ? 0 : round.lost + 1 });
+    Mats.tried(room);
+    if (Mats.over(room)) room.done(); else room.later(THEY_GO, () => callPair(room));
+  }
+
+  // Both of them right beside you? One step is enough. Only one? The other one stays and claps. Nobody? Then they laugh, and both come to you.
+  // Nobody runs through you: if both are on the same side, they stand next to each other there.
+  function comeToYou(room, [near, other]) {
+    const { you, round } = room.my, one = besideYou(), side = other.x < you.x ? -1 : 1, between = round.got === 2 || (near.x < you.x) !== (other.x < you.x), fast = round.got === 2 ? 0.12 : 0.22;
+    runTo(room, near, you.x + (between ? -side : side) * one, near.y, fast);
+    if (round.got !== 1 || !between) runTo(room, other, you.x + side * (between ? one : 2 * one), other.y, fast);
+  }
+
+  // Just above somebody's head. That is where the spark begins.
+  function headOf(room, { x, y }) {
+    const at = hallView(room), spot = onGlass(at, x, y);
+    return { x: spot.x, y: spot.y - 128 * closer(y) * at.s };
+  }
+
+  const ROUND = {
+    hand: "muralRound", worth: STOPS.map(() => 2), start: startRound,
+    // On a small phone held sideways the words have to be shorter.
+    say: ({ box }) => !box.upright && box.wide * view.scale < 640 ? "Pull, hold. Stop next to them!" : "Pull and hold. Stop right next to them!",
+    // The last try is played: all six come and cheer behind you.
+    over(room) {
+      const { my } = room;
+      my.round.over = true;
+      my.marks = [];
+      const aside = room.box.upright ? 0 : 48;                 // sideways you stand higher up, so the left three make room for your arms
+      [...my.friends].sort((a, b) => a.x - b.x).forEach((one, i) => runTo(room, one, my.look + CHEER_AT[i] * my.round.way - (i < 3 ? aside : 0), i % 2 ? 40 : 84, 0.6));
+    },
+    you(room) { const { you } = room.my, at = hallView(room); return { ...onGlass(at, you.x, you.y), size: 0.9 * closer(you.y) * at.s }; }
+  };
+
+
+  // ---------- drawing it ----------
+
+  // A high five: one hand is up, and it reaches over to you.
+  People.addPose("muralFive", () => legs(0, 0, 0, { elbowL: [-14, -43], handL: [-13, -31], elbowR: [21, -68], handR: [31, -88] }));
+
+  function drawRound(brush, room, at, put, t) {
+    const { my } = room, { you, round } = my, ended = Mats.isEnd(room);
+    if (!ended) drawRoundFloor(brush, room, at);
+    if (!ended) put(you.y + 0.2, pen => drawWobbly(pen, room, at, t));                                   // at the end you stand in front, on your mat (mats.js)
+    my.friends.forEach((one, i) => {
+      const inPair = Math.floor(i / 2) === round.pair, lit = inPair && one.litAt > 0 && room.time - one.litAt < JOY;
+      if (lit) put(one.y - 0.1, pen => { const { x, y, size } = place(at, one.x, one.y); kit.glow(pen, x, y - 50 * size, 90 * size, LIT_GLOW, 1 - (room.time - one.litAt) / JOY * 0.5); });
+      putPerson(put, at, one.look, friendPose(room, one, inPair), one, t + i * 0.37, { up: hopHigh(room, one) });
+    });
+  }
+
+  // You. Was that no pull? Oh! You hop, and you lean over to one side and to the other, less and less, and your arms help you to stay on your feet.
+  // (Less motion? Then you only lean over once.)
+  function drawWobbly(pen, room, at, t) {
+    const { you } = room.my, { x, y, size } = place(at, you.x, you.y), age = part(room.time - you.wobbleAt, WOBBLE.long), swings = calmMotion ? 1 : 4;
+    if (you.does !== "stand" || age === 1) return drawFlowYou(pen, room, at, t);
+    const tips = Math.sin(age * Math.PI * swings) * (calmMotion ? 0.4 : 1 - age), high = calmMotion ? 0 : Math.sin(Math.min(1, age * 2) * Math.PI) * WOBBLE.hop;
+    pen.save();
+    pen.translate(x, y - high * size);
+    pen.rotate(tips * WOBBLE.lean * (onWheels("you") ? 0.5 : 1));                                               // a chair does not lean over so far
+    drawPerson(pen, "you", "dance", 0, 0, age * Math.PI * swings / 6, { size, flip: you.dir < 0, from: "stand", blend: Math.min(1, age * 8, (1 - age) * 3) });
+    pen.restore();
+  }
+
+  function friendPose({ my: { round, you } }, one, inPair) {
+    if (one.moves) return inPair && !round.stopped ? "muralPlane" : "run";
+    if (round.over) return "cheer";
+    if (!inPair) return "clap";
+    if (!round.stopped) return you.does === "slide" ? "cheer" : "wave";
+    return round.got === 2 || round.got && Math.abs(one.x - you.x) < besideYou() + 5 ? "muralFive" : round.got ? "clap" : "wave";
+  }
+
+  // The mat between them, and the light that shows where you would stop.
+  function drawRoundFloor(brush, room, at) {
+    const { my, time } = room, { you, round } = my, color = matColor("you"), rolls = age => calmMotion ? 1 : part(age, 0.25);
+    const mat = (x, long) => { const spot = place(at, x, you.y + 3); if (long > 0) paintMat(brush, spot.x, spot.y, spot.size, color, long); };
+    if (round.old) mat(round.old.x, 1 - part(time - round.old.since, 0.2));
+    mat(round.x, rolls(time - round.cameAt - THEY_RUN * 0.6));
+    const helps = you.does === "wind" && (Mats.helps(room, LIGHT_HELPS) || round.lost >= LOST), shown = thumbNow(room);
+    if (helps) drawLight(brush, at, my, you.charge, 1);
+    else if (shown && shown.charge > 0) drawLight(brush, at, my, shown.charge, shown.clear);
+  }
+
+  // A soft round light on the floor.
+  function drawLight(brush, at, { you, round }, charge, clear) {
+    const { x, y, size } = place(at, you.x + you.dir * round.way * (0.4 + 0.6 * charge), you.y);
+    brush.save();
+    brush.globalAlpha = clear;
+    brush.translate(x, y);
+    brush.scale(1, 0.34);
+    kit.glow(brush, 0, 0, 74 * size, FLOOR_GLOW, 1);
+    brush.beginPath();
+    kit.circle(brush, 0, 0, 40 * size);
+    for (const [color, wide] of [[INK, 11], [YELLOW, 7]]) {
+      brush.lineWidth = wide * size;
+      brush.strokeStyle = color;
+      brush.stroke();
+    }
+    brush.restore();
+  }
+
+
+  // ---------- the see-through thumb ----------
+
+  // It pulls down and holds, and the light on the floor runs to your friends. When the light is there, it lets go.
+  // Everything here is in real pixels or in seconds.
+  const THUMB = { pull: 52, big: 1.7, long: 72, edge: 8, under: 28, down: 0.4, pulls: 0.25, rest: 1.1 };
+
+  // What the thumb does right now: where it is in its little film, and how far you would be wound up. Nothing, if nobody sees a thumb.
+  function thumbNow(room) {
+    const { round } = room.my, { down, pulls, rest } = THUMB, hold = holdFor(room), begins = down + pulls * 0.6, ends = begins + hold;
+    if (room.time - round.thumbAt > 0.1) return null;
+    const now = (room.time - round.thumbSince) % (ends + rest), charge = Math.min(hold, now - begins) / WIND;
+    return { now, ends, charge, clear: Math.min(1, Math.max(0, (ends + 0.8 - now) * 3)) };
+  }
+
+  // Under you on a phone held upright, and between you and them when it is held sideways. It is never bigger than a person, and all of it is in the picture.
+  function drawRoundThumb(brush, room) {
+    const { my, box } = room, { you, round } = my, at = hallView(room), me = onGlass(at, you.x, you.y), them = onGlass(at, round.x - you.dir * APART / 2, you.y), px = 1 / view.scale;
+    if (you.does !== "stand" || room.time < round.goAt) return;
+    if (room.time - round.thumbAt > 0.1) round.thumbSince = room.time - (round.tapped ? THUMB.down : 0);
+    round.thumbAt = room.time;
+    const { now, ends } = thumbNow(room), size = Math.min(THUMB.big * px, 100 * 0.9 * closer(you.y) * at.s / THUMB.long);
+    const x = (me.x + them.x) / 2, y = Math.min(me.y + THUMB.under * px, box.bottom - THUMB.edge * px - THUMB.long * size - THUMB.pull * px), isDown = now > THUMB.down && now < ends;
+    brush.globalAlpha = 0.9;
+    if (room.byKeys) return drawKeys(brush, ["spin"], isDown ? ["spin"] : [], x, y + 34);
+    drawThumb(brush, time => ({ x: 0, y: part(time - THUMB.down, THUMB.pulls) * THUMB.pull * px / size, down: time > THUMB.down && time < ends }), now, x, y, size);
+  }
+
+
+
+  // ==========================================================
+  //  8. THE CHAPTER
   // ==========================================================
 
   // The small picture under the lamp: two big doors, wide open.

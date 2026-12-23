@@ -177,6 +177,7 @@
 
   // What Margarita does. She waits for you. She never has a chime.
   function teacherNow(room) {
+    if (room.my.round) return roundTeacher(room);
     const { my, beat, time } = room, since = time - room.you.since, copy = late => glide(room.you.pose, since - late);
     if (beat.part === "show") {
       const n = Math.floor(room.beatTime / SHOW[beat.round]), inside = room.beatTime - n * SHOW[beat.round];
@@ -198,31 +199,47 @@
 
   // Everybody else copies YOU, row after row, like a wave.
   function classNow(room, away) {
+    if (isRoundOver(room)) return { pose: "cheer" };
     const wave = copyWave(room, away, WAVE);
     if (room.beat.part === "candles") return { pose: "clap" };
     return { pose: wave.pose, from: "stand", blend: Math.min(1, wave.ring * 3) };
   }
 
-  function drawCopy(brush, room, t) {
-    const { my } = room, at = copyPlaces(room.box), people = [];
-    room.painted(brush, "copy room", (pen, box) => paintCopyRoom(pen, box, my));
-    drawLitCandles(brush, room, t);
-    drawFlow(brush, room, at.page, t, my.flow, FIRST_MOVES.length + (room.beat.round ?? ROUNDS - 1) + 1);
-    my.faces.forEach((look, i) => people.push({ who: look, x: at.x(NEW_FACES[i]), row: at.far, lean: (i - 1) * 0.05 }));
+  // Everybody who copies you, and where they stand.
+  function classmates({ my }, at) {
+    const people = my.faces.map((look, i) => ({ who: look, x: at.x(NEW_FACES[i]), row: at.far, lean: (i - 1) * 0.05 }));
     for (const one of CLASS) if (one.who !== my.teacher) people.push({ ...one, x: at.x(one.at), row: at[one.row] });
+    return people;
+  }
+
+  function drawCopy(brush, room, t) {
+    const { my } = room, { round } = my, at = placesNow(room.box, my), people = classmates(room, at);
+    room.painted(brush, "copy room", (pen, box) => paintCopyRoom(pen, box, my));
+    if (round && !isRoundOver(room)) drawMat(brush, at.you.x, at.you.y + 6, at.you.size, matColor("you"));      // at the end your mat is beside your friend's
+    drawLitCandles(brush, room, t);
+    if (round) drawRoundPage(brush, room, at.page, t); else drawFlow(brush, room, at.page, t, my.flow, FIRST_MOVES.length + (room.beat.round ?? ROUNDS - 1) + 1);
     for (const one of people.sort((a, b) => a.row.y - b.row.y)) {
       const now = classNow(room, one.row.away), quick = one.row === at.sun ? 2 : 1, sway = calmMotion ? 0 : Math.sin(t * 2.3 * quick + one.x) * 0.012;
+      if (round) drawLitUp(brush, room, one);
       put(brush, one.who, one.x, one.row.y, t + one.x, { ...now, size: one.row.size, lean: now.pose === "stand" ? 0 : one.lean + sway, flip: one.x > room.box.middle });
       if (one.who === "mate5" && now.pose === "stand") drawHum(brush, one.x + 24, one.row.y - 118 * one.row.size, t);
-      if (one.dog) drawDog(brush, one.x - 74 * one.row.size, one.row.y + 26, one.row.size * 0.95, now.pose, t, -1);
+      if (one.dog) { const { x, y } = dogPlace(room, one); drawDog(brush, x, y, one.row.size * 0.95, now.pose, t, -1); }
     }
     const teacher = teacherNow(room), wobble = wobbleNow(room);
     put(brush, my.teacher, at.teacher.x, at.teacher.y, t, { ...teacher, size: at.teacher.size, lean: -wobble * 0.7 });    // when you wobble, she does, too
     if (room.beat.part === "yours") drawYourLight(brush, at.you, t);
     drawThumbMark(brush, room, at.you, t);
-    put(brush, "you", at.you.x, at.you.y, t, { ...glide(room.you.pose, t - room.you.since + 0.03), size: at.you.size * yourSize(), lean: wobble });
+    if (!isRoundOver(room)) put(brush, "you", at.you.x, at.you.y, t, { ...glide(room.you.pose, t - room.you.since + 0.03), size: at.you.size * yourSize(), lean: wobble });
     if (room.beat.part === "yours" && !room.together) for (const spot of room.spots()) drawMovePicture(brush, spot);
     if (room.beat.part === "copied") drawShouts(brush, room, at);
+  }
+
+  // The dog is always beside its child. But at the end of a round your friend jumps down right there, and nobody would see the dog.
+  // So in a round it takes the other side. On an upright phone the glass ends there, so it stays, but a bit further back.
+  function dogPlace({ my, box }, { x, row }) {
+    if (!my.round) return { x: x - 74 * row.size, y: row.y + 26 };
+    const away = 86 * row.size;                                         // so far that their hand does not bump into its nose
+    return box.upright ? { x: x - away, y: row.y - 46 } : { x: x + away, y: row.y + 26 };
   }
 
   function wobbleNow(room) {
@@ -685,10 +702,11 @@
   //  THE ROOM. Painted once.
   // ==========================================================
 
-  function paintRoom(pen, box) {
+  function paintRoom(pen, box, withCandles = true) {
     paintStudio(pen, box, 1);
     const { hers } = studioPlaces(box);
     drawMat(pen, hers.x, hers.y + 4, 1.05, matColor("meche"));
+    if (!withCandles) return;
     // The shelf with twenty candles.
     const first = candleSpot(box, 0), last = candleSpot(box, CANDLES - 1), left = first.x - 20, wide = last.x - first.x + 40, { y } = first;
     kit.box(pen, left + 4, y + 10, wide - 8, 8, "rgba(43, 27, 51, 0.16)");
@@ -698,14 +716,15 @@
   }
 
   // Whoever stands at the front today took their mat along.
-  function paintCopyRoom(pen, box, { faces, teacher }) {
-    const at = copyPlaces(box), colors = ["#8a6bb8", "#4c86c6", "#e07b5a"];
-    paintRoom(pen, box);
+  function paintCopyRoom(pen, box, my) {
+    const { faces, teacher, round } = my, at = placesNow(box, my), colors = ["#8a6bb8", "#4c86c6", "#e07b5a"];
+    paintRoom(pen, box, !round);                                        // in a round the string of bulbs hangs up there
     kit.glow(pen, at.you.x, at.you.y, at.you.size * 130, "255, 246, 222", 0.8);
     faces.forEach((look, i) => drawMat(pen, at.x(NEW_FACES[i]), at.far.y + 3, at.far.size, colors[i]));
     for (const one of CLASS) if (one.at && one.who !== teacher) drawMat(pen, at.x(one.at), at[one.row].y + 4, at[one.row].size, one.mat || matColor(one.who));
     drawMat(pen, at.teacher.x, at.teacher.y + 4, at.teacher.size, teacher === "margarita" ? "#c8443c" : matColor(teacher));
-    drawMat(pen, at.you.x, at.you.y + 6, at.you.size, matColor("you"));
+    if (!round) drawMat(pen, at.you.x, at.you.y + 6, at.you.size, matColor("you"));
+    else kit.glow(pen, 0, 0, 9, SHINES, 0);                             // you do not see this one. But now the light of drawLitUp is painted, and nothing new has to be made while you play
   }
 
   function paintLeadRoom(pen, box) {
@@ -793,12 +812,276 @@
   }
 
   // One in front, and everybody copies.
-  function drawCopyPicture(brush, wide, tall) {
+  // In the big picture (without you) the back row stands a little closer to her, because the three lamps hang in the corner.
+  function drawCopyPicture(brush, wide, tall, { withYou = true } = {}) {
     paintSmallRoom(brush, wide, tall, middle => {
-      [["mate5", -42], ["mate3", 42], ["mate1", -21], ["mate4", 21]].forEach(([who, x], i) => drawPerson(brush, who, "reachUp", middle + x, i < 2 ? 72 : 76, i, { size: i < 2 ? 0.36 : 0.42, flip: x > 0 }));
+      [["mate5", withYou ? -42 : -36], ["mate3", 42], ["mate1", -21], ["mate4", 21]].forEach(([who, x], i) => drawPerson(brush, who, "reachUp", middle + x, i < 2 ? 72 : 76, i, { size: i < 2 ? 0.36 : 0.42, flip: x > 0 }));
       drawMat(brush, middle, 93, 0.6, "#ee8b4a");
       drawPerson(brush, "mate2", "reachUp", middle, 91, 1, { size: 0.62 });
     });
+  }
+
+
+  // ==========================================================
+  //  THE ROUND  (Quick play, with the string of 30 bulbs)
+  //  She shows a row of moves. Then you do them all, and nobody
+  //  helps you. For each right move somebody in the class lights
+  //  up. The rows get longer, and she gets faster.
+  // ==========================================================
+
+  // One line is one row. show: how many seconds she needs for each move.
+  // A, B and C are Reach, Turn and Fold, but which one is which is mixed anew every time. So nobody learns it by heart.
+  const ROWS = [
+    { moves: "ABC", show: 0.95 },
+    { moves: "ABCB", show: 0.9 },
+    { moves: "ACBBA", show: 0.8 },
+    { moves: "BCABA", show: 0.65 },
+    { moves: "BCAABC", show: 0.7 },
+    { moves: "ABCBCA", show: 0.55 },
+    { moves: "CABAC", show: 0.4 }
+  ];
+  const OPEN_ROWS = 1;                               // in so many rows the notebook stays open while you do them. After that you have to remember
+  const READY = 0.3, FIRST_READY = 0.6;              // seconds before her first move. The very first time you may look around so much longer
+  const AFTER = 0.2;                                 // and so long after her last one it is your turn
+  const ANSWER = [4, 6, 8, 10];                      // seconds you have for each move. Did the time run out? Then she waits longer from now on: the second number, then the third
+  const GOOD_REST = 0.7, BAD_REST = 0.9;             // then the next row comes
+  const ONE_TAP = 0.45;                              // two taps closer together than this are one. She never does two Reaches in a row, so it is never a mistake
+  const STILL_HERS = 0.4;                            // do you do her moves along with her? Then the last one may come so much late
+  const CLOSES = 0.25;                               // so fast the notebook opens and closes
+  const LIGHTS_UP = 0.7, SHINES = "255, 214, 80";    // so long somebody in the class shines, and in which color
+  const BELLS = { reachUp: 4, turnOut: 2, foldDown: 0 };                 // each move has its own bell: high, middle and low. You can play with your ears
+
+  const ROUND = {
+    hand: "trainingRound", say: "Watch. Then you do them all!", worth: ROWS.map(row => row.moves.length),
+    start: () => ({ ...whoIsHere(), faces: News.newFaces("training").slice(0, NEW_FACES.length), round: { row: 0, part: "", since: 0, flow: [], shown: -1, done: 0, paid: 0, asked: 0, tapped: -9, along: false, open: 0, next: 0, late: 0, litUp: [], laughs: null } }),
+    you: room => { const { x, y, size } = roundPlaces(room.box).you; return { x, y, size: size * yourSize() }; }
+  };
+
+  const isRoundOver = room => Boolean(room.my.round) && Mats.isEnd(room);
+
+  // Which letter is which move? Two Reaches in a row would feel like one quick double tap. Then we mix again.
+  function flowOf(letters) {
+    const moves = [...ALL_MOVES].sort(() => Math.random() - 0.5), flow = [...letters].map(letter => moves["ABC".indexOf(letter)]);
+    return flow.some((move, i) => move === "reachUp" && flow[i - 1] === move) ? flowOf(letters) : flow;
+  }
+
+  // One row has these parts:  show (she does it)  yours (now you)  rest (hooray, or a giggle).  still: there was a break, and she waits for your touch.
+  function startRow(room) {
+    const { round } = room.my;
+    Object.assign(round, { part: "show", since: room.time, flow: flowOf(ROWS[round.row].moves), shown: -1, done: 0, along: false });
+    room.moved("stand");
+  }
+  function yourTurn(room) {
+    Object.assign(room.my.round, { part: "yours", since: room.time, asked: room.time });
+    if (!Mats.helps(room, OPEN_ROWS)) room.beat.showAfter = Infinity;     // from here on the thumb does not tell you
+  }
+
+  // She is slower when bulbs of the string Dance shine in My room.
+  const showTime = room => ROWS[room.my.round.row].show * Mats.easier(room);
+  // And she waits longer for you when they shine, and also when your time ran out before.
+  const answerTime = room => ANSWER[Math.min(room.my.round.late, ANSWER.length - 1)] * Mats.easier(room);
+  // How far is she? number: which move. inside: how many seconds of it are over.
+  function showNow(room) {
+    const { round } = room.my, long = showTime(room), at = room.time - round.since - READY, number = Math.floor(at / long);
+    return { number, inside: at - number * long, long };
+  }
+
+  // She is just done, and you begin already, with the right move? Then it is your turn.
+  function isEager(room, move) {
+    const { round } = room.my;
+    return round.part === "show" && !round.along && showNow(room).number >= round.flow.length && move === round.flow[0];
+  }
+  // You did all her moves along with her, and the last one came a bit late? That is no mistake. But only once in a row.
+  function isStillHers(room, move, finger) {
+    const { round } = room.my, { flow, along, done } = round;
+    if (!along || done || move === flow[0] || move !== flow[flow.length - 1] || Mats.when(finger) - round.since > STILL_HERS) return false;
+    round.along = false;
+    return true;
+  }
+
+  addHand("trainingRound", {
+    start(room) { startRow(room); room.my.round.since += FIRST_READY; },
+
+    move(room, beat, move, finger) {
+      const { round } = room.my, isDouble = move === "reachUp" && finger.since - round.tapped < ONE_TAP;
+      if (round.part === "still") { Mats.touched(room); return startRow(room); }
+      if (isDouble) return;
+      if (isEager(room, move)) yourTurn(room);
+      if (round.part === "show") round.along = true;
+      if (round.part !== "yours" || isStillHers(room, move, finger)) return room.moved(move);        // you try it along with her. It just does not count yet
+      const right = move === round.flow[round.done];
+      Mats.touched(room);
+      if (Mats.helps(room, OPEN_ROWS)) beat.showAfter = 1;                // the notebook is open, so the thumb may help, too
+      if (move === "reachUp") round.tapped = finger.since;
+      room.moved(move);
+      if (right) this.itWorked(room); else this.didNotWork(room);
+    },
+
+    // One right move: one light. paid: so many are lit already, from before a break.
+    itWorked(room) {
+      const { round } = room.my;
+      Sound.note("bell", BELLS[round.flow[round.done]], 0.5);
+      round.done++;
+      round.asked = room.time;
+      if (round.done > round.paid) {
+        round.paid = round.done;
+        room.goodAt = headOf(nextToLight(room));
+        lightsUp(room);
+        room.good(1);
+      }
+      if (round.done === round.flow.length) this.rowIsOver(room, true); else if (Mats.over(room)) room.done();
+    },
+
+    // Not this one. You wobble, she wobbles, somebody giggles, and the next row comes. (Never Doña Meche: we do not make up what she does.)
+    // With bulbs of the string Lead in My room somebody does it with you, and that is one light after all.
+    didNotWork(room) {
+      const { my } = room, { round } = my, one = nextToLight(room);
+      my.wobbleAt = room.time;
+      if (round.done >= round.paid && Mats.caught(room, headOf(one))) lightsUp(room);
+      else { round.laughs = { who: whoLaughs(room), since: room.time }; Sound.play("giggle"); }
+      this.rowIsOver(room, false);
+    },
+
+    rowIsOver(room, good) {
+      Object.assign(room.my.round, { part: "rest", since: room.time, good });
+      if (good) room.later(0.15, () => Sound.play("chime"));
+      Mats.tried(room);
+      if (Mats.over(room)) room.done();
+    },
+
+    nextRow(room) {
+      const { round } = room.my;
+      Object.assign(round, { row: round.row + 1, paid: 0 });
+      if (Mats.waits(room)) this.standStill(room); else startRow(room);
+    },
+
+    // There was a break. She waits for your next touch, and then she shows a row that is just as long.
+    standStill(room) {
+      Object.assign(room.my.round, { part: "still", since: room.time, done: 0 });
+      room.moved("stand");
+    },
+
+    step(room, beat, dt) {
+      const { round } = room.my, time = room.time - round.since, isOpen = round.part === "show" || round.part === "rest" && !round.good || round.part === "yours" && Mats.helps(room, OPEN_ROWS);
+      round.open = Math.max(0, Math.min(1, round.open + (isOpen ? 1 : -1) * dt / CLOSES));
+      beat.move = round.part === "yours" ? round.flow[round.done] : "any";                          // so rooms.js knows: a thumb that rests is no Reach when it still has to slide
+      if (round.part === "show") this.stepShow(room);
+      else if (round.part === "yours" && !Mats.waits(room) && room.time - round.asked > answerTime(room)) { round.late++; this.didNotWork(room); }
+      else if (round.part === "rest" && time > (round.good ? GOOD_REST : BAD_REST)) this.nextRow(room);
+    },
+    stepShow(room) {
+      const { round } = room.my, { number, inside } = showNow(room);
+      if (number > round.shown && number < round.flow.length) Sound.note("bell", BELLS[round.flow[round.shown = number]], 0.4);
+      if (number >= round.flow.length && inside > AFTER) yourTurn(room);
+    },
+
+    hint: drawRoundThumb,
+
+    // for the test tools: do what she did
+    play({ my: { round } }) { return round.part === "yours" ? [fingerFor(round.flow[round.done]), ["wait", 0.3]] : round.part === "still" ? [["tap"]] : [["wait", 0.2]]; }
+  });
+
+  // ---------- who does what ----------
+
+  // On a phone that lies on its side a friend walks along under the string. So the notebook hangs lower there, and the last row stands a bit closer.
+  // Is there room beside the teacher? Then it hangs there, over your head: so you see her, the notebook and you in one look.
+  const FRIEND_ENDS = [24, 74], PAGE_TALL = 108;     // pixels from the top of the glass to her feet: always 24, and 74 more that grow with a big glass
+  function roundPlaces(box) {
+    const at = copyPlaces(box), big = Math.max(1, Math.min(1.5, Math.min(box.wide, box.tall) * view.scale / 402)), feet = box.safe + (FRIEND_ENDS[0] + FRIEND_ENDS[1] * big) / view.scale;
+    if (box.upright) return at;
+    const page = box.wide > 900 ? { x: at.teacher.x + 223, y: feet + 6 + PAGE_TALL / 2, size: 1 } : at.page;
+    return { ...at, page, back: { ...at.back, y: at.back.y + 16 } };
+  }
+  const placesNow = (box, my) => my.round ? roundPlaces(box) : copyPlaces(box);
+
+  // One after the other lights up. The spark begins at the top of the head.
+  function nextToLight(room) { const all = classmates(room, roundPlaces(room.box)); return all[room.my.round.next % all.length]; }
+  // Somebody of the class giggles, each time somebody else.
+  function whoLaughs(room) { const all = classmates(room, roundPlaces(room.box)).filter(({ who }) => who !== "meche"), { next, row } = room.my.round; return all[(next + row) % all.length].who; }
+  const headOf = ({ x, row }) => ({ x, y: row.y - 108 * row.size });
+  function lightsUp(room) {
+    const { round } = room.my, { who } = nextToLight(room);
+    round.litUp = [...round.litUp.filter(lit => room.time - lit.since < LIGHTS_UP), { who, since: room.time }];
+    round.next++;
+  }
+
+  function roundTeacher(room) {
+    const { round } = room.my, since = room.time - room.you.since;
+    if (Mats.isEnd(room)) return { pose: "clap", face: "you" };
+    if (round.part === "show") return showing(room);
+    if (round.part === "rest" || round.part === "yours" && round.done && since < 1.5) return glide(room.you.pose, since - 0.06);
+    return { pose: "handOut", face: "you", reach: 1 };                                             // now you!
+  }
+  // The faster the row, the faster she moves. After each move she stands for a moment, so you see when she does the same one again.
+  function showing(room) {
+    const { number, inside, long } = showNow(room), move = room.my.round.flow[number];
+    return move && inside < long * 0.8 ? { pose: move, from: "stand", blend: Math.min(1, inside / Math.min(0.2, long * 0.25)) } : { pose: "stand" };
+  }
+
+  // ---------- drawing it ----------
+
+  // Somebody lights up: a warm glow behind them. Somebody laughs: small lines around the head.
+  function drawLitUp(brush, room, { who, x, row }) {
+    const { litUp, laughs } = room.my.round, lit = litUp.find(one => one.who === who), age = lit ? room.time - lit.since : 9;
+    if (age < LIGHTS_UP) kit.glow(brush, x, row.y - 60 * row.size, 92 * row.size, SHINES, 1 - age / LIGHTS_UP);
+    if (laughs && laughs.who === who && room.time - laughs.since < 0.8) drawLaugh(brush, x, row.y - 84 * row.size, row.size, room.time);
+  }
+
+  // The notebook in a round. Open: the moves she did. Closed: a star on it, and one ring for each move.
+  function drawRoundPage(brush, room, place, t) {
+    const { round, color } = room.my, { flow, open, done } = round, many = flow.length, step = 52, wide = 44 + (many * step - 10) * open, tall = 56 + 52 * open;
+    if (Mats.isEnd(room)) return;
+    brush.save();
+    brush.translate(place.x, place.y);
+    brush.scale(place.size, place.size);
+    if (open < 0.9) {
+      drawRings(brush, round, 34, t);
+      brush.globalAlpha = 1;
+      drawPaper(brush, -wide / 2, -22 - tall / 2, wide, tall);
+      kit.inked(brush, () => kit.star(brush, 0, -18, 5, 13, 6, 0), color, 3, INK);
+    } else {
+      drawPaper(brush, -wide / 2, -tall / 2, wide, tall);
+      for (let i = 0; i < many; i++) if (round.part !== "show" || i <= round.shown) drawShownMove(brush, round, i, (i - (many - 1) / 2) * step, t);
+    }
+    brush.restore();
+  }
+
+  // One move on the open page. The bright one is the one that counts now.
+  function drawShownMove(brush, { flow, part, shown, done }, i, x, t) {
+    const now = i === (part === "show" ? shown : done), hop = now && !calmMotion ? Math.abs(Math.sin(t * 5)) * 3 : 0;
+    if (now) { brush.fillStyle = "rgba(255, 210, 63, 0.75)"; brush.beginPath(); kit.oval(brush, x, 2, 24, 42); brush.fill(); }
+    pencilPerson(brush, flow[i], x, 22 - hop, 1.28, INK);
+    thumbSign(brush, flow[i], x, 37, 0.62, "#8a7a86", 3.4);
+  }
+
+  // A ring for each move. The ones you did are yellow.
+  function drawRings(brush, { flow, done, part }, y, t) {
+    flow.forEach((move, i) => {
+      const x = (i - (flow.length - 1) / 2) * 46, now = part === "yours" && i === done, size = 16 + (now && !calmMotion ? Math.sin(t * 6) * 1.5 : 0);
+      kit.inked(brush, () => kit.circle(brush, x, y, size), i < done ? YELLOW : CREAM, now ? 6 : 4, INK);
+    });
+  }
+
+  // ---------- the see-through thumb ----------
+
+  const HINT = { size: 1.2, least: 0.65, long: 70, phone: 400, way: 60, shortest: 44 };      // how big the thumb is on a phone, how long it is when it is 1 big, and how far it slides. All in pixels of the glass
+  function drawRoundThumb(brush, room) {
+    const { round } = room.my, move = round.part === "still" ? "reachUp" : round.flow[round.done], now = room.time % 2.4;
+    if (round.part === "show" || round.part === "rest" || !move) return;
+    const { box } = room, at = thumbPlace(room, move), size = at.size / view.scale;
+    brush.globalAlpha = 0.85;
+    if (room.byKeys) return drawKeys(brush, SHOW_MOVES[move].keys, now > 0.5 && now < 1.6 ? SHOW_MOVES[move].keys : [], at.x + 40, box.bottom - 60);
+    drawThumb(brush, thumbWay(move, at.way / at.size), now, at.x, at.y, size);
+  }
+  const thumbWay = (move, way) => move === "reachUp" ? SHOW_TAP.thumb : move === "turnOut" ? showSlide([], way, 0).thumb : showSlide([], 0, way).thumb;
+
+  // On the empty floor: there is no face, and there is room for the whole thumb. On an upright phone it taps and slides right under your mat,
+  // because a slide that begins at the edge of the glass could turn back a page of the browser. For the way down there is only room beside you.
+  function thumbPlace(room, move) {
+    const { box } = room, { you, middle, x } = roundPlaces(box), glass = Math.min(1.5, Math.min(box.wide, box.tall) * view.scale / HINT.phone);
+    const size = Math.max(HINT.least, glass * HINT.size), way = Math.max(HINT.shortest, glass * HINT.way), down = move === "foldDown", low = box.bottom - (HINT.long * size + (down ? way : 0)) / view.scale;
+    if (!box.upright) return { x: x([0, 0.13]) + 122, y: Math.min(low, middle.y - 20), size, way };
+    return { x: down ? box.left + 58 : you.x - (move === "turnOut" ? way / 2 / view.scale : 0), y: low, size, way };
   }
 
 
@@ -818,7 +1101,8 @@
   addRoom("trainingCopy", {
     chapter: "training", name: "Copy Me", music: "studio", place: "studio",
     start: () => ({ ...whoIsHere(), flow: [...FIRST_MOVES], mine: "", picked: "", nextAt: 0, quietBeats: 0, faces: News.newFaces("training").slice(0, NEW_FACES.length) }),
-    beats: copyBeats, draw: drawCopy
+    beats: copyBeats, draw: drawCopy,
+    round: () => typeof Mats === "undefined" ? null : Mats.round(ROUND)          // in Quick play you can play it as a round: "THE ROUND"
   });
 
   addRoom("trainingLead", {

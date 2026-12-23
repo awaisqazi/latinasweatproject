@@ -361,7 +361,7 @@
       world.gadgets.push({ ...here, kind: "galaRunway", x: show.x, y: show.y, show, wild: 0, thrown: 0, flowers: [] });
     }
     for (const g of world.gadgets.filter(g => g.kind === "friend")) world.gadgets.push({ ...here, kind: "galaFounder", x: g.x, y: g.y, of: g });
-    if (heroNow().kind !== "puppet") onHero.push((pen, h, at) => paintSmallBow(pen, h.x, (at.head.y + h.y) / 2));      // a flipbook and the wooden top get their bow here
+    onHero.push((pen, h, at) => { if (heroNow().kind !== "puppet") paintSmallBow(pen, h.x, (at.head.y + h.y) / 2); });      // a flipbook and the wooden top get their bow here. We ask each time: when you take turns, the hero changes in the middle
   }
 
   // book.js draws a founder in her everyday clothes. We draw her again, right on top of it, in her best.

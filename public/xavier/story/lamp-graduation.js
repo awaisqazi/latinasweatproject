@@ -1308,7 +1308,7 @@
       g.x = h.x;
       if (!carriesLight()) return;
       world.moreReach = LIGHT_REACH;                       // wakeReach in crowd.js reads it
-      if (g.side === undefined) { g.side = h.dir; onHero.push((brush, hero, at) => drawLight(brush, at.hand.x + g.side * 15, at.hand.y - 2, 0.95, world.time)); }
+      if (g.side === undefined) { g.side = h.dir; onHero.push((brush, hero, at) => { if (carriesLight()) drawLight(brush, at.hand.x + g.side * 15, at.hand.y - 2, 0.95, world.time); }); }      // we ask each time: when you take turns, the hero changes in the middle
       g.side += (h.dir - g.side) * 0.1;                    // when you turn around, it swings to the other side
     },
     draw() {}

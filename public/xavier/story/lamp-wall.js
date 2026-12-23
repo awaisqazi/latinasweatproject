@@ -7,12 +7,16 @@
 //  Room 2, wallNoise: bang, bang, bang! Breathe in while it bangs and
 //  out while it is quiet. Then the class finishes outside.
 //
+//  In Quick play room 1 is also a round (mats.js): guests come to the door, and you scoot two mats for each of them.
+//
 //  Try this: change QUIET, or let two people trade places in TALL.
+//  Or put one more line into COMES, and the round gets longer.
 //
 //  In this file, from top to bottom:
 //    1. numbers and words     4. the hands          7. painted once
 //    2. who sits where        5. drawing people     8. pages and pictures
 //    3. making space          6. the noise          9. the rooms and the chapter
+//                                                  10. the round: guests at the door
 // ============================================================
 
 (function () {
@@ -42,6 +46,40 @@
   const BIG_THINGS = [["couch", "the couch"], ["desk", "the front desk"], ["speakers", "the big speaker"], ["board", "the welcome board"],
                       ["plants", "the big plant"], ["water", "the water station"]];
 
+  // The round of Quick play. A guest stands at the door, and in one row there is almost enough room. Tap the mat on each side of the little gap!
+  // One line is one guest: [so many seconds for two lights, so many for one light]. After that the two mats scoot by themselves.
+  const COMES = [
+    [4.2, 6], [3.7, 5.2], [3.3, 4.6], [2.9, 4], [2.5, 3.5], [2.2, 3.1],
+    [1.9, 2.7], [1.7, 2.4], [1.55, 2.15], [1.42, 1.95], [1.32, 1.8], [1.24, 1.66],
+    [1.17, 1.55], [1.1, 1.45], [1.05, 1.38], [1, 1.32], [0.96, 1.26], [0.92, 1.2]
+  ];
+  const ROUND = {
+    helps: 6,                  // the two mats glow, but only for the first six guests
+    see: 0.25,                 // nobody can have seen the gap before this second, so a tap does nothing yet
+    next: 1,                   // seconds until the next guest is at the door
+    full: 2.6, zip: 0.7, bye: 1.75,      // the class is full: so long until the next class, then arms go up like a zipper, then the six walk out
+    fast: 3.2,                 // the zipper is so many times faster than in the Story
+    wait: 0.45, waitKeys: 0.85,     // you tapped somebody else? They giggle, and the guest waited so much longer
+    again: 4,                  // and each mistake after that costs so many waits more: the second one five times as much, the third one nine times. Who looks first makes one at most
+    giggle: 0.8, deaf: 0.4,    // so long they giggle. And right after your tap everybody looks at them, so for this moment nobody else feels a tap
+    open: 0.3,                 // the row makes a tiny bit of room by itself. 0 is nothing, 1 is all of it
+    kind: 14,                  // until your first touch the two mats are easier to hit: so many pixels more on every side
+    lost: [2, 1, 1],           // one number for each class. So many guests in a row without a light? Then the mats glow again, and the next guest has more time for one light
+    patient: [3.6, 4.4, 5, 6.5, 8],      // at least so many seconds, and always clearly longer than the last guest had. So everybody who taps the right mats gets a light, however slowly
+    clearly: 0.6,              // so many seconds longer, or more
+    slow: 4.4,                 // did you need a guest who waits so long, or longer? Then all the next ones are just as patient, until you are quick again
+    thumb: 4,                  // and while they are patient, the see-through thumb helps, too: when nobody touched for so many seconds
+    wild: 2,                   // so many taps on somebody else, and a guest does not count as lost. So tapping without looking brings no extra time
+    glass: 0.04,               // a finger on glass is always a tiny bit late. That is not your fault
+    keys: 1.2                  // with keys everything takes so much longer: you have to walk to the mats first
+  };
+  // The picture at the end. yours: from the middle to the left edge of your mat, when you are 1 big. edge: steps that stay free at the side.
+  // apart: at most so much of a mat between two people. closer: is it narrow? Then they stand a tiny bit on each other's mats.
+  // back: on a flat phone the back row takes a step to the left, so everybody there stands between two heads
+  // step: is there no room beside you? Then somebody of the front row goes into the row behind. That takes so many seconds
+  // dark: the shade of the end (mats.js) begins so many steps over your feet, when you are 1 big. after: and it comes after so many seconds, in calm mode at once
+  const PHOTO = { yours: 112, edge: 14, apart: 0.34, closer: 0.15, back: 0.25, step: 0.5, dark: 132, after: 0.4 };
+
   const MAT_COLORS = ["#e4572e", "#7a5bb0", "#f2b134", "#4c86c6", "#d9567a", "#ef8f5a", "#5a6fb8", "#b0578f"];     // no green. The green one is Doña Meche's
 
 
@@ -56,6 +94,14 @@
   const WIDE = [["friend6", "thing", "friend1", "friend2"], ["margarita", "friend5", "friend3", "friend4", "friend7", "vanessa"],
                 ["vero", "friend0", "you", "meche", "beto"]];
   const EARLY = ["you", "margarita", "vanessa", "vero", "friend5", "friend6", "friend7"];
+  // In a round everybody has somebody on both sides, and nobody sits behind a big plant. HOSTS are there from the beginning. Six GUESTS come, then they go home, and six others come.
+  const ROUND_TALL = [["friend5", "friend3", "friend4", "friend7"], ["vanessa", "friend1", "friend2", "meche"], ["friend6", "friend0", "margarita"], ["vero", "beto", "you"]];
+  const ROUND_WIDE = [["friend6", "friend1", "friend2", "vanessa"], ["margarita", "friend5", "friend3", "friend4", "friend7"], ["vero", "friend0", "you", "beto", "meche"]];
+  const HOSTS = ["you", "margarita", "vanessa", "vero", "meche", "friend5", "friend6", "friend7"], GUESTS = ["beto", "friend0", "friend1", "friend2", "friend3", "friend4"];
+  const REAL = ["margarita", "vanessa", "vero", "meche"];      // we never make up what they do. So in a round their mat wobbles (boing!), and only the others giggle
+  let inRound = false;                               // start() of a room writes it down
+  const listsNow = () => inRound ? [ROUND_TALL, ROUND_WIDE] : [TALL, WIDE];
+
   const LATER = ["friend0", "meche", "friend1", "friend2", "friend3", "friend4", "beto", "xavier"];
 
   const MAT = 96;                                    // one mat is this wide, next to a grown-up who is 100 tall
@@ -76,16 +122,16 @@
   // Where everything stands. It only changes when the phone turns.
   let measured = { key: "" };
   function placesOf(box) {
-    const key = [box.wide, box.tall, box.top].map(Math.round).join();
+    const key = [box.wide, box.tall, box.top].map(Math.round).join() + (inRound ? " round" : "");
     if (measured.key !== key) measured = { key, ...measurePlaces(box) };
     return measured;
   }
 
   function measurePlaces({ left, right, top, bottom, wide, tall, upright }) {
-    const lists = upright ? TALL : WIDE, doorAt = left + (upright ? 66 : Math.min(120, wide * 0.093));
+    const lists = listsNow()[upright ? 0 : 1], doorAt = left + (upright ? 66 : Math.min(120, wide * 0.093));
     const foot = top + tall * 0.38, back = WALL ? left + wide * (upright ? 0.52 : 0.5) : right + 60, front = WALL ? left + wide * (upright ? 0.66 : 0.6) : right + 60;
     const wallAt = y => back + (front - back) * (y - foot) / (bottom - foot);
-    const first = foot + tall * (upright ? 0.085 : 0.15), last = bottom - tall * (upright ? 0.105 : 0.07), apart = (last - first) / (lists.length - 1);
+    const first = foot + tall * (upright ? 0.085 : 0.15), last = bottom - tall * (upright ? 0.105 : inRound ? 0.092 : 0.07), apart = (last - first) / (lists.length - 1);
     const rows = lists.map((ids, i) => {
       const y = first + (last - first) * (i / (lists.length - 1)) ** 1.1, to = Math.min(right - 14, wallAt(y) - 6);
       const besideDoor = WALL && !upright && i === 0, from = besideDoor ? doorAt : left + 14;                              // on a flat phone the back row starts beside the door, so nobody stands on a head
@@ -95,12 +141,13 @@
     });
     const size = rows[0].size;
     return { rows, foot, size, back, front, wallAt, roof: Math.max(foot - 200 * size, top + (upright ? 190 : 62)),
+             noWindow: inRound && !upright,                   // on a flat phone the string of bulbs hangs where her window is
              door: { x: doorAt, y: foot, size: size * 0.95, keepFree: true }, box: { x: Math.min(right, back) - 50 * size, y: foot + 10 * size, size: 86 * size } };
   }
 
   // Who sits next to somebody, in front of them or behind them. The phone may turn, so we look at both lists.
   function neighborsOf(who) {
-    return [TALL, WIDE].flatMap(lists => {
+    return listsNow().flatMap(lists => {
       const rows = lists.map(ids => ids.filter(one => one !== "thing")), row = rows.findIndex(ids => ids.includes(who)), at = rows[row].indexOf(who);
       return [-1, 0, 1].flatMap(up => (rows[row + up] || []).filter((one, i) => one !== who && Math.abs(i - at) < 2));
     });
@@ -130,7 +177,8 @@
   //  3. MAKING SPACE
   // ==========================================================
 
-  function start(everybodyIsIn) {
+  function start(everybodyIsIn, round = false) {
+    inRound = round;
     const my = { here: EARLY.filter(isHere), door: [], gap: null, push: { left: 0, right: 0 }, at: {}, since: {}, from: {}, lookSince: -9, stepIn: 0, turned: [], picked: "", friends: classOfToday(),
                  thing: thingOfToday(), boxed: false, zip: 0, sun: 0, sunny: false, air: 0, ring: {}, looks: {}, bangs: [], light: 0, pack: 0, out: 0, after: 0, steady: 1 };
     my.mats = pickMats(my.friends);
@@ -211,7 +259,7 @@
   function glide(room, dt) {
     const { my } = room, part = 1 - Math.exp(-dt * GLIDE);
     for (const row of placesOf(room.box).rows) {
-      const { spots } = seatsOf(my, row);
+      const spots = my.round && my.round.over ? photoSpots(room, row) : seatsOf(my, row).spots;
       for (const who in spots) my.at[who] = my.at[who] === undefined ? spots[who] : my.at[who] + (spots[who] - my.at[who]) * part;
     }
     const steps = my.gap && my.gap.who[0] === "meche" && !sidesLeft(room).length;
@@ -309,7 +357,7 @@
 
   const soft = part => { const k = Math.max(0, Math.min(1, part)); return k * k * (3 - 2 * k); };
   const between = (a, b, part) => a + (b - a) * part;
-  const lookAt = (my, who) => who.startsWith("friend") ? my.friends[who[6]] : who;
+  const lookAt = (my, who) => who.startsWith("friend") ? my.friends[who[6]] : my.spare && my.spare.who === who ? my.spare.look : who;
 
   const colorOf = (my, who) => my.mats[who] || matColor(who);
 
@@ -327,6 +375,12 @@
     brush.restore();
   }
 
+  // How many seconds ago did they come in? Who goes home after a class of the round does the same the other way round: from 1.1 back to 0.
+  function ageOf({ my, time }, who) {
+    if (my.round && my.round.goes[who]) return WALK_IN - (time - my.round.goes[who]) * 1.3;
+    return my.since[who] === undefined ? 99 : time - my.since[who];
+  }
+
   // Where somebody is right now, and how far they have walked: 0 is the door, 1 is their mat.
   function seatOf(room, who) {
     const { my, box } = room, at = placesOf(box);
@@ -334,23 +388,33 @@
       const beto = seatOf(room, "beto"), side = beto.x + 66 * beto.size > at.wallAt(beto.y) ? -1 : 1;             // the corner that is not at the wall
       return { ...beto, x: beto.x + side * 38 * beto.size, y: beto.y + 11 * beto.size };
     }
-    const row = rowOf(at, who), from = my.from[who] || waitPlace(room, who), x = row.left + (my.at[who] ?? 1) * row.unit;
-    const age = my.since[who] === undefined ? 99 : room.time - my.since[who], walked = soft(age / WALK_IN), unrolled = soft((age - WALK_IN) / 0.35);
+    const row = rowOf(at, who), from = my.from[who] || waitPlace(room, who), spot = spotOf(room, who, row);
+    const age = ageOf(room, who), walked = soft(age / WALK_IN), unrolled = soft((age - WALK_IN) / 0.35 + (my.round ? 0.5 : 0));      // in a round the mat is half open when they get there
     const near = soft(age / WALK_IN / 0.75), front = soft((age / WALK_IN - 0.4) / 0.6);                      // first along the back wall, behind everybody, and then to the front
-    return { x: between(from.x, x, near), y: between(from.y, row.y, front), size: between(from.size, row.size, front), walked, unrolled, row };
+    return { x: between(from.x, spot.x, near), y: between(from.y, spot.y, front), size: between(from.size, spot.size, front), walked, unrolled, row };
   }
 
-  // Everybody and every mat, from the back to the front. waiting: the people who have no spot yet.
-  function drawEverybody(brush, room, t, poseOf, waiting = []) {
+  // Where their mat lies. At the end of a round somebody may take one step back, into the row behind them (see photoSpots).
+  function spotOf(room, who, row) {
+    const { my, time, box } = room, inRow = ({ left, unit, y, size }) => ({ x: left + (my.at[who] ?? 1) * unit, y, size }), spot = inRow(row);
+    if (!my.round || !my.round.over || !photoFront(room).back.includes(who)) return spot;
+    const behind = inRow(placesOf(box).rows.at(-2)), part = soft((time - my.round.over) / PHOTO.step);
+    return { x: between(spot.x, behind.x, part), y: between(spot.y, behind.y, part), size: between(spot.size, behind.size, part) };
+  }
+
+  // Everybody and every mat, from the back to the front. waiting: the people who have no spot yet. only: paint nobody else than these
+  function drawEverybody(brush, room, t, poseOf, waiting = [], only) {
     const { my } = room, all = [...waiting];
     for (const who of my.here) {
+      if (only && !only(who)) continue;
+      if (who === "you" && room.beat.part === "end") continue;                                              // the end of a round: you stand in front, on a mat of your own (mats.js)
       const seat = seatOf(room, who);
       if (who === "thing") { all.push({ y: seat.y, draw: () => drawBigThing(brush, my.thing.id, seat, t) }); continue; }
       const pose = poseOf(who, seat);
       if (pose.halo) drawHalo(brush, who, seat, pose.halo);                                                 // rings first, so no face is behind one
-      const hop = my.picked && isPicked(room, who) ? 5 + Math.abs(Math.sin(t * 7)) * 5 : 0;
+      const hop = pose.hop || (my.picked && isPicked(room, who) ? 5 + Math.abs(Math.sin(t * 7)) * 5 : 0);
       if (pose.shadow) all.push({ y: seat.y - 7, draw: () => drawShadow(brush, seat.x, seat.y, 24 * seat.size * pose.shadow, 6 * seat.size * pose.shadow) });
-      if (who !== "xavier" && !pose.noMat) all.push({ y: seat.y - 6, draw: () => drawMat(brush, seat.x, seat.y - hop * 0.6, seat.size, colorOf(my, who), my.turned.includes(who), Math.min(seat.unrolled, pose.open ?? 1)) });
+      if (who !== "xavier" && !pose.noMat) all.push({ y: seat.y - 6, draw: () => drawMat(brush, seat.x + (pose.wobble || 0), seat.y - hop * 0.6, seat.size, colorOf(my, who), my.turned.includes(who), Math.min(seat.unrolled, pose.open ?? 1)) });
       all.push({ y: who === "xavier" ? seat.y + 1 : seat.y, draw: () => {
         drawOne(brush, room, who, pose.name, seat.x + (pose.lean || 0), seat.y - hop, t + seat.x, { size: seat.size, ...pose.more });
       } });
@@ -401,6 +465,7 @@
   // Where somebody waits for a spot: in the open door, behind the last row. Only Doña Meche walks on, to the new wall, right next to you.
   function waitPlace(room, who, i = 0, howMany = 1) {
     const at = placesOf(room.box), { door } = at, small = door.size * 0.9;
+    if (room.my.round) return { x: door.x, y: door.y + guestStep(room.box, door.y, small), size: small, walked: 0 };
     if (who !== "meche" || !WALL) return { x: door.x + (i - (howMany - 1) / 2) * 44 * small, y: door.y + 2 + i * 3, size: small, walked: 0 };
     const way = (room.time - room.my.lookSince) / TO_WALL, goal = besideYou(room), front = soft((way - 0.35) / 0.65), y = between(door.y + 2, goal.y, front);
     return { x: Math.min(between(door.x, goal.x, soft(way / 0.75)), at.wallAt(y) - 27 * goal.size), y, size: between(small, goal.size, front), walked: soft(way) };
@@ -682,7 +747,7 @@
   function drawRoom(brush, room, t) {
     const at = placesOf(room.box), { my } = room;
     room.painted(brush, "room", (pen, box) => paintRoom(pen, box, placesOf(box)));
-    drawLamps(brush, room, t);
+    if (!my.round) drawLamps(brush, room, t);                                                                           // in a round the string of bulbs hangs there, and the friend walks under it
     if (!WALL) return drawMorePeople(brush, room);
     const window = windowOf(room.box, at);
     kit.glow(brush, window.x, window.y - 20, window.wide * 1.5, "255, 214, 120", my.sun * 0.85);                        // her window, behind the wall
@@ -704,7 +769,7 @@
     kit.box(pen, box.left, box.top, box.wide, at.roof - box.top + 2, light);
     paintArches(pen, box, at);
     paintBackWall(pen, box, at);
-    if (WALL) paintHerWindow(pen, windowOf(box, at), at.size);
+    if (WALL && !at.noWindow) paintHerWindow(pen, windowOf(box, at), at.size);
     paintFloor(pen, box, at);
     paintDoor(pen, at.door);
   }
@@ -730,7 +795,7 @@
   // The white wall in the back, light tubes, and a long mirror. Only a full house has people in the mirror:
   // behind the wall the room is small, and nobody is painted in it who is not there.
   function paintBackWall(pen, box, at) {
-    const light = pen.createLinearGradient(0, at.roof, 0, at.foot), s = at.size, right = Math.min(box.right, at.back), from = at.door.x + 58 * s, to = at.mirrorEnd || right - (WALL ? 104 : 20) * s;
+    const light = pen.createLinearGradient(0, at.roof, 0, at.foot), s = at.size, right = Math.min(box.right, at.back), from = at.mirrorFrom || at.door.x + 58 * s, to = at.mirrorEnd || right - (WALL ? 104 : 20) * s;
     light.addColorStop(0, ROOM.wall);
     light.addColorStop(1, ROOM.wallLow);
     kit.box(pen, box.left, at.roof + 5, box.wide, at.foot - at.roof, light);
@@ -970,20 +1035,23 @@
   }
 
   // Page 3, and the picture on the string: a small room, and everybody comes in. [who, how far to the right, how far to the front, how big], and who sits in the front is the last one.
-  const SITS = { flat: [[5147, 0.49, 0, 0.92], ["meche", 0.32, 1, 0.92], [5153, 0.13, 1, 0.92]], high: [[5147, 0.24, 0, 1], [5141, 0.55, 0, 1], [5153, 0.65, 0.88, 1.12], ["meche", 0.33, 1, 1.25]] };
-  function drawSmallRoom(brush, wide, tall, t) {
+  const SITS = { flat: [[5147, 0.49, 0, 0.92], ["meche", 0.32, 1, 0.92], [5153, 0.13, 1, 0.92]], high: [[5147, 0.24, 0, 1], [5141, 0.55, 0, 1], [5153, 0.65, 0.88, 1.12], ["meche", 0.33, 1, 1.25]], card: [[5147, 0.55, 0, 0.92], ["meche", 0.37, 1, 0.92], [5153, 0.05, 1, 0.92]] };
+  // card: the big picture of Quick play. Its left corner is for the name and the paper lamps, so the door is farther to the right. And there is a free place in the front row: that is where you stand.
+  function drawSmallRoom(brush, wide, tall, t, card = false) {
     const high = tall > wide * 0.88, size = high ? Math.min(wide / 340, tall / 330) : tall / 245, wall = !WALL ? [2, 2] : high ? [0.65, 0.84] : [0.62, 0.7];      // high: the picture of an upright phone
     const { box, at } = smallPlaces(wide, tall, size, wide * wall[0], wide * wall[1], high ? 0.48 : 0.57), last = tall - (high ? 16 : 26) * size, first = high ? at.foot + 97 * size : tall - 46 * size;
     if (!WALL) at.rows = [{ y: high ? first : tall - 24 * size, unit: 92 * size, size, left: 0, long: wide * (high ? 0.7 : 0.58) / (92 * size) }];
-    still(brush, "small", wide, tall, pen => { paintRoom(pen, box, at); if (WALL) paintNewWall(pen, box, at); else paintMorePeople(pen, box, at); });
+    if (card) { at.door.x = wide * 0.43; Object.assign(at, { mirrorFrom: 12 * size, mirrorEnd: at.door.x - 58 * size }); }
+    still(brush, card ? "card" : "small", wide, tall, pen => { paintRoom(pen, box, at); if (WALL) paintNewWall(pen, box, at); else paintMorePeople(pen, box, at); });
     drawPerson(brush, People.make(5149, "yoga"), "carryMat", at.door.x, at.foot + 5, t, { size: size * 0.8 });
-    SITS[high ? "high" : "flat"].forEach(([who, part, near, big], i) => {
+    SITS[card ? "card" : high ? "high" : "flat"].forEach(([who, part, near, big], i) => {
       const x = wide * part, y = between(first, last, near), s = size * big;
       drawMat(brush, x, y, s, who === "meche" ? matColor("meche") : MAT_COLORS[(i + 1) % 3], false, 1);
       drawPerson(brush, who === "meche" ? who : People.make(who, "yoga"), "sit", x, y, t + i, { size: s });
     });
   }
   const smallPicture = (brush, wide, tall) => drawSmallRoom(brush, wide, tall, 0);
+  const quickPicture = (brush, wide, tall, { withYou = true } = {}) => drawSmallRoom(brush, wide, tall, 0, WALL && !withYou && typeof Mats !== "undefined");      // only a round has paper lamps
 
   // Page 3 with Xochi. Her usual place is up on the left, and in a wide picture there is the door with somebody in it. So she flies in front of the white wall, where nobody is.
   const IN_THE_FREE = { light: 0.6, fly: [40, 74], flyLow: [20, 52] };
@@ -1092,11 +1160,12 @@
 
   // Everybody is in? Then arms go up like a zipper, from one side to the other.
   function armsUp(room, x, later = 0) {
-    const since = room.time - room.my.zip - (x - room.box.left) / 260 - later;
+    const since = (room.time - room.my.zip) * (room.my.round ? ROUND.fast : 1) - (x - room.box.left) / 260 - later;
     return room.my.zip > 0 && since > 0 && since < 2.6;
   }
 
   function spacePose(room, who, seat) {
+    if (room.my.round) return roundPose(room, who, seat);
     if (seat.walked < 1) return { name: who === "xavier" ? "walk" : "carryMat", noMat: true };
     const up = armsUp(room, seat.x, (seat.row.ids.indexOf(who) % 2) * 0.25);
     return { name: up ? who === "xavier" ? "cheer" : "reachUp" : who === "friend6" || who === "friend7" ? "breathe" : "sit", more: { flip: who !== "you" && seat.x > room.box.left + 170 } };
@@ -1104,10 +1173,13 @@
 
   addRoom("wallSpace", {
     chapter: "wall", name: "Make Space", music: "studio", place: "studio", start: () => start(false), beats: spaceBeats, step: glide,
+    round: typeof Mats !== "undefined" && spaceRound,
     draw(brush, room, t) {
+      const { round } = room.my;
       drawRoom(brush, room, t);
-      drawGap(brush, room, t);
+      if (round) drawOnTheFloor(brush, room, t); else drawGap(brush, room, t);
       drawEverybody(brush, room, t, (who, seat) => spacePose(room, who, seat), waitingPeople(brush, room, t));
+      if (round) drawGiggles(brush, room);
     }
   });
 
@@ -1145,6 +1217,376 @@
       ...(WALL ? [["room", "wallNoise"]] : []),
       ["card", WALL ? { big: "75, then 20", after: "Before the wall, the room held up to 75 people. After it, at most 20.", xochi: false, draw: drawManyThenFew } : { big: "25 to 240", after: "classes a month." }]
     ],
-    quick: [{ room: "wallSpace", name: "Make Space", picture: smallPicture }]
+    quick: [{ room: "wallSpace", name: "Make Space", picture: quickPicture }]
   });
+
+
+  // ==========================================================
+  //  10. THE ROUND: GUESTS AT THE DOOR
+  //  In Quick play one guest after the other comes to the door.
+  //  In one row there is almost enough room: tap the mat on the
+  //  left of the little gap, and the mat on the right. Everything
+  //  the round knows is in room.my.round. In the Story there is no
+  //  such thing, and the room is as it always was.
+  // ==========================================================
+
+  function spaceRound() {
+    return Mats.round({
+      hand: "wallRound", say: wordsOfRound,
+      worth: COMES.map(() => 2),
+      start: roundStart,
+      over: room => { room.my.round.over = room.time; },
+      you: room => seatOf(room, "you")
+    });
+  }
+
+  // The words before the first touch. On the smallest phone held sideways the long ones need two lines.
+  function wordsOfRound({ box }) {
+    return !box.upright && box.wide * view.scale < 640 ? "Scoot a mat to each side." : "Make space! Scoot a mat to each side.";
+  }
+
+  // Eight people sit here already, each on a mat that is turned, so there is room for more. Only your own mat lies flat.
+  function roundStart() {
+    const my = start(false, true), newFace = number => People.make(7400 + number, "yoga", "shoes"), you = heroNow().id;
+    const round = { count: -1, at: 0, pause: 0, wrong: 0, lost: 0, patient: 0, deaf: 0, giggles: {}, laughed: -9, goes: {}, glad: {}, glow: "you", still: false, again: false, broke: false, over: 0 };
+    Object.assign(my, { here: [...HOSTS], turned: [...HOSTS, ...GUESTS].filter(who => who !== "you"), boxed: true, round });
+    if (!isHere(you)) my.spare = { who: you, look: newFace(1) };                                             // she is the player? Then somebody else has her place
+    round.classes = [0, 1, 2].map(group => my.friends.map((look, i) => group && i < 5 ? newFace(10 * group + i) : look));      // new guests for each class. The three friends who stay are always the same
+    round.order = [0, 1, 2].flatMap(group => shuffled(GUESTS, group ? "" : GUESTS[0]));                      // the first guest is Don Beto: he sits in the front row, where a finger has room
+    return my;
+  }
+
+  // The list in a new order. first: who comes first in any case.
+  function shuffled(list, first) {
+    const rest = [...list], all = [];
+    while (rest.length) all.push(rest.splice(first && !all.length ? rest.indexOf(first) : Math.floor(Math.random() * rest.length), 1)[0]);
+    return all;
+  }
+
+  addHand("wallRound", {
+    start(room) { nextGuest(room); },
+    down(room, beat, x, y) { const one = Mats.nearest(Mats.waits(room) ? firstMats(room) : matsNow(room), x, y); touchMat(room, one && one.id); },
+    key(room, beat, name) {
+      const { round } = room.my, all = matsNow(room), at = Math.max(0, all.findIndex(({ id }) => id === round.glow)), way = { left: -1, right: 1 }[name] || 0;
+      round.glow = all[(at + way + all.length) % all.length].id;
+      touchMat(room, name === "jump" ? round.glow : null);
+    },
+    step: stepRound,
+    standStill,
+    hint: drawRoundHint,
+    // For the test tools: walk to a mat beside the gap, and tap it.
+    play(room) {
+      const { round } = room.my, all = matsNow(room), sides = sidesLeft(room).map(({ who }) => who), at = all.findIndex(({ id }) => sides.includes(id));
+      if (round.still) return [["tap", room.box.right - 60, room.box.bottom - 90]];
+      if (round.pause || round.at < ROUND.see && !Mats.waits(room) || at < 0) return [["wait", 0.1]];
+      const now = Math.max(0, all.findIndex(({ id }) => id === round.glow));
+      const walk = room.byKeys ? Array.from({ length: (at - now + all.length) % all.length }, () => ["slide", 0, 0, 90, 0, 0.06]) : [];
+      return [["wait", 0.15], ...walk, ["tap", all[at].x, all[at].y]];
+    }
+  });
+
+  // ---------- one guest after the other ----------
+
+  function nextGuest(room) {
+    const { my } = room, { round } = my;
+    if (!round.again && ++round.count % GUESTS.length === 0) newClass(room);
+    Object.assign(round, { at: 0, pause: 0, wrong: 0, still: false, again: false, broke: false, seen: false, popped: room.time });
+    openGap(room, [round.order[round.count]], { wide: 0.66 });
+    my.push = { left: ROUND.open, right: ROUND.open };
+    Sound.play("pop");
+  }
+
+  // The six went home. Six new people will come, with new mats.
+  function newClass(room) {
+    const { my } = room, { round } = my;
+    my.here = my.here.filter(who => !GUESTS.includes(who));
+    my.friends = round.classes[round.count / GUESTS.length];
+    my.mats = pickMats(my.friends);
+    for (const who of GUESTS) { delete my.since[who]; delete my.at[who]; delete round.goes[who]; }
+  }
+
+  // There was a break. The guest takes a step back out of the door, so nobody can look for the gap while the clock stands still.
+  // With your next touch the class goes on, and the guest wants to sit somewhere else.
+  function standStill(room) {
+    const { my } = room, { round } = my;
+    round.broke = true;
+    if (round.still || round.pause) return;                // between two guests? Then first everybody sits down
+    const last = (Math.floor(round.count / GUESTS.length) + 1) * GUESTS.length - 1, other = round.count + Math.ceil(Math.random() * (last - round.count));
+    [round.order[round.count], round.order[other]] = [round.order[other], round.order[round.count]];
+    Object.assign(my, { gap: null, door: [] });
+    Object.assign(round, { still: true, again: true });
+  }
+
+  function stepRound(room, beat, dt) {
+    const { round } = room.my;
+    if (round.still) return;                               // after a break the class waits for your touch
+    if (round.pause) {
+      round.pause = Math.max(0, round.pause - dt);
+      if (!round.pause) { if (round.broke) round.still = true; else nextGuest(room); }
+    } else if (!Mats.waits(room)) {                        // the clock begins with your first touch
+      round.at += room.byKeys ? dt / ROUND.keys : dt;
+      if (round.at > timeFor(room)[1]) tooLate(room);
+    }
+  }
+
+  // Was there no light for too long? In the second and third class everything is quick, so there one guest is enough.
+  const lostAfter = room => ROUND.lost[Math.floor(room.my.round.count / GUESTS.length)];
+  const isLost = room => room.my.round.patient > 0;
+
+  // [seconds for two lights, seconds for one]
+  function timeFor(room) {
+    const { count, patient } = room.my.round, [two, one] = COMES[count];
+    return [two, Math.max(one, patient)].map(seconds => seconds * Mats.easier(room) + (room.byKeys ? 0 : ROUND.glass));
+  }
+
+  // Were you in time for this guest? It gets quicker and quicker, and nobody should play for long without a light.
+  // So we count the guests you were too late for, and the next one waits longer than this one did.
+  // In time, but only because this guest was so patient? Then the next one is just as patient.
+  function countLost(room, inTime) {
+    const { round } = room.my, normal = COMES[round.count][1], waited = Math.max(normal, round.patient);
+    if (inTime) {
+      if (round.at > normal && round.patient >= ROUND.slow) return;
+      Object.assign(round, { lost: 0, patient: 0 });
+      room.beat.showAfter = Infinity;
+    } else if (round.wrong < ROUND.wild && ++round.lost >= lostAfter(room)) {
+      round.patient = ROUND.patient.find(seconds => seconds > waited + ROUND.clearly) || Math.max(waited, ROUND.patient[ROUND.patient.length - 1]);
+      room.beat.showAfter = ROUND.thumb;
+    }
+  }
+
+  // On a phone held sideways the friend walks on her wire right in front of the door. Then the guest comes a few steps closer, so she never stands on their head.
+  const guestStep = ({ safe, upright }, floor, size) => upright ? 2 : Math.max(2, safe + 94 / view.scale + 104 * size - floor);
+
+  // ---------- your finger ----------
+
+  function touchMat(room, who) {
+    const { my } = room, { round } = my;
+    if (Mats.touched(room)) Object.assign(round, { broke: false, seen: true });      // the clock waited for you, so you know this gap already
+    if (round.still) return nextGuest(room);               // the class waited for you, and now it goes on
+    if (!who || round.pause || room.time < round.deaf || round.at < ROUND.see && !round.seen) return;
+    const one = sidesLeft(room).find(side => side.who === who), { left, right } = seatsOf(my, rowOf(placesOf(room.box), my.gap.who[0]));
+    if (one) {
+      scoot(room, one.side);
+      if (!sidesLeft(room).length) enoughRoom(room, [left, right].filter(one => one !== who && one !== "you")[0] || who);
+    } else if (who !== left && who !== right) giggles(room, who);      // this mat scooted a moment ago? Then a second tap is no mistake
+  }
+
+  // Both mats are out of the way. In time? Then the guest lights up, and so does the neighbor who has somebody beside them now.
+  function enoughRoom(room, neighbor) {
+    const { my } = room, [guest] = my.gap.who, [two, one] = timeFor(room), { at } = my.round;
+    for (const who of [guest, neighbor].slice(0, at <= two ? 2 : at <= one ? 1 : 0)) {
+      room.goodAt = headOf(room, who);
+      room.good(1);
+      my.round.glad[who] = room.time + (who === guest ? WALK_IN : 0);
+    }
+    sitsDown(room, at <= one);
+  }
+
+  // Too slow? Then the mats scoot by themselves, and the guest comes in, too. Only no light flies up.
+  // (With bulbs of the string Lead from My room, some of them send one after all: Mats.caught.)
+  function tooLate(room) {
+    for (const { side } of sidesLeft(room)) scoot(room, side);
+    Mats.caught(room, headOf(room, room.my.gap.who[0]));
+    sitsDown(room, false);
+  }
+
+  // The guest walks to the free place. Was it number six? Then the class is full: arms go up, and the six go home.
+  function sitsDown(room, inTime) {
+    const { my } = room, { round } = my, full = round.count % GUESTS.length === GUESTS.length - 1 && round.count < COMES.length - 1;
+    comeIn(room, [...my.gap.who]);
+    countLost(room, inTime);
+    round.pause = full ? ROUND.full : ROUND.next;
+    if (full) {
+      room.later(ROUND.zip, () => { my.zip = room.time; });
+      room.later(ROUND.bye, () => { for (const who of GUESTS) round.goes[who] = room.time + 0.05 * GUESTS.indexOf(who); });
+    }
+    Mats.tried(room);
+    if (Mats.over(room)) room.done();
+  }
+
+  // Not this mat! They giggle (or their mat wobbles, boing, see REAL), and the guest has to wait a bit longer. Whoever taps as fast as they can hears a lot of giggling,
+  // and whoever looks first gets the bulbs.
+  function giggles(room, who) {
+    const { round } = room.my;
+    if (room.time - (round.giggles[who] ?? -9) < ROUND.giggle) return;      // two quick taps on the same person are one mistake
+    if (room.time - round.laughed > ROUND.giggle) { round.laughed = room.time; Sound.play(canLaugh(room.my, who) ? "giggle" : "boing"); }
+    round.giggles[who] = room.time;
+    round.deaf = room.time + ROUND.deaf;
+    round.at += (room.byKeys ? ROUND.waitKeys : ROUND.wait) * (ROUND.again * round.wrong++ + 1);
+  }
+
+  // ---------- the end: one last time, make space! ----------
+
+  // You and your friend stand in front now, as big as mats.js paints you (endPlaces). So the front row scoots out from behind you two:
+  // as many as fit stand on the left of your mat (spots), and whoever is left takes a step back into the row behind (back).
+  // Between you and your friend nobody stands: there is the soft light of the end, and it would shine right through them.
+  function photoFront({ my, box }) {
+    const row = placesOf(box).rows.at(-1), inMats = x => (x - row.left) / row.unit, here = row.ids.filter(who => who !== "you" && my.here.includes(who));
+    const from = inMats(box.left + PHOTO.edge), to = inMats(box.middle - PHOTO.yours * (box.upright ? 1.7 : 1.45)), each = widthOf(my, here[0]);
+    const fit = Math.min(here.length, Math.floor((to - from) / each + PHOTO.closer)), space = Math.min(PHOTO.apart, (to - from) / fit - each);
+    return { spots: lineUp(my, here.slice(0, fit), to - fit * (each + space), space), back: here.slice(fit) };
+  }
+
+  function photoSpots(room, row) {
+    const { my, box } = room, { rows } = placesOf(box), { spots, back } = photoFront(room);
+    if (row === rows.at(-1)) return spots;
+    const all = seatsOf(my, row === rows.at(-2) ? { ...row, ids: [...row.ids, ...back] } : row).spots;
+    if (!box.upright && row === rows[0]) for (const who in all) all[who] -= PHOTO.back;
+    return all;
+  }
+
+
+  // At the end a dark shade comes over the lower part of the room, so you see the two of you well. Who stands down there on your left
+  // is painted once more, over the shade: then everybody is as bright as you are. (mats.js is loaded earlier, so its picture is there already.)
+  plugIn("overRoom", (brush, room) => {
+    const { my, box, beatTime, time } = room, big = box.upright ? 1.7 : 1.45;
+    if (room.id !== "wallSpace" || !my.round || !my.round.over || beatTime < (calmMotion ? 0 : PHOTO.after)) return;
+    const dark = box.bottom - PHOTO.dark * big, yourMat = box.middle - PHOTO.yours * big + PHOTO.edge;
+    const isDown = who => { const { x, y, row } = seatOf(room, who); return y > dark && x + widthOf(my, who) * row.unit / 2 < yourMat; };
+    drawEverybody(brush, room, time, (who, seat) => spacePose(room, who, seat), [], isDown);
+  });
+
+
+  // ---------- who does what in a round ----------
+
+  function roundPose(room, who, seat) {
+    const { my, time } = room, { round } = my, flip = who !== "you" && seat.x > room.box.left + 170;
+    if (seat.walked < 1) return { name: "carryMat", noMat: true, more: { flip: Boolean(round.goes[who]) } };
+    if (round.over) return { name: Math.floor(time - round.over) % 3 === 2 ? "clap" : "cheer", more: { flip } };
+    if (armsUp(room, seat.x, (seat.row.ids.indexOf(who) % 2) * 0.25)) return { name: "reachUp", more: { flip } };
+    const laugh = time - (round.giggles[who] ?? -9), glad = time - (round.glad[who] ?? 99), laughs = canLaugh(my, who);
+    const shake = laugh < ROUND.giggle && !calmMotion ? Math.sin(laugh * 34) * 3 * (1 - laugh / ROUND.giggle) : 0;
+    return { name: who === "friend6" || who === "friend7" ? "breathe" : "sit", more: { flip }, hop: glad > 0 && glad < 0.7 && !calmMotion ? Math.abs(Math.sin(glad / 0.35 * Math.PI)) * 12 * seat.size : 0,
+             lean: laughs ? shake : 0, wobble: laughs ? 0 : shake };
+  }
+
+  // Are you one of the three yourself today? Then "you" does not laugh either. But somebody else who has her place may.
+  const canLaugh = (my, who) => !REAL.includes(who === "you" ? heroNow().id : who) || Boolean(my.spare && my.spare.who === who);
+
+  // Everybody who sits on a mat, front row first. That is also the way the ring of the keys walks. floor: where the mat lies. big: how big they are.
+  function matsNow(room) {
+    const { my } = room;
+    return [...placesOf(room.box).rows].reverse().flatMap(row => row.ids.filter(who => my.here.includes(who) && ageOf(room, who) >= WALK_IN)
+      .map(who => ({ id: who, x: row.left + my.at[who] * row.unit, y: row.y - 30 * row.size, floor: row.y, big: row.size, size: Math.max(44 * row.size, 22 / view.scale) })));
+  }
+
+  // The same mats before your first touch. A finger that does what the see-through thumb does lands a bit beside it, so the two circles are bigger now.
+  function firstMats(room) {
+    const sides = sidesLeft(room).map(({ who }) => who);
+    return matsNow(room).map(one => sides.includes(one.id) ? { ...one, size: one.size + ROUND.kind / view.scale } : one);
+  }
+
+  // The top of somebody's head. That is where the spark begins.
+  function headOf(room, who) {
+    if (!room.my.here.includes(who)) { const { x, y, size } = waitPlace(room, who); return { x, y: y - 104 * size }; }
+    const { x, y, size } = seatOf(room, who);
+    return { x, y: y - 82 * size };
+  }
+
+  // ---------- on the floor: the free place, and a light ----------
+
+  function drawOnTheFloor(brush, room, t) {
+    const { my } = room, { round } = my;
+    if (Mats.isEnd(room)) return;
+    if (Mats.helps(room, ROUND.helps) || isLost(room)) for (const { who, row } of sidesLeft(room)) drawMatLight(brush, row.left + my.at[who] * row.unit, row, who);
+    if (my.gap) drawFreePlace(brush, room, t);
+    const one = room.byKeys && matsNow(room).find(({ id }) => id === round.glow);
+    if (one) for (const [color, thick] of [[INK, 13], ["#ffd23f", 8]]) {
+      brush.beginPath();
+      kit.oval(brush, one.x, one.floor, (one.id === "you" ? 58 : 45) * one.big, 25 * one.big);
+      brush.lineWidth = thick * one.big;
+      brush.strokeStyle = color;
+      brush.stroke();
+    }
+  }
+
+  function drawMatLight(brush, x, row, who) {
+    brush.save();
+    brush.translate(x, row.y);
+    brush.scale(1, 0.5);
+    kit.glow(brush, 0, 0, (who === "you" ? 88 : 72) * row.size, "255, 214, 80", 1);
+    brush.restore();
+  }
+
+  // The place for the guest, in the color of the mat they carry. The two mats beside it still lie on its edges.
+  function drawFreePlace(brush, room, t) {
+    const { my } = room, [who] = my.gap.who, row = rowOf(placesOf(room.box), who), { left, right } = seatsOf(my, row);
+    const edge = (one, side) => my.at[one] + side * widthOf(my, one) / 2, x = row.left + (edge(left, 1) + edge(right, -1)) / 2 * row.unit, s = row.size, half = 30 * s, deep = 19 * s, lean = 6 * s;
+    kit.glow(brush, x, row.y, 62 * s, "255, 240, 190", calmMotion ? 0.8 : 0.7 + Math.sin(t * 6) * 0.2);
+    const trace = () => kit.polygon(brush, [x - half + lean, row.y - deep, x + half - lean, row.y - deep, x + half, row.y + deep, x - half, row.y + deep]);
+    brush.save();
+    brush.beginPath();
+    trace();
+    brush.fillStyle = kit.lighter(colorOf(my, who), 0.45);
+    brush.fill();
+    brush.setLineDash([9 * s, 7 * s]);
+    brush.lineWidth = 4;
+    brush.strokeStyle = "#ffffff";
+    brush.stroke();
+    brush.restore();
+  }
+
+  // Ha ha! Three little lines over a giggling head.
+  function drawGiggles(brush, room) {
+    const { giggles } = room.my.round;
+    for (const who in giggles) {
+      const age = room.time - giggles[who];
+      if (age > ROUND.giggle || !room.my.here.includes(who) || !canLaugh(room.my, who)) continue;
+      const { x, y } = headOf(room, who), up = calmMotion ? 3 : Math.abs(Math.sin(age * 9)) * 6;
+      for (const side of [-1, 0, 1]) kit.line(brush, x + side * 12, y - 14 - up, x + side * 20, y - 29 - up, 4.4, INK);
+    }
+  }
+
+  // ---------- the see-through thumb ----------
+
+  const HINT = {
+    most: 1.2, least: 0.68, phone: 400,                    // how big it is on the glass. A phone is 400 pixels wide, and there it is 1. In a low window everybody is small, and so is the thumb
+    long: 53, half: 14, ring: 23,                          // from its tip to its end, from its middle to its side, and the ring around its tip, when it is 1 big
+    taps: [0, 0.4, -0.4, 0.8, -0.8],                       // where it taps: in the middle of the mat (0), or more to the right or to the left (minus)
+    ways: [0.3, -0.3, 0, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2, 1.5, -1.5],      // it comes from below (0), from the right, or from the left (minus)
+    leans: 0.28,                                           // drawThumb in moves.js paints it a bit tilted already
+    room: 6                                                // so many pixels between the thumb and the next face are enough
+  };
+
+  // One tap on the left mat, one tap on the right mat, and for a moment it is gone. With keys: walk there, then press.
+  // Does the class wait for you after a break? Then it only taps on the wall: go on!
+  function drawRoundHint(brush, room) {
+    const { still } = room.my.round, now = (room.time - room.my.round.popped) % 2.8, two = sidesLeft(room), turn = now % 1.1;
+    brush.globalAlpha = 0.85;
+    if (room.byKeys) return drawHintKeys(brush, room, still, now);
+    const at = still ? onTheWall(room) : now < 2.2 && two.length ? besideMat(room, two[Math.floor(now / 1.1) % two.length].who) : null;
+    if (!at) return;
+    brush.globalAlpha *= soft(turn * 5) * soft((1.1 - turn) * 5);
+    brush.translate(at.x, at.y);
+    brush.rotate(HINT.leans - at.way);
+    drawThumb(brush, t => ({ x: 0, y: 0, down: t > 0.3 && t < 0.75 }), turn, 0, 0, thumbSize(room.box));
+  }
+  const thumbSize = ({ wide, tall }) => Math.max(HINT.least, Math.min(HINT.most, Math.min(wide, tall) * view.scale / HINT.phone)) / view.scale;
+
+  function drawHintKeys(brush, { box }, still, now) {
+    const press = now > 1.7 && now < 2.1 ? ["jump"] : !still && now < 1.6 && now % 0.8 < 0.35 ? ["right"] : [], at = onTheWall({ box });
+    drawKeys(brush, still ? ["jump"] : ["left", "right", "jump"], press, at.x, box.bottom - 80);
+  }
+
+  // The middle of the wall, down in front. Nobody is there.
+  function onTheWall({ box }) {
+    const y = box.bottom - (box.upright ? 150 : 110) / view.scale * 0.8;
+    return { x: (placesOf(box).wallAt(y) + box.right) / 2, y, way: 0.3 };
+  }
+
+  // It can tap at many spots of the mat, and come from many sides. It takes the way where it hides no face, and all of it is in the picture.
+  function besideMat(room, who) {
+    const { my } = room, one = matsNow(room).find(({ id }) => id === who), row = rowOf(placesOf(room.box), who);
+    const heads = matsNow(room).map(({ x, floor, big }) => ({ x, y: floor - 58 * big, size: 26 * big })), wide = widthOf(my, who) * row.unit / 2;
+    const all = HINT.taps.flatMap(tap => HINT.ways.map(way => ({ tap, way, x: one.x + tap * wide, y: one.floor + 3 * one.big })));
+    return all.map(at => ({ ...at, free: freeAround(room.box, heads, at) })).sort((a, b) => b.free - a.free)[0];
+  }
+
+  // How much room a thumb has there: up to the next face, and up to the edge of the picture. A bit of room is enough. Then it stands almost upright.
+  function freeAround(box, heads, { x, y, tap, way }) {
+    const size = thumbSize(box), long = HINT.long * size, half = HINT.half * size, ring = HINT.ring * size, endX = x + Math.sin(way) * long, endY = y + Math.cos(way) * long;
+    const toHead = head => Math.min(...[0, 0.33, 0.67, 1].map(part => Math.hypot(between(x, endX, part) - head.x, between(y, endY, part) - head.y))) - head.size - half;
+    const toEdge = Math.min(x - ring - box.left, box.right - x - ring, endX - half - box.left, box.right - endX - half, box.bottom - y - ring, box.bottom - endY - half);
+    return Math.min(HINT.room / view.scale, toEdge, ...heads.map(toHead)) - Math.abs(way) * 3 - Math.abs(tap) * 3;
+  }
 })();

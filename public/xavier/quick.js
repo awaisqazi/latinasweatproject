@@ -101,6 +101,17 @@ const Quick = (() => {
   const isOn = () => Boolean(world && world.quick) && !Story.isOn();
   const isPractice = () => boxes.quick.how === "practice";
 
+  // Pass the light (friends.js): in a level with lanterns the phone goes over in the middle, and the level waits. waits: it waits right now.
+  let waits = false;
+  const passes = () => typeof Friends !== "undefined" && isOn() && turns.on && world.lanterns.length > 0 && !isHard() && !world.warmup && !world.extra;
+  function pass() {
+    if (!passes() || scene !== "play" || world.won) return false;
+    turns.now = 1 - turns.now;
+    waits = true;
+    openTurn(true);
+    return true;
+  }
+
   async function go() {
     if (tooFast()) return;
     keep({ who: chosenHero.look && chosenHero.look.uid || chosenHero.id, where: placeNow().id });
@@ -114,7 +125,8 @@ const Quick = (() => {
 
   function start() {
     back = goToTitle;                                      // you play now. Where you were before is long ago
-    const place = placeNow(), practice = isPractice();
+    waits = false;                                         // "Start level again" on the Pause page: the old level does not wait any more
+    const place = placeNow(), practice = isPractice() && !turns.on;      // you take turns, and in another tab somebody picked Practice? You go on taking turns
     if (turns.on) chosenHero = turns.heroes[turns.now];
     const how = { quick: true, practice };
     runPlugs("go", how, place);
@@ -122,7 +134,8 @@ const Quick = (() => {
     else startLevel(place.number, { pages: false });
     Object.assign(world, { quick: true, practice, again: start });
     if (place.room) return;
-    const spot = turns.on ? turns.from[turns.now] : practice && world.lanterns[lantern - 1];
+    let spot = turns.on ? turns.from[turns.now] : practice && world.lanterns[lantern - 1];
+    if (turns.on && spot && spot.level !== world.id) spot = null;      // in another tab somebody picked another place? Then you start at the beginning
     if (spot) startAt(spot);
     say(world, hero.x + 210, hero.y - 210, place.name);
     runPlugs("ready", world, place);
@@ -148,27 +161,28 @@ const Quick = (() => {
     const { warmup, extra } = LEVELS[levelNumber];
     turns.from[turns.now] = null;
     if (turns.on && (warmup || extra)) nextTurn();
-    else if (isPractice() || extra) roomOver();
+    else if (world.practice || extra) roomOver();          // as it was when this level began. In another tab somebody may have picked something else by now
     else if (warmup) { keep({ where: LEVELS[nextNewLevel()].id }); start(); }      // warm? Then the first level you have not finished
     else return false;
     return true;
   }
 
-  // No hearts left. When you take turns, the other one is next, and you go on from your last lantern later.
+  // No hearts left. When you take turns, the other one is next. With the light they go on from the last lantern. If not, you go on from yours later.
   function heartsOut() {
     if (!isOn() || !turns.on) return false;
-    turns.from[turns.now] = world.checkpoint;
+    if (waits || pass()) return true;
+    turns.from[turns.now] = world.checkpoint && { ...world.checkpoint, level: world.id };
     nextTurn();
     return true;
   }
 
   // The yellow button on the won page.
   function next() {
-    if (turns.on) return nextTurn();
     const number = nextLevelNumber(levelNumber);
+    if (turns.on && (!passes() || number < 0)) return nextTurn();
     if (number < 0) return open();
     keep({ where: LEVELS[number].id });
-    start();
+    if (turns.on) nextTurn(); else start();                // you both played this one? Then the other one begins the next
   }
 
   function nextTurn() { turns.now = 1 - turns.now; openTurn(); }
@@ -242,6 +256,7 @@ const Quick = (() => {
       document.getElementById("card").before(one);
     }
     addEventListener("keydown", pageKey, true);            // on the whole window: after a tap with a finger no button has the ring
+    watchThumbs();
     listenAfterMirror();
     document.head.append(tag("style", "", LOOK));
   }
@@ -282,11 +297,23 @@ const Quick = (() => {
   }
 
   function makeTurnPage() {
-    const face = pictureButton("Your turn", 520, 520, () => {}, startTurn, "turnFace"), back = button("Back", tapWith("select", () => open()), "turnBack");
+    const face = pictureButton("Your turn", 520, 520, () => {}, startTurn, "turnFace");
     face.append(tag("b", "", "Your turn!"), tag("span", "turnName"));
     face.className = "main";
-    back.className = "home";
-    turnPage = tag("section", "turn", face, back);
+    watchFingers(face);
+    parts.turnBack = button("Back", tapWith("select", leaveTurn), "turnBack");
+    parts.turnBack.className = "home";
+    turnPage = tag("section", "turn", face, parts.turnBack);
+  }
+
+  // Does the thumb of the first one still rest on the glass? Then a phone makes no click for the other one.
+  // So we watch that finger itself, and tell the phone that it needs no click any more. (The Pause button in game.js does the same.)
+  function watchFingers(face) {
+    face.addEventListener("pointerup", event => {
+      const still = face.contains(document.elementFromPoint(event.clientX, event.clientY));      // it did not slide away
+      if (still && event.pointerType !== "mouse") startTurn();
+    });
+    face.addEventListener("touchend", event => { if (event.cancelable) event.preventDefault(); }, { passive: false });
   }
 
   // The arrow keys walk from button to button, like the stick of a controller. Escape goes back.
@@ -513,22 +540,106 @@ const Quick = (() => {
   // ==========================================================
 
   const TURN_WAIT = 700;                                   // milliseconds: the last tap of the other one is not for this page
+  const BACK_SLEEPS = 1500;                                // milliseconds: so long everybody has to rest before Back listens, when a level waits
 
-  function openTurn() {
-    leaveTheGame();
+  // stay: the light goes over, and the level stays just as it is.
+  function openTurn(stay = false) {
+    if (stay) rememberTheRun(); else { leaveTheGame(); waits = false; }
     document.getElementById("turnName").textContent = nameOfHero(turns.heroes[turns.now]);
+    turnPage.classList.toggle("waits", waits);
+    parts.turnBack.disabled = waits;                       // it sleeps. drawTurn wakes it up
     setScene("turn");
     Sound.play("join");
   }
 
-  function startTurn() {
-    if (performance.now() - justNow < TURN_WAIT) return;
+  // Somebody who still runs and jumps does not want to go back. So first every finger and every key has a rest.
+  function everybodyRests() {
+    const last = Math.max(justNow, keySpot.last, ...tapSpots.map(spot => spot.last));      // the last touch. A finger that is still down: Infinity (game.js)
+    return performance.now() - last > BACK_SLEEPS;
+  }
+
+  // Back. Does a level wait behind this page? Then it brings you to the Pause page, as in the level: nothing gets lost, and "Keep playing" brings you here again.
+  function leaveTurn() {
+    if (!waits) return open();
+    pausedFrom = "turn";
+    showPauseButtons();
+    setScene("pause");
+    setTimeout(() => { if (scene === "pause") Sound.setPaused(true); }, 150);      // let the click finish
+  }
+
+  function startTurn(event) {
+    const early = performance.now() - justNow;
+    if (event && !event.isTrusted && keySpot.last > pressedAt) pressDown(keySpot.last, keysBefore(), { id: "keys" });      // the A button of a controller (pressRing in game.js)
+    if (scene !== "turn" || early < TURN_WAIT || waits && goesOn && early < STILL_TAPPING) return;
     Sound.play("select");
-    start();
+    if (!waits) return start();
+    waits = false;
+    chosenHero = turns.heroes[turns.now];
+    const { hearts } = world;                              // 0 when the light came over because they were gone
+    keepGoing();
+    world.hearts = Math.max(world.hearts, hearts);         // more than at the start? Then they stay. The light-up letters of My room give one at each lantern
+    if (typeof Friends !== "undefined") Friends.tookIt();
+  }
+
+  // ---------- is that still the thumb that played? ----------
+
+  // The page comes in the middle of a run, and small thumbs do not stop at once. A tap that only goes on playing must not start the turn.
+  // So we remember every spot where a finger came down while you played. A tap somewhere else counts at once.
+  // In such a spot the thumb has to be calm first: it is away, or it just lies there. Is the page there for a while? Then a short calm moment is enough.
+  const PLAYED = { near: 40, slides: 10, forget: 3000, calm: 1200, wait: 2000, shortCalm: 400 };      // near and slides in pixels, the others in milliseconds
+  // id: which finger, or "keys".   x, y: where it came down.   toX, toY: where it is now, or where it let go.   last: when it did something.   calm: how long it was calm on this page
+  let spots = [];
+  let pressedAt = 0, goesOn = false;                       // the last press on this page. goesOn: it was only a thumb that goes on playing
+
+  function watchThumbs() {
+    addEventListener("pointerdown", fingerDown, true);
+    for (const kind of ["pointermove", "pointerup", "pointercancel"]) addEventListener(kind, fingerMoves, true);
+    addEventListener("keydown", keyDown, true);
+  }
+
+  function rememberTheRun() {
+    const now = performance.now();
+    goesOn = false;
+    spots = spots.filter(spot => spot.down || now - spot.last < PLAYED.forget);
+    if (now - keySpot.last < PLAYED.forget) spots.push({ id: "keys", last: keySpot.last });      // you play with keys or a controller. All of them together are one spot (game.js)
+    for (const spot of spots) spot.calm = 0;
+  }
+
+  const calmTime = (at, before) => at - Math.max(justNow, ...before.map(spot => spot.last));
+  const keysBefore = () => spots.filter(spot => spot.id === "keys");
+
+  // Somebody presses. before: the spots of the run that are right here.
+  function pressDown(at, before, spot) {
+    const calm = Math.max(calmTime(at, before), ...before.map(one => one.calm)), early = at - justNow;
+    pressedAt = at;
+    goesOn = early < TURN_WAIT || before.length > 0 && calm < (early < PLAYED.wait ? PLAYED.calm : PLAYED.shortCalm);
+    if (before.length) spots.push({ ...spot, last: at, calm });
+  }
+
+  function fingerDown({ pointerId: id, pointerType, clientX: x, clientY: y, timeStamp: at }) {
+    const spot = { id, x, y, toX: x, toY: y, last: at, calm: 0, down: true };
+    const near = one => Math.hypot(x - one.x, y - one.y) < PLAYED.near;
+    if (scene === "turn") pressDown(at, spots.filter(one => !one.down && at - one.last < PLAYED.forget && near(one)), spot);      // down: that finger lies there, so this is another one
+    else if (turns.on && scene === "play" && pointerType !== "mouse") spots = [...spots.filter(one => one.down || at - one.last < PLAYED.forget), spot];
+  }
+
+  // It slides, or it lets go.
+  function fingerMoves({ type, pointerId, clientX: x, clientY: y, timeStamp: at }) {
+    const spot = spots.findLast(one => one.down && one.id === pointerId), lifts = type !== "pointermove";
+    if (!spot || !lifts && Math.hypot(x - spot.toX, y - spot.toY) < PLAYED.slides) return;
+    Object.assign(spot, { calm: Math.max(spot.calm, calmTime(at, [spot])), last: at, toX: x, toY: y, down: !lifts });
+  }
+
+  // A key that is down since the run is no new press, also when the button hears it.
+  function keyDown(event) {
+    if (scene !== "turn" || !KEY_NAMES[event.code] && !isEnter(event)) return;
+    if (!event.repeat) pressDown(event.timeStamp, keysBefore(), { id: "keys" });
+    else if (pressedAt < justNow) goesOn = true;
   }
 
   function drawTurn(t) {
     const canvas = turnPage.querySelector("canvas"), brush = canvas.getContext("2d"), one = turns.heroes[turns.now];
+    if (parts.turnBack.disabled && everybodyRests()) parts.turnBack.disabled = false;
     brush.clearRect(0, 0, 520, 520);
     brush.save();
     brush.beginPath();
@@ -538,18 +649,22 @@ const Quick = (() => {
     brush.clip();
     glow(brush, 260, 270, 250, "255, 236, 150", 0.8);
     const size = 520 / 144, lean = calmMotion ? 0 : Math.sin(t * 3) * 0.05;
+    brush.save();
     brush.translate(260, 520);
     brush.rotate(lean);
     brush.translate(-260, -520 + Math.abs(Math.sin(t * 3)) * (calmMotion ? 0 : 12));
     brush.scale(size, size);
     paintFace(brush, one.me ? one.look : null, one, t);
     brush.restore();
+    if (waits) glow(brush, 404, 122, 150, "255, 236, 150", 1);
+    brush.restore();
     brush.beginPath();
     circle(brush, 260, 260, 250);
     Object.assign(brush, { lineWidth: 14, strokeStyle: INK });
     brush.stroke();
-    const tap = t % 1.8;                                   // a big thumb shows what to do
-    drawThumb(brush, now => ({ x: 0, y: 0, down: now > 0.7 && now < 1 }), tap, 385, 330, 2.2);
+    if (waits && typeof Friends !== "undefined") Friends.paintLight(brush, 404, 56, 2, t);
+    const tap = t % 1.8;                                   // a big thumb shows what to do. It stands at the shoulder, so the face stays free
+    drawThumb(brush, now => ({ x: 0, y: 0, down: now > 0.7 && now < 1 }), tap, 432, 388, 2);
   }
 
 
@@ -1155,6 +1270,14 @@ const Quick = (() => {
   #turnName { overflow-wrap: anywhere; }
   body[data-scene="turn"] #toast { top: calc(10px + var(--top)); bottom: auto; }
 
+  /* A level waits: Back stands above the face, far away from Jump and Spin, and a message comes under the face. While Back sleeps you see through it. */
+  #turnBack:disabled { opacity: .4; pointer-events: none; }
+  body[data-scene="turn"] #turn.waits ~ #toast { top: auto; bottom: calc(8px + var(--bottom)); }
+  @media (orientation: portrait), (min-height: 561px) {
+    #turn.waits { justify-content: center; padding-bottom: calc(130px + var(--bottom)); }
+    #turn.waits #turnBack { order: -1; justify-self: start; min-width: 110px; }
+  }
+
   /* Sideways: the words are next to the face, and Back is next to them. */
   @media (orientation: landscape) and (max-height: 560px) {
     #turn { --rest: 72px; grid-template-columns: auto auto; justify-content: center; align-items: end; gap: 14px 18px; }
@@ -1163,9 +1286,10 @@ const Quick = (() => {
     #turn b { align-self: end; white-space: nowrap; }
     #turnName { align-self: start; max-width: 200px; }
     #turnBack { min-width: 110px; }
+    #turn.waits #turnBack { align-self: start; }           /* a level waits: Back goes up, where Pause is. There is no Spin and no Jump */
     body[data-scene="turn"] #toast { left: auto; right: calc(12px + var(--right)); transform: none; max-width: 190px; }
   }
   `;
 
-  return { add, open, whoInStory, isOn, isTurns: () => isOn() && turns.on, levelOver, heartsOut, next, draw, drawButton, places };
+  return { add, open, whoInStory, isOn, isTurns: () => isOn() && turns.on, levelOver, heartsOut, pass, other: () => turns.heroes[1 - turns.now], next, draw, drawButton, places };
 })();
