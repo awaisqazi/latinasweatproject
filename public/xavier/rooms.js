@@ -35,7 +35,7 @@ function addRoom(id, plan) {
   ROOMS[id] = plan;
 }
 
-// A chapter may need a hand nobody else has, like a whistle. It adds it in its own file.
+// A chapter may need a hand nobody else has. It adds it in its own file.
 function addHand(name, hand) {
   if (HANDS[name]) return console.warn("There are two hands called", name);
   HANDS[name] = hand;
@@ -332,10 +332,11 @@ const Rooms = (() => {
     did(finger, Math.abs(dx) > Math.abs(dy) ? "turnOut" : dy > 0 ? "foldDown" : "reachUp");
   }
   // A thumb that rests a moment is a Reach. (Not if this beat waits for another move: then you may take your time.)
+  // A thumb that still creeps along does not rest: a slow slide is a slide.
   function feelRest() {
     const wanted = room.beat.move;
     if (wanted && wanted !== "any" && wanted !== "reachUp") return;
-    const finger = room.fingers.find(one => !one.used && !one.name && one.beat === room.beatNow && room.time - one.since >= REST_IS_REACH);
+    const finger = room.fingers.find(one => !one.used && !one.name && one.beat === room.beatNow && room.time - one.movedAt >= REST_IS_REACH);
     if (finger && Math.hypot(finger.x - finger.startX, finger.y - finger.startY) < px(SLIDE / 2)) did(finger, "reachUp");
   }
   function did(finger, move) { finger.used = true; send("move", move, finger); }       // one touch is one move
@@ -638,10 +639,10 @@ const Rooms = (() => {
     brush.restore();
   }
 
-  // The button of a note: on the quote card, or low in the picture.
+  // The button of a note: on the quote card, or low in the left corner. The middle belongs to the people.
   function noteSpot() {
-    const { middle, bottom } = room.box, size = buttonSize(noteHere().ask);
-    return { ...size, x: room.beat.quote ? room.noteX || middle : middle, y: room.beat.quote ? room.noteY || 0 : bottom - size.tall / 2 - px(18) };
+    const { left, middle, bottom } = room.box, size = buttonSize(noteHere().ask);
+    return { ...size, x: room.beat.quote ? room.noteX || middle : left + size.wide / 2 + px(14), y: room.beat.quote ? room.noteY || 0 : bottom - size.tall / 2 - px(18) };
   }
 
   // ---------- the break page ----------

@@ -42,15 +42,18 @@
 
   const make = (number, look) => ({ ...People.make(number, "street", "shoes"), crown: false, glasses: false, ...look, colors: {} });
 
-  const FAMILY = {
-    kid:    make(3211, { size: 0.64, head: 1.24, skin: "#b97a4a", hair: "#2a1a1c", hairdo: "short", cut: "shorts", top: "#c8443c", bottom: "#3a5580", shoes: "#f4efe6" }),
+  // The boy came with the man with the beard, the girl came with her mom, and the baby came with the one who rests first (WHO_HOLDS).
+  const PEOPLE = {
+    kid:    make(3211, { size: 0.64, head: 1.24, skin: "#7a4729", hair: "#1f1720", hairdo: "short", cut: "shorts", top: "#c8443c", bottom: "#3a5580", shoes: "#f4efe6" }),
     girl:   make(3212, { size: 0.58, head: 1.26, skin: "#cf935f", hair: "#3a221c", hairdo: "braids", cut: "skirt", top: "#f2b134", bottom: "#d9567a", shoes: "#f4efe6" }),
-    mom:    make(3213, { size: 0.98, skin: "#b97a4a", hair: "#2a1a1c", hairdo: "bun", cut: "pants", top: "#4c86c6", bottom: "#2f2a3a", shoes: "#f4efe6", legs: "wheels", frame: "#f2b134", over: "shelterBaby" }),
+    mom:    make(3213, { size: 0.98, skin: "#b97a4a", hair: "#2a1a1c", hairdo: "bun", cut: "pants", top: "#4c86c6", bottom: "#2f2a3a", shoes: "#f4efe6", legs: "wheels", frame: "#f2b134" }),
     abuelo: make(3214, { size: 0.96, skin: "#9a5f38", hair: "#b9b4b8", hairdo: "short", cut: "pants", top: "#e9a23b", bottom: "#4a4a5a", shoes: "#7a5a3c", glasses: true, hat: "shelterMustache" }),
     big:    make(3215, { size: 1.14, skin: "#7a4729", hair: "#1f1720", hairdo: "bald", cut: "pants", top: "#f4efe6", bottom: "#3a5580", shoes: "#2f2a3a", hat: "shelterBeard" }),
     later:  make(3216, { size: 1, skin: "#e0a878", hair: "#7c4a26", hairdo: "long", cut: "pants", top: "#8a4f7d", bottom: "#24464f", shoes: "#7a5a3c" }),
     newest: make(3217, { size: 1.02, skin: "#cf935f", hair: "#3a221c", hairdo: "tail", cut: "pants", top: "#e4572e", bottom: "#2f2a3a", shoes: "#f4efe6" })
   };
+  // The baby sleeps on a lap. On the last visit a neighbor holds it, so its mom has two free hands for the class.
+  const WHO_HOLDS = { first: "later", second: "later", third: "big" };
   const MATS = { kid: "#f2b134", girl: "#d9567a", mom: "#e4572e", abuelo: "#4c86c6", big: "#7a5bb0", later: "#c8443c", newest: "#7a5bb0", you: "#17a08c" };
 
   // Everybody has a place: how far along the room (0 to 1), and the row. 0 is the chairs, 1 the mats of the grown-ups,
@@ -85,7 +88,7 @@
   const walkedTo = along => (along - IN) / (END - IN);      // a place in the room, as a number for the hand "walk"
 
   function somebodyAt(id, along, row, more) {
-    return { id, look: FAMILY[id], along, row, toAlong: along, toRow: row, on: "chair", joined: false, ...more };
+    return { id, look: PEOPLE[id], along, row, toAlong: along, toRow: row, on: "chair", joined: false, ...more };
   }
 
   // The room at the start of a visit. tall: the phone stands upright.
@@ -346,24 +349,26 @@
     }, "#1f1720", 1, INK);
   });
 
-  // The baby sleeps on mom's lap in a warm wrap. After a loud step two small fists come out.
-  // 0, 0 is between the hips.
+  // The baby sleeps on a lap in a warm wrap. After a loud step two small fists come out.
+  // 0, 0 is between the hips. The head is at the knees, so no arm covers the small face.
   let awake = 0;                                             // 0 the baby sleeps, 1 it moves. The room says so
+  const BABY = { skin: PEOPLE.later.skin, hair: PEOPLE.later.hair };
   COSTUMES.shelterBaby = small(brush => {
-    brush.translate(12, -17);
-    brush.rotate(-0.2 + awake * 0.08);
-    brush.scale(1.15, 1.15);
+    brush.translate(16, -12);
+    brush.rotate(-0.3 + awake * 0.08);
+    brush.scale(-1.15, 1.15);
     kit.inked(brush, () => kit.oval(brush, 0, 3, 13.5, 8.5), "#f59a1b", 2.2, INK);
     kit.line(brush, -9, 0, 2, 9, 2, "#d8641a");
     kit.line(brush, -3, -3.5, 8, 7, 2, "#d8641a");
-    if (awake) for (const side of [-1, 1]) kit.inked(brush, () => kit.circle(brush, -6 + side * 8, -8 + awake * side * 2, 2.7), "#b97a4a", 1.6, INK);
-    kit.inked(brush, () => kit.circle(brush, -9, -2, 7), "#b97a4a", 2.2, INK);
+    if (awake) for (const side of [-1, 1]) kit.inked(brush, () => kit.circle(brush, -6 + side * 8, -8 + awake * side * 2, 2.7), BABY.skin, 1.6, INK);
+    kit.inked(brush, () => kit.circle(brush, -9, -2, 7), BABY.skin, 2.2, INK);
     brush.beginPath();
     brush.arc(-10, -5.4, 5.2, Math.PI * 1.02, Math.PI * 1.95);
     brush.lineWidth = 3.4;
-    brush.strokeStyle = "#2a1a1c";
+    brush.strokeStyle = BABY.hair;
     brush.stroke();
     brush.lineWidth = 1.3;
+    brush.strokeStyle = INK;
     for (const eye of [-11.4, -6.6]) {
       brush.beginPath();
       if (awake) brush.arc(eye, -1.2, 0.9, 0, Math.PI * 2); else brush.arc(eye, -2, 1.5, 0.3, Math.PI - 0.3);
@@ -386,8 +391,13 @@
       brush.closePath();
     }, SHAWLS[id], 2.2, INK, () => { for (const y of [-12, -4]) kit.line(brush, -26, y, 26, y, 2.2, "rgba(255, 244, 225, 0.75)"); });
     brush.restore();
-    if (id === "mom") { brush.scale(PAGE_TO_CROWD, PAGE_TO_CROWD); COSTUMES.shelterBaby(brush); }          // the baby stays on her lap, on top of it
   });
+  for (const id of ["later", "big"]) COSTUMES["shelterShawl " + id + " baby"] = brush => {                // the baby stays on the lap, on top of the blanket
+    brush.save();
+    COSTUMES["shelterShawl " + id](brush);
+    brush.restore();
+    COSTUMES.shelterBaby(brush);
+  };
 
   // An orange for a hand. 0, 0 is the hand.
   HOLDS.list.shelterOrange = small(brush => drawOrange(brush, 2, -8, 1.2));
@@ -425,6 +435,7 @@
     hip: [-4, -27], chest: [-4, -48], head: [-2, -66 + Math.sin(t * 1.5) * 0.5], kneeL: [11, -28], kneeR: [15, -26], footL: [11, 0], footR: [17, 0],
     elbowL: [-14, -38], elbowR: [9, -37], handL: [6, -31], handR: [14, -31], ...more
   });
+  const holdsBaby = (t, more) => onChair(t, { elbowL: [2, -36], handL: [18, -33], elbowR: [2, -33], handR: [15, -28], ...more });
   // Standing, for poses with other arms and legs.
   const onFeet = more => ({
     hip: [0, -33], chest: [0, -54], head: [0, -72], kneeL: [-6, -17], kneeR: [6, -17], footL: [-7, 0], footR: [7, 0],
@@ -435,6 +446,11 @@
   const OUR_POSES = {
     shelterChair: t => onChair(t, {}),
     shelterMug: t => onChair(t, { handR: [15, -47 + Math.sin(t * 0.8) * 2], elbowR: [12, -38] }),
+    // A baby on the lap: one arm under it. The other hand can wave, or hold an orange.
+    shelterHold: t => holdsBaby(t, {}),
+    shelterHoldRock: t => holdsBaby(t, { chest: [-4 + Math.sin(t * 5) * 1.6, -48], head: [-2 + Math.sin(t * 5) * 2.4, -66] }),
+    shelterHoldWave: t => holdsBaby(t, { handR: [25 + Math.sin(t * 6) * 4, -76], elbowR: [19, -55] }),
+    shelterHoldSnack: t => holdsBaby(t, { handR: [13, -51], elbowR: [14, -41] }),
     shelterChairWave: t => onChair(t, { handR: [18 + Math.sin(t * 6) * 4, -72], elbowR: [15, -52] }),
     shelterTug: t => onFeet({ chest: [-6 + Math.sin(t * 5) * 2, -52], head: [-8 + Math.sin(t * 5) * 2, -70], hip: [-3, -32], footL: [-13, 0], footR: [4, 0],
                               elbowL: [8, -56], elbowR: [10, -52], handL: [22, -60], handR: [24, -56] }),
@@ -452,18 +468,20 @@
 
   // ---------- who does what right now ----------
 
-  function poseFor(room, one) {
+  const isEating = (my, t) => my.snack && t - my.snack > 0.8 && t - my.snack < 5;
+  function poseFor(room, one, t) {
     const my = room.my, { id } = one;
     if (one.walks) return "walk";
     if (one.on === "door") return id === "newest" ? "stand" : "holdDoor";
     if (one.on === "helps") return "shelterFinger";
     if (one.on === "chair" && id !== "mom") {
-      if (my.wave && id === my.sits) return "shelterChairWave";
-      return id === "later" ? "shelterMug" : "shelterChair";
+      const waves = my.wave && id === my.sits;
+      if (id === WHO_HOLDS[my.visit]) return waves ? "shelterHoldWave" : isEating(my, t) ? "shelterHoldSnack" : my.stir ? "shelterHoldRock" : "shelterHold";
+      return waves ? "shelterChairWave" : id === "abuelo" ? "shelterMug" : "shelterChair";
     }
     if (id === "girl" && my.tug) return "shelterTug";
     if (id === "mom" && my.wraps && !my.wrapped) return "handOut";
-    if (!one.joined) return id === "mom" ? (my.stir ? "clap" : "stand") : room.beatNow === 0 && my.visit === "second" || my.enter > 0.4 && my.has.outfits ? "wave" : "stand";
+    if (!one.joined) return id === "mom" ? "stand" : room.beatNow === 0 && my.visit === "second" || my.enter > 0.4 && my.has.outfits ? "wave" : "stand";
     if (my.rest) return lies(id) ? "rest" : "breathe";
     if (room.beat.hand === "breathe" && ["mom", "abuelo", "big"].includes(id)) return "breathe";
     if (my.clap && id === "kid") return "clap";
@@ -688,14 +706,14 @@
   }
 
   function drawOne(brush, room, one, at, t) {
-    const my = room.my, { id } = one, x = at.x(one.along), y = at.y(one.row), size = at.size(one.row), pose = poseFor(room, one), real = size * one.look.size * CROWD_SIZE;
-    const since = room.time - room.you.since - HOW_LATE[id] * 0.22, eats = my.snack && t - my.snack > 0.8 && t - my.snack < 5, warm = my.warm && (id !== "girl" || my.wrapped);
+    const my = room.my, { id } = one, x = at.x(one.along), y = at.y(one.row), size = at.size(one.row), pose = poseFor(room, one, t), real = size * one.look.size * CROWD_SIZE;
+    const since = room.time - room.you.since - HOW_LATE[id] * 0.22, eats = isEating(my, t), holds = pose.startsWith("shelterHold"), warm = my.warm && (id !== "girl" || my.wrapped);
     if (one.on === "chair" && !one.walks && id !== "mom") drawFoldingChair(brush, x, y, real);
-    if (id === "mom") awake = my.stir ? Math.sin(t * (calmMotion ? 2 : 14)) || 1 : 0;
+    if (holds) awake = my.stir ? Math.sin(t * (calmMotion ? 2 : 14)) || 1 : 0;
     drawPerson(brush, one.look, pose, x, y, one.walks ? one.stepTime : t + HOW_LATE[id], {
-      size, flip: looksLeft(room, one), face: one.joined && (my.rest || my.shut || room.beat.hand === "breathe") ? "closed" : "",
+      size, flip: looksLeft(room, one), face: one.joined && (my.rest || my.shut || room.beat.hand === "breathe") || pose === "shelterHoldRock" ? "closed" : "",
       from: "stand", blend: ["reachUp", "turnOut", "foldDown"].includes(pose) && since > 0 ? Math.min(1, since * 4) : 1,
-      holds: eats && pose !== "rest" ? "shelterOrange" : pose === "shelterMug" ? "cup" : id === "mom" && pose === "handOut" ? "shelterBlanket" : undefined, over: warm && pose !== "rest" ? "shelterShawl " + id : undefined
+      holds: eats && pose !== "rest" ? "shelterOrange" : pose === "shelterMug" ? "cup" : id === "mom" && pose === "handOut" ? "shelterBlanket" : undefined, over: warm && pose !== "rest" ? "shelterShawl " + id + (holds ? " baby" : "") : holds ? "shelterBaby" : undefined
     });
     if (warm && pose === "rest") drawCover(brush, x, y, real, SHAWLS[id], looksLeft(room, one));
   }
@@ -717,7 +735,7 @@
   function drawHer(brush, room, at, t) {
     const my = room.my, x = at.x(herAlong(room)), enters = my.enter < 1, row = enters ? 0.4 + 1.6 * my.enter : 2, y = at.y(row), size = at.size(row);
     const walks = enters || room.beat.hand === "walk" && (my.strolls || Math.abs(room.speed) > 0.03), target = my.offer && who(my, my.offer);
-    const eats = my.snack && t - my.snack > 0.8 && t - my.snack < 5, waits = room.beat.hand === "walk" && !walks, pose = walks ? "walk" : target || room.beat.hand === "drag" ? "handOut" : waits ? "stand" : eats ? "hold" : room.you.pose, carries = walks || waits || target;
+    const eats = isEating(my, t), waits = room.beat.hand === "walk" && !walks, pose = walks ? "walk" : target || room.beat.hand === "drag" ? "handOut" : waits ? "stand" : eats ? "hold" : room.you.pose, carries = walks || waits || target;
     if (my.has.mats && !carries && room.beat.hand !== "drag") drawMat(brush, x, y + 4, size * 0.92, MATS.you);
     if (room.beat.hand === "drag") drawTheMatForYou(brush, room, x, y, size);
     if (my.hurry && walks) drawTaps(brush, x, y, my.hurry);
@@ -1061,13 +1079,13 @@
   // Page 1: they were tired. They are together, and they are themselves.
   function pageTired(brush, wide, tall, t) {
     const y = tall - 24, x = along => wide * along;
-    drawFoldingChair(brush, x(0.62), y, 1.02);
-    drawPerson(brush, FAMILY.abuelo, "shelterChair", x(0.62), y, t, { size: 0.92, flip: true });
-    drawPerson(brush, FAMILY.mom, "stand", x(0.38), y, t, { size: 0.92 });
-    drawPerson(brush, FAMILY.girl, "sit", x(0.5), y + 6, t + 1, { size: 1.05, flip: true, face: "closed" });
-    drawPerson(brush, FAMILY.kid, "sit", x(0.23), y + 4, t + 2, { size: 1.05 });
-    drawFoldingChair(brush, x(0.8), y, 1.12);
-    drawPerson(brush, FAMILY.big, "shelterChair", x(0.8), y, t + 3, { size: 0.86, flip: true, face: "closed" });
+    drawFoldingChair(brush, x(0.35), y, 1.12);
+    drawPerson(brush, PEOPLE.big, "shelterChair", x(0.35), y, t + 3, { size: 0.86, face: "closed" });
+    drawPerson(brush, PEOPLE.kid, "sit", x(0.22), y + 4, t + 2, { size: 1.05 });
+    drawFoldingChair(brush, x(0.52), y, 1.02);
+    drawPerson(brush, PEOPLE.abuelo, "shelterChair", x(0.52), y, t, { size: 0.92 });
+    drawPerson(brush, PEOPLE.mom, "stand", x(0.69), y, t, { size: 0.92 });
+    drawPerson(brush, PEOPLE.girl, "sit", x(0.81), y + 6, t + 1, { size: 1.05, flip: true, face: "closed" });
   }
 
   // Page 2: one bag, two pockets, and so many things.
@@ -1085,11 +1103,13 @@
   // Page 3: nobody asks. Everybody says hola.
   function pageHola(brush, wide, tall, t) {
     const y = tall - 24;
-    for (const [i, id] of ["later", "abuelo", "mom", "big"].entries()) drawPerson(brush, FAMILY[id], "wave", wide * [0.12, 0.27, 0.72, 0.89][i], y - 2, t + i, { size: 0.86, flip: i > 1 });
+    drawFoldingChair(brush, wide * 0.13, y - 2, 0.98);
+    drawPerson(brush, PEOPLE.later, "shelterHoldWave", wide * 0.13, y - 2, t, { size: 0.86, over: "shelterBaby" });
+    for (const [i, id] of ["big", "mom", "abuelo"].entries()) drawPerson(brush, PEOPLE[id], "wave", wide * [0.28, 0.72, 0.89][i], y - 2, t + i, { size: 0.86, flip: i > 0 });
     drawMat(brush, wide * 0.5, y + 7, 1.05, MATS.you);
     drawPerson(brush, "you", "wave", wide * 0.5, y + 6, t, { size: 1.08 });
-    drawPerson(brush, FAMILY.girl, "wave", wide * 0.385, y + 9, t + 2, { size: 1 });
-    drawPerson(brush, FAMILY.kid, "wave", wide * 0.615, y + 9, t + 1, { size: 1, flip: true });
+    drawPerson(brush, PEOPLE.kid, "wave", wide * 0.385, y + 9, t + 1, { size: 1 });
+    drawPerson(brush, PEOPLE.girl, "wave", wide * 0.615, y + 9, t + 2, { size: 1, flip: true });
   }
 
   // The true card: the end of the last visit. Everybody rests on a mat, she too. One of them rests on a chair, and that's okay.
@@ -1099,16 +1119,16 @@
     kit.box(brush, 0, y - 42, wide, tall, WALL.floor);
     for (const up of [28, 11, -10]) kit.line(brush, 0, y - up, wide, y - up, 1.6, WALL.gap);
     kit.line(brush, 0, y - 42, wide, y - 42, 3, INK);
-    drawFoldingChair(brush, x(0.93), y - 30, 0.9);
-    drawPerson(brush, FAMILY.big, "shelterChair", x(0.93), y - 30, t + 3, { size: 0.76, flip: true });
+    drawFoldingChair(brush, x(0.94), y - 38, 0.9);
+    drawPerson(brush, PEOPLE.big, "shelterHold", x(0.94), y - 38, t + 3, { size: 0.76, flip: true, over: "shelterBaby" });
     const rests = (id, along, down, size, pose = "breathe") => {
       drawMat(brush, x(along), y + down + 2, size * 0.72, MATS[id]);
-      drawPerson(brush, FAMILY[id], pose, x(along), y + down, t + along, { size, flip: pose === "rest", face: "closed" });
+      drawPerson(brush, PEOPLE[id], pose, x(along), y + down, t + along, { size, flip: pose === "rest", face: "closed" });
     };
     rests("newest", 0.34, -20, 0.84);
-    rests("mom", 0.68, -20, 0.84);
-    rests("abuelo", 0.82, -20, 0.84);
-    rests("later", 0.755, 10, 0.9);
+    rests("mom", 0.67, -20, 0.84);
+    rests("abuelo", 0.8, -14, 0.84);
+    rests("later", 0.735, 10, 0.9);
     rests("girl", 0.115, 6, 1, "rest");
     rests("kid", 0.31, 12, 1, "rest");
     drawMat(brush, x(0.53), y + 12, 0.9, MATS.you);
@@ -1120,6 +1140,12 @@
     { words: "Some families had just come to the city. They were tired.", light: 0.08, crowd: 0, draw: pageTired, look: { x: 6, wide: 268 } },
     { words: HER.oneBag, light: 0.12, crowd: 0, draw: pageBag, look: { x: 18, wide: 304 }, flyLow: [104, 56] },
     { words: HER.noPapers, light: 0.16, crowd: 0, draw: pageHola, look: { x: 2, wide: 326 } }
+  ];
+
+  // A true card like all the others. It is written as a page, because here the big word is the year: a second small one on top would be too much.
+  const TRUE_CARD = [
+    { truth: { big: "2022", after: "LSP began with small pop-up classes in Little Village, and with help and movement inside migrant shelters." },
+      year: "", light: 0.6, crowd: 0, draw: pageRest, button: "Go on" }
   ];
 
   // The small picture on the string of lamps: her bag and a mat, in the light of an open door.
@@ -1151,7 +1177,7 @@
       ["pack", "bag"], ["room", "shelterFirst"],
       ["run", sameBag("second visit")], ["pack", "bag"], ["mark", "second visit"], ["room", "shelterSecond"],
       ["run", sameBag("third visit")], ["pack", "bag"], ["mark", "third visit"], ["room", "shelterThird"],
-      ["card", { big: "2022", after: "LSP began with small pop-up classes in Little Village, and with help and movement inside migrant shelters.", draw: pageRest }]
+      ["pages", TRUE_CARD, { skip: false }]
     ],
     quick: [{ room: "shelterFirst", name: "Go Gently", picture }]
   });

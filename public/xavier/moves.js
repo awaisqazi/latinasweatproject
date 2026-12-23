@@ -349,7 +349,7 @@ function whatNow(world, h) {
 
 // The bubble over the hero with the keys in it.
 function drawCoach(ctx, t) {
-  if (!coach.hint || world.won || world.breath || hero.y > hero.safeY + 90) return;
+  if (!coach.hint || world.won || world.breath || (!hero.onGround && hero.y > hero.safeY + 90)) return;
   const move = MOVES[coach.hint], x = hero.x, y = hero.y - 132 + Math.sin(t * 4) * 3;
   const wide = move.keys.includes("jump") && !move.runs ? 118 : 140;
   ctx.save();

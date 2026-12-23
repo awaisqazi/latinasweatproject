@@ -240,9 +240,10 @@ window.People = (function () {
 
   // Every color this person needs. awake goes from 0 (gray) to 1 (bright).
   // air is a little of the background color, so people stay behind the game.
+  // big: this is for a room, where people are big.
   let howManyColors = 0;
-  function colorsOf(who, awake, air, howMuchAir) {
-    const step = Math.round(awake * 6), key = step + air + howMuchAir;
+  function colorsOf(who, awake, air, howMuchAir, big) {
+    const step = Math.round(awake * 6), key = step + air + howMuchAir + (big ? "big" : "");
     if (who.colors[key]) return who.colors[key];
     const paint = color => {
       const gray = grayOf(color);
@@ -252,7 +253,7 @@ window.People = (function () {
     const skin = paint(who.skin);
     who.colors[key] = {
       id: ++howManyColors,                                                 // so a stamp knows whose colors it has
-      skin, skinDark: mix(skin, "#2b1230", 0.16), hair: paint(who.hair), top: paint(who.top), topDark: paint(mix(who.top, "#2b1230", 0.22)),
+      skin, skinDark: mix(skin, "#2b1230", 0.16), hair: paint(big ? clearHair(who) : who.hair), top: paint(who.top), topDark: paint(mix(who.top, "#2b1230", 0.22)),
       bottom: paint(who.bottom), bottomDark: paint(mix(who.bottom, "#2b1230", 0.25)), shoes: who.shoes ? paint(who.shoes) : skin,
       frame: paint(who.frame), tire: paint("#3f3850"), steel: paint("#a9aec0"),
       ink: paint("#2b1b33"), white: paint("#fff6e6"), flower: paint("#f59a1b"), flowerDark: paint("#d8641a"), gold: paint("#ffd23f"), box: paint("#c98a4b")
@@ -261,6 +262,17 @@ window.People = (function () {
   }
 
   const grayOf = color => mix(mix(color, GRAY, 0.86), "#5d5a70", 0.12);
+
+  // Are the hair and the skin nearly the same brown? Then nobody sees where the face ends. So the hair gets darker, until you do.
+  // Red, green and blue go from 0 to 255. TOO_CLOSE is how far apart they are at least. Silver hair is never too close.
+  const TOO_CLOSE = 34, DARK_HAIR = "#1f1720";
+  const brightness = color => { const [red, green, blue] = kit.toRGB(color); return red * 0.3 + green * 0.59 + blue * 0.11; };
+  function clearHair({ skin, hair }) {
+    const face = kit.toRGB(skin), apart = Math.max(...kit.toRGB(hair).map((part, i) => Math.abs(part - face[i])));
+    const now = brightness(hair), goal = brightness(skin) * 0.55, darkest = brightness(DARK_HAIR);
+    if (apart > TOO_CLOSE || now <= Math.max(goal, darkest)) return hair;
+    return mix(hair, DARK_HAIR, Math.min(1, (now - goal) / (now - darkest)));
+  }
 
   // Halfway between two poses. That is how people get up, sit down and change moves smoothly.
   function between(from, to, part) {
@@ -288,7 +300,7 @@ window.People = (function () {
     if (more.reach === -1) joints = otherSide(joints);
     if (more.hand) joints = handTo(joints, more.hand);
     if (more.otherHand) joints = handTo(joints, more.otherHand, more.hand && (more.hand[0] < joints.chest[0] ? "R" : "L"));
-    const c = colorsOf(who, more.gray === undefined ? awake : 1 - more.gray, more.air || "", more.howMuchAir || 0);
+    const c = colorsOf(who, more.gray === undefined ? awake : 1 - more.gray, more.air || "", more.howMuchAir || 0, more.ink);
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(more.flip ? -size : size, size);
@@ -603,6 +615,7 @@ window.People = (function () {
   function head(ctx, who, j, c, asleep) {
     const [x, y] = j.head, r = 13, paint = (pen, x, y) => {
       group(() => headAndHair(pen, who, x, y, r, c));
+      if (who.glasses && inkColor) glassLight(pen, x, y);
       face(pen, x, y, c, asleep);
       if (who.glasses) glasses(pen, x, y);
     };
@@ -656,6 +669,12 @@ window.People = (function () {
     ctx.arc(x + 8.2, y + 1.5, 3.7, 0, TAU);
     ctx.lineWidth = 1.2;
     ctx.stroke();
+  }
+
+  // In a room there is a little light in the glasses. So you see the eyes, whatever color the face has.
+  function glassLight(ctx, x, y) {
+    ctx.fillStyle = "rgba(255, 246, 230, 0.34)";
+    for (const eye of [0.3, 8.2]) { ctx.beginPath(); ctx.arc(x + eye, y + 1.5, 3.4, 0, TAU); ctx.fill(); }
   }
 
   function face(ctx, x, y, c, asleep) {

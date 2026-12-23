@@ -1589,7 +1589,7 @@
   function pachanga(t) {
     t.flat(560);
     t.lantern(60);
-    t.sign(190, "Pachanga time!\nBreak every pinata");
+    t.sign(190, "Pachanga time!\nBreak every piñata");
     t.power(330, "beat");
     t.gadget("beatPad", 450);
     t.pinata(450, 260);

@@ -215,7 +215,7 @@ const CLASS_POSES = {
   breatheStand: t => ({ front: [232, 246], back: [196, 248], near: true, frontOut: 1.5, backOut: 1.5, closed: true, ...breathing(t) }),
   sit:         t => ({ sit: "cross", front: [292, 290], back: [112, 290], head: wavy(t, 1.1, 0.04), tall: 1 + wavy(t, 1.6, 0.01) }),
   swing:       t => ({ sit: "edge", front: [262, 300], back: [140, 300], head: wavy(t, 1.7, 0.09), extra: wavy(t, 3.4, 0.14), kick: wavy(t, 3.4, 0.5) }),
-  rest:        t => ({ sit: "lie", front: [262, 296], back: [142, 296], closed: true, extra: -0.7, tall: 1 + wavy(t, 1.4, 0.008) }),
+  rest:        t => ({ sit: "lie", front: [262, 296], back: [142, 296], closed: "asleep", tall: 1 + wavy(t, 1.4, 0.008) }),
   hold:        t => ({ front: [292, 236 + wavy(t, 1.6, 2)], back: [138, 288], head: wavy(t, 1.3, 0.04), extra: wavy(t, 2.1, 0.12) }),
   holdBoth:    t => ({ front: [282, 246 + wavy(t, 1.6, 2)], back: [212, 250 + wavy(t, 1.6, 2)], near: true, body: -0.03, extra: wavy(t, 2.1, 0.12) }),
   handOut:     t => ({ front: [344, 206 + wavy(t, 2.2, 3)], back: [140, 282], body: 0.08, head: -0.02, extra: 0.2 }),
@@ -254,7 +254,9 @@ function classPose(p, h, t, rolls, bones) {
       if (typeof one[name] === "number" && typeof old[name] === "number") one[name] = old[name] + (one[name] - old[name]) * h.blend;
     }
     for (const arm of ["front", "back"]) one[arm] = one[arm].map((place, i) => old[arm][i] + (place - old[arm][i]) * h.blend);
+    one.lies = one.sit === "lie" ? h.blend : old.sit === "lie" ? 1 - h.blend : 0;
     if (h.blend < 0.5) Object.assign(one, { sit: old.sit, up: old.up, near: old.near, free: old.free });
+    if (one.lies && one.sit !== "lie") Object.assign(one, { body: one.lies, head: one.lies * -0.4, slide: one.lies * -70 });      // on the way down (or up) you lean over
   }
   if (h.hands) Object.assign(one, h.hands);                            // somebody holds your hand, or you hold a pot
   if (rolls) keepSeat(one);
@@ -266,6 +268,7 @@ function classPose(p, h, t, rolls, bones) {
 function poseNumbers(p, name, t) {
   const one = { ...p, ...POSE_START, ...(CLASS_POSES[name] || CLASS_POSES.stand)(t), class: true };
   one.down = { cross: 46, edge: 74 }[one.sit] || 0;
+  one.lies = one.sit === "lie" ? 1 : 0;                                // how far down you are, from 0 to 1
   return one;
 }
 
@@ -348,7 +351,7 @@ function pedalLeg(hip, turn) {
 }
 const PEDALS = { x: 232, y: 424, r: 26 };                              // under the seat of a bike. The bike itself is in neighbors.js
 
-// Another face for the same head: "closed" eyes, eyes that look at "you", or "serious". It is painted once and kept.
+// Another face for the same head: "closed" eyes, "asleep" (a small smile, too), eyes that look at "you", or "serious". It is painted once and kept.
 function headFor(hero, face) {
   const head = hero.parts.head;
   if (!face || !hero.paintHead && !hero.headWith) return head;
@@ -534,7 +537,7 @@ function drawPuppet(ctx, hero, h, t) {
   if (h.face) p.face = h.face;
   if (hero.armsUp && !p.class) p.armFront = (p.armBack = Math.max(-0.35, Math.min(0.35, p.armBack * 0.3))) * -1;   // these arms already point up
   const scale = (hero.size || 64) / PAGE;
-  const middle = -PAGE_FLOOR + 215;
+  const middle = -PAGE_FLOOR + 215, onTheMat = p.sit === "lie", soft = onTheMat && headIsFree(hero);
 
   ctx.save();
   ctx.imageSmoothingQuality = "high";
@@ -546,10 +549,11 @@ function drawPuppet(ctx, hero, h, t) {
   ctx.translate(p.shake, footDrop(hero, p) - p.lift);
   if (p.turn) { ctx.translate(0, middle); ctx.rotate(p.turn); ctx.translate(0, -middle); }
   if (!hero.rolls) ctx.scale(p.wide * p.twist, p.tall);
-  if (p.sit === "lie") { ctx.translate(0, -70); ctx.rotate(Math.PI / 2); ctx.scale(-1, 1); ctx.translate(0, 190); }    // flat on your back
+  if (onTheMat && !soft) { ctx.translate(0, -70); ctx.rotate(Math.PI / 2); ctx.scale(-1, 1); ctx.translate(0, 190); }    // the whole picture lies on its side
   ctx.translate(-PAGE / 2, -PAGE_FLOOR);
-  if (!hero.rolls) drawBag(ctx, hero, h, p, "bag");
+  if (!hero.rolls && !onTheMat) drawBag(ctx, hero, h, p, "bag");
   if (hero.rolls) drawOnWheels(ctx, hero, h, p);
+  else if (soft) drawLying(ctx, hero, h, p);
   else if (p.class) drawInPose(ctx, hero, h, p);
   else for (const id of paintOrder(hero)) {
     drawPart(ctx, hero, id, p);
@@ -594,6 +598,106 @@ function drawInPose(ctx, hero, h, p) {
     if (id === "body" && h.bag) { ctx.save(); turnAround(ctx, hero.parts.body, p.body); h.bag(ctx, "strap", hero, h); ctx.restore(); }
     if (id === "head" && h.hat) drawHat(ctx, hero, h, p);
   }
+}
+
+// ---------- lying down ----------
+// The end of every class. You lie on your mat like everybody in the crowd does (rest in people.js): the legs are stretched out,
+// one arm lies at your side, and the head rests on its cheek. The whole picture on its side would look like a doll that fell over.
+// Places are dots on the 400 by 400 page again, and the floor is 386. Try this: make tilt bigger, or lift one hand.
+
+const LYING = {
+  hip: [116, 348],                    // the hips on the mat
+  thin: 0.8,                          // from the side a body is not as wide as from the front
+  legs: [[118, 344, 1.5], [112, 362, 1.62]],        // the far leg and the near one: where it starts, and how it turns
+  shoulders: [[228, 336], [222, 346]],              // the far one and the near one
+  hands: [[186, 376], [128, 374]],
+  head: 0.8,                          // how far the head is from the neck. 1 is as far as when you stand
+  tilt: 0.3,                          // how much it leans on the cheek
+  hair: 1.15,                         // long hair falls over your back, down to the mat. 1.57 would be flat
+  onMat: 0.4                          // hair that is longer than that lies on the mat in front of you. So it looks shorter
+};
+
+// Is the head a piece of its own, on top of the body? A bowl or a drum has the face on its belly. Then the whole picture lies on its side.
+function headIsFree({ parts: { head, body } }) {
+  if (!head || !head.image || !body || !body.image) return false;
+  return head.top + head.image.height - body.top < head.image.height * 0.7;
+}
+
+function drawLying(ctx, hero, h, p) {
+  const flat = Math.max(0, p.lies * 2 - 1), tilt = LYING.tilt * flat, { body, extra = {} } = hero.parts;      // flat: 0 is halfway down, 1 is on the mat
+  const head = headFor(hero, p.face || "asleep"), spot = headSpot(hero), at = lyingHead(hero, spot, flat);
+  const onHead = paint => { ctx.save(); ctx.translate(at.x, at.y); ctx.rotate(tilt); ctx.translate(-spot.x, -spot.y); paint(); ctx.restore(); };
+  const onBody = paint => { ctx.save(); ctx.translate(...LYING.hip); ctx.rotate(at.turn); ctx.scale(at.thin, 1); ctx.translate(-body.x, -body.y); paint(); ctx.restore(); };
+
+  if (extra.y < 195) onTheFloor(ctx, () => onHead(() => { turnAround(ctx, extra, (LYING.hair - hangsOut(extra)) * flat - tilt); drawPiece(ctx, extra); }));      // hair
+  else if (hero.standsBehind) drawPiece(ctx, { ...extra, left: 62, top: PAGE_FLOOR - 12 - extra.image.height });
+  else if (!hero.bones) onBody(() => drawPiece(ctx, extra));                             // a tail that you drew
+  for (const [id, place] of [["legBack", LYING.legs[0]], ["legFront", LYING.legs[1]]]) lyingLeg(ctx, hero.parts[id], place);
+  lyingArm(ctx, hero, "armBack", 0);
+  onBody(() => { drawPiece(ctx, body); if (h.over) h.over(ctx); });
+  onTheFloor(ctx, () => onHead(() => drawPiece(ctx, head)));
+  if (h.hat) onHead(() => { ctx.translate(spot.x, spot.y); ctx.scale(spot.size, spot.size); h.hat(ctx); });
+  lyingArm(ctx, hero, "armFront", 1);
+}
+
+// Where the head is, how the body turns, and how thin it is. A big skirt is thinner, so it stays on the mat.
+function lyingHead(hero, spot, flat) {
+  const { body, head } = hero.parts, turn = (1 + flat) * Math.PI / 4, [x, y] = LYING.hip, neck = Math.max(80, body.y - head.y), high = 66 * spot.size;
+  const wide = body.image ? body.left + body.image.width - body.x : 0;
+  return {
+    turn, thin: Math.min(LYING.thin, 46 / Math.max(1, wide)),
+    x: x + Math.sin(turn) * neck + high * LYING.head * (1 + flat) / 2,
+    y: Math.min(PAGE_FLOOR - high, y - Math.cos(turn) * neck - high * (1 - flat))
+  };
+}
+
+// Hair can be longer than the way down to the floor. So it is painted in two rounds: first what is over the floor, and then
+// what would be under it. That piece is squeezed flat, because it lies on the mat in front of you.
+function onTheFloor(ctx, paint) {
+  for (const [top, tall, squeeze] of [[-400, 402, 1], [1, 400, LYING.onMat]]) {
+    ctx.save();
+    ctx.translate(0, PAGE_FLOOR);
+    ctx.scale(1, squeeze);
+    ctx.beginPath();
+    ctx.rect(-400, top, 1200, tall);
+    ctx.clip();
+    ctx.translate(0, -PAGE_FLOOR);
+    paint();
+    ctx.restore();
+  }
+}
+
+function drawPiece(ctx, part) { if (part && part.image) ctx.drawImage(part.image, part.left, part.top); }
+
+// How far to the left a piece of hair hangs from its pin. 0 is straight down.
+function hangsOut({ image, left, top, x, y }) {
+  return image ? Math.atan2(x - left - image.width / 2, Math.max(1, top + image.height / 2 - y)) : 0;
+}
+
+// The toes look up.
+function lyingLeg(ctx, leg, [x, y, turn]) {
+  if (!leg) return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(turn);
+  ctx.scale(-1, 1);
+  ctx.translate(-leg.x, -leg.y);
+  drawPiece(ctx, leg);
+  ctx.restore();
+}
+
+function lyingArm(ctx, hero, id, number) {
+  const arm = hero.parts[id], [x, y] = LYING.shoulders[number], [handX, handY] = LYING.hands[number];
+  if (!arm) return;
+  ctx.save();
+  if (hero.bones) {
+    const paint = b => hero.bones.paintArm(b, [x, y, (x + handX) / 2 + 6, handY + 14, handX, handY]);
+    if (number) paint(ctx); else HeroKit.farLeg(paint, 0)(ctx);
+  } else if (arm.image) {
+    ctx.translate(x - arm.x, y - arm.y);
+    turnArmTo(ctx, hero, id, [handX - x + arm.x, handY - y + arm.y]);
+  }
+  ctx.restore();
 }
 
 // Where the middle of the head is on the page, and how big the head is. 1 is a founder without her bigger head.
@@ -642,7 +746,7 @@ function paintOrder(hero) {
 }
 
 function drawPart(ctx, hero, id, p) {
-  const part = id === "head" ? headFor(hero, p.face || (p.closed ? "closed" : "")) : hero.parts[id];
+  const part = id === "head" ? headFor(hero, p.face || (p.closed === true ? "closed" : p.closed)) : hero.parts[id];
   if (!part || !part.image) return;
   ctx.save();
   if (id !== "legFront" && id !== "legBack" && hero.parts.body) turnAround(ctx, hero.parts.body, p.body);

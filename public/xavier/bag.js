@@ -8,7 +8,7 @@
 //  MatBag.has();                    is there anything in it yet?
 //  MatBag.showButton(button, yes);  the button on the pause page, with your own bag painted on it
 //  MatBag.onBack();                 a paint function for puppet.js (h.bag), or null when you don't wear it now
-//  MatBag.isYou();                  is your own person playing now? Then the bag and the whistle may be on them
+//  MatBag.isYou();                  is your own person playing now? Then the bag may be on them
 //
 //  It saves nothing. It looks at the chapters you finished
 //  (boxes.story.done). So whoever is far already has everything.
@@ -16,10 +16,10 @@
 
 const MatBag = (() => {
   const { kit } = Art, { INK, TAU } = kit;
-  const CREAM = "#fff6e2", GOLD = "#ffd23f", ORANGE = "#e07a4a", CLOTH = "#f0e2c8", CORAL = "#e8705a";
-  const STRING = "#17706a";                        // the string of your whistle, the same as in neighbors.js
-  const TEAM = ["#ffd166", "#ff7a59"];             // your team's ribbon and its knot, the same as at Sweat Fest
+  const CREAM = "#fff6e2", GOLD = "#ffd23f", ORANGE = "#e07a4a", CLOTH = "#f0e2c8";
+  const STRING = "#17706a", CORAL = "#e8705a";     // the string of your whistle and the ball in it, the same as in neighbors.js
   const MITTEN = "#e4572e";                        // a warm red
+  const TEAM = ["#ffd166", "#ff7a59"];             // your team's ribbon and its knot, the same as at Sweat Fest
   const FONT = '"Arial Rounded MT Bold", "Trebuchet MS", sans-serif';
 
   // ---------- fun numbers ----------
@@ -36,6 +36,14 @@ const MatBag = (() => {
   const THINGS = [
     { id: "notebook", from: "training",   name: "Your notebook",         wide: 104, tall: 126, turn: -0.07, line: "I did that.", sound: "paper" },
     { id: "photo",    from: "lawn",       name: "A photo",               wide: 128, tall: 98,  turn: 0.06,  line: "Right in the middle of the city. Our city.", sound: "paper" },
+    { id: "whistle",  from: "fall",       name: "Your whistle",          wide: 116, tall: 98,  turn: 0,     line: "They know your tune!" },
+    { id: "drawing",  from: "fall",       name: "Xavier's drawing",      wide: 148, tall: 106, turn: -0.04, line: "Xavier drew the fall for you. You're the tall one.", sound: "paper" },
+    { id: "mitten",   from: "doors",      name: "Your mitten",           wide: 64,  tall: 88,  turn: 0.22,  line: "¡Pásale! Come in, it's warm.", sound: "mat" },
+    { id: "weights",  from: "loud",       name: "Two little weights",    wide: 104, tall: 78,  turn: 0,     line: "This is our kind of loud!", sound: "tick" },
+    { id: "light",    from: "graduation", name: "Your light",            wide: 88,  tall: 88,  turn: 0,     line: "Here. This light is yours now.", sound: "chime" },
+    { id: "paper",    from: "graduation", name: "The paper you signed",  wide: 140, tall: 100, turn: 0.05,  line: "A paper with a gold star. It says: you can teach.", sound: "paper" },
+    { id: "matCard",  from: "firstclass", name: "The card with the mats", wide: 118, tall: 106, turn: -0.05, line: "No teacher behind you today. You know how.", sound: "paper" },
+    { id: "ribbon",   from: "sweatfest",  name: "Your team ribbon",      wide: 88,  tall: 92,  turn: -0.08, line: "Welcome to the team!", sound: "ribbon", only: () => inATeam() },
   ];
 
   const done = () => { const { done } = boxes.story || {}; return Array.isArray(done) ? done : []; };
@@ -88,9 +96,14 @@ const MatBag = (() => {
     pen.restore();
   }
 
-  function crayonPerson(pen, x, floor, tall, { top, skin, hair, leg }, seed) {
-    const head = tall * 0.15, shake = n => (kit.hash(seed, n) - 0.5) * 2.4;
-    for (const side of [-1, 1]) line(pen, [[x + side * tall * 0.05, floor - tall * 0.36], [x + side * tall * 0.07 + shake(side), floor]], tall * 0.09, leg);
+  function crayonPerson(pen, x, floor, tall, { top, skin, hair, leg, legs }, seed) {
+    const head = tall * 0.15, shake = n => (kit.hash(seed, n) - 0.5) * 2.4, sits = legs === "wheels";
+    for (const side of [-1, 1]) {
+      const onBlade = legs === (side < 0 ? "bladeRight" : "bladeLeft"), hip = [x + side * tall * 0.05, floor - tall * 0.36], knee = [x + side * tall * 0.06, floor - tall * 0.16];
+      if (sits) crayonWheel(pen, x + side * tall * 0.19, floor - tall * 0.15, tall * 0.15);
+      line(pen, [hip, sits || onBlade ? knee : [x + side * tall * 0.07 + shake(side), floor]], tall * 0.09, leg);
+      if (onBlade) line(pen, [knee, [x + side * tall * 0.02, floor - tall * 0.08], [x + side * tall * 0.05, floor], [x + side * tall * 0.15, floor]], 3, "#8b90a3");
+    }
     for (let i = 0; i < 4; i++) line(pen, [[x - tall * 0.1 + shake(i), floor - tall * (0.36 + i * 0.09)], [x + tall * 0.1 + shake(i + 5), floor - tall * (0.4 + i * 0.09)]], tall * 0.09, top);
     paint(pen, skin, () => kit.circle(pen, x, floor - tall * 0.84, head));
     if (hair) { pen.beginPath(); pen.arc(x, floor - tall * 0.86, head, Math.PI * 0.95, TAU * 1.02); pen.lineWidth = tall * 0.07; pen.strokeStyle = hair; pen.stroke(); }
@@ -102,22 +115,23 @@ const MatBag = (() => {
     pen.stroke();
   }
 
+  // One wheel of your chair.
+  function crayonWheel(pen, x, y, round) {
+    for (let i = 0; i < 3; i++) { const dx = Math.cos(i * TAU / 6 + 0.5) * round, dy = Math.sin(i * TAU / 6 + 0.5) * round; line(pen, [[x - dx, y - dy], [x + dx, y + dy]], 1.2, "#8b90a3"); }
+    pen.beginPath();
+    kit.circle(pen, x, y, round);
+    pen.lineWidth = 3;
+    pen.strokeStyle = "#3b3550";
+    pen.stroke();
+  }
+
   // You, in the colors of the person you made.
   function yourColors() {
     const { look } = you() || {}, colorOf = (name, other) => look && (Me.ME[name] || [])[look[name]] || other;
     const covered = look && (Me.HAIRDOS[look.hairdo] || {}).cover;          // a scarf or a cap? Then he drew that
-    return { top: matHue(), skin: colorOf("skin", "#c98a5c"), hair: colorOf(covered ? "cover" : "hair", "#3b2430"), leg: "#3b3550" };
+    return { top: matHue(), skin: colorOf("skin", "#c98a5c"), hair: colorOf(covered ? "cover" : "hair", "#3b2430"), leg: "#3b3550", legs: look && look.legs };
   }
 
-  function flower(pen, x, y, size) {
-    for (const [far, many, round, color] of [[0.66, 11, 0.36, "#f5891f"], [0.4, 8, 0.32, "#ffa63a"], [0.14, 5, 0.24, "#ffc257"]]) {
-      const petals = () => { for (let i = 0; i < many; i++) { const way = i / many * TAU + far; kit.circle(pen, x + Math.cos(way) * size * far, y + Math.sin(way) * size * far, size * round); } };
-      if (color === "#f5891f") { pen.beginPath(); petals(); pen.lineWidth = 7; pen.strokeStyle = INK; pen.stroke(); }
-      else { pen.beginPath(); petals(); pen.lineWidth = 2.6; pen.strokeStyle = "#c9551a"; pen.stroke(); }
-      paint(pen, color, petals);
-    }
-    paint(pen, "#c9551a", () => kit.circle(pen, x, y, size * 0.13));
-  }
 
   function whistle(pen, x, y, size, turn = 0) {
     pen.save();
@@ -167,30 +181,6 @@ const MatBag = (() => {
     kit.inked(pen, () => kit.roundBox(pen, x - 7 * size, y - 8 * size, 14 * size, 15 * size, 5 * size), knot, 3.6, INK);
   }
 
-  function gymShoe(pen, x, y, flip) {
-    pen.save();
-    pen.translate(x, y);
-    pen.scale(flip, 1);
-    const shoe = () => {
-      pen.moveTo(-26, 18);
-      pen.lineTo(-25, -24);
-      pen.quadraticCurveTo(-14, -31, -1, -26);
-      pen.lineTo(3, -7);
-      pen.quadraticCurveTo(25, -5, 33, 9);
-      pen.lineTo(33, 18);
-      pen.closePath();
-    };
-    kit.toy(pen, shoe, "#f5b92e", 4, INK, () => {
-      paint(pen, "#ffdf7a", () => kit.oval(pen, -13, -16, 7, 18));
-      paint(pen, "#cf8f1c", () => kit.oval(pen, 2, 21, 40, 8));
-      for (let i = 0; i < 26; i++) paint(pen, kit.pick(["#fffbe0", "#ffe88f", "#d98a1e"], i, 7), () => kit.circle(pen, -25 + kit.hash(i, 3) * 57, -26 + kit.hash(i, 4) * 40, 0.9 + kit.hash(i, 5)));
-    });
-    for (let i = 0; i < 3; i++) line(pen, [[-5 + i * 6, -17 + i * 7], [5 + i * 5, -21 + i * 7]], 3.2, "#fffdf6");
-    kit.inked(pen, () => kit.roundBox(pen, -29, 14, 65, 10, 5), "#fffdf6", 3.6, INK);
-    pen.restore();
-  }
-
-  function sparkle(pen, x, y, size) { paint(pen, "#fffbe0", () => kit.star(pen, x, y, 4, size, size * 0.22, 0)); }
 
   const NOTE_COLORS = ["#4c86c6", "#17b890", "#ffd23f", "#f2803a", "#ff5d8f"];      // the same colors as on the evening when you made it
 
@@ -331,78 +321,28 @@ const MatBag = (() => {
       }
     },
 
+    // The real one, with your real name on it.
+    paper(pen) {
+      const { drawPaper } = CHAPTERS.graduation || {}, ink = Array.isArray(boxes.story.signature) ? boxes.story.signature : [];
+      if (drawPaper) return drawPaper(pen, 0, 0, 134, ink);
+      sheet(pen, 134, 96);
+      pen.strokeStyle = "#e9a23b";
+      pen.lineWidth = 2;
+      pen.strokeRect(-61, -42, 122, 84);
+      kit.inked(pen, () => kit.star(pen, 0, -24, 5, 13, 6, 0), GOLD, 2.6, INK);
+      pen.fillStyle = INK;
+      pen.font = "bold 12px " + FONT;
+      pen.textAlign = "center";
+      pen.fillText("You can teach.", 0, 5);
+      line(pen, [[-46, 30], [46, 30]], 1.4, "#b9a48f");
+    },
 
     // A stamp for every class you teach. It is the very same card as in the park and on the wall of My room (cards.js).
     matCard(pen) { TeachCard.draw(pen, -57, -TeachCard.tall(114) / 2, 114); },
 
     ribbon(pen) { bow(pen, 0, -10, 1.32, ...TEAM); },
-    shoes(pen) { gymShoe(pen, -26, -5, 1); gymShoe(pen, 22, 9, 1); sparkle(pen, -46, -25, 9); sparkle(pen, 51, -12, 11); sparkle(pen, 12, -29, 6); },
 
-    tape(pen) {
-      kit.inked(pen, () => { pen.moveTo(2, 20); pen.lineTo(38, 18); pen.lineTo(35, 24); pen.lineTo(39, 29); pen.lineTo(35, 37); pen.lineTo(-4, 38); pen.closePath(); }, "#e0b06e", 3.6, INK);
-      kit.toy(pen, () => kit.circle(pen, -4, 0, 37), "#d09a56", 4, INK, () => {
-        for (const round of [32, 27, 22]) { pen.beginPath(); kit.circle(pen, -4, 0, round); pen.lineWidth = 1.6; pen.strokeStyle = "rgba(120, 76, 40, 0.45)"; pen.stroke(); }
-        pen.beginPath();
-        pen.arc(-4, 0, 29, Math.PI * 1.05, Math.PI * 1.45);
-        pen.lineWidth = 6;
-        pen.strokeStyle = "rgba(255, 255, 255, 0.55)";
-        pen.stroke();
-      });
-      kit.inked(pen, () => { kit.circle(pen, -4, 0, 18); }, "#f6e2b8", 3.6, INK);
-      paint(pen, "#5b3a52", () => kit.circle(pen, -4, 0, 12.5));
-    },
 
-    marigold(pen) {
-      inkLine(pen, () => { pen.moveTo(1, -12); pen.quadraticCurveTo(-4, 24, 6, 52); }, 5, "#3fae6e");
-      for (const [y, side] of [[24, -1], [36, 1]]) {                                                        // two leaves
-        const leaf = () => { pen.moveTo(1, y); pen.quadraticCurveTo(side * 12, y - 20, side * 30, y - 15); pen.quadraticCurveTo(side * 22, y + 5, 1, y); };
-        kit.inked(pen, leaf, "#4fbf7c", 3.4, INK);
-      }
-      flower(pen, 0, -18, 35);
-    },
-
-    cut(pen) {
-      const red = "#e8384f";
-      const wave = () => {
-        pen.moveTo(-54, -14);
-        pen.bezierCurveTo(-34, -30, -22, 4, 2, -8);
-        pen.bezierCurveTo(22, -18, 32, -26, 54, -12);
-        pen.lineTo(44, 1);
-        pen.lineTo(52, 14);
-        pen.bezierCurveTo(32, 2, 22, 10, 2, 20);
-        pen.bezierCurveTo(-22, 32, -34, -2, -52, 14);
-        pen.lineTo(-44, 1);
-        pen.closePath();
-      };
-      kit.toy(pen, wave, red, 4, INK, () => {
-        paint(pen, "#c9253d", () => kit.oval(pen, -18, 14, 20, 12));
-        paint(pen, "#ff7a84", () => { kit.oval(pen, 30, -10, 18, 5); kit.oval(pen, -42, -11, 9, 4); });
-      });
-      for (const [x, y, turn] of [[-12, -29, 0.4], [22, 27, 2.1], [38, -30, 1.2], [-36, 28, 0.9]]) {        // snip!
-        pen.save();
-        pen.translate(x, y);
-        pen.rotate(turn);
-        kit.box(pen, -4, -2.4, 8, 4.8, x > 0 ? "#ffb0b6" : red);
-        pen.restore();
-      }
-    },
-
-    blank(pen) {
-      pen.save();
-      pen.translate(-6, 0);
-      sheet(pen, 86, 110);
-      kit.inked(pen, () => { pen.moveTo(43, 34); pen.lineTo(43, 52); pen.lineTo(22, 55); pen.closePath(); }, "#ead9b8", 3, INK);      // the corner wants to be turned
-      pen.restore();
-      pen.save();
-      pen.translate(12, 2);
-      pen.rotate(-0.92);
-      kit.inked(pen, () => { pen.moveTo(-42, -7); pen.lineTo(26, -7); pen.lineTo(44, 0); pen.lineTo(26, 7); pen.lineTo(-42, 7); pen.closePath(); }, GOLD, 3.6, INK);
-      kit.box(pen, -34, -1.2, 60, 2.6, "#e0a51f");
-      paint(pen, "#f6dcb4", () => kit.polygon(pen, [27, -5.4, 41, 0, 27, 5.4]));
-      paint(pen, INK, () => kit.polygon(pen, [36, -2.4, 42, 0, 36, 2.4]));
-      kit.inked(pen, () => kit.roundBox(pen, -50, -7, 12, 14, 4), "#ff8fae", 3.4, INK);
-      pen.restore();
-    }
   };
 
   function drawBead(pen, { x, y, turn, wide, tall, color }, big = 1) {
@@ -487,7 +427,7 @@ const MatBag = (() => {
     pen.stroke();
   }
 
-  // What hangs on the outside: the whistle, two little weights, and your team's ribbon. side: -1 is the side everybody sees on your back.
+  // What hangs on the outside: the whistle, and later two more things. side: -1 is the side everybody sees on your back.
   function paintHanging(pen, wide, tall, side) {
     const owns = id => inTheBag().some(one => one.id === id), edge = side * wide * 0.4;
     if (owns("ribbon")) bow(pen, side * wide * 0.06, -tall / 2 + 11, 0.62, ...TEAM);
@@ -503,10 +443,13 @@ const MatBag = (() => {
   // ---------- on your back ----------
   // puppet.js paints it behind you: first the bag, and later one strap over the shirt. Your arms, your head and your hair come after it.
 
-  const STAYS_HOME = ["halloween"];                                                     // levels without it. That night your hands carry something else
+  const STAYS_HOME = ["halloween", "gala"];                                              // levels without it. On Halloween your hands carry something else, and at the gala you wear your best
+  // No bag on your back? Then neighbors.js hangs the whistle around your neck. In the rooms of this chapter your back stays free, too.
   // Rooms where you wear it. In a class you put it down, and we don't draw it there.
-  // No bag on your back? Then neighbors.js hangs the whistle around your neck.
-  const ON_THE_WAY = ["doorsHold", "sweatfestSetUp", "muralDoors"];
+  const ON_THE_WAY = [
+    "doorsHold",
+    "sweatfestSetUp",
+  ];
   const SHEET = 300, SHARP = 1.25;                                                      // the small canvas with the closed bag
   let packed = { name: "" };
   const measured = new WeakMap();                                                       // what we know about every shirt we saw
@@ -641,8 +584,8 @@ const MatBag = (() => {
     if (!has()) return;
     if (!page) build();
     openPage("bag", fill);
-    Sound.setPaused(false);                                // here you may hear your tune. The pause page is quiet again
-    Sound.setLight(0);                                     // no light: the band plays very softly, so your tune is in front
+    Sound.setPaused(false);                                // here you may hear something. The pause page is quiet again
+    Sound.setLight(0);                                     // no light: the band plays very softly, so your things are in front
     page.focus({ preventScroll: true });
     if (!document.body.classList.contains("touching")) things.find(one => one.id === chosen).button.focus({ preventScroll: true });
     requestAnimationFrame(draw);
@@ -728,7 +671,7 @@ const MatBag = (() => {
   // Is the page wide? Then the bag stands on the left and the mat lies next to it. Is it tall? Then the mat lies below the bag.
   function placesFor(wide, tall) {
     const sideways = wide > tall * 1.15, edge = Math.max(8, Math.min(wide, tall) * 0.03);
-    const free = matAge() === 2 ? 0.085 : 0.045;                 // both ends of a worn mat stay free, so you see the marks of your hands and feet
+    const free = matAge() === 2 ? 0.085 : 0.045;                 // both ends of an old mat stay free, because there you see where you stood
     if (sideways) {
       const bag = Math.min(wide * 0.2, tall * 0.8, 230);
       const mat = { x: edge * 2 + bag * 0.94, y: edge, wide: wide - bag * 0.94 - edge * 3, tall: tall - edge * 2.4 };
@@ -784,7 +727,7 @@ const MatBag = (() => {
     for (const x of [0.02, 0.5]) { pen.beginPath(); kit.polygon(pen, [wide * x, 0, wide * (x + 0.36), 0, wide * (x + 0.52), tall, wide * (x + 0.12), tall]); pen.fill(); }
   }
 
-  // Your mat, rolled out. Look at the corners and at the marks: it is older now, and softer.
+  // Your mat, rolled out. Look at the corners: a new one is stiff, and an old one is soft.
   function paintMat(pen, { mat, sideways }) {
     const { x, y, wide, tall } = mat, color = matHue(), age = matAge(), curl = age ? 0 : Math.min(40, Math.min(wide, tall) * 0.16);
     const outline = (dx = 0, dy = 0) => {

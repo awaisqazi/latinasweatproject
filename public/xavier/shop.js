@@ -141,7 +141,7 @@ function hadRoomBefore() {
 
 // ---------- where My room is ----------
 
-// "morgan": the white studio on Morgan Street. "wall": the same one, after the wall came. "boxes": moving day. "mural": the big room at Mural Park.
+// "morgan": the white studio on Morgan Street. "mural": the big room at Mural Park.
 // From these lamps of the Story on, My room is there.
 const ROOM_MOVES = { studio: "morgan", wall: "wall", popups: "boxes", muralpark: "mural" };
 const BEHIND_THE_DOOR = ["studioHome:", "room:studioFull"];      // in the chapter "studio" you need the key first. These steps come after it
@@ -214,6 +214,7 @@ function enterHome() {
 // Do you stand at the wall, or in the middle of the room? The words and the last button at the top know it, too.
 // near: "clips", "paper", or false for the middle of the room.
 const NEAR_WORDS = { clips: "Tap a frame to see the moment again." };
+NEAR_WORDS.paper = "A paper with a gold star. It says: you can teach.";
 
 function standAtWall(near) {
   clips.near = near;

@@ -447,7 +447,7 @@ const Carry = (() => {
 
   function measure(win, my) {
     const up = win.upright, one = 1 / view.scale, letters = Math.max(20, 17.4 * one), high = Math.max(24, letters), side = rowsOf(my);      // high: the letters on the strip
-    const strip = Math.ceil(my.words.length * high * 0.56 / Math.min(up ? win.wide - 70 : win.wide - 208 * one, 920));        // lines of words on the strip
+    const strip = Math.ceil(Math.max(my.words.length, FULL[my.where].length) * high * 0.56 / Math.min(up ? win.wide - 70 : win.wide - 208 * one, 920));        // lines of words on the strip
     const top = Math.max(win.top + 64 * one, win.top + (up ? 62 : 10) * one + strip * high * 1.3 + 44);
     const tall = Math.max(74, 50 * one), x = up ? win.middle : win.left + win.wide * 0.23, y = win.bottom - tall / 2 - (up ? 26 : 12);
     const go = { x, y, wide: Math.max(230, letters * 8), tall };                                     // the button
@@ -462,7 +462,8 @@ const Carry = (() => {
       shelf.bottom += spare / 2;
       for (const cell of cells) cell.y += spare / 2;
     }
-    return { one, up, letters, go, stage, shelf, cells };
+    const air = up ? shelf.bottom + 4 : win.top + 10 * one + strip * high * 1.3 + 26;                // from here on there is free air above the bag or the van
+    return { one, up, letters, go, stage, shelf, cells, air };
   }
 
   // Every thing gets its own piece of the cupboard. A shelf with short words is lower, and then all the things can be bigger.
@@ -536,8 +537,10 @@ const Carry = (() => {
 
   // ==========================================================
   //  CHOOSING
-  //  Until you tap Vámonos everything here is only a plan. The purse
-  //  shows what would be left. What you put back costs nothing.
+  //  Until you tap Vámonos everything you pack is only a plan. The
+  //  purse shows what would be left. What you put back costs nothing.
+  //  Only her outfit is different: she puts it on at once, so you pay
+  //  for it at once.
   // ==========================================================
 
   // Can't you pay for anything new, and is there room for all you have? Then nothing is packed yet, and you put every piece in by hand (byHand).
@@ -548,7 +551,7 @@ const Carry = (() => {
     const list = byHand ? [] : packed(where, room.how), picked = {};
     for (const id of list) picked[id] = rowOf(id).given ? -2 : -1;
     return { where, list, picked, rows, byHand, piles: 0, pileAt: -9, words: room.how.say || WORDS[where], most: roomIn(where, room.how), boxes: boxesIn(where, room.how),
-             jumps: {}, labels: {}, held: null, glow: -1, keys: false, gone: false, poor: null, bye: null, dressed: null, cheer: -9, counted: -9 };
+             jumps: {}, labels: {}, held: null, glow: -1, keys: false, gone: false, full: false, poor: null, bye: null, dressed: null, cheer: -9, counted: -9 };
   }
 
   // What is new in the van or in the bag, and what will be left in the purse when you have paid for it.
@@ -563,6 +566,23 @@ const Carry = (() => {
     Sound.play("pop");
     room.my.piles++;
     room.my.pileAt = room.my.cheer = room.time;
+  }
+
+  // Is there nothing left to decide? You put every piece in yourself, or you can't swap any of them today.
+  // The free seats of the van count as taken, because mats sit down there by themselves. Only when you pack by hand they wait for you.
+  function isFull(my) {
+    const noRoom = used(my) >= my.most, byThemselves = my.where === "van" && !my.byHand;
+    const canSwap = my.rows.some(row => row.seats && !my.list.includes(row.id) && (canBring(row.id) || row.price <= coinsLeft(my)));
+    return noRoom && my.list.every(id => my.picked[id] >= 0) || (noRoom || byThemselves) && !canSwap;
+  }
+
+  // Then the line on top stops asking. Did you take something out again? Then it asks again.
+  function askOrGo(room) {
+    const { my } = room, full = isFull(my);
+    if (full === my.full) return;
+    my.full = full;
+    room.say(full ? FULL[my.where] : my.words);
+    room.voice.said = false;                                           // nobody has to wait for this line: the button works at once
   }
 
   // Tap a thing on the shelf, and it comes along. Tap it again, and it goes back.
@@ -710,7 +730,7 @@ const Carry = (() => {
       const jump = room.my.jumps[id];
       if (id === "go") room.done(); else if (id && !(jump && room.time - jump.since < TWICE)) choose(room, id);
     },
-    step(room) { if (!room.finger) room.my.held = null; },
+    step(room) { if (!room.finger) room.my.held = null; askOrGo(room); },
     // The see-through thumb: first at a thing you can pick, best one that costs nothing. Have you picked, or can't you? Then at the button.
     // Packing by hand? Then it shows the next piece until everything is full.
     hint(brush, room) {
@@ -718,7 +738,12 @@ const Carry = (() => {
       const i = (my.touched && !my.byHand) || room.together ? -1 : my.rows.indexOf(first), cell = at.cells[room.byKeys ? my.keys ? my.glow : -1 : i], size = Math.max(1.5, 1.7 * at.one);
       brush.globalAlpha = 0.85;
       if (room.byKeys) drawKeys(brush, SHOW_TAP.keys, beat > 0.5 && beat < 1.6 ? SHOW_TAP.keys : [], cell ? cell.x : at.go.x, cell ? cell.y + 40 : at.go.y - at.go.tall / 2 - 34);
-      else drawThumb(brush, SHOW_TAP.thumb, beat, cell ? cell.x : at.go.x, cell ? cell.y - 34 * cell.big : at.go.y, size);
+      else if (cell) moved(brush, cell.x, cell.y - 46 * cell.big, 0, () => {                         // it comes from the side, so the words under the thing stay free
+        if (cell.x > (at.shelf.left + at.shelf.right) / 2) brush.scale(-1, 1);
+        brush.rotate(-1);
+        drawThumb(brush, SHOW_TAP.thumb, beat, 0, 0, size);
+      });
+      else drawThumb(brush, SHOW_TAP.thumb, beat, at.go.x, at.go.y, size);
     },
     play(room) { const { go } = places(room); return [["tap", go.x, go.y]]; }
   });
@@ -772,6 +797,7 @@ const Carry = (() => {
     const { my } = room, at = places(room);
     brush.lineJoin = brush.lineCap = "round";
     room.painted(brush, "pack " + my.where + my.rows.length, (pen, win) => paintRoom(pen, win, at, my));
+    my.rows.forEach((row, i) => { const { x, y, big } = at.cells[i]; if (isLent(row.id) && !my.list.includes(row.id)) kit.glow(brush, x, y - 42 * big, 74 * big, "255, 196, 60", 0.75); });      // her light is on the thing she lends you
     my.rows.forEach((row, i) => drawPlace(brush, room, row, at.cells[i], at, t));
     if (my.where === "bag") drawBagPicture(brush, room, at, t); else drawVanPicture(brush, room, at, t);
     for (const id of outside(room)) drawFlying(brush, room, id, at, t);
@@ -788,10 +814,8 @@ const Carry = (() => {
     brush.globalAlpha = away ? 0.2 : 1;
     drawThing(brush, row.id, cell.x + shake(room, row.id) * 7, cell.y - 2 - bob, cell.big * (row.seats > 1 ? 0.8 : row.seats ? 1 : 0.9), t, row.seats ? undefined : OUTFIT_COLORS[onHanger()]);
     brush.globalAlpha = 1;
-    const waves = waving(room, row.id);
-    if (!away && (waves || isLent(row.id))) drawXochi(brush, cell.x + 58 * cell.big, cell.y, cell.big * 0.8, t, waves);
     const small = Math.max((cell.big < 0.6 ? 15 : 17) * at.one, Math.min(at.letters, 32 * cell.big));                                  // small things get a small tag
-    const tag = !canBring(row.id) && !waves && !comes && (() => drawTag(brush, row.price, cell.x + shake(room, row.id) * 7, cell.y + 19 + at.letters * 0.14, small * grown(room, row.id), shake(room, row.id) * 0.2, coinsLeft(my) < row.price && !grows(room, row.id)));
+    const tag = !canBring(row.id) && !waving(room, row.id) && !comes && (() => drawTag(brush, row.price, cell.x + shake(room, row.id) * 7, cell.y + 19 + at.letters * 0.14, small * grown(room, row.id), shake(room, row.id) * 0.2, coinsLeft(my) < row.price && !grows(room, row.id)));
     if (tag && !grows(room, row.id)) tag();
     drawLabel(brush, my, row, cell, at);
     if (tag && grows(room, row.id)) tag();                                                                     // a big tag may cover the words for a moment
@@ -812,16 +836,23 @@ const Carry = (() => {
     label.lines.forEach((words, i) => say(brush, words, cell.x, cell.y + 26 + at.letters * (0.86 + i * 1.14), at.letters));
   }
 
-  // Xochi stays with the thing she lends you. Has it gone home? Then she waves for a moment, and up she flies.
+  // Is there something of hers to lend? Then Xochi sits on the bag or on the roof of the van, so she never hides anything on the shelf.
+  // Is it too narrow up there on a small phone? Then she floats a little lower, in front of the van.
+  // Has her thing gone home? Then she waves for a moment, and up she flies. right and down: the bag or the van moves with her.
+  const HER_SEAT = { bag: { x: 212, y: -174, big: 1.2 }, van: { x: 172, y: -291, big: 1.05 } }, HER_HEIGHT = 80;
+  function drawLender(brush, room, at, t, right = 0, down = 0) {
+    const { my } = room, row = my.rows.find(row => isLent(row.id) || waving(room, row.id)), waves = row && waving(room, row.id), { x, y, big } = onStage(at, HER_SEAT[my.where]);
+    if (row) drawXochi(brush, waves ? x : x + right, Math.max(y, at.air + HER_HEIGHT * big) + down, big, t, waves, my.gone || room.time - my.cheer < 0.9);
+  }
   const waving = ({ my, time }, id) => my.bye && my.bye.id === id && time - my.bye.since < WAVE ? time - my.bye.since + 0.001 : 0;
 
-  function drawXochi(brush, x, y, big, t, waves) {
+  function drawXochi(brush, x, y, big, t, waves, joy) {
     const off = Math.max(0, (waves || 0) - WAVE + 0.6) / 0.6, floats = calmMotion ? 0 : Math.sin(t * 2) * 2.5 + off * off * 90;
     brush.save();
     brush.globalAlpha = 1 - off;
     kit.glow(brush, x, y - 34 * big - floats, 92 * big, "255, 210, 90", 0.95);
     kit.glow(brush, x, y - 34 * big - floats, 58 * big, "255, 250, 215", 0.95);
-    drawPerson(brush, "xochi", waves ? "cheer" : "stand", x, y - floats, t, { size: 0.7 * big });
+    drawPerson(brush, "xochi", waves || joy ? "cheer" : "stand", x, y - floats, t, { size: 0.7 * big });
     brush.restore();
   }
 
@@ -890,7 +921,6 @@ const Carry = (() => {
   function drawFlying(brush, room, id, at, t) {
     const { x, y, big } = placeOf(room, id, at);
     drawThing(brush, id, x, y, big, t);
-    if (isLent(id) || waving(room, id)) drawXochi(brush, x + 40 * big, y, big, t);                  // she flies along
   }
 
   // One more pile of mats jumps from the shelf to the last seat that is taken.
@@ -923,8 +953,7 @@ const Carry = (() => {
       drawThing(brush, id, place.x, place.y + lift - breathes, place.big, t);
     }
     stage(brush, at, () => { for (let i = 0; i < POCKETS; i++) paintPocket(brush, i); }, 0, lift);
-    const lent = my.list.find(id => isLent(id)), place = lent && placeOf(room, lent, at);
-    if (lent) drawXochi(brush, place.x + (place.flying ? 40 : 54) * place.big, place.y + lift - (place.flying ? 0 : 82) * place.big, place.big, t);           // she sits on the edge of the bag
+    drawLender(brush, room, at, t, 0, lift);                                                          // she sits on the edge of the bag
     if (my.gone) stage(brush, at, () => dropMat(brush, room));
     drawDressing(brush, room, at, t);
   }
@@ -968,6 +997,7 @@ const Carry = (() => {
       drawMusic(brush, my, t);
     }, away, bump);
     stage(brush, at, () => drawWheels(brush, away / 38), away);
+    drawLender(brush, room, at, t, away, bump);
     brush.restore();
     stage(brush, at, () => {
       drawPicnic(brush, room, t);
@@ -1299,6 +1329,7 @@ const Carry = (() => {
   // ==========================================================
 
   const WORDS = { bag: "Two pockets. Pick two.", van: "The van has four seats. What comes along?" };
+  const FULL = { bag: "The bag is full. ¡Vámonos!", van: "The van is full. ¡Vámonos!" };          // everything is packed, so the line stops asking
   const CHOOSING = { hand: "packPick", say: room => room.my.words, patience: THINKING, most: 900, done: driveOff };
 
   addRoom("packBag", {
@@ -1312,7 +1343,7 @@ const Carry = (() => {
     chapter: "parks", name: "The van", music: "parks",
     start: room => start(room, "van"), draw,
     beats: [CHOOSING,
-            { say: room => room.how.bye ?? "The van is full. ¡Vámonos!", seconds: 3.2, start(room) { room.my.gone = true; Sound.play("horn"); } }]
+            { say: room => room.how.bye ?? FULL.van, seconds: 3.2, start(room) { room.my.gone = true; Sound.play("horn"); } }]
   });
 
   // ["pack", "bag"], ["pack", "van"], and ["pack", "van", { boxes: 2 }] when two seats are taken already.

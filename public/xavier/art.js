@@ -3072,7 +3072,7 @@
     themes: themes,
     addTheme: addTheme,
     // Handy brushes for making your own art. Try them in story/ files.
-    kit: { TAU, INK, SHADOW, SHINE, hash, pick, begin, mix, lighter, darker, roundBox, circle, oval, polygon, star,
+    kit: { TAU, INK, SHADOW, SHINE, hash, pick, begin, mix, toRGB, lighter, darker, roundBox, circle, oval, polygon, star,
            inked, toy, roundShadow, box, line, inkedLine, rivet, hiddenCanvas, glow, gradient, makeStrip, layerY, ceiling,
            wrapped, hillY, paintHill, eachTile, paintWindow, paintTiledRoof, paintSmallHouse, paintBush, paintRoundTree,
            paintTallTree, windUpKey, grumpyEye },

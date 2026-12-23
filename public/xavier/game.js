@@ -10,7 +10,8 @@ const view = { x: 0, y: 0, w: 960, h: 540, zoom: 1, sky: 0, soil: 0 };
 const STEP = 1 / 120;
 const calmMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-let scene = "title";     // title, string, quick, turn, maker, changing, naming, stickers, home, grownups, bag, card, play, pause, won, over
+let scene = "title";     // title, string, quick, turn, maker, changing, naming, stickers, home, bag, card, play, pause, won, over
+// ... and grownups, the page for grown-ups
 let levelNumber = 0;
 let world = null;
 let hero = null;
@@ -140,7 +141,7 @@ const book = { pages: [], now: 0, since: 0, after: null, place: null };
 
 // after() runs when you turned the last page, or skipped them.
 // place says where the pages happen: a level, or a chapter of the Story. Both have a year, a name and a theme.
-//   place.skip === false hides the Skip button.   place.later = { words, go } makes a second way out of it.
+//   place.opening says this is where the chapter begins, also when a room came first.   place.skip === false hides the Skip button.   place.later = { words, go } makes a second way out of it.
 // A page can have, besides everything in book.js:
 //   button   the word on the button      es     the same words in Spanish
 //   quote    real words somebody said    note   a small question you can tap
@@ -166,7 +167,7 @@ function showPage() {
   words("cardText", (Story.spanish && page.es) || page.words);
   words("cardGo", page.button || (last ? "Let's go" : "Next"));
   document.getElementById("cardSkip").hidden = !canSkip(last);
-  document.getElementById("card").classList.toggle("quietName", book.now > 0 || Boolean(Story.now().step));      // the name of the chapter is only big on its very first page
+  document.getElementById("card").classList.toggle("quietName", book.now > 0 || Boolean(Story.now().step) && !book.place.opening);      // the name of the chapter is only big on its very first page
   const truth = page.truth && { ...page.truth, ...(Story.spanish && page.truth.es) };
   showPaper(page.quote || truth && { words: truth.big, under: truth.after, small: truth.small }, truth);
   showNote(page.note);
@@ -202,7 +203,7 @@ function showPaper(paper, truth) {
   if (paper) ["words", "under", "small"].forEach((name, i) => { box.children[i].textContent = paper[name] || ""; });
 }
 
-// The page for grown-ups comes with the chapter about the fall. Not there yet? Then no button leads to it.
+// The page for grown-ups (grownups.js). Is it not in this copy? Then no button leads to it.
 const hasGrownUps = typeof GrownUps !== "undefined";
 
 // A small question. Tap it, and it tells you. Tap again, and it folds up. It only shows after a grown-up checked it (checked: true in her-story.js).
@@ -217,22 +218,31 @@ function showNote(note) {
     Sound.play("paper");
     box.hidden = !box.hidden;
     box.replaceChildren(...tell.map(text => { const line = document.createElement("p"); line.textContent = text; return line; }));
+    if (!box.hidden) box.scrollIntoView({ block: "nearest" });               // on a phone held sideways the last line would be below the edge
   };
 }
 
 // Two fast taps are one tap: a new page does not listen for a moment.
 let justNow = 0;                                         // when this page came
-function tooFast() { return performance.now() - justNow < A_MOMENT; }
+function tooFast() { return performance.now() - justNow < (busyThumbs ? A_LOOK : A_MOMENT); }
+
+// You rang the bell and your thumbs still run and jump? Then they would turn the next page before you saw it.
+// So the won page, and the first page of the book after a level, a room or the won page, listen a bit later.
+const A_LOOK = 1200, JUST_TAPPED = 1500;                 // milliseconds
+let busyThumbs = false;                                  // is this such a page?
+function thumbsAreBusy() { return scene === "won" || Object.values(keys).some(Boolean) || Thumbs.count() > 0 || performance.now() - firstTap.at < JUST_TAPPED; }
 
 // Small fingers tap twice, and not always fast. Did the first tap open this page? Then the next one on the same spot was meant for the page before.
 // The pages of the book are left out, so you can turn them as quickly as you like.
+// On a page for busy thumbs, a finger that goes on and on in the same spot has to rest first, but never longer than STILL_TAPPING.
 const DOUBLE_TAP = 700, SAME_SPOT = 40;                  // milliseconds, and pixels on the glass
-const firstTap = { x: 0, y: 0, at: -DOUBLE_TAP, again: false };
+const firstTap = { x: 0, y: 0, at: -DOUBLE_TAP, last: -DOUBLE_TAP, again: false };      // last: the newest tap, also when it did not count
 
 addEventListener("pointerdown", event => {
   const { clientX: x, clientY: y, timeStamp: at } = event;
-  const same = Math.hypot(x - firstTap.x, y - firstTap.y) < SAME_SPOT && at - firstTap.at < DOUBLE_TAP;
-  firstTap.again = same && justNow > firstTap.at && scene !== "card";
+  const same = Math.hypot(x - firstTap.x, y - firstTap.y) < SAME_SPOT && at - (busyThumbs ? firstTap.last : firstTap.at) < DOUBLE_TAP;
+  firstTap.again = same && justNow > firstTap.at && (busyThumbs ? at - justNow < STILL_TAPPING : scene !== "card");
+  firstTap.last = at;
   if (!firstTap.again) Object.assign(firstTap, { x, y, at });
 }, true);
 
@@ -248,6 +258,7 @@ function nextPage() {
   Sound.play("paper");
   if (book.now === book.pages.length - 1) return closeBook();
   book.now++;
+  busyThumbs = false;                                      // you turned a page yourself, so you are looking
   showPage();
 }
 
@@ -371,6 +382,7 @@ function showWonPage(id) {
   else {
     fillWonPage(level, best, { name: level.name, coinCount: 0, marbleCount: best.mats.filter(Boolean).length, marbles: [0, 1, 2], time: best.time, folks: 0, awake: 0 });
     document.getElementById("wonCoins").textContent = "";
+    if (!best.time) for (const one of ["wonMarbles", "wonTime", "wonBest"]) document.getElementById(one).textContent = "";      // you never rang the bell here? Then there is no time to show
   }
   setScene("won");
 }
@@ -380,9 +392,12 @@ function nextLevelNumber(number) { return LEVELS.findIndex((level, i) => i > num
 
 function fillWonPage(level, best, ran = world) {
   const words = (id, text) => { document.getElementById(id).textContent = text; };
+  const stops = Story.stopsHere();                                        // after a heavy chapter nothing hurries you on. The lamps show the way then
   const theEnd = level.order === 9 && !Story.isOn();                      // after the ninth level, go and see your room. In the Story there is more to come
-  document.getElementById("nextLevel").classList.toggle("main", !theEnd);
-  document.getElementById("wonHome").classList.toggle("main", theEnd);
+  const yellow = stops ? "wonMap" : theEnd ? "wonHome" : "nextLevel";
+  for (const id of ["nextLevel", "wonHome", "wonMap"]) document.getElementById(id).classList.toggle("main", id === yellow);
+  const lamps = document.getElementById("wonMap");
+  if (stops) lamps.parentElement.prepend(lamps); else lamps.parentElement.append(lamps);      // the yellow one comes first
   words("wonTitle", !Story.isOn() && level.ending || ran.name + " complete!");
   words("wonCoins", ran.coinCount + (ran.coinCount === 1 ? " coin" : " coins"));
   words("wonMarbles", ran.marbleCount + " of " + ran.marbles.length + (level.order ? " yoga mats" : " marbles"));
@@ -394,8 +409,8 @@ function fillWonPage(level, best, ran = world) {
   const last = !Story.isOn() && nextLevelNumber(LEVELS.indexOf(level)) < 0;
   words("nextLevel", Quick.isTurns() ? "Next turn" : last ? "Quick play" : Story.isOn() ? "Next" : "Next level");
   words("wonMap", Story.isOn() ? "All lamps" : "Quick play");
-  document.getElementById("wonMap").hidden = last && !Quick.isTurns();
-  document.getElementById("nextLevel").hidden = Story.stopsHere();        // after a heavy chapter nothing hurries you on
+  lamps.hidden = last && !Quick.isTurns();
+  document.getElementById("nextLevel").hidden = stops;
   document.getElementById("wonHome").hidden = Story.isOn() && !hadRoomBefore() && !storyRoom();      // no key to Morgan Street yet: it is a surprise
   nameWonHome();
 }
@@ -572,8 +587,9 @@ function drawTitle() {
   shade.addColorStop(1, "rgba(43, 18, 48, 0)");
   ctx.fillStyle = shade;
   ctx.fillRect(0, -sky, view.w * 0.62, all);
-  const wall = titleFloor();                                          // the door you drew in the last chapter stands behind your hero
-  if (CHAPTERS.nextpage) CHAPTERS.nextpage.drawDoor(ctx, view.w * (wall.upright ? 0.7 : 0.74), wall.floor, (wall.upright ? 320 : 400) * wall.size);
+  const wall = titleFloor(), under = wall.floor - titleSpot("#title p", "bottom"), doorTall = Math.min((wall.upright ? 300 : 340) * wall.size, under * 0.9);
+  const doorX = FOUNDERS.includes(chosenHero.id) && wall.upright ? view.w * 0.7 : view.w - doorTall * (wall.upright ? 0.47 : 0.42);
+  if (CHAPTERS.nextpage) CHAPTERS.nextpage.drawDoor(ctx, doorX, wall.floor, doorTall, 1, clock);      // the door you drew in the last chapter stands beside your hero, under the words
   const action = SHOW_OFF[Math.floor(clock / 1.6) % SHOW_OFF.length];
   if (FOUNDERS.includes(chosenHero.id)) return drawTitleTrio(action);
   const spot = titleFloor(), room = (spot.floor - titleSpot("#title p", "bottom")) / spot.size;
@@ -1004,6 +1020,7 @@ const isEnter = event => event.code === "Enter" || event.code === "NumpadEnter";
 function enterGoesOn(event) { return isEnter(event) && !(document.activeElement && document.activeElement.closest("button, a, input")); }
 
 function press(name, down) {
+  if (down) firstTap.at = performance.now();               // a key is a tap, too
   if (inRoom()) return Rooms.key(name, down);
   if (down && !keys[name]) {
     if (name === "jump") keys.jumpHit = true;
@@ -1077,7 +1094,7 @@ if (matchMedia("(pointer: coarse)").matches) useTouch(true);
 // Signs talk about keys. On a touch screen they talk about thumbs.
 const THUMB_WORDS = [
   ["Arrow keys to run,\nSpace", "Slide to run,\ntap"], ["Arrow keys", "Slide"], ["Run, then hold Down", "Flick to the side"],
-  ["Stand still, hold Down", "Stand still, pull down"], ["hold Down to spin", "Flick to spin"], ["On hills, hold Down", "On hills, flick ahead"],
+  ["Stand still, hold Down", "Stand still, pull down"], ["hold Down to spin", "Flick to spin"], ["On hills, hold Down", "On hills,\nflick ahead"],
   ["Run and hold Down", "Flick ahead"], ["press Down", "flick down"], ["Press jump", "Tap"], ["Space", "Tap"]
 ];
 function signWords(text) {
@@ -1154,6 +1171,7 @@ function ring(one) { one.focus({ focusVisible: true }); one.scrollIntoView({ blo
 // ---------- menus ----------
 
 function setScene(name) {
+  busyThumbs = ["play", "won"].includes(scene) && ["won", "card"].includes(name) && thumbsAreBusy();
   scene = name;
   justNow = performance.now();
   if (name !== "play" && name !== "pause") matchMusicSpeed(1);
@@ -1206,7 +1224,10 @@ function showPauseButtons() {
   stopBreathing();
 }
 
-function isCalmNow() { return Story.isOn() ? Story.isCalm() : Boolean(world && world.calm || Rooms.now() && Rooms.now().calm); }
+function isCalmNow() {
+  const room = Rooms.now();                                // a quiet room can be in a lively chapter, too
+  return Boolean(room && room.calm) || (Story.isOn() ? Story.isCalm() : Boolean(world && world.calm));
+}
 
 // Three slow breaths, on the break page. Xochi's light grows and gets small again. You only breathe along.
 const breaths = { since: null };
@@ -1288,15 +1309,21 @@ function nextNewLevel() {
 
 // Little messages at the top. If a few come at once, they wait their turn.
 // In a room and in a quiet chapter they wait until it is over, so nothing ever lies on the words there.
-const toasts = [];
-let toastEnd = 0;                                        // 0: the first one waits
+// On a page of the book they hang in the air above the paper, next to Pause. In a flat window there is no air, so they wait until the book is closed.
+const toasts = [], flatWindow = matchMedia("(max-height: 560px)");
+const SEEN = 1;                                          // seconds. Was it there that long? Then it does not come back later, on a page where it means nothing any more
+let toastEnd = 0, toastSince = 0;                        // toastEnd 0: the first one waits
 // page: these words belong to one page. You left it? Then they are gone, too.
 function toast(text, page = "") { toasts.push({ text, page }); }
 
-function toastsWait() { return inRoom() || ["play", "card", "pause", "won"].includes(scene) && isCalmNow(); }
+function toastsWait() { return inRoom() || scene === "card" && flatWindow.matches || ["play", "card", "pause", "won"].includes(scene) && isCalmNow(); }
 
 function moveToasts() {
-  if (toastEnd && toastsWait()) { document.getElementById("toast").hidden = true; toastEnd = 0; }      // it comes back later
+  if (toastEnd && toastsWait()) {
+    if (clock - toastSince > SEEN) toasts.shift();
+    document.getElementById("toast").hidden = true;
+    toastEnd = 0;
+  }
   if (toastEnd && (clock > toastEnd || toasts[0].page && toasts[0].page !== scene)) { toasts.shift(); toastEnd = 0; showToast(); }
   if (toasts.length && !toastEnd && !toastsWait()) showToast();
   placeToast();
@@ -1307,6 +1334,7 @@ function showToast() {
   box.hidden = toasts.length === 0;
   if (toasts.length === 0) return;
   box.textContent = toasts[0].text;
+  toastSince = clock;
   toastEnd = clock + Math.max(1.9, 0.8 + toasts[0].text.length * 0.06);      // long words stay longer
 }
 
@@ -1314,9 +1342,11 @@ function showToast() {
 // So it never lies on somebody's face, on a name or on a button.
 function placeToast() {
   const box = document.getElementById("toast"), words = toastEnd ? document.querySelector("#" + scene + " .smallWords") : null, spot = words && words.getBoundingClientRect();
-  document.body.classList.toggle("message", Boolean(words));
-  const away = words && spot.top < 0;                      // you scrolled, and the small words are gone. Then it may be as wide as the page
-  Object.assign(box.style, words ? { left: spot.left + "px", top: Math.max(6, spot.top) + "px", maxWidth: (away ? innerWidth - spot.left * 2 : scene === "title" ? Math.max(spot.width, Math.min(275, innerWidth - spot.left * 2)) : spot.width) + "px" } : { left: "", top: "", maxWidth: "" });
+  const farDown = Boolean(words) && spot.top < 0, there = Boolean(words) && !farDown;      // farDown: you scrolled, and the small words are gone
+  document.body.classList.toggle("farDown", farDown);
+  document.body.classList.toggle("message", there);
+  const wide = there && scene === "title" ? Math.max(spot.width, Math.min(275, innerWidth - spot.left * 2)) : there ? spot.width : 0;
+  Object.assign(box.style, there ? { left: spot.left + "px", top: Math.max(6, spot.top) + "px", maxWidth: wide + "px" } : { left: "", top: "", maxWidth: "" });
 }
 
 function showMute(muted) {

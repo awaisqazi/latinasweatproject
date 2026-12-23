@@ -210,9 +210,11 @@ const HEROES = (function () {
   function cheek(b, x, y, r = 12, color = "rgba(255, 110, 120, 0.6)") { spot(b, x, y, r, r * 0.75, color); }
 
   // While somebody says something hard nobody smiles (faceNow, below). Then every mouth is a calm line.
+  // And who rests on a mat has only a small smile. Nobody laughs in their sleep.
   function quiet(b, x, y, wide) {
-    if (faceNow !== "serious") return false;
-    bend(b, [x - wide, y, x, y + 1, x + wide, y], 7.5, INK);
+    if (faceNow !== "serious" && faceNow !== "asleep") return false;
+    const smiles = faceNow === "asleep" ? 7 : 1;
+    bend(b, [x - wide, y, x, y + smiles, x + wide, y], 7.5, INK);
     return true;
   }
 
@@ -389,13 +391,13 @@ const HEROES = (function () {
     b.restore();
   }
 
-  // Which face is painted now: "" is the everyday face, "closed" has the eyes shut, "you" looks out of the picture,
-  // and "serious" looks at you, too, and does not smile.
+  // Which face is painted now: "" is the everyday face, "closed" has the eyes shut, "asleep" has a small smile, too,
+  // "you" looks out of the picture, and "serious" looks at you and does not smile.
   let faceNow = "";
   const looksAtYou = () => faceNow === "you" || faceNow === "serious";
 
   function founderEye(b, x, y, wide, tall, side, look) {
-    if (faceNow === "closed") {                                                                // a soft, happy line
+    if (faceNow === "closed" || faceNow === "asleep") {                                                                // a soft, happy line
       if (look.eyeRim) bend(b, [x - wide - 2, y + 1, x, y + 11, x + wide + 2, y + 1], 12, look.eyeRim);
       bend(b, [x - wide - 2, y, x, y + 11, x + wide + 2, y], 6.5, INK);
       return;

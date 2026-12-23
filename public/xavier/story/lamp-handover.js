@@ -21,6 +21,8 @@
   const MATS = 6;                         // taps. Five mats for the class, and the last one
   const EIGHT = [3.8, 2, 2.2];            // the eight seconds: a mat is empty, she looks, nothing moves
   const SHE_GOES = 1.9;                   // when she walks to the front, all by herself
+  const TURNS = 0.26;                     // then she turns around to you, and it takes this long
+  const ASKS = 30;                        // "Is this you?" waits so many quiet seconds for an answer
   const FLY = 0.24, UNROLL = 0.42, WALK_IN = 1.25;       // a mat flies, it rolls open, somebody comes in
   const BREATH_IN = 2.4, BREATH_OUT = 2.6, HOLD_LONG = 4;
 
@@ -263,7 +265,7 @@
 
   function atTheFront(room) {
     const u = herPlace(room);
-    Object.assign(room.my.her, { u, z: 1, goU: u, goZ: 1, way: [], flip: false, walks: false, turned: room.time });
+    Object.assign(room.my.her, { u, z: 1, goU: u, goZ: 1, way: [], walks: false, turned: room.time });
   }
 
   function thumbsMove(room) { Object.assign(room.my, { thumbs: "mat", thumbsSince: room.time }); }
@@ -277,7 +279,7 @@
   }
 
   function askBeats() {
-    return [{ hand: "tap", say: "Is this you?", each: choose, done: decide, spots(room) {
+    return [{ hand: "tap", say: "Is this you?", patience: ASKS, most: 90, each: choose, done: decide, spots(room) {
       const at = places(room.box), [one] = room.my.heroes, y = at.up ? at.bottom - 74 : at.near - 6, far = at.up ? 150 : 196;
       return [...(one.hero ? [{ id: one.id, name: "That's me!", x: at.middle - far, y }] : []), { id: "new", name: "Somebody new", x: at.middle + far, y }];
     } }];
@@ -286,7 +288,7 @@
   function doorBeats() {
     return [
       { say: "There you are!", start: room => { room.my.came = room.time; Sound.music("studio"); Sound.play("chime"); } },
-      { hand: "tap", say: "One mat is empty. Who sits on it?", each: choose, done: decide, spots(room) {
+      { hand: "tap", say: "One mat is empty. Who sits on it?", patience: ASKS, most: 90, each: choose, done: decide, spots(room) {
         const at = places(room.box), old = room.my.heroes.map((one, i) => ({ id: one.id, hero: one.hero, ...doorPlace(at, i) })).filter(one => one.hero);
         const [up, big] = at.up ? [48, 23] : [34, 36];       // on a narrow phone the rings are smaller, so three of them fit next to each other
         const rings = old.map(({ id, x, y, size }) => ({ id, x, y: y - up * size, size: big * size })), high = Math.min(...old.map(one => one.y - 100 * one.size));
@@ -296,9 +298,13 @@
   }
 
   function choose(room, id) { room.my.pick = id; }
+  // "Somebody new" opens the mirror. No answer at all? Then it is the one we asked about, the first one in the row.
+  // So nobody who made a person before has to make one again, just because they read slowly.
   function decide(room) {
-    const one = room.my.heroes.find(other => other.id === room.my.pick && other.hero);
-    if (one) thisIsMe(one);                                // nobody was picked? Then the mirror opens
+    const { my } = room, here = my.heroes.filter(one => one.hero), one = my.pick ? here.find(other => other.id === my.pick) : here[0];
+    if (!one) return;
+    my.pick = one.id;
+    thisIsMe(one);
   }
 
   // Your old heroes come in at the door and stand in a line next to Margarita. Number 0 is the one you played last, and stands in front.
@@ -480,8 +486,8 @@
 
   function addMargarita(list, brush, room, at, t) {
     const { her } = room.my, p = floorAt(at, her.u, her.z), since = t - her.turned, faces = her.turned !== -1;
-    const turn = faces && since < 0.3 && !calmMotion ? Math.max(0.12, Math.abs(Math.cos(since / 0.3 * Math.PI))) : 1;       // she turns around
-    const looksAtYou = faces && since > 0.15, { sits } = room.my, air = airNow(room);
+    const turn = faces && since < TURNS && !calmMotion ? 1 - Math.sin(since / TURNS * Math.PI) * 0.3 : 1;       // she turns around: a bit narrow in the middle, but never thin like paper
+    const looksAtYou = faces && since > TURNS / 2, { sits } = room.my, air = airNow(room);
     const pose = her.walks ? "walk" : looksAtYou ? sits >= 0 ? "breatheStand" : "handOut" : "stand";             // you sit down, and she breathes with you. She stays up, so you can see her face
     list.push({ y: p.y, paint() {
       shadow(brush, p.x, p.y, 30 * p.size);

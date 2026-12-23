@@ -33,14 +33,17 @@ const HER = herTable({
   firstClass: "The first class of new teachers started that summer.",
   haveARoom: "Now they have a room. She rolls out a mat for each one.",
   stillYourLight: "She is your teacher now. And I'm still your light.",
+  twoNights: "Halloween night, 1993. A little girl in a princess dress was on her way to this city, and her dad was waiting.",
+  oneSentence: "Your teacher ended her classes with one sentence. What's yours?",
   about: "She leads the studio. She is an engineer too, and she wrote a children's book!",
   said: herTable({
     A: {"words":"“You just took a class by an immigrant that lives here in Chicago.”","under":"Margarita, at the end of the classes she taught at a big yoga chain.","small":"The gray room in this game is made up."},
-    D: {"words":"“It has always been the people standing in this room.”","under":"Margarita, talking about LSP in the Chicago Reader."}
+    D: {"words":"“It has always been the people standing in this room.”","under":"Margarita, on graduation night. Chicago Reader, August 21, 2026."}
   }),
   notes: herTable({
-    immigrant: {"checked":false,"ask":"","tell":[]},
-    dreamer: {"checked":false,"ask":"","tell":[]}
+    immigrant: {"checked":true,"ask":"What's an immigrant?","tell":["An immigrant is somebody who moved here from another country. To make a home."]},
+    dreamer: {"checked":true,"ask":"What's a Dreamer?","tell":["Dreamers came here as kids. This is home.","Some have something called DACA. It lets them work here, two years at a time.","It doesn't say: stay for good. Many still wait for that."]},
+    ice: {"checked":true,"ask":"What's ICE?","tell":["ICE is a part of the government. It sounds like ice, but it is three letters: I, C, E.","Part of its job is about who may stay in this country.","The police officer and the crossing guard you know have a different job."]}
   })
 });
 

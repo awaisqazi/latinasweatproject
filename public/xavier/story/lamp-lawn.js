@@ -68,6 +68,11 @@
   const ROLLS = ["#17b890", "#e4572e", "#7a5bb0", "#f2b134", "#4c86c6", "#d9567a", "#2fa79a"];      // colors of mats
   const PLUM = "#2b1b33", CREAM = "#fff4e1", SUN = "#ffd23f";
 
+  // Are you Xochi? She is as wide as three people. On this lawn she is a bit smaller, so nobody next to her is hidden.
+  const AS_XOCHI = 0.7;
+  const isXochi = () => heroNow().id === "mascot";
+  const yourSize = () => isXochi() ? AS_XOCHI : 1;
+
 
   // ==========================================================
   //  2. THE PAGES
@@ -77,6 +82,8 @@
     { words: "One morning, class went downtown. To a very big lawn.", light: 0.3, draw: drawFirstPage, close: 320, who: ["happy", "stand", "stand"] },
     { words: "Your training class came along. Hundreds of other people came, too.", light: 0.3, draw: drawClassPage, close: 304 }
   ];
+  const pages = () => isXochi() ? PAGES.map(page => ({ ...page, who: null, xochi: false })) : PAGES;      // then she does not fly over herself, and page 1 draws the four of you
+  const WITH_XOCHI = [["vanessa", "stand", -116, -1, 1], ["vero", "stand", 78, -1, 1], ["margarita", "happy", -62, 3, 1.08], ["mascot", "happy", 4, 6, 1.2 * AS_XOCHI]];      // who, what, how far from the middle, how low, how big
 
   // On other pages people start out gray and wake up. Here nobody is gray, not even for a moment: this morning everybody is wide awake.
   // The middle of the page is 0, and its floor is 24 steps over the edge.
@@ -84,6 +91,7 @@
     [[-89, "stand"], [-29, "wave"], [41, "talk"], [113, "stand"], [143, "wave"]].forEach(([x, pose], i) => {          // in the gaps between you and the three
       People.draw(brush, People.make(7000 + i, "yoga"), pose, wide / 2 + x, tall - 29 - (i % 2) * 3, t + i, { size: 0.86, flip: i % 3 === 1 });
     });
+    if (isXochi()) WITH_XOCHI.forEach(([who, does, x, low, size], i) => drawFounder(brush, who, does, wide / 2 + x, tall - 24 + low, size, t + i * 0.4));
   }
 
   // Your class stands in front. Behind it are the hundreds, a bit paler, because they are farther away.
@@ -93,7 +101,7 @@
     if (!hundreds || hundreds.wide !== wide || hundreds.tall !== tall) hundreds = { wide, tall, picture: kit.hiddenCanvas(wide, tall, 2.4, pen => paintHundreds(pen, wide, tall - 24)) };
     brush.drawImage(hundreds.picture, 0, 0, wide, tall);
     CLASS.forEach(([who, pose], i) => {
-      const x = wide / 2 + (i - 3) * 38, y = tall - 25, how = { size: 0.64, flip: i > 3 };
+      const x = wide / 2 + (i - 3) * 38, y = tall - 25, how = { size: 0.64 * (who === "you" ? yourSize() : 1), flip: i > 3 };
       People.mat(brush, x, y, 0.52, ROLLS[i]);
       if (!drawPerson(brush, who, pose, x, y - 1, t + i, how)) drawPerson(brush, "vero", pose, x, y - 1, t + i, how);        // are you Margarita yourself? Then Vero comes along
     });
@@ -650,7 +658,7 @@
 
   // When a founder is the player she can not stand here, too: then spare comes.
   function paintSoul(brush, one, pose, size, flip, t, top) {
-    const how = { size: size * 0.98, flip, top, holds: pose === "carryMat" ? "mat" : undefined };
+    const how = { size: size * 0.98 * (one.who === "you" ? yourSize() : 1), flip, top, holds: pose === "carryMat" ? "mat" : undefined };
     if (!drawPerson(brush, one.who, pose, 0, 0, t, how)) drawPerson(brush, one.spare, pose, 0, 0, t, how);
     if (top) chestX(brush, one.who, pose, 0, 0, t, size * 0.98, flip);
   }
@@ -671,9 +679,10 @@
 
   // ---------- the lawn seen from behind you ----------
 
+  const SKY_TOP = "#58aee4";
   function paintMorning(pen, box, ground) {
     const sky = pen.createLinearGradient(0, box.top, 0, ground);
-    ["#58aee4", "#93d0f0", "#d3ecef", "#fff0cf"].forEach((color, i) => sky.addColorStop(i / 3, color));
+    [SKY_TOP, "#93d0f0", "#d3ecef", "#fff0cf"].forEach((color, i) => sky.addColorStop(i / 3, color));
     pen.fillStyle = sky;
     pen.fillRect(box.left, box.top, box.wide, ground - box.top + 4);
     const sunX = box.left + box.wide * 0.13, sunY = ground - Math.min(250, (ground - box.top) * 0.66), light = pen.createRadialGradient(sunX, sunY, 8, sunX, sunY, 210);
@@ -986,7 +995,7 @@
     if (my.mine === null && my.shot !== ALL && room.you.pose !== "stand" && t - room.you.since < 0.7) mine = { pose: room.you.pose, since: t - room.you.since };      // warming up
     if (my.van.snacks) drawSmallOnes(brush, room, row, wide, mine, t, top);
     drawSoul(brush, { who: "you", spare: "mate5" }, mine.pose, row.x, row.y, row.size, t, { since: mine.since, lean: bump * 0.5 * my.hatSide });
-    if (heroNow().id !== "mascot") drawXochi(brush, room, row, t);
+    if (!isXochi()) drawXochi(brush, room, row, t);
     if (silly < 0.5) drawBump(brush, row, silly / 0.5);
   }
 
@@ -1199,14 +1208,20 @@
   const inShirt = (who, top) => top ? { ...who, top, colors: {} } : who;
 
   // The finished photo: the same picture, with a cream frame. It lies on a picnic cloth.
+  // It never lies under the Pause button: on an upright phone it is below the button, and else it is to the left of it.
+  const PAUSE = { low: 62, wide: 104 }, PRINT = { size: 0.84, edge: 22, air: 28, tilt: 0.025 };       // PAUSE and air are in pixels of the glass
+  function printSpot({ upright, left, wide, tall, top, bottom, safe }) {
+    const air = PRINT.air / view.scale, from = upright ? safe + PAUSE.low / view.scale : top, free = upright ? wide : wide - PAUSE.wide / view.scale;
+    return { x: left + free / 2, y: (from + bottom) / 2, size: Math.min(PRINT.size, (free - air - tall * PRINT.tilt) / (wide + PRINT.edge * 2), (bottom - from - air - wide * PRINT.tilt) / (tall + PRINT.edge * 2)) };
+  }
   function drawPrint(brush, room, t) {
-    const { my, box } = room, since = t - my.photoAt, part = calmMotion ? 1 : smooth(since / 0.7), small = 1 - 0.14 * part, center = box.top + box.tall / 2, edge = 22;
+    const { my, box } = room, since = t - my.photoAt, part = calmMotion ? 1 : smooth(since / 0.7), center = box.top + box.tall / 2, { edge } = PRINT, spot = printSpot(box), way = (from, to) => from + (to - from) * part, small = way(1, spot.size);
     paintBox(brush, box.left, box.top, box.wide, box.tall, "#fff1d8");
     for (let x = box.left; x < box.right; x += 72) paintBox(brush, x, box.top, 36, box.tall, "rgba(217, 86, 122, 0.42)");
     for (let y = box.top; y < box.bottom; y += 72) paintBox(brush, box.left, y, box.wide, 36, "rgba(217, 86, 122, 0.42)");
     brush.save();
-    brush.translate(box.middle, center);
-    brush.rotate(-0.025 * part);
+    brush.translate(way(box.middle, spot.x), way(center, spot.y));
+    brush.rotate(-PRINT.tilt * part);
     brush.scale(small, small);
     inked(brush, () => brush.rect(-box.wide / 2 - edge, -box.tall / 2 - edge, box.wide + edge * 2, box.tall + edge * 2), "#fffaf0", 6, PLUM);
     brush.beginPath();
@@ -1216,6 +1231,30 @@
     drawPhoto(brush, room, my.photoAt);
     brush.restore();
     if (since < 0.4 && !calmMotion) { brush.globalAlpha = 0.8 * (1 - since / 0.4); paintBox(brush, box.left, box.top, box.wide, box.tall, "#ffffff"); brush.globalAlpha = 1; }
+  }
+
+  // The true card shows the photo again. Now it is alive, and the flag goes up once more.
+  // There is no room around it, so it keeps its painted pictures in an album of its own.
+  // CARD: how much of the photo you see, from the grass up and from left to right. A card has not so much sky. whole: how tall the photo is in the room.
+  const CARD = { upright: { high: 790, across: 660, whole: 1074 }, sideways: { high: 500, across: 640, whole: 540 } };
+  let album = null;
+  function drawPhotoCard(brush, wide, tall, t, age) {
+    const look = wide < tall * 1.2 ? CARD.upright : CARD.sideways, size = Math.min(tall / look.high, wide / look.across);
+    brush.save();
+    brush.scale(size, size);                                               // now everything is as big as in the room
+    const sharp = brush.getTransform().a, packed = CARRY.filter(({ id }) => Carry.isPacked(id)).map(({ id }) => id);
+    const is = [wide, tall, sharp, heroNow().id, matColor("you"), ...packed].join();
+    if (!album || album.is !== is) album = { is, ...photoAlbum(wide / size, tall / size, look, sharp), my: startLawn() };
+    album.my.up = calmMotion ? 1 : 0.35 + 0.65 * smooth(age - 0.4);
+    if (album.box.top > 0) paintBox(brush, 0, 0, wide / size, album.box.top + 1, SKY_TOP);        // a very tall card: more sky over the photo
+    drawPhoto(brush, album, t);
+    brush.restore();
+  }
+  function photoAlbum(wide, bottom, look, sharp) {
+    const box = { upright: look === CARD.upright, left: 0, right: wide, wide, middle: wide / 2, top: bottom - look.whole, bottom, tall: look.whole }, painted = {};
+    const strip = (name, w, h, paint) => painted[name] = painted[name] || kit.hiddenCanvas(w, h, sharp, paint);
+    const wall = paint => pen => { pen.translate(0, -box.top); paint(pen, box); };
+    return { box, strip, painted: (brush, name, paint) => brush.drawImage(strip(name, wide, box.tall, wall(paint)), 0, box.top, wide + 2, box.tall + 2) };      // a bit more, so no thin line of the page shows at the edge
   }
 
   // The flag comes up while somebody holds it. Let go, and it only leans a little. In the finished photo it stands still.
@@ -1355,12 +1394,12 @@
       world.gadgets.sort((a, b) => back(a) - back(b));
     },
     steps: [
-      ["pages", PAGES],
+      ["pages", pages],
       ["pack", "van"],
       ["level", "lawnRun"],
       ["room", "lawnWave"],
       ["news", 5],
-      ["card", { after: "A morning class at Millennium Park. LSP called it a big milestone: from the South Side to the heart of Chicago.", big: "August 16, 2025" }]
+      ["card", { after: "A morning class at Millennium Park. LSP called it a big milestone: from the South Side to the heart of Chicago.", big: "August 16, 2025", draw: drawPhotoCard, xochi: false }]     // her face is on the flag already
     ],
     quick: [{ room: "lawnStage", name: "The Big Lawn", picture: drawLamp }]
   });

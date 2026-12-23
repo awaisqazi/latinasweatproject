@@ -348,7 +348,7 @@ const Cartoons = (() => {
     },
     bones: kit.bonesOf(xavierArm, xavierLeg), hairPin: { x: 204, y: 178 }, swingingHair: nothing,
     hairBehind(b) { toy(b, "#33211f", () => oval(b, 202, 98, 58, 57), () => shade(b, 190, 88, 60, 58)); }, hairInFront: xavierHair,
-    behind: { x: 176, y: 214, paint(b) {
+    behind: { x: 176, y: 214, stands: true, paint(b) {                                  // when he lies down it stands behind him
       toy(b, BAG, () => roundBox(b, 60, 176, 116, 158, 34), () => {
         shade(b, 104, 236, 66, 90);
         bend(b, [70, 226, 116, 214, 172, 226], 7, dark(BAG, 0.35));
@@ -494,7 +494,7 @@ const Cartoons = (() => {
     const plan = PLANS[name](), person = kit.founder(plan), parts = {};
     if (plan.behind) { person.paint.extra = plan.behind.paint; person.joints.extra = { x: plan.behind.x, y: plan.behind.y }; }
     for (const { id } of PART_LIST) parts[id] = { ...pieceOf(person.paint[id]), ...person.joints[id] };
-    built[name] = { id: plan.id, name: plan.name, kind: "puppet", size: person.size, parts, bones: person.bones, stats: { ...NORMAL_STATS }, feel: { ...NORMAL_FEEL, openArms: true },
+    built[name] = { id: plan.id, name: plan.name, kind: "puppet", size: person.size, parts, bones: person.bones, stats: { ...NORMAL_STATS }, feel: { ...NORMAL_FEEL, openArms: true }, standsBehind: Boolean(plan.behind && plan.behind.stands),
                     headWith: plan.faceless ? null : face => { kit.setFace(face); const piece = pieceOf(person.paint.head); kit.setFace(""); return piece; } };
     return built[name];
   }
@@ -662,7 +662,7 @@ const HOLDS = (() => {
 //  wide and 132 tall, and it looks a little to the right.
 //  COSTUMES go over the body: 0, 0 is between the hips.
 //    drawPerson(brush, "you", "stand", x, y, t, { hat: "crown" })
-//    drawPerson(brush, "xavier", "talk", x, y, t, { over: "tamal", hat: "tamal" })
+//    drawPerson(brush, "girl", "talk", x, y, t, { over: "coat", hat: "cat" })
 // ============================================================
 
 const HATS = (() => {
@@ -781,16 +781,15 @@ function drawCart(brush, x, y, t = 0, more = {}) {
   toy(brush, teal, () => roundBox(brush, -140, -164, 292, 118, 16), () => {
     brush.fillStyle = "rgba(43, 27, 46, 0.18)";
     brush.fillRect(-140, -66, 292, 24);
-    bend(brush, [-124, -152, 132, -152], 7, SHINE);
   });
-  toy(brush, cream, () => roundBox(brush, -112, -138, 212, 58, 10), null, 9);
+  toy(brush, cream, () => roundBox(brush, -122, -141, 256, 62, 10), null, 9);
   brush.fillStyle = "#e0457b";
-  brush.font = "900 42px 'Trebuchet MS', 'Arial Rounded MT Bold', sans-serif";
+  brush.font = "900 52px 'Trebuchet MS', 'Arial Rounded MT Bold', sans-serif";
   brush.textAlign = "center";
   brush.textBaseline = "middle";
   brush.save();
-  if (more.flip) { brush.translate(-6, 0); brush.scale(-1, 1); brush.translate(6, 0); }    // letters are never backwards
-  brush.fillText("TAMALES", -6, -107);
+  if (more.flip) { brush.translate(6, 0); brush.scale(-1, 1); brush.translate(-6, 0); }    // letters are never backwards
+  brush.fillText("TAMALES", 6, -108);
   brush.restore();
   toy(brush, "#ffd23f", () => roundBox(brush, -152, -176, 316, 20, 10), null, 10);
 
@@ -859,6 +858,7 @@ const onWheels = who => who === "you" ? Boolean(heroNow().rolls) : (lookOf(who) 
 
 // more: size, flip, from and blend (glide out of an older pose), gray (0 to 1), socks (a color), holds (a thing),   mat: a # color for the mat they carry, like "#e4572e",
 //   hand: { x, y } a place in the picture for the holding hand,   otherHand: { x, y } a place for the other one, for whoever is held on both sides,   reach: -1 holds somebody on the left,   whistle: false (never on you) or true (always),
+//   shoes: true (whoever has bare feet puts shoes on. For a street, or a room without mats),
 //   hat and over: a hat of HATS and a costume of COSTUMES ("" takes the hat off),   top: another color for the shirt,   older: true (one year taller),
 //   face: "you", "closed", "up", or "serious" (looks at you and does not smile),   back: true (margarita3 only),   still: true (feet stand still, for pushCart and rideBike)
 // Gives back false when nobody was drawn.
@@ -991,7 +991,7 @@ function drawWhole(brush, one, h, t, pose) {
   if (h.whistle) { brush.save(); brush.translate(size * -0.03, size * -0.2); brush.scale(0.14, 0.14); HOLDS.list.whistle(brush); brush.restore(); }
   brush.restore();
   if (h.thing) { brush.save(); brush.translate(26, -34); brush.scale(0.2, 0.2); h.thing(brush); brush.restore(); }
-  if (WHOLE_MOVES[pose] && !["rideBike", "rest"].includes(pose)) chalkPerson(brush, pose, 0, (one.size || 64) * -1.25 - 6, t);
+  if (WHOLE_MOVES[pose] && !["rideBike", "rest", "breathe", "breatheStand"].includes(pose)) chalkPerson(brush, pose, 0, (one.size || 64) * -1.25 - 6, t);
 }
 
 const WHOLE_MOVES = {
@@ -1023,7 +1023,7 @@ function chalkPerson(brush, pose, x, y, t, color = "#fffdf4") {
 }
 
 function drawCrowdPerson(brush, look, pose, x, y, t, more) {
-  if (more.top) look = topped(look, more.top);
+  if (more.top || more.shoes && !look.shoes) look = changed(look, more.top || look.top, look.shoes || more.shoes && Art.kit.pick(SNEAKERS, look.number || 0, 6));
   const size = (more.size || 1) * CROWD_SIZE * (more.older ? 1.16 : 1), real = size * look.size, side = more.flip ? -1 : 1;
   const onPage = spot => spot && [(spot.x - x) * side / real, (spot.y - y) / real];
   const paint = thingOf(look, pose, more), both = pose === "liftWeight", closed = ["breathe", "breatheStand", "rest"].includes(pose);
@@ -1041,11 +1041,11 @@ function drawCrowdPerson(brush, look, pose, x, y, t, more) {
   if (pose === "rideBike") crowdBike(brush, x, y, real * side, real, more.still ? 0.6 : t * 6, "", true);
 }
 
-// The same person in a shirt of another color. Each one is made once.
-const toppedLooks = {};
-function topped(look, top) {
-  const key = look.number + look.style + top;
-  return toppedLooks[key] = toppedLooks[key] || { ...look, top, colors: {} };
+// The same person in a shirt of another color, or with shoes on. Each one is made once.
+const changedLooks = {}, SNEAKERS = ["#f4efe6", "#ffd23f", "#ff6b57"];
+function changed(look, top, shoes) {
+  const key = [look.number, look.style, top, shoes].join();
+  return changedLooks[key] = changedLooks[key] || { ...look, top, shoes, colors: {} };
 }
 
 function crowdBike(brush, x, y, wide, tall, turn, color, near) {
@@ -1060,7 +1060,7 @@ function crowdBike(brush, x, y, wide, tall, turn, color, near) {
 
 // Where a head is in the picture, and how big: { x, y, size, turn }. A head is about 104 * size wide and 132 * size tall, and
 // a hat of HATS fits when you paint it at x, y with this size and this turn. more is the same as for drawPerson, and more.t is the time.
-//    const head = headSpot("beto", "sit", x, y, { size: 1.6 });
+//    const head = headSpot("meche", "sit", x, y, { size: 1.6 });
 // Nobody was drawn? Then there is no head, and you get null. A founder who is the player is only there as "you", so ask for "you".
 // How does it know? It draws the person with a hat that only looks where it is, on a page of one dot.
 // That is as much work as drawing them, so ask once for each pose and keep the answer. Please not for everybody in every picture.

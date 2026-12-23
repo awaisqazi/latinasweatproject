@@ -658,7 +658,6 @@ window.Home = (function () {
     boxes: [[252, 474, 44, 9], [294, 484, 34, 7], [262, 438, 30, 5], [420, 336, 40, 3], [120, 326, 34, 4], [370, 538, 46, 8]]
   };
 
-  // The same room after the wall came. boards: where the new wall starts, at the back and in front. The couch waits in a box.
   const WALL_WIDE = {
     wide: 860, tall: 420, ceiling: 86, floor: 272, smallest: 820,
     posts: [246, 470], door: 50, window: [706, 100, 112], boards: [604, 772], clips: [100, 112, 138, 78],

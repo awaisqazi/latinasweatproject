@@ -433,7 +433,7 @@
   }
 
   addRoom("parksStory", {
-    chapter: "parks", name: "Story Time", music: "dusk", paper: true,
+    chapter: "parks", name: "Story Time", music: "dusk", paper: true, smallName: true,
     start: () => ({ pages: 0, close: 0, turnedAt: -9 }),
     beats: [turnTo(1), turnTo(2), turnTo(3), { hand: "watch", seconds: 4.5, say: HER.readIt }],      // then everybody listens
     step(room, dt) {

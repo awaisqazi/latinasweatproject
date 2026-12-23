@@ -26,7 +26,7 @@ const STICKERS = [
   { id: "everybody",    name: "Everybody up",    how: "Wake up everybody in one level",        won: w => everybodyJoined(w) },
   { id: "furnished",    name: "Welcome home",    how: "Put all ten things in My room",    won: () => savings.owned.length >= Home.ITEMS.length },
   { id: "new-friend",   name: "New friend",      how: "Finish a level as somebody new",         won: () => !Story.isOn() && chosenHero.id !== FIRST_HERO },
-  { id: "my-own",       name: "I made this",     how: "Finish a level as a hero you drew",     won: () => heroNow().me || !heroNow().preset && heroNow().kind !== "top" }
+  { id: "my-own",       name: "I made this",     how: "Finish a level as a hero you made",     won: () => heroNow().me || !heroNow().preset && heroNow().kind !== "top" }
 ];
 
 function stickersWon() {

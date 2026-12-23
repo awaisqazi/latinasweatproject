@@ -42,7 +42,4 @@ window.TWEAKS = {
   // ---------- cheats ----------
   cantGetHurt: false,  // change to true to be invincible
   startLevel:  0,      // 1 to 9 jumps right to that level. 0 = where you left off
-
-  // ---------- the story ----------
-  showWall:   true     // false tells the chapter without the wall in the middle of the room. Then it is called "Full House"
 };

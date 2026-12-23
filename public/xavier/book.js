@@ -71,6 +71,7 @@ const BOOK = {
       { words: "Want to know a secret about light? It gets bigger when you share it.", light: 0.7, hush: 0.3, crowd: 0, xochi: 1.4 },
       { words: "On a pink, candlelit night, new yoga teachers graduated. Now they can light up a room, too!", light: 0.8, hush: 0.1, crowd: 6, poses: ["clap", "cheer", "sway"],
         who: ["happy", "dance", "happy"] },
+      { words: "Tonight, one of them is you.", light: 0.9, draw: drawYouGraduate, story: true }
     ],
     talk: [["start", "Shh... so many candles. Even the Hush is listening."], ["lantern 1", "They studied so hard for this."], [0.6, "Every new teacher is a new light."], ["lantern 2", "Clap for them!"], ["bell", "One more hug. Okay, ten more."]],
     big: "100", after: "teaching certifications earned so far, every one on a full scholarship."
@@ -86,14 +87,14 @@ const BOOK = {
   gala: {
     pages: [
       { words: "It takes a lot of friends to keep a light going. So everybody dressed up for dinner, music and a fashion show.", light: 0.8, hush: 0.2, crowd: 6, poses: ["talk", "clap", "cheer"], who: ["happy", "stand", "dance"] },
-      { words: "But the Hush was close that night. By then, everybody knew: soon it would be time to leave Morgan Street.", light: 0.5, hush: 0.75, crowd: 6, poses: ["stand", "talk"], face: true }
+      { words: "But the Hush was close that night. By then, everybody knew: soon it would be time to leave Morgan Street.", light: 0.5, hush: 0.75, crowd: 6, poses: ["talk", "stand", "sit", "sway", "talk", "clap"], pairs: true, face: true }
     ],
     talk: [["start", ["Look at us! So fancy.", "A museum, in fancy shoes. We brought the party."]], ["lantern 1", "All these friends came to help."], ["lantern 2", "The runway is all yours. Strut!"], [0.73, "Brr. Did you feel that? The Hush is back."], ["bell", "Whatever comes next, we're together."]],
     big: "$71,000", after: "and more was raised to help keep classes going."
   },
   popups: {
     pages: [
-      { words: "Boxes. Tape. One last look up at the white arches. Then it was time to leave Morgan Street.", theme: "studio", light: 0.2, hush: 0.7, crowd: 5, poses: ["carry", "stand", "carry"], props: [["crate", 126, 0], ["crate", -140, 0]] },
+      { words: "Boxes. Tape. One last look up at the white arches. Then it was time to leave Morgan Street.", theme: "studio", light: 0.2, hush: 0.7, crowd: 5, poses: ["carry", "stand", "carry"], props: [["box", 126, 0], ["box", -140, 0]] },
       { words: "And my light got very, very small.", light: 0.02, hush: 1, crowd: 0, xochi: 0.6, face: true },
       { words: "But look! The people were still there. So class went to them: a gallery that glowed pink, and a room with golden walls.", light: 0.4, hush: 0.3, crowd: 5, poses: ["warrior", "breathe", "cheer"],
         who: ["run", "run", "run"], props: [["marble", -142, 20]] },
@@ -111,14 +112,14 @@ const BOOK = {
   },
   muralpark: {
     pages: [
-      { words: "Then a door opened. Wooden beams. Brick walls. One big room at Mural Park, with nothing in it but an echo.", light: 0.6, hush: 0.95, crowd: 0, xochi: 1.1 },
-      { words: "So friends came for three days to help set it up. Mats! Plants! Boxes and boxes and boxes!", light: 0.75, hush: 0.2, crowd: 7, poses: ["carry", "carry", "talk"], props: [["crate", 140, 0]] },
-      { words: "Tonight the gold scissors are ready, and the whole room will count down. Hurry! They're waiting for us!", light: 0.85, hush: 0, crowd: 5, poses: ["film", "clap", "cheer"], who: ["stand", "happy", "happy"], ribbon: true }
+      { words: "Then a door opened. Wooden beams. Brick walls. One big space at Mural Park, with nothing in it but an echo.", light: 0.6, hush: 0.95, crowd: 0, xochi: 1.1 },
+      { words: "So friends came to help set it up. Mats! Plants! Boxes and boxes and boxes!", light: 0.75, hush: 0.2, crowd: 7, poses: ["carry", "carry", "talk"], props: [["box", 140, 0]] },
+      { words: "Tonight the gold scissors are ready, and the whole room will count down. Hurry! They're waiting for us!", light: 0.85, hush: 0, crowd: 5, poses: ["film", "clap", "cheer"], who: ["stand", "happy", "happy"], ribbon: true, year: "November 15, 2026" }
     ],
     talk: [["start", "A new home! It smells like wood and paint."], ["lantern 1", "So much room! What should we put here?"], ["lantern 2", "Everybody we met came along! Even the Hush."], [0.775, "Listen! They're going to count down!"], ["won", "We're home."]],
-    big: "1,004", after: "visits to class in the very first week at Mural Park.",
+    big: "20,000", after: "square feet of room to flow. That is our new home at Mural Park.",
     ending: [
-      { words: "And my light? Look around. My light is everybody.", light: 1, hush: 0, crowd: 9, poses: ["cheer", "dance", "clap"], who: ["happy", "happy", "happy"] },
+      { words: "And my light? Look around. My light is everybody.", light: 1, hush: 0, crowd: 9, poses: ["cheer", "dance", "clap"], who: ["happy", "happy", "happy"], year: "November 15, 2026" },
       { words: "The Hush? It stayed! It comes at the end of every class, when everybody lies down and rests. That is the good kind of quiet.", light: 0.8, hush: 0.35, crowd: 6, poses: ["rest"], face: true, mats: true },
       { words: "This story is true. I'm made up, and so are a few friends you met. And somewhere, right now, somebody is rolling out a mat. Maybe next time it's you.", light: 1, hush: 0, crowd: 0, xochi: 1.45, button: "The end" }
     ]
@@ -159,7 +160,7 @@ function drawBookPage(brush, level, page, t, age = 9) {
   brush.translate(-left, 0);
 
   drawPageWorld(brush, page.theme || level.theme, glass, t);
-  drawPageHush(brush, page, wide, tall, t);
+  drawPageHush(brush, page, wide, tall, floor, t);
   Art.ground(brush, [{ x: -60, y: floor }, { x: middle, y: floor }, { x: wide + 60, y: floor }], tall + 60, page.theme || level.theme);
 
   if (page.draw) {                                         // a picture of its own. low: it stands at the bottom of a high picture, and the world of this chapter is above it
@@ -199,14 +200,16 @@ function drawPageWorld(brush, theme, { zoom, wide, tall, left }, t) {
 // Nothing stands outside a narrow picture.
 function stayIn(x, most) { return Math.max(-most, Math.min(most, x)); }
 
-function drawPageHush(brush, page, wide, tall, t) {
+// The sleeping cloud floats over the heads. Is there no room up there? Then it is a smaller cloud.
+function drawPageHush(brush, page, wide, tall, floor, t) {
   if (!page.hush) return;
   brush.fillStyle = "rgba(92, 92, 118, " + page.hush * 0.72 + ")";
   brush.fillRect(0, 0, wide, tall);
   if (page.face) {
+    const over = page.crowd && !page.poses.includes("rest") ? floor - 82 : tall, size = Math.min(0.72, over / 122);
     brush.save();
-    brush.translate(Math.min(wide * 0.8, wide - 66) + Math.sin(t * 0.5) * 5, tall * 0.3);
-    brush.scale(0.72, 0.72);
+    brush.translate(Math.min(wide * 0.8, wide - 66) + Math.sin(t * 0.5) * 5, Math.min(tall * 0.3, over - 60 * size));
+    brush.scale(size, size);
     drawHushFace(brush, 0, 0, t, 1);
     brush.restore();
   }
@@ -214,31 +217,33 @@ function drawPageHush(brush, page, wide, tall, t) {
 
 // People stand behind the founders. When there is light, they wake up one after another.
 // Is a high picture too narrow for all of them? Then every second one steps back into a row of their own.
+// pairs: they stand two and two and look at each other, like people who talk.
 function drawPageCrowd(brush, level, page, middle, floor, t, age) {
   const style = (CROWDS[level.id] || level).style || "street", howMany = page.crowd || 0, spread = Math.min(318, middle * 2 - 14);
   const back = floor > 180 && spread / howMany < (page.poses.includes("rest") ? 70 : 34) ? 30 : 3;      // who lies down needs more room
   const people = Array.from({ length: howMany }, (_, i) => i);
   if (back > 3) people.sort((a, b) => b % 2 - a % 2);                         // the row in the back is painted first
   for (const i of people) {
-    const x = middle - spread / 2 + (i + 0.5) * spread / howMany, pose = page.poses[i % page.poses.length], up = i % 2 * back;
+    const x = middle - spread / 2 + (i + 0.5) * spread / howMany + (page.pairs ? 6 - i % 2 * 12 : 0), pose = page.poses[i % page.poses.length], up = i % 2 * back;
     const lit = page.light > 0.15 ? Math.max(0, Math.min(1, (age - 0.5 - Math.abs(x - middle) / 130) * 2)) : 0;
     if (page.mats || page.poses.includes("dog")) People.mat(brush, x, floor - 4 - (back > 3 ? up : 0), 0.8, Art.kit.pick(["#17b890", "#e4572e", "#7a5bb0", "#4c86c6"], i, 3));
-    People.draw(brush, People.make((level.seed || (level.order || 0) * 40) + i, style), pose, x, floor - 5 - up, t + i, { size: 0.86, awake: lit, flip: i % 3 === 1 });
+    People.draw(brush, People.make((level.seed || (level.order || 0) * 40) + i, style), pose, x, floor - 5 - up, t + i, { size: 0.86, awake: lit, flip: page.pairs ? i % 2 === 1 : i % 3 === 1 });
   }
 }
 
 // First Margarita is in the middle. From the empty mat on it is you, and she stands at your side.
 // Whoever is in the middle is painted last, so nobody is in front of them.
 const WITH_YOU = { vanessa: -116, margarita: -62, vero: 78, you: 4 };       // how far from the middle, when there are four of you
+const YOU_RUN = { vanessa: -86, margarita: -36, vero: 104, you: 34 };       // hair flies behind you when you run. So in a narrow picture everybody runs closer together
 function drawPageFounders(brush, page, middle, floor, t, age) {
   const [margarita, vanessa, vero] = page.who.map((action, i) => action === "wave" && !isTheirName(i, age) ? "stand" : action);
-  const you = youOnPages(), at = you ? WITH_YOU : { vanessa: -78, margarita: 0, vero: 78 }, is = id => Boolean(you) && you.id === id;      // are you one of the three? Then you are there only once
+  const you = youOnPages(), at = you ? vanessa === "run" && middle < 170 ? YOU_RUN : WITH_YOU : { vanessa: -78, margarita: 0, vero: 78 }, is = id => Boolean(you) && you.id === id;      // are you one of the three? Then you are there only once
   if (vanessa && !is("vanessa")) drawFounder(brush, "vanessa", vanessa, middle + at.vanessa, floor - 1, 1, t + 0.4);
   if (vero && !is("vero")) drawFounder(brush, "vero", vero, middle + at.vero, floor - 1, 1, t + 0.9);
   if (page.ribbon) drawRibbonBand(brush, middle, floor);
   if (margarita) drawFounder(brush, "margarita", margarita, middle + at.margarita, floor + (you ? 3 : 6), you ? 1.08 : 1.2, t);
   if (page.ribbon) drawGoldScissors(brush, middle + at.margarita + 27, floor - 27, t);
-  if (you) drawHeroOnPage(brush, you, margarita || "stand", middle + at.you, floor + 6, 1.2, t + 0.2);
+  if (you) drawHeroOnPage(brush, you, margarita || "stand", middle + at.you, floor + 6, you.id === "mascot" ? 0.92 : 1.2, t + 0.2);      // Xochi is as wide as two people
 }
 
 // Who stands in the middle: the hero of your Story. null: the story is still about Margarita, or you are her.
@@ -275,8 +280,18 @@ function drawPageXochi(brush, page, { x, y, size }, t) {
 function drawProp(brush, what, x, y, theme, t) {
   if (what === "marble") Art.marble(brush, { x, y, i: 0 }, t, theme);
   if (what === "crate") Art.crate(brush, { x: x - 22, y: y - 44, w: 44, h: 44 }, theme);
+  if (what === "box") drawTapedBox(brush, x, y);
   if (what === "spring") Art.spring(brush, { x, y, squash: 0 }, t, theme);
   if (what === "pinata") Art.pinata(brush, { x, y }, t);
+}
+
+// A plain cardboard box for moving, with tape over the lid.
+function drawTapedBox(brush, x, y) {
+  const parts = [["#2b1b33", -26, -44, 52, 44], ["#d9a566", -23, -41, 46, 38], ["#e8bd84", -23, -41, 46, 9], ["#b98249", -23, -32, 46, 2], ["#fff4e1", -6, -41, 12, 19], ["#b98249", 9, -13, 10, 2], ["#b98249", 9, -9, 10, 2]];
+  for (const [color, left, top, wide, high] of parts) {
+    brush.fillStyle = color;
+    brush.fillRect(x + left, y + top, wide, high);
+  }
 }
 
 // The red ribbon for the big day, tied between two gold posts.
@@ -351,6 +366,18 @@ function drawHeroOnPage(brush, one, action, x, y, size, t) {
 // ==========================================================
 
 const PAGE_INK = "#2b1b33";
+
+
+// Graduation: your class claps, and the light is on you. Everybody in this row can teach now.
+function drawYouGraduate(brush, wide, tall, t) {
+  const middle = wide / 2, floor = tall - 24;
+  Art.kit.glow(brush, middle, floor - 50, 150, "255, 226, 150", 0.9);
+  [["mate1", -138], ["mate2", -97], ["mate3", -56], ["mate4", 50], ["mate5", 90]].forEach(([who, dx], i) => {
+    drawPerson(brush, who, i % 2 ? "cheer" : "clap", middle + dx, floor - 4 - (i % 2) * 3, t + i, { size: 0.8, flip: dx > 0 });
+  });
+  drawPerson(brush, "margarita", "clap", middle + 130, floor + 2, t, { size: 0.9, flip: true });
+  drawPerson(brush, "you", "cheer", middle, floor + 8, t, { size: 1.08 });
+}
 
 
 // ==========================================================

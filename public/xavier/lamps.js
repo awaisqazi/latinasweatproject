@@ -27,26 +27,49 @@ const Lamps = (() => {
 
   // ---------- opening the page ----------
 
-  function open() {
+  // theEnd: the very last chapter is over. For a moment you see only its lamp, and then all the others.
+  function open(theEnd = false) {
     leaveTheGame();
     const ids = LAMPS.filter(id => CHAPTERS[id]), lamps = ids.map(lampFor);
     if (ids.length < LAMPS.length) lamps.push(lastLamp(ids.length));
     if (!Story.whereNow()) standHere(lamps[lamps.length - 1].querySelector(".swing"));      // all of them shine: you and Xochi wait at the last one
     page.replaceChildren(...lamps);
     keepBackInSight();
+    page.parentElement.classList.toggle("theEnd", theEnd === true);
     setScene("string");
+    lastInTheMiddle();
     showWhereYouAre(lamps, Math.max(0, ids.indexOf(Story.whereNow()) + 1 || lamps.length) - 1);
     Sound.play("lantern");
   }
+
+  // Is the last lamp alone in its row? Then it hangs in the middle, and the string goes from edge to edge.
+  function lastInTheMiddle() {
+    const columns = getComputedStyle(page).gridTemplateColumns.split(" ").length, last = page.lastElementChild, alone = columns > 1 && page.children.length % columns === 1;
+    page.style.setProperty("--columns", columns);
+    last.classList.toggle("alone", alone);
+    if (alone) last.querySelector("svg").innerHTML = [-3, -2, -1, 0, 1, 2, 3].map(rope).join("");
+  }
+  addEventListener("resize", () => { if (scene === "string") lastInTheMiddle(); });
 
   // The page opens at the lamp where your story goes on. It is in the middle of the picture.
   // The lamps light up one by one, and the first one is the first one you see.
   function showWhereYouAre(lamps, now) {
     const glass = page.parentElement.getBoundingClientRect();
+    page.style.removeProperty("--air");
     lamps[now].scrollIntoView({ block: "center" });
+    giveItAir(lamps[now], glass);
     neverCutTheTop(lamps[now], glass, lamps[now].offsetTop === lamps[0].offsetTop);
+    wholeRowFirst(lamps[now], glass);
     const first = Math.max(0, lamps.findIndex(lamp => lamp.getBoundingClientRect().bottom > glass.top));
     lamps.forEach((lamp, i) => { lamp.querySelector(".on").style.animationDelay = Math.max(0, i - first) * LAMP_LOOK.oneByOne + "s"; });
+  }
+
+  // Near the end of the page a lamp can not come up to the middle. Then the page gets some evening air under it.
+  function giveItAir(lamp, glass) {
+    const row = lamp.getBoundingClientRect(), short = (row.top + row.bottom - glass.top - glass.bottom) / 2;
+    if (short < 1) return;
+    page.style.setProperty("--air", Math.ceil(short) + "px");
+    lamp.scrollIntoView({ block: "center" });
   }
 
   // You see the big words and their buttons whole, or not at all. The first row of lamps always has them.
@@ -56,6 +79,17 @@ const Lamps = (() => {
     const fits = lamp.getBoundingClientRect().bottom + paper.scrollTop <= glass.bottom, down = paper.scrollTop + top.bottom - glass.top;
     const tooFar = down > paper.scrollHeight - paper.clientHeight;      // on a big glass the page is too short to roll them away. Then we stay at the top
     paper.scrollTop = firstRow || fits || tooFar ? 0 : down;
+  }
+
+  // On a phone held sideways only one row fits. Then it starts at the top edge, or you would read the names of lamps you can't see.
+  // Is it the last row? Then the page gets as much air under it as it needs (--air).
+  function wholeRowFirst(lamp, glass) {
+    const paper = page.parentElement, row = lamp.getBoundingClientRect();
+    if (!paper.scrollTop || glass.height > row.height * 2) return;
+    page.style.removeProperty("--air");
+    const top = paper.scrollTop + row.top - glass.top, most = paper.scrollHeight - paper.clientHeight;
+    if (top > most) page.style.setProperty("--air", Math.ceil(top - most) + "px");
+    paper.scrollTop = top;
   }
 
   // The words and the buttons at the top scroll away with the lamps. Then a small Back button waits in the corner.
@@ -77,6 +111,10 @@ const Lamps = (() => {
   // --edge is what is dark at the side of the evening: the phone's camera, or the rest of a very wide window (see 2.4 in game.js).
   const FREE = 54;                                         // how wide that strip is
   const LOOK = `
+    #lampList { padding-bottom: var(--air, 0px); }
+    .lamp.alone { grid-column: 1 / -1; justify-self: center; width: calc(100% / var(--columns)); }
+    @keyframes laterOn { from { opacity: 0; visibility: hidden; } }
+    #string.theEnd :is(header, .backAgain, .lamp:not(:last-child)) { animation: laterOn 1.2s 2.4s both; }
     #string { --edge: max(var(--right), 50vw - 120vh); --inside: max(16px + var(--right), 5vw); }
     #string > :is(header, .backAgain) { grid-area: 1 / 1; }
     .backAgain { position: sticky; top: 0; height: 0; z-index: 2; }
@@ -101,6 +139,7 @@ const Lamps = (() => {
     lamp.classList.toggle("lit", lit);
     const here = Story.whereNow() === id, swing = lamp.querySelector(".swing");
     if (here) standHere(swing);
+    else if (boxes.story.waits.lamp && boxes.story.lamp === id) swing.append(bookmark());
     else if (!lit) swing.append(chalkStar());
     if (chapter.green && (lit || here)) swing.append(greenMat(chapter.green));
     lamp.setAttribute("aria-label", chapter.name + (lit ? ". Play it again" : ""));
@@ -120,10 +159,11 @@ const Lamps = (() => {
     return lamp;
   }
 
+  const rope = n => '<path d="M' + n * 100 + ' 1 q50 33 100 0"/>';                      // one piece of the string. n: so many lamps farther to the right
   function makeLamp(i, name, year, [off, on]) {
     const lamp = document.createElement("button"), swing = document.createElement("span"), title = document.createElement("b"), small = document.createElement("small");
-    lamp.innerHTML = '<svg viewBox="0 0 100 20" preserveAspectRatio="none"><path d="M0 1 Q50 34 100 1"/></svg>';      // its piece of the string
-    if (i < LAMPS.length - 1) lamp.firstChild.innerHTML += '<path d="M100 1 Q150 34 200 1"/>';                          // and the next piece, so the string goes on to the edge
+    lamp.innerHTML = '<svg viewBox="0 0 100 20" preserveAspectRatio="none">' + rope(0) + '</svg>';      // its piece of the string
+    if (i < LAMPS.length - 1) lamp.firstChild.innerHTML += rope(1);                       // and the next piece, so the string goes on to the edge
     lamp.className = "lamp";
     lamp.style.setProperty("--i", i);
     swing.className = "swing";
@@ -245,6 +285,19 @@ const Lamps = (() => {
     return chalk;
   }
 
+  // You tapped a lamp far ahead and stopped in the middle of it. A ribbon keeps your page there. Xochi still waits where your story goes on (waits in story.js).
+  function bookmark() {
+    const ribbon = canvasWith(120, 200, brush => {
+      brush.lineJoin = "round";
+      inked(brush, () => Art.kit.polygon(brush, [28, 10, 92, 10, 92, 186, 60, 152, 28, 186]), "#e0343f", 11, INK);
+      Art.kit.box(brush, 36, 16, 9, 146, "rgba(255, 255, 255, 0.32)");
+      inked(brush, () => star(brush, 61, 74, 5, 25, 11.5, 0), "#ffd23f", 6, INK);
+    });
+    ribbon.className = "extra";
+    ribbon.style.cssText = "width: 22%; right: 9%; top: 12%";
+    return ribbon;
+  }
+
   function pictureOfXochi() {
     const light = canvasWith(200, 200, brush => {
       glow(brush, 100, 100, 99, "255, 236, 150", 1);
@@ -265,7 +318,11 @@ const Lamps = (() => {
   }
 
   // ---------- the green mat ----------
-  // green in a chapter says where it is: at her window, in her kitchen, on a box, or at one of the four windows of Mural Park.
+  // green in a chapter says where it is, and here is the place of the mat in each of those pictures.
+  const MAT_LIES = {
+    window: [75, 116],
+    kitchen: [75, 116],
+  };
 
   function greenMat(where) {
     const picture = canvasWith(150, 140, brush => {
@@ -277,11 +334,6 @@ const Lamps = (() => {
       };
       brush.lineJoin = brush.lineCap = "round";
       if (where === "window") glass(75, 104, 66, 92);
-      if (where === "four") for (const x of [22, 57, 92, 127]) glass(x, 100, 28, 58);
-      if (where === "boxes") {
-        ink("#d29a5c", () => brush.rect(34, 50, 82, 56));
-        box(brush, 68, 53, 14, 50, "#f3dcb4");
-      }
       if (where === "kitchen") {                           // her big pot, and it is warm
         for (const x of [56, 75, 94]) brush.stroke(new Path2D("M" + x + " 34 q9 -8 0 -15 q-9 -7 0 -14"));
         ink("#3f8fc2", () => roundBox(brush, 38, 50, 74, 56, 10));
@@ -289,7 +341,7 @@ const Lamps = (() => {
         ink("#3f8fc2", () => roundBox(brush, 112, 60, 14, 14, 5));
         ink("#5fb0de", () => roundBox(brush, 32, 40, 86, 15, 7));
       }
-      paintRoll(brush, { window: [75, 116], four: [106, 112], boxes: [75, 34], kitchen: [75, 116] }[where] || [75, 116]);
+      paintRoll(brush, MAT_LIES[where] || MAT_LIES.window);
     });
     picture.className = "extra";
     picture.style.cssText = "left: -4%; right: auto; top: 62%; width: 38%";

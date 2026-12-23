@@ -1878,7 +1878,8 @@
       t.coinRow(5, 330);
 
       t.flat(460);
-      t.sign(70, "Run, then hold Down\nto cut the ribbon");
+      t.sign(190, "Run, then hold Down\nto cut the ribbon");      // not closer to the first two people: somebody shy says "Stay?" there, right over their heads
+      t.taken = [[560, 700]];                                  // this piece of floor stays free
       t.gadget("ribbon", 330);
 
       t.up(280, 80);

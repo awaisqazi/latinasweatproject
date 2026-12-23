@@ -1542,7 +1542,7 @@
   }
 
   addPages("openingHola", "", [
-    { say: "Hola! I'm Xochi, a little light.", draw: drawHola, skip: true, tall: { x: 0, foot: 58, wide: 210, tall: 200 }, flat: { x: 0, foot: 38, wide: 230, tall: 178 } },
+    { say: "¡Hola! I'm Xochi, a little light.", draw: drawHola, skip: true, tall: { x: 0, foot: 58, wide: 210, tall: 200 }, flat: { x: 0, foot: 38, wide: 230, tall: 178 } },
     { say: "This story is true. I'm made up, and so are a few friends you'll meet.", draw: drawShrug, tall: { x: 0, foot: 20, wide: 226, tall: 262 }, flat: { x: 0, foot: 46, wide: 350, tall: 172 } }
   ], { mark: "hug" });
   const MOON_PAGE = { say: HER.princess, draw: drawMoonNight, tall: { x: 0, foot: 172, wide: 186, tall: 196 }, flat: { x: 0, foot: 163, wide: 230, tall: 162 } };

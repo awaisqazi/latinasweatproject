@@ -30,6 +30,8 @@
   const REACH_TIME = 1.6;                   // seconds that everybody reaches up
   const LOOK_AROUND = 1.2;                  // seconds you stand in the empty room
   const ONE_BREATH = 4.5;                   // seconds: everybody in, everybody out
+  const SOFT = { up: 170, deep: 44, wide: 206 };                           // the floor behind the hole is so much higher. The shelf is so deep in the hole, and so long
+  const PILE = { wide: 308, room: 88, wait: 10 };                          // the pile of yoga blocks, how high its secret room is, and the seconds until Xochi helps
 
   // Everything from your bag and from the van (carry.js). This time it all comes along.
   const LOAD = ["mats", "speaker", "posters", "shirts", "snacks", "warm"];
@@ -44,7 +46,8 @@
 
   // ==========================================================
   //  2. NEW THINGS IN THE OLD LEVEL
-  //  They only stand there. Nothing in the level moves for them.
+  //  Nothing in the level moves for them. The door and the window
+  //  only stand there. The other two help you, but only in the Story.
   // ==========================================================
 
   // Doña Meche sits by a window, on her green mat. She waves when you run by.
@@ -76,6 +79,34 @@
       drawStreetDoor(ctx, g.x, g.y, 100, 178);
       drawRolledMat(ctx, g.x + 62, g.y, 0.8, "#e4572e");
     }
+  };
+
+  // One more shelf, low in the hole behind the pile of blocks. Bumped into the far side? The bolster bounces you up.
+  // It stands on the floor behind the hole, and from there it knows where the shelf goes.
+  GADGETS.studioSoft = {
+    layer: "front",
+    update(world, g) {
+      if (g.shelf || !Story.isOn()) return;
+      const wall = g.x - 30, x = wall - 4 - SOFT.wide, y = g.y + SOFT.up + SOFT.deep;
+      g.shelf = { x, y, w: SOFT.wide, homeX: x, homeY: y, slideX: 0, slideY: 0, dx: 0, dy: 0, flatBase: true };
+      world.platforms.push(g.shelf);
+      world.springs.push({ x: wall - 31, y, squash: 0 });                     // so close to the wall that nobody can stand behind it
+    },
+    draw(ctx, g, t) { if (g.shelf) Art.platform(ctx, g.shelf, world.theme, t); }     // once more on top, because holes are dark down there
+  };
+
+  // Drilled into the secret room, and no idea how to get out? After a while Xochi opens the side.
+  GADGETS.studioPile = {
+    layer: "back",
+    update(world, g, h, dt) {
+      const inside = Story.isOn() && h.x > g.x && h.x < g.x + PILE.wide && h.y > g.y - PILE.room;
+      const inTheWay = inside ? world.boxes.filter(b => b.kind === "crate" && !b.gone && b.x > h.x && b.x < g.x + PILE.wide && b.y >= g.y - PILE.room) : [];
+      g.waited = inTheWay.length ? (g.waited || 0) + dt : 0;
+      if (g.waited < PILE.wait) return;
+      for (const block of inTheWay) breakCrate(world, block);
+      xochiSays("I'll help you with this one!");
+    },
+    draw() {}
   };
 
   // Same people, same places. Only the faces change.
@@ -768,6 +799,6 @@
   addChapter({
     id: "studio", ...TITLE, green: "window", picture, dress,
     steps: [["pages", () => BOOK.studio.pages, TITLE], ["level", "studio"], ["won", "studio"], ["news", 4], ["room", "studioKey"], ["studioHome"], ["room", "studioFull"]],
-    things: { studio: [["studioDoor", 64], ["studioWindow", 1512]] }
+    things: { studio: [["studioDoor", 64], ["studioWindow", 1512], ["studioPile", 5040], ["studioSoft", 6350]] }
   });
 })();

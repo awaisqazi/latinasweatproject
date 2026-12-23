@@ -2,7 +2,7 @@
 //  NEWS: how people find out about LSP.
 //
 //  First a friend tells a friend. Then there is a poster, then a
-//  small TV, and one day a whole window full of TVs.
+//  small TV, and every time more people know our name.
 //
 //  NEWS is the list of moments. In a chapter a moment is one step:
 //      ["news", 3]        shows it, hangs it on the wall, and goes on
@@ -10,21 +10,31 @@
 //  The names, the dates and the words are true. Don't change them
 //  unless a grown-up says where the new ones come from.
 //  A moment never gives coins. It brings PEOPLE: that is "brings".
+//  song: what the band plays.   calm: this is a quiet one.
+//  big: on the wall this one gets a frame as big as four others.
+//  flies: so many seconds the paper is on its way. Before that nobody can read it.
+//  \u00a0 in the letters is a space that keeps two words on one line.
 //
 //  Try this: change "seconds", or a color in the pictures below.
 // ============================================================
 
 const NEWS = [
   { lamp: "chain", seconds: 3, brings: 0, letters: "", xochi: "" },
-  { lamp: "villita", seconds: 5, brings: 1, letters: "", xochi: "How do people find us? A friend tells a friend." },
-  { lamp: "parks", seconds: 4, brings: 2, letters: "", xochi: "No cameras here today. Just a lot of mats!" },
-  { lamp: "parks", seconds: 5, brings: 1, letters: "WTTW News. September 9, 2023. Her children's book, Homecoming: El Viaje a Mi Hogar.", xochi: "The news came! For a storybook." },
-  { lamp: "studio", seconds: 4, brings: 2, letters: "", xochi: "The door is open, and the whole block came to look." },
-  { lamp: "lawn", seconds: 4, brings: 2, letters: "", xochi: "People are starting to ask our name." },
+  { lamp: "villita", song: "villita", seconds: 5, brings: 1, letters: "", xochi: "How do people find us? A friend tells a friend." },
+  { lamp: "parks", song: "parks", seconds: 4, brings: 2, letters: "", xochi: "No cameras here today. Just a lot of mats!" },
+  { lamp: "parks", song: "parks", seconds: 5, brings: 1, letters: "WTTW News. September 9, 2023. Her children's book, Homecoming: El Viaje a Mi Hogar.", xochi: "The news came! For a storybook." },
+  { lamp: "studio", song: "studio", seconds: 4, brings: 2, letters: "", xochi: "The door is open, and the whole block came to look." },
+  { lamp: "lawn", song: "parks", seconds: 4, brings: 2, letters: "", xochi: "People are starting to ask our name." },
+  { lamp: "doors", calm: true, big: true, seconds: 5, brings: 0, letters: "CBS News Chicago. January 30, 2026. The day the doors stayed open.", xochi: "The news came. But look who came first." },
+  { lamp: "loud", song: "studio", seconds: 5, brings: 2, letters: "NBC 5 Chicago. March 2026. A story about LSP for Women's History Month.", xochi: "We're on TV! In the taco shop window!" },
+  { lamp: "loud", song: "studio", flies: 0.5, seconds: 5, brings: 2, letters: "Chicago Reader, Best of Chicago 2025. Best Latina-owned inclusive wellness studio.", xochi: "We're in the paper! It says: best." },
+  { lamp: "graduation", song: "studio", flies: 1, seconds: 5, brings: 1, letters: "Negocios Now, 40 Under 40. March 14, 2026. Margarita, for her work with the community.", xochi: "Shh. She hasn't seen it yet." },
+  { lamp: "graduation", song: "studio", flies: 0.8, seconds: 5, brings: 2, letters: "WGN, Daytime Chicago. Making yoga accessible to all.", also: "WGN9, Around Town. 2026. A visit to the studio.", xochi: "They said: yoga is for everybody. Wave!" },
+  { lamp: "sweatfest", song: "sweatfest", flies: 1.2, seconds: 5, brings: 2, letters: "Chicago Reader. August 21, 2026. Graduation night at the Pilsen studio.", xochi: "They wrote about your night!" },
 ];
 
 const SEE_IT_FIRST = 0.8;       // a very quick tap comes from the picture before. It does not count yet
-const READ_IT_FIRST = 2.5;     // you tapped sooner than this? Then the picture stays until now, so you see what it says, and goes on by itself
+const READ_IT_FIRST = 2.5;     // the words are there. You tapped sooner than this? Then the picture stays until now, so you see what it says, and goes on by itself
 const LOOK_LONGER = 20;        // keep a finger down and the picture waits for you, up to this many seconds
 const LOOK_AGAIN = 12;         // a moment you opened from the wall stays this long, or until you tap
 const TURN_IT = 6;             // only the storybook frame has a back: its front stays this long, and then it waits this long for your tap
@@ -141,7 +151,7 @@ const News = (function () {
     words.match(/[^.]+\.\s*/g).forEach((part, i) => {
       const size = i ? letters : letters * big;
       brush.font = (i ? "700 " : "800 ") + size + "px " + FONT;
-      for (const text of evenLines(brush, part.trim(), wide)) rows.push({ text, size, font: brush.font, kind: i ? /\d{4}\.\s*$/.test(part) ? "when" : "what" : "who" });
+      for (const text of evenLines(brush, part.trim(), wide)) rows.push({ text, size, font: brush.font, wide: brush.measureText(text).width, kind: i ? /\d{4}\.\s*$/.test(part) ? "when" : "what" : "who" });
     });
     return { rows, tall: rows.reduce((sum, row) => sum + row.size * 1.24, 0) };
   }
@@ -153,7 +163,7 @@ const News = (function () {
     if (fitted[key]) return fitted[key];
     for (const [more, big] of [[1.45, 1.25], [1.3, 1.25], [1.15, 1.25], [1, 1.22], [1, 1]]) {
       const set = setLetters(brush, words, wide, letters * more, big);
-      if (set.tall <= tall || big === 1) return fitted[key] = set;
+      if (set.tall <= tall && set.rows.every(row => row.wide <= wide) || big === 1) return fitted[key] = set;
     }
   }
 
@@ -681,6 +691,316 @@ const News = (function () {
     flat(b, CORAL, () => circle(b, 0, 58, 9));
   }
 
+  // ---------- 6. January 30, 2026. Quiet. Nobody inside looks at the TV ----------
+  const TAQUERIA = { brick: "#b5533c", awning: ["#d9403a", CREAM], inside: "#ffd98a", base: "#7d2f3d", curtain: "#f3c7a0", lit: true };
+  function throughDoor(box, a) {
+    const foot = a.up ? box.bottom - 420 : box.bottom - 150, top = a.up ? a.under + 10 : a.under - 4, wide = a.up ? 452 : Math.min(690, box.wide - 260);
+    return { foot, top, door: { x: a.cx - wide / 2, y: top, wide, tall: foot - top }, glass: { x: a.cx - wide / 2 + 44, y: top + (a.up ? 78 : 40), wide: wide - 88, tall: a.up ? 250 : foot - top - 128 } };
+  }
+  MOMENTS[6] = {
+    still(pen, box, a) {
+      const { foot, door, glass } = throughDoor(box, a);
+      paintArches(pen, box, foot, 0.2);
+      shape(pen, TAQUERIA.brick, () => pen.rect(door.x, door.y, door.wide, door.tall + 3), 6, () => {
+        const win = { x: glass.x - 30, y: glass.y - 30, wide: glass.wide + 60, tall: glass.tall + 84 };
+        paintShop(pen, { left: door.x, right: door.x + door.wide, top: door.y - 80, bottom: foot, middle: a.cx, wide: door.wide, upright: false }, win, foot - 24, TAQUERIA);
+        fill(pen, door.x, door.y, door.wide, door.tall, "rgba(51, 40, 90, 0.42)");                           // evening outside
+        paintTV(pen, glass.x, glass.y, glass.wide, glass.tall);
+        fill(pen, door.x, foot - 24, door.wide, 40, "#8d8ab0");
+        for (let x = door.x; x < door.x + door.wide; x += 46) flat(pen, "#eef2fb", () => oval(pen, x + 20, foot - 22, 34, 8 + hash(x, 2) * 5));      // snow on the curb
+      });
+      flat(pen, "rgba(255, 206, 120, 0.42)", () => polygon(pen, [box.left, foot + 5, box.right, foot + 5, box.right, box.bottom, box.left, box.bottom]));       // the lamps in here are warm
+    },
+    live(brush, room, t, box, a) {
+      const { foot, door, glass } = throughDoor(box, a);
+      drawGlass(brush, NEWS[6].letters, glass.x, glass.y, glass.wide, glass.tall, 9, a.letters);
+      drawSnow(brush, door, foot, t, glass);
+      drawOpenDoor(brush, door.x, foot, door.tall, -1, a.up ? 0.62 : 0.8);
+      const open = a.up ? 0.62 : 0.8, edge = door.x + door.wide + 88 * open, hand = foot - door.tall * 0.36;
+      drawHolder(brush, edge, hand, foot + 30, a.up ? 1.9 : 1.6);
+      drawOpenDoor(brush, door.x + door.wide, foot, door.tall, 1, open);
+      drawMitten(brush, edge - 20, hand);
+      // The end of a class: rows of mats, and everybody lies the same way. Doña Meche is in the middle of the front row, and her pot is next to her.
+      const size = a.up ? 1.5 : 1.15, near = a.up ? 1 : Math.min(1, (box.wide / 2 - 90) / 330);
+      const rows = a.up ? [[-136, 84], [118, 84], [-136, 186], [118, 186], [-20, 290]] : [[-330, 50], [-110, 50], [110, 50], [330, 50], [-220, 122], [0, 122], [220, 122]];
+      const who = a.up ? [viewer(6, 1), "beto", "xavier", "you", "meche"] : [viewer(6, 1), "beto", viewer(6, 2), viewer(6, 3), "xavier", "meche", "you"];
+      rows.forEach(([dx, dy], i) => drawResting(brush, who[i], a.cx + dx * near, foot + dy, size * (1 + dy / 1600), t));
+      drawWarmPot(brush, a.cx + (a.up ? 124 : 108 * near), foot + (a.up ? 296 : 128), size * 1.3, t);
+    }
+  };
+  // Snow falls outside, slowly.
+  function drawSnow(brush, door, foot, t, glass) {
+    for (let i = 0; i < 60; i++) {
+      const part = (hash(i, 51) + (calmMotion ? 0 : t * (0.05 + hash(i, 52) * 0.05))) % 1, x = door.x + 14 + hash(i, 53) * (door.wide - 28) + Math.sin(part * 9 + i) * 8, y = door.y + 12 + part * (foot - door.y - 34);
+      if (x > glass.x - 20 && x < glass.x + glass.wide + 20 && y > glass.y - 20 && y < glass.y + glass.tall + 40) continue;         // never on the words
+      flat(brush, "rgba(255, 255, 255, 0.85)", () => circle(brush, x, y, 2.5 + hash(i, 54) * 3));
+    }
+  }
+  // Somebody lies on a mat, and their breath goes slowly up and down. The whole room breathes together.
+  function drawResting(brush, who, x, y, size, t) {
+    const small = who === "xavier" ? 0.72 : 1, m = size * 1.16 * small;
+    shape(brush, matColor(who), () => polygon(brush, [x - 46 * m, y - 9 * m, x + 48 * m, y - 9 * m, x + 56 * m, y + 8 * m, x - 56 * m, y + 8 * m]), 4);
+    line(brush, x - 43 * m, y - 6 * m, x + 46 * m, y - 6 * m, 2.5, "rgba(255, 255, 255, 0.5)");
+    at(brush, x, y, 0, 1, () => { brush.scale(1, 1 + (calmMotion ? 0 : Math.sin(t * 1.5) * 0.035)); drawPerson(brush, who, "rest", 0, 0, t, { size }); });
+  }
+  // The blue pot she brought. It is still warm.
+  function drawWarmPot(brush, x, y, s, t) {
+    flat(brush, SHADE, () => oval(brush, x + 3, y, 20 * s, 5 * s));
+    shape(brush, "#4c86c6", () => roundBox(brush, x - 14 * s, y - 20 * s, 28 * s, 20 * s, 5 * s), 4, () => fill(brush, x - 14 * s, y - 8 * s, 28 * s, 8 * s, "#3a6ba6"));
+    shape(brush, "#6ba4dc", () => roundBox(brush, x - 16 * s, y - 25 * s, 32 * s, 6 * s, 3 * s), 4);
+    shape(brush, YELLOW, () => circle(brush, x, y - 28 * s, 3 * s), 3);
+    const w = calmMotion ? 0 : Math.sin(t * 2) * 3;
+    for (const dx of [-5, 6]) curve(brush, [x + dx * s, y - 34 * s, x + dx * s + 6 + w, y - 40 * s, x + dx * s - w, y - 47 * s], 4, "rgba(255, 255, 255, 0.75)");
+  }
+  // Somebody stands behind the door and holds it. You see a mitten, a sleeve, a bit of a winter coat and a boot.
+  // Nobody says who it is.
+  function drawHolder(brush, edge, hand, floor, s) {
+    const shoulder = floor - 82 * s;
+    shape(brush, "#5a4030", () => roundBox(brush, edge - 24, floor - 20, 24 + 13 * s, 21, 9), 5);
+    shape(brush, "#4c6fb0", () => roundBox(brush, edge - 44, shoulder, 44 + 9 * s, 72 * s, 15), 6, () => fill(brush, edge - 44, shoulder + 62 * s, 90, 30, SHADE));
+    const sleeve = [edge - 12, shoulder + 20 * s, edge + 52, (shoulder + hand) / 2 + 22 * s, edge - 2, hand + 4];
+    curve(brush, sleeve, 40, INK);
+    curve(brush, sleeve, 28, "#5d82c6");
+  }
+  function drawMitten(brush, x, y) {
+    shape(brush, CREAM, () => roundBox(brush, x + 6, y - 22, 22, 54, 9), 5);
+    shape(brush, CORAL, () => { roundBox(brush, x - 32, y - 20, 44, 46, 21); }, 6);
+    shape(brush, CORAL, () => roundBox(brush, x - 24, y - 34, 18, 30, 9), 5);
+    flat(brush, CREAM, () => star(brush, x - 10, y + 5, 6, 10, 5, 0));
+  }
+
+  // ---------- 7. the TV in the taco shop window ----------
+  MOMENTS[7] = {
+    still(pen, box, a) {
+      const { foot, glass, win } = shopWindow(box, a);
+      paintShop(pen, box, win, foot, TAQUERIA);
+      paintSidewalk(pen, box, foot);
+      if (!a.up) paintTacoSign(pen, win.x + win.wide + 96, win.y + 60);
+      paintLight(pen, box, SUN, 0);
+      paintTV(pen, glass.x, glass.y, glass.wide, glass.tall);
+    },
+    live(brush, room, t, box, a) {
+      const { glass } = shopWindow(box, a), gap = Math.min(a.up ? 104 : 132, (box.wide / 2 - 40 * a.size) / 2.35), far = calmMotion ? 0 : 1;       // the last one in the row stays in the picture
+      drawGlass(brush, NEWS[7].letters, glass.x, glass.y, glass.wide, glass.tall, t - 0.2, a.letters);
+      const people = [[viewer(7, 1), -2.25, "clap"], ["meche", -1.25, "cheer"], ["you", -0.3, "cheer"], [viewer(7, 2), 0.62, "talk"], ["beto", 1.5, "clap"], [viewer(7, 5), 2.35, "wave"]];
+      people.forEach(([who, place, pose], i) => {
+        const from = place < 0 ? -1 : 1, come = glide(t, i * 0.14, 0.7), x = a.cx + place * gap + from * (1 - come) * 260 * far;
+        person(brush, who, come < 1 ? "walk" : pose, x, a.floor + (i % 2) * 18, t + i, { size: a.size, flip: place > 0 });
+      });
+      person(brush, "xavier", "cheer", a.cx + gap * 0.18, a.floor + (a.up ? 84 : 30), t + 0.4, { size: a.size });
+      drawPigeon(brush, box.left + 70, a.floor + (a.up ? 76 : 26), t);
+    }
+  };
+  function paintTacoSign(pen, x, y) {
+    line(pen, x - 40, y - 62, x + 48, y - 62, 8, INK);
+    for (const dx of [-26, 34]) line(pen, x + dx, y - 62, x + dx, y - 26, 4, INK);
+    shape(pen, "#78b25c", () => { for (let i = 0; i < 5; i++) circle(pen, x - 36 + i * 20, y - 18 - Math.sin((i + 0.5) / 5 * Math.PI) * 22, 13); }, 4);
+    for (let i = 0; i < 3; i++) shape(pen, "#d9483f", () => circle(pen, x - 18 + i * 22, y - 28, 8), 3);
+    shape(pen, "#f2b84b", () => { pen.moveTo(x - 54, y + 16); pen.arc(x + 4, y + 16, 56, Math.PI, TAU); pen.closePath(); }, 5, () => { for (const [dx, dy] of [[-24, 0], [6, -18], [30, 2]]) flat(pen, "#d08f2e", () => circle(pen, x + dx, y + dy, 4)); });
+  }
+
+  // ---------- 8. the newspaper box on the corner ----------
+  function corner(box, a) {
+    const wide = a.up ? 520 : Math.min(660, box.wide - 210), tall = a.up ? 360 : box.bottom - a.under - 184, y = a.under + (a.up ? 175 : 94);
+    return { foot: box.bottom - (a.up ? 240 : 96), paper: { x: a.cx - wide / 2, y, wide, tall } };
+  }
+  MOMENTS[8] = {
+    still(pen, box, a) {
+      const { foot, paper } = corner(box, a);
+      paintSky(pen, box, foot, ["#8fcbe2", "#d5ebe4", "#fde9c0"]);
+      paintBricks(pen, box.left, a.under - 40, a.cx - box.left - (a.up ? 130 : 250), foot - a.under + 40, "#c56f4f", 3);
+      paintBricks(pen, a.cx + (a.up ? 140 : 270), a.under - 10, box.right, foot - a.under + 10, "#dba35f", 6);
+      for (const [x, lit] of [[a.cx - (a.up ? 262 : 500), true], [a.cx + (a.up ? 170 : 400), false]]) paintHomeWindow(pen, x, a.under + (a.up ? 34 : 60), a.up ? 78 : 96, a.up ? 100 : 124, lit);
+      paintSidewalk(pen, box, foot);
+      const top = paper.y + paper.tall - 34, half = a.up ? 190 : 220;
+      shape(pen, CORAL, () => roundBox(pen, a.cx - half, top, half * 2, box.bottom - top - (a.up ? 90 : -30), 16), 6, () => {
+        fill(pen, a.cx - half, top, half * 2, 12, "#ff8a63");
+        fill(pen, a.cx + half - 34, top, 40, 600, SHADE);
+      });
+      shape(pen, INK, () => roundBox(pen, a.cx - half + 34, top + 62, half * 2 - 130, 20, 8), 3);
+      shape(pen, "#c9ced8", () => circle(pen, a.cx + half - 58, top + 72, 19), 5);
+      line(pen, a.cx + half - 58, top + 62, a.cx + half - 58, top + 82, 5, INK);
+      if (a.up) for (const side of [-1, 1]) shape(pen, "#8f2f22", () => roundBox(pen, a.cx + side * (half - 46) - 18, box.bottom - 94, 36, 40, 5), 5);
+    },
+    live(brush, room, t, box, a) {
+      const { paper } = corner(box, a), size = a.up ? 2 : 1.5, open = 0.16 + 0.84 * pop(t, 0.15, 0.5), rise = pop(t, 0.3, 0.5);
+      const gap = a.up ? 158 : 190;
+      [viewer(8, 1), viewer(8, 2), viewer(8, 4)].forEach((who, i) => drawPerson(brush, who, "stand", a.cx + (i - 1) * gap, paper.y + 50 * size + (1 - rise) * 80 + (calmMotion ? 0 : Math.sin(t * 2 + i * 2) * 3), t + i, { size, flip: i === 2 }));
+      brush.save();
+      brush.translate(a.cx, 0);
+      brush.scale(open, 1);
+      drawOpenPaper(brush, -paper.wide / 2, paper.y, paper.wide, paper.tall);
+      brush.restore();
+      if (t > 0.55) letter(brush, NEWS[8].letters, paper.x + 24, paper.y + 14, paper.wide - 48, paper.tall - 92, a.letters, ON_PAPER);
+      if (t > 0.6) for (const [dx, skin] of [[-0.5, viewer(8, 1).skin], [0.5, viewer(8, 4).skin]]) drawFingers(brush, a.cx + dx * (paper.wide - 70), paper.y - 4, skin);
+      drawPigeon(brush, a.cx + (a.up ? 232 : 330), box.bottom - (a.up ? 100 : 24), t, true);
+    }
+  };
+  // Four fingers over the top edge of a paper.
+  function drawFingers(brush, x, y, skin) { for (let i = 0; i < 4; i++) shape(brush, skin, () => roundBox(brush, x - 30 + i * 15, y - 8, 15, 30, 7), 3.5); }
+  // A big sheet with a fold in the middle and gray lines nobody has to read.
+  function drawOpenPaper(brush, x, y, wide, tall) {
+    shape(brush, "#fffaf0", () => { brush.moveTo(x, y + 8); brush.quadraticCurveTo(x + wide / 4, y - 10, x + wide / 2, y + 6); brush.quadraticCurveTo(x + wide * 0.75, y - 10, x + wide, y + 8); brush.lineTo(x + wide, y + tall); brush.quadraticCurveTo(x + wide * 0.75, y + tall - 14, x + wide / 2, y + tall); brush.quadraticCurveTo(x + wide / 4, y + tall - 14, x, y + tall); brush.closePath(); }, 6, () => {
+      fill(brush, x + wide / 2, y - 20, wide / 2, tall + 40, "rgba(43, 27, 51, 0.05)");
+      for (let i = 0; i < 4; i++) for (const side of [0, 1]) fill(brush, x + 26 + side * wide / 2, y + tall - 66 + i * 13, wide / 2 - 52 - hash(i, side) * 50, 5, "#cfc5bb");
+      fill(brush, x + 20, y + tall - 80, wide - 40, 4, INK);
+    });
+    line(brush, x + wide / 2, y + tall - 76, x + wide / 2, y + tall - 3, 3, "#cfc5bb");
+  }
+
+  // ---------- 9. she hasn't seen it yet ----------
+  function backRow(box, a) {
+    const foot = a.up ? box.bottom - 420 : box.bottom - 170, wide = a.up ? 372 : 430, feet = a.floor + (a.up ? 0 : 20);
+    const hands = feet - 114 * a.size, tall = Math.min(392, hands - a.under - 6);                    // it ends at their hands, so you see them grin
+    return { foot, feet, cover: { x: a.up ? box.left + 26 : a.cx - 330, y: hands - tall, wide, tall } };
+  }
+  MOMENTS[9] = {
+    still(pen, box, a) {
+      const { foot } = backRow(box, a);
+      paintArches(pen, box, foot);
+      paintLight(pen, box, "rgba(255, 232, 170, 0.2)", 0.2);
+    },
+    live(brush, room, t, box, a) {
+      const { foot, feet, cover } = backRow(box, a), far = { x: a.up ? box.right - 126 : Math.min(cover.x + cover.wide + 190, box.right - 122), y: foot + (a.up ? 62 : 46), size: a.up ? 1.4 : 1.3 };
+      const pose = calmMotion || Math.sin(t * 1.3) < 0.4 ? "stand" : "talk";
+      if (!person(brush, "margarita", pose, far.x, far.y, t, { size: far.size })) person(brush, "you", pose, far.x, far.y, t, { size: far.size });
+      drawLongList(brush, far.x + 26 * far.size, far.y - 46 * far.size, far.size, far.y);
+      const row = [viewer(9, 1), "you", "mate2", "mate1"], gap = a.up ? 106 : 146, from = cover.x + cover.wide / 2 - gap * 1.5, now = Math.min(3, Math.floor(t / PASS_IT));
+      const big = glide(t, PASS_IT * 4, 0.35);
+      row.forEach((who, i) => person(brush, who === "you" && heroNow().id === "margarita" ? "mate3" : who, big > 0 || i === now ? "cheer" : "stand", from + i * gap, feet + (i % 2) * 6, calmMotion ? 0 : t * 0.35 + i, { size: a.size, flip: i > 1 }));
+      const small = { x: from + clamp(t / PASS_IT, 0, 3) * gap, y: feet - 96 * a.size - 40 }, size = 0.3 + 0.7 * big;                    // from hand to hand, then up
+      const x = small.x + (cover.x + cover.wide / 2 - small.x) * big, y = small.y + (cover.y + cover.tall / 2 - small.y) * big;
+      at(brush, x, y, (1 - big) * 0.3 - 0.02, size, () => {
+        drawMagazine(brush, cover.wide, cover.tall, a.up ? 112 : 46);
+        if (big > 0.5) letter(brush, NEWS[9].letters, -cover.wide / 2 + 20, -cover.tall / 2 + 14, cover.wide - 40, cover.tall - (a.up ? 128 : 66), a.letters, { who: CREAM, when: YELLOW, what: CREAM });
+      });
+    }
+  };
+  // sun: how high the small sun on the cover shines.
+  function drawMagazine(brush, wide, tall, sun = tall * 0.24) {
+    shape(brush, "#fffaf0", () => roundBox(brush, -wide / 2 + 9, -tall / 2 + 9, wide, tall, 6), 5);
+    shape(brush, "#8a3f6b", () => roundBox(brush, -wide / 2, -tall / 2, wide, tall, 6), 6, () => {
+      fill(brush, -wide / 2, -tall / 2, 13, tall, "#6f2f55");
+      for (let i = 0; i < 9; i++) flat(brush, i % 2 ? "#e9a23b" : YELLOW, () => polygon(brush, [0, tall / 2 + sun * 0.5, wide * (i / 8 - 0.5) * 1.5 - 14, tall / 2 - sun, wide * (i / 8 - 0.5) * 1.5 + 14, tall / 2 - sun]));
+      flat(brush, CORAL, () => circle(brush, 0, tall / 2 + sun * 0.25, sun * 0.8));
+    });
+  }
+  // Her list. It is long. Then it is on the floor, and it goes on.
+  function drawLongList(brush, x, y, s, floor) {
+    const wide = 36 * s, end = floor + 14;
+    shape(brush, "#fffaf0", () => { brush.moveTo(x - 4, y - 24 * s); brush.lineTo(x - 4 + wide, y - 27 * s); brush.lineTo(x + wide + 2, end - 20); brush.quadraticCurveTo(x + wide + 4, end + 6, x + wide * 1.7, end); brush.lineTo(x + wide * 1.7, end + 15); brush.quadraticCurveTo(x - 6, end + 24, x - 2, end - 16); brush.closePath(); }, 4);
+    for (let i = 0; y + i * 13 < end - 24; i++) {
+      line(brush, x + 12 * s, y - 12 * s + i * 13, x + 27 * s, y - 12.6 * s + i * 13, 3, "#b3a8b0");
+      curve(brush, [x + 1.5 * s, y - 13 * s + i * 13, x + 3 * s, y - 9 * s + i * 13, x + 8 * s, y - 17 * s + i * 13], 3, i < 5 ? GREEN : "#e6dcd0");
+    }
+  }
+
+  // ---------- 10. wave into the camera ----------
+  // We stand in the doorway, right behind the camera. So the row waves into it, and at you.
+  function filmRoom(box, a) {
+    const post = a.up ? 26 : box.wide > 1000 ? 60 : 30, wide = a.up ? 264 : Math.min(330, (box.wide - post * 2 - 60) / 2), tall = a.up ? Math.max(204, a.letters * 8.2) : 196;
+    const s = a.up ? 1.5 : box.wide > 1000 ? 1.12 : 0.9;
+    return { foot: box.bottom - (a.up ? 372 : 150), feet: box.bottom - (a.up ? 262 : 44), post, size: a.up ? 1.85 : 1.35,
+             camera: { s, foot: box.bottom + s * (a.up ? 100 : 125) },
+             cards: [-1, 1].map(side => ({ x: a.cx + side * (wide / 2 + (a.up ? 8 : 16)) - wide / 2, y: a.under + (a.up ? 14 : 10), wide, tall })) };
+  }
+  MOMENTS[10] = {
+    still(pen, box, a) {
+      const { foot, post } = filmRoom(box, a);
+      paintArches(pen, box, foot);
+      flat(pen, "rgba(255, 238, 180, 0.55)", () => polygon(pen, [box.left + post, box.bottom, box.right - post, box.bottom, a.cx + box.wide * 0.3, foot + 5, a.cx - box.wide * 0.2, foot + 5]));
+      for (const side of [-1, 1]) {                                                             // the two posts of the open door
+        const x = side < 0 ? box.left - 20 : box.right - post;
+        shape(pen, "#2f6f68", () => pen.rect(x, box.top - 20, post + 20, box.tall + 40), 6, () => fill(pen, side < 0 ? box.left + post - 9 : box.right - post, box.top, 9, box.tall, "#4f9188"));
+        for (const y of [0.3, 0.72]) shape(pen, YELLOW, () => roundBox(pen, side < 0 ? box.left + post - 12 : box.right - post - 4, box.top + box.tall * y, 16, 44, 4), 4);
+      }
+    },
+    live(brush, room, t, box, a) {
+      const { feet, post, size, camera, cards } = filmRoom(box, a);
+      cards.forEach((card, i) => {
+        const drop = pop(t, 0.15 + i * 0.3);
+        at(brush, card.x + card.wide / 2, card.y - 16, (1 - drop) * 0.5 + (i ? 0.02 : -0.02), 1, () => {
+          brush.globalAlpha = clamp(drop * 3);
+          for (const side of [-1, 1]) line(brush, 0, -10, side * card.wide * 0.36, 18, 4, INK);
+          shape(brush, CREAM, () => roundBox(brush, -card.wide / 2, 16, card.wide, card.tall, 8), 5);
+          shape(brush, YELLOW, () => circle(brush, 0, -12, 7), 4);
+          letter(brush, i ? NEWS[10].also : NEWS[10].letters, -card.wide / 2 + 14, 22, card.wide - 28, card.tall - 12, a.letters, ON_PAPER);
+        });
+      });
+      const gap = Math.min(a.up ? 101 : 150, (box.wide / 2 - post - 46) / 2.6), spots = a.up ? [-2.4, -1.5, -0.55, 0.42, 1.45, 2.4] : [-2.6, -1.76, -0.92, 0.88, 1.72, 2.6];
+      const row = [viewer(10, 1), viewer(10, 2), "you", "xavier", "beto", "meche"];
+      row.forEach((who, i) => person(brush, who, i % 2 ? "wave" : "cheer", a.cx + spots[i] * gap, feet + (i % 2) * 12, t + i * 0.7, { size, flip: i > 2 }));
+      drawCameraBack(brush, a.cx, camera.foot, camera.s, t);
+    }
+  };
+  // The camera from behind. Its small screen shows what it sees, and that is us.
+  function drawCameraBack(brush, x, foot, s, t) {
+    at(brush, x, foot, 0, s, () => {
+      for (const leg of [-62, 0, 62]) kit.inkedLine(brush, 0, -140, leg, -2, 9, "#7d8496");
+      shape(brush, "#59606c", () => roundBox(brush, -20, -160, 40, 36, 6), 5);
+      shape(brush, "#59606c", () => roundBox(brush, -7, -264, 14, 20, 3), 4);
+      shape(brush, "#a8703f", () => roundBox(brush, -38, -290, 76, 32, 15), 5, () => fill(brush, -38, -290, 76, 9, "#c98d58"));       // a fuzzy microphone
+      shape(brush, "#4a4560", () => roundBox(brush, -68, -250, 136, 102, 14), 6, () => { fill(brush, -68, -250, 136, 11, "#6f6a86"); fill(brush, 50, -250, 20, 102, SHADE); });
+      shape(brush, SCREEN, () => roundBox(brush, -55, -231, 84, 62, 8), 4);
+      const hop = i => calmMotion ? 0 : Math.abs(Math.sin(t * 4 + i)) * 4;
+      tinyPeople(brush, [-36, -13, 10].map((dx, i) => [dx, -202 - hop(i)]), 1.35, CREAM);
+      if (calmMotion || t % 1 < 0.6) flat(brush, "#ff5a4a", () => circle(brush, 47, -220, 7));
+      for (const y of [-198, -178]) shape(brush, "#a9aec0", () => circle(brush, 47, y, 6), 3);
+    });
+  }
+  // One camera on three legs. Nobody is behind it.
+  function paintCamera(pen, x, foot, s) {
+    at(pen, x, foot, 0, s, () => {
+      flat(pen, SHADE, () => oval(pen, 6, 0, 76, 11));
+      for (const leg of [-62, 0, 62]) kit.inkedLine(pen, 0, -140, leg, -2, 9, "#7d8496");
+      shape(pen, "#59606c", () => roundBox(pen, -18, -156, 36, 26, 6), 5);
+      shape(pen, "#4a4560", () => roundBox(pen, -62, -248, 124, 96, 14), 6, () => { fill(pen, -62, -248, 124, 12, "#6f6a86"); fill(pen, 42, -248, 24, 96, SHADE); });
+      shape(pen, "#a8703f", () => roundBox(pen, -34, -278, 68, 26, 12), 5);                     // a fuzzy microphone
+      shape(pen, "#2f2a3a", () => circle(pen, -6, -200, 40), 5);
+      shape(pen, "#3f7f96", () => circle(pen, -6, -200, 27), 4, () => flat(pen, "#8fd0dc", () => circle(pen, -16, -210, 13)));
+    });
+  }
+
+  // ---------- 11. they wrote about your night ----------
+  function morning(box, a) {
+    const foot = a.floor - 34, feet = a.floor + (a.up ? 0 : 18), hands = feet - 116 * a.size, wide = a.up ? 500 : Math.min(620, box.wide - 200), tall = a.up ? 350 : hands - a.under - 4;
+    return { foot, feet, paper: { x: a.cx - wide / 2, y: hands - tall, wide, tall } };
+  }
+  MOMENTS[11] = {
+    still(pen, box, a) {
+      const { foot } = morning(box, a);
+      paintSky(pen, box, foot, ["#7fb6dc", "#f6c9b0", "#ffdf9c"]);
+      flat(pen, "#fff3c9", () => circle(pen, a.cx - (a.up ? 170 : 420), foot - 190, 58));
+      for (let i = 0; i * 120 < box.wide + 120; i++) kit.paintSmallHouse(pen, box.left + i * 120, foot, 122, (a.up ? 400 : 180) + hash(i, 4) * (a.up ? 130 : 90), pick(["#cf8f79", "#dcae83", "#b98088", "#c99a8c"], i, 5), "#8a5a63", "#ffe6a6", i + 3);
+      paintSidewalk(pen, box, foot, "#cfc4bd");
+      paintFlags(pen, box, a.under + (a.up ? 0 : -20));
+      if (box.wide > 1000) for (const side of [-1, 1]) paintFoldedTent(pen, a.cx + side * 540, foot + 24, side < 0 ? CORAL : TEAL);
+      paintLight(pen, box, "rgba(255, 214, 140, 0.24)", -0.2);
+    },
+    live(brush, room, t, box, a) {
+      const { feet, paper } = morning(box, a), row = [viewer(11, 1), "beto", viewer(11, 2), "xavier", friend("vero", "mate1"), "you"], gap = a.up ? 98 : 136, last = row.length - 1;
+      const now = Math.min(last, Math.floor(t / PASS_IT)), big = glide(t, PASS_IT * last, 0.35), hand = i => a.cx + (i - last / 2) * gap;
+      row.forEach((who, i) => person(brush, who, big > 0.5 ? "cheer" : i === now ? "handOut" : "stand", hand(i), feet + (i % 2) * 6, t + i, { size: a.size }));
+      const way = clamp(t / PASS_IT, 0, last), small = { x: hand(way) + 20, y: feet - 40 * a.size - (calmMotion ? 0 : Math.abs(Math.sin(way * Math.PI)) * 34) };
+      const size = 0.16 + 0.84 * big, x = small.x + (a.cx - small.x) * big, y = small.y + (paper.y + paper.tall / 2 - small.y) * big;
+      at(brush, x, y, (1 - big) * 0.2, size, () => {
+        drawOpenPaper(brush, -paper.wide / 2, -paper.tall / 2, paper.wide, paper.tall);
+        if (big > 0.5) letter(brush, NEWS[11].letters, -paper.wide / 2 + 24, -paper.tall / 2 + 12, paper.wide - 48, paper.tall - 96, a.letters, ON_PAPER);
+      });
+    }
+  };
+  function paintFlags(pen, box, y) {
+    const many = Math.ceil(box.wide / 62), at = i => [box.left + i * 62, y + Math.sin(i / many * Math.PI * 2 + 0.4) * 16];
+    for (let i = 0; i < many; i++) line(pen, ...at(i), ...at(i + 1), 4, INK);
+    for (let i = 0; i < many; i++) { const [x, top] = at(i); shape(pen, pick([CORAL, YELLOW, GREEN, "#d9567a", "#4c86c6"], i, 6), () => polygon(pen, [x + 9, top, x + 53, top, x + 53, top + 46, x + 42, top + 36, x + 31, top + 46, x + 20, top + 36, x + 9, top + 46]), 4); }
+  }
+  // Nobody has put it up yet. It is early.
+  function paintFoldedTent(pen, x, y, color) {
+    for (const dx of [-22, 0, 22]) kit.inkedLine(pen, x + dx, y, x + dx * 0.7, y - 150, 6, "#c9ced8");
+    shape(pen, color, () => { pen.moveTo(x - 34, y - 60); pen.quadraticCurveTo(x - 30, y - 170, x, y - 190); pen.quadraticCurveTo(x + 30, y - 170, x + 34, y - 60); pen.quadraticCurveTo(x + 17, y - 46, x, y - 60); pen.quadraticCurveTo(x - 17, y - 46, x - 34, y - 60); }, 5);
+    line(pen, x - 30, y - 108, x + 31, y - 108, 7, CREAM);
+  }
+
 
   // ==========================================================
   //  5. A MOMENT IS A SMALL ROOM
@@ -729,17 +1049,15 @@ const News = (function () {
 
   // The first time a moment goes on by itself. Opened again from the wall, it waits for you.
   function beatsOf(n, again) {
-    const look = { hand: "newsLook", seconds: !again ? NEWS[n].seconds : n === 3 ? TURN_IT : LOOK_AGAIN, say: NEWS[n].xochi };
+    const look = { hand: "newsLook", flies: NEWS[n].flies || 0, seconds: !again ? NEWS[n].seconds : n === 3 ? TURN_IT : LOOK_AGAIN, say: NEWS[n].xochi };
     return again && n === 3 ? [look, ...BACK_OF_FRAME] : [look];
   }
-
-  const SONGS = { chain: null, villita: "villita", parks: "parks", studio: "studio", lawn: "parks", doors: null, loud: "studio", graduation: "studio", sweatfest: "sweatfest", gala: "gala", nextpage: "muralpark" };
 
   function makeRooms() {
     NEWS.forEach((one, n) => {
       one.draw = (brush, room, t) => drawMoment(brush, room, t, n);
       addRoom("news" + n, {
-        chapter: one.lamp, name: "LSP in the news", music: SONGS[one.lamp] || null, calm: one.lamp === "doors" || one.lamp === "nextpage",
+        chapter: one.lamp, name: "LSP in the news", music: one.song || null, calm: Boolean(one.calm),
         start: () => ({}), beats: room => beatsOf(n, room.how.again), draw: one.draw
       });
     });
@@ -779,6 +1097,12 @@ const News = (function () {
     3: p => { fill(p, 0, 0, 100, 76, "#ffe3a3"); tinyTV(p, 50, 40, 1, b => paintBook(b, 2, 22, 0.32)); },
     4: p => { fill(p, 0, 0, 100, 76, "#f3efe6"); fill(p, 0, 62, 100, 20, "#9aa0ab"); shape(p, YELLOW, () => p.rect(34, 14, 32, 50), 3); flat(p, "#fff2b8", () => polygon(p, [34, 64, 66, 64, 82, 80, 28, 80])); tinyPeople(p, [[42, 40], [58, 42]], 0.9); shape(p, "#2f6f68", () => polygon(p, [34, 14, 20, 9, 20, 70, 34, 64]), 3); shape(p, "#2f6f68", () => polygon(p, [66, 14, 80, 9, 80, 70, 66, 64]), 3); },
     5: p => { fill(p, 0, 0, 100, 76, "#a9dcec"); fill(p, 0, 46, 100, 40, "#8cc152"); shape(p, "#3c3350", () => roundBox(p, 32, 8, 36, 56, 6), 3); at(p, 50, 36, 0, 0.27, paintClip(-54, -82, 108, 160, paintOnPhone)); shape(p, "#b97a4a", () => roundBox(p, 38, 60, 24, 30, 8), 3); },
+    6: (p, wide, tall) => { fill(p, 0, 0, wide, tall, CREAM); bigWords(p, "The day the doors stayed open.", wide, tall); },        // only words. So this frame is the big one
+    7: p => { fill(p, 0, 0, 100, 76, TAQUERIA.brick); paintAwning(p, 2, -4, 96, 12, TAQUERIA.awning); tinyTV(p, 50, 46, 1, b => tinyPeople(b, [[-15, 2], [0, 0], [15, 2]], 0.8, CREAM)); },
+    8: p => { fill(p, 0, 0, 100, 76, "#8fcbe2"); at(p, 50, 40, -0.05, 0.16, b => drawOpenPaper(b, -260, -190, 520, 380)); at(p, 50, 30, -0.05, 1, b => flat(b, YELLOW, () => star(b, 0, 0, 5, 15, 7, 0))); },
+    9: p => { fill(p, 0, 0, 100, 76, "#f3efe6"); at(p, 50, 39, 0.06, 0.18, b => drawMagazine(b, 300, 360)); at(p, 50, 26, 0.06, 1, b => flat(b, CREAM, () => star(b, 0, 0, 5, 12, 6, 0))); },
+    10: p => { fill(p, 0, 0, 100, 76, "#bfe5ec"); fill(p, 0, 64, 100, 20, "#9aa0ab"); paintCamera(p, 50, 74, 0.25); },
+    11: p => { fill(p, 0, 0, 100, 76, "#f6c9b0"); at(p, 50, 40, 0.05, 0.16, b => drawOpenPaper(b, -260, -180, 520, 360)); at(p, 50, 31, 0.05, 1, b => { shape(b, INK, () => polygon(b, [-24, -4, 0, -14, 24, -4, 0, 6]), 2); shape(b, INK, () => roundBox(b, -12, 1, 24, 10, 3), 2); line(b, 18, -3, 20, 12, 3, "#e9a23b"); }); },
   };
   function paintClip(x, y, wide, tall, paint) { return b => { b.beginPath(); roundBox(b, x, y, wide, tall, 14); b.clip(); paint(b); }; }
   function tinyTV(p, x, y, s, paint) {
@@ -804,9 +1128,9 @@ const News = (function () {
   }
 
   // Where every frame and every nail is. The left third of the wall stays empty: other papers hang there.
-  // The wall is a grid. Everybody takes the next free place, and the frame with the words takes four of them.
+  // The wall is a grid. Everybody takes the next free place, and a big frame takes four of them.
   // close: everything that hangs there. Then the wall has only as many rows as that needs, and every frame gets big.
-  const BIG_FRAME = 6;
+  const isBig = n => Boolean(NEWS[n]) && Boolean(NEWS[n].big);
   function hangingPlan(x, y, wide, tall, close) {
     const left = x + wide / 3, room = wide - wide / 3, most = NEWS.length - 1 + 3 + EMPTY_NAILS, taken = new Set();
     const rowsWith = columns => close ? rowsFor(close, columns) : Math.ceil(most / columns);
@@ -814,14 +1138,14 @@ const News = (function () {
     const columns = (close ? [2, 3, 4, 5, 6, 7, 8, 9, 10] : [3, 4, 5, 6, 7, 8, 9, 10]).sort((a, b) => sizeWith(b) - sizeWith(a))[0], size = sizeWith(columns);          // as big as they can be
     const cellW = room / columns, cellH = tall / rowsWith(columns);
     return n => {
-      const more = n === BIG_FRAME ? 1 : 0, { column, row } = nextPlace(n, columns, taken);
+      const more = isBig(n) ? 1 : 0, { column, row } = nextPlace(n, columns, taken);
       return { n, size, x: left + (column + 0.5 + more / 2) * cellW + (hash(n, 41) - 0.5) * cellW * 0.07, y: y + (row + 0.54 + more / 2) * cellH + (hash(n, 42) - 0.5) * cellH * 0.08,
                turn: (hash(n, 43) - 0.5) * (more ? 0.03 : 0.09), wide: 116 + more * cellW / size, tall: 92 + more * cellH / size };
     };
   }
 
   function nextPlace(n, columns, taken) {
-    const more = n === BIG_FRAME ? 1 : 0;
+    const more = isBig(n) ? 1 : 0;
     for (let cell = 0; ; cell++) {
       const column = cell % columns, row = Math.floor(cell / columns), cells = more ? [cell, cell + 1, cell + columns, cell + columns + 1] : [cell];
       if (column + more >= columns || cells.some(one => taken.has(one))) continue;
@@ -927,7 +1251,7 @@ addHand("newsLook", {
   quietIsRight: true,
   step(room, beat) {
     const looking = room.finger && room.time - room.finger.since > 0.3 && room.beatTime < beat.seconds + LOOK_LONGER;
-    const goesOn = room.my.tapped === room.beatNow ? READ_IT_FIRST : beat.seconds;
+    const goesOn = room.my.tapped === room.beatNow ? beat.flies + READ_IT_FIRST : beat.seconds;
     if (room.beatTime > goesOn && !looking) room.done();
   },
   tap(room) { if (room.beatTime > SEE_IT_FIRST) room.my.tapped = room.beatNow; },      // an early tap is not forgotten: see step
