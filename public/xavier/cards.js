@@ -132,8 +132,15 @@ const TeachCard = (() => {
     addStamp(number);
     if (NO_WORDS.includes(room)) return;
     Sound.play("sticker");
-    toast(stampWords(number));
-    if (number === ALL) toast(FULL_CARD);
+    tellStamp(number);
+  }
+
+  // Four weeks in a row? Then one message with the newest number waits for you, and not a whole line of them.
+  // aboutCard: in Día de los Muertos these messages wait until the chapter is over (toastsWait in game.js).
+  function tellStamp(number) {
+    const waiting = toasts.find((one, i) => one.aboutCard && (i > 0 || !toastEnd));      // the one you read right now stays as it is
+    if (waiting) waiting.text = stampWords(number); else toast(stampWords(number)).aboutCard = true;
+    if (number === ALL) toast(FULL_CARD).aboutCard = true;
   }
 
   const FULL_CARD = "Twenty-five classes for your neighborhood. Look how many people came.";

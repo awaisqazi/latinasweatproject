@@ -306,10 +306,18 @@ const Mats = (() => {
     if (mats.lit) world.coinCount += Math.max(0, AT_LEAST - EACH_BULB * mats.lit);
     for (const lamp of LAMPS.slice(lampsOf(old), lampsOf(mats.lit))) world.coinCount += lamp.pays;
     runPlugs("round", { room, bulbs: mats.lit, best: old });
+    stampForWeek(room);
     bankCoins(world);
     mats.coins = calmMotion ? 0 : Math.min(END.mostCoins, Math.floor(world.coinCount / 5));
     if (mats.plan.over) mats.plan.over(room);
     showEnd(room);
+  }
+
+  // Your class in a week at the studio is one stamp on your card of 25 (cards.js), as soon as its round is over. "Start again" on this page gives no second one.
+  function stampForWeek({ id, how }) {
+    if (!how.week || how.stamped) return;
+    how.stamped = true;
+    TeachCard.led(id, how);
   }
 
   function showEnd(room) {

@@ -319,14 +319,19 @@
   //  Let go: they come down. my.press is there while you hold.
   // ==========================================================
 
-  const FACES = [9103, 9110];                              // they take the mat of whoever is you
+  const FACES = [9103, 9110, 9117];                        // they take the mat of whoever is you, or of whoever is not here
   const TEACHERS = [9201, 9207, 9212, 9218, 9224].map((number, i) => ({ ...People.make(number, "yoga", i === 1 ? "wheels" : "shoes"), hat: "loudBand", glasses: i === 3 }));
   const NOT_YET = [null, null, { pose: "film" }, { pose: "dance" }, { pose: "loudSit", face: "closed" }];  // what the last three do until they get it. The last one sits on the mat and rests
 
   // Who is in class today, and in which order they wake up. The first one waits for a fast song since the very first chapter.
-  function theClass() {
-    const all = MyClass.list(), rolls = all.find(look => look.habit === "rolls"), others = all.filter(look => look !== rolls).slice(0, 4), me = heroNow().id;
-    const list = ["meche", others[0], "beto", rolls || others[4], "vanessa", others[1], "xavier", others[2], "margarita", others[3]];
+  // guests: the people who came to your class in a week at the studio (weekdoors.js hands them over). They come first, and then your other friends.
+  // week: in that week Margarita stands at the door with her list. She can not be in two places, so somebody else has her mat.
+  function theClass(guests = [], week = false) {
+    const friends = MyClass.list().filter(look => !guests.some(one => one.number === look.number)), all = [...guests, ...friends];
+    const rolls = guests.find(onWheels) || all.find(look => look.habit === "rolls"), others = all.filter(look => look !== rolls).slice(0, 4), me = heroNow().id;
+    const list = ["meche", others[0], "beto", rolls || others[4], "vanessa", others[1], "xavier", others[2], week ? null : "margarita", others[3]];
+    const more = guests.filter(one => !list.includes(one));                                                // so many came? Then Vanessa and Margarita give them their mats, then Beto, and last your friend on wheels
+    for (const mat of [4, 8, 2, 3]) if (more.length && !guests.includes(list[mat])) list[mat] = more.shift();
     let spare = 0;
     return list.map(who => who && who !== me ? who : People.make(FACES[spare++], "yoga", "shoes"));
   }
@@ -335,12 +340,12 @@
   const wrapped = (who, i) => typeof who === "string" ? who : { ...who, cut: "suit", top: COATS[i % COATS.length], bottom: who.bottom, colors: {} };
 
   function startRoom(room) {
-    const people = theClass();
+    const people = theClass(room.how.guests, Boolean(room.how.week));
     for (const who of people) if (typeof who === "string") headSpot(who, "stand", 0, 0);              // the first picture of somebody takes longer, so we do it now
     headSpot("you", "stand", 0, 0);
     Sound.setLight(0.3);                                   // the band starts small. It grows with the class
-    return { people, cold: people.map(wrapped), kind: "little", clock: 0, trail: new Array(240).fill(0), frame: 0, up: 0, press: null, pressedAt: -99, tired: 0, shaky: false, warned: 0,
-             rested: 0, flop: -99, boom: -99, boomBig: 0, slips: 0, lookBar: -9, lastBar: -9, strongAt: -99, woke: [], open: -99, cheer: -99, stunt: 0, stuntAt: -99, calls: 0, calledAt: [], turn: -99, door: -99, picked: -99, poor: null, lit: "", litAt: -99, hopAt: -99, touched: 0, calmHand: false, arrived: false, beside: 0 };
+    return { people, cold: people.map(wrapped), kind: room.how.week ? bestOfYours() : "little", clock: 0, trail: new Array(240).fill(0), frame: 0, up: 0, press: null, pressedAt: -99, tired: 0, shaky: false, warned: 0,
+             rested: 0, flop: -99, boom: -99, boomBig: 0, slips: 0, lookBar: -9, lastBar: -9, strongAt: -99, woke: [], open: room.how.week ? 0 : -99, cheer: -99, stunt: 0, stuntAt: -99, calls: 0, calledAt: [], turn: -99, door: -99, picked: -99, poor: null, lit: "", litAt: -99, hopAt: -99, touched: 0, calmHand: false, arrived: false, beside: 0 };
   }
 
   const kindOf = my => WEIGHTS[my.kind];
@@ -502,6 +507,7 @@
   // ---------- picking weights ----------
 
   const owned = kind => !WEIGHTS[kind].price || boxes.carry.owned.includes(WEIGHTS[kind].key);
+  const bestOfYours = () => ["big", "middle", "little"].find(owned);                                         // a week has no bench. You bring the best ones you own
   const isFree = (room, kind) => owned(kind) || Boolean(room.how.practice);                                  // in Practice you can try them all. Nothing is paid and nothing is kept
 
   function pickWeights(room, kind) {
@@ -923,6 +929,7 @@
     for (let i = -7; i <= 7; i++) line(pen, x(i, from), from, x(i, box.bottom), box.bottom, 2, "rgba(84, 96, 112, 0.16)");
   }
   function paintMirrorSide(pen, box) {
+    if (Rooms.now().how.week) return paintWeekSide(pen, box);
     const { foot } = placesOf({ box }), small = wallBox(box, foot);
     paintStudio(pen, small, 0.92);
     paintFloor(pen, box, foot, small.bottom);
@@ -949,6 +956,9 @@
     }
   }
 
+  // A week at the studio? Then your class is at Mural Park, in front of the brick wall, and nobody wears a winter coat. The number is how high it is.
+  function paintWeekSide(pen, box) { CHAPTERS.graduation.paintWeekWall(pen, box, placesOf({ box }).foot, box.upright ? 330 : 185); }
+
   // The door. open goes from 0 to 1, and then you see all the crates.
   function drawDoor(brush, { x, y, wide, tall }, open) {
     const left = x - wide / 2, top = y - tall, u = wide / 3.1, leaf = wide * (1 - open * 0.84);
@@ -967,6 +977,7 @@
 
   // Snow behind the tall window. Inside it gets warm, so the glass gets foggy from below.
   function drawWeather(brush, room, t) {
+    if (room.how.week) return;                             // Mural Park has other windows
     const { box, my } = room, { foot } = placesOf(room), { window: glass } = studioPlaces(wallBox(box, foot)), warm = awakeNow(my) / my.people.length, { wide, tall } = glass;
     const x = glass.x - wide / 2, y = glass.y - tall;
     brush.fillStyle = "rgba(255, 255, 255, 0.95)";
@@ -1050,7 +1061,9 @@
   }
 
   // Wrapped up to the nose, and asleep on two feet. When you lift, one eye opens.
+  // In a week at the studio it is warm and nobody sleeps. They came to your class, so they look at you and wait.
   function drawSleeper(brush, room, i, x, y, size, t) {
+    if (room.how.week) return drawPerson(brush, room.my.people[i], "stand", x, y, t + i, { size, holds: "" });
     const { my } = room, cold = calmMotion ? 0 : Math.sin(t * 34 + i * 2) * 0.9 * (Math.sin(t * 1.7 + i * 1.3) > 0.2 ? 1 : 0), hears = upAgo(my, 0.1) > 0.6 && my.press;
     drawPerson(brush, my.cold[i], "stand", x + cold, y - (hears && !calmMotion ? 3 : 0), 0.4, { size, over: "loudCoat" + i % COATS.length, hat: "loudHat" + i % COATS.length, face: hears ? "you" : "closed", holds: "" });
     drawPuff(brush, x + 14 * size, y - 74 * size, size * 0.7, (t * 0.42 + i * 0.37) % 1 * 1.6);
@@ -1349,7 +1362,7 @@
 
   function drawBench(brush, room, at, t) {
     const { my } = room, { bench } = at, gone = my.picked < 0 ? 0 : soft((room.time - my.picked) / 0.5), size = bench.size, left = bench.x[0] - 62 * size, right = bench.x[2] + 62 * size, drop = gone * 420;
-    if (gone >= 1) return;
+    if (gone >= 1 || room.how.week) return;
     brush.save();
     brush.translate(0, drop);
     for (const x of [left + 30, right - 42]) inked(brush, () => roundBox(brush, x, bench.y + 6, 13 * size, 26 * size, 3), "#a8683a", 4);
@@ -1416,6 +1429,7 @@
   // ---------- the whole room ----------
 
   function drawCoats(brush, room, at, t) {
+    if (room.how.week) return;                                                                             // nobody came in a coat, so there is no pile
     const { my } = room, all = [[my.open, at.you, 0], ...my.people.map((_, i) => [my.woke[i] ?? -1, at.class[i], i])], done = all.filter(([since]) => since >= 0 && room.time - since > 0.75).length;
     const jump = calmMotion ? 0 : between(1 - (room.time - my.boom) / 0.3, 0, 1) * my.boomBig * Math.sin(between((room.time - my.boom) / 0.3, 0, 1) * Math.PI) * 1.6;
     if (done) drawPile(brush, at.pile.x, at.pile.y, at.pile.size, done, jump, soft((done - 5) / 2), t);
@@ -1833,4 +1847,16 @@
     ],
     quick: [{ room: "loudSculpt", name: "Sculpt", picture: drawLamp }]
   });
+
+  // In a week at the studio nothing is bought, so nobody puts up the bench with the weights. The class ends with the big cheer.
+  // The new teachers and the crates are only in the old studio.
+  const noBench = beats => beats.filter(beat => beat.hand !== "loudPick");
+  ROOMS.loudSculpt.beats = room => room.how.week ? noBench(BEATS.slice(0, 4)) : BEATS;
+
+  // The same when your class is a round (mats.js). A round has its own list of beats.
+  const anyRound = ROOMS.loudSculpt.round;
+  if (anyRound) ROOMS.loudSculpt.round = room => {
+    const round = anyRound(room);
+    return round && room.how.week ? { ...round, beats: now => noBench(round.beats(now)) } : round;
+  };
 })();

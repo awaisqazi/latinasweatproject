@@ -27,6 +27,7 @@ const FRIENDS_AT = { villita: "liga", parks: "enrolla", studio: "chiqui", traini
 // Is this a place where nobody counts, pays or races? The fall, The Doors Stayed Open, all of Día de los Muertos, and the award.
 function isHard() {
   const room = Rooms.now();
+  if (room && room.how.home) return false;                              // you opened this room in My room. The Story only waits behind it, and its chapter has no say here
   if (isCalmNow() || room && HARD_ROOMS.includes(room.id)) return true;
   if (Story.isOn()) return HARD_LEVELS.includes(Story.now().lamp);      // the lamp knows it best. Behind the pages of a chapter there is still the level you played before
   return !room && Boolean(world) && HARD_LEVELS.includes(world.id) && ["play", "pause", "card", "over", "won", "turn"].includes(scene);

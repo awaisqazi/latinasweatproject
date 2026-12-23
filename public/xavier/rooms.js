@@ -86,7 +86,7 @@ const Rooms = (() => {
   function leave() {
     const { id, how, after } = room;
     close();
-    if (how.mode !== "score" || how.week) TeachCard.led(id, how);      // did you lead a class in there? Then it goes on your card (cards.js). A round is no class
+    if (how.mode !== "score") TeachCard.led(id, how);      // did you lead a class in there? Then it goes on your card (cards.js). A round is no class, only in a week at the studio (stampForWeek in mats.js)
     after();
   }
 

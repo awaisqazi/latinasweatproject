@@ -107,7 +107,8 @@ const GrownUps = (() => {
     ["head", "The rest of the game"],
     ["say", "The clothes in the closet are pretend. They cost only coins from the game."],
     ["say", "In Quick play, three rooms can be played as a round with a string of 30 lights. The friend who plays along is a made-up figure of the game, not another child."],
-    ["say", "Everybody your child wakes up is one light, and enough lights turn on a new move, but never in the chapters about hard times. Lights only come from playing, never from coins."]
+    ["say", "Everybody your child wakes up is one light, and enough lights turn on a new move, but never in the chapters about hard times. Lights only come from playing, never from coins."],
+    ["say", "A week at the studio is made up, too: the classes, the visitors, the other teachers, which class Vanessa or Vero teaches there, and Margarita's list at the door. It is not the real schedule."]
   ];
 
   // The same page in Spanish, line for line, with the same kinds: ["title", "..."], ["back", "..."], ["other", "English"] and so on.

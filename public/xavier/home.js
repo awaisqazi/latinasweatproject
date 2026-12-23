@@ -606,6 +606,7 @@ window.Home = (function () {
     wide: 960, tall: 420, ceiling: 78, floor: 272, smallest: 920,
     lights: [0, 0, 960, 98], posts: [331, 629], windows: [90, 760, 868], clips: [124, 104, 184, 88],
     paper: [648, 112, 70], card: [128, 197, 78], stay: [[640, 326], [26, 406], [706, 344], [130, 410], [936, 410]],
+    week: [310, 112, 60, 64],                              // the paper of weeks.js [x, y, wide, tall]
     spots: {
       board: [[68, 344, 0.95]], desk: [[196, 368, 1]], shoes: [[256, 282, 0.92]],
       mirrors: [[480, 280, 1]], speakers: [[368, 290, 0.86], [592, 290, 0.86]], floor: [[480, 396, 1]],
@@ -621,6 +622,7 @@ window.Home = (function () {
     wide: 653, tall: 560, ceiling: 88, floor: 292, smallest: 640,
     lights: [0, 0, 653, 108], posts: [190, 532], hooks: [214, 439], windows: [70, 604], clips: [212, 106, 298, 52],
     paper: [204, 172, 54], card: [111, 112, 62], stay: [[462, 478], [214, 476], [24, 472], [634, 506], [370, 552]],
+    week: [460, 166, 57, 60],                              // the paper of weeks.js
     spots: {
       shoes: [[80, 304, 0.92]], mirrors: [[361, 302, 1]], speakers: [[234, 312, 0.9], [488, 312, 0.9]], water: [[574, 308, 0.94]],
       board: [[68, 398, 0.95]], desk: [[190, 420, 1]], floor: [[398, 424, 1]], plants: [[584, 426, 1]],

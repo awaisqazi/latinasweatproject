@@ -301,7 +301,8 @@ function puff(world, x, y, howMany, side) {
   }
 }
 
-function say(world, x, y, text) {
+function say(world, atX, atY, text) {
+  const { x, y } = overTheWishes(world, atX, atY, text);                         // not on top of what a shy person asks for (crowd.js)
   for (const word of world.words) {
     if (Math.abs(word.x - x) < 220 && Math.abs(word.y - y) < 34) word.y -= 36;   // make room, no piles
   }

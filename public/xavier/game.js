@@ -240,6 +240,7 @@ function isFirstLook() { return firstLook && tooFast(); }      // for the page o
 
 // You rang the bell and your thumbs still run and jump? Then they would turn the next page before you saw it.
 // So the won page, and the first page of the book after a level, a room or the won page, listen a bit later.
+// My room does it, too: a thumb that still taps "Good night" would buy the first thing for sale. Coins go away only when you mean it.
 // In the Story every true card and every first page does that, also for slow thumbs: a room can end while you are still tapping in it, and the title opens right where you stopped.
 // In a quiet chapter every page does it. The words there are hard, and nobody has read them in less than a second.
 const A_LOOK = 1200, JUST_TAPPED = 1500;                 // milliseconds
@@ -252,6 +253,7 @@ const DOUBLE_TAP = 700, SAME_SPOT = 40;                  // milliseconds, and pi
 const firstTap = { x: 0, y: 0, at: -DOUBLE_TAP, again: false };
 
 // A page for busy thumbs is stricter: a thumb that goes on and on in its spot has to rest first, but never longer than STILL_TAPPING.
+// Only in My room it never counts before it rested, because there coins go away. After that rest it is a thumb like any other.
 // Did it play the level in that spot, for example on the big arrow? Now a button may lie there, on a page that nobody has seen yet.
 // So that spot does not listen at all for LONG_LOOK, and then it needs a longer rest (A_REST). Every other spot listens as always.
 const LONG_LOOK = 2500, FORGET_SPOT = 3000;              // milliseconds
@@ -268,8 +270,11 @@ function touchSpot(spot, at, news) {
 
 function thumbGoesOn(spot, at) {
   const early = at - justNow, rested = at - spot.last;
-  if (!busyThumbs || spot.since > justNow || early > STILL_TAPPING) return false;
-  return rested < (spot.played ? A_REST : DOUBLE_TAP) || spot.played && early < LONG_LOOK;
+  const longest = scene === "home" ? Infinity : STILL_TAPPING;
+  if (!busyThumbs || spot.since > justNow || early > longest) return false;
+  const goesOn = rested < (spot.played ? A_REST : DOUBLE_TAP) || spot.played && early < LONG_LOOK;
+  if (!goesOn && scene === "home") spot.since = at;      // it rested
+  return goesOn;
 }
 
 addEventListener("pointerdown", event => {
@@ -302,10 +307,13 @@ function keyGoesOn(at) {
   touchSpot(keySpot, at, { last: at });
   return early;
 }
+// In My room the arrows only look around, and that costs nothing. So they never wait. The button that presses something does.
+const WAYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "up", "down", "left", "right"];      // the keys, and the controller
+const onlyLooks = name => scene === "home" && WAYS.includes(name);
 const waiting = new Set();                               // the keys that did not count. Letting go of them must not press a button, too
 
 addEventListener("keydown", event => {
-  if (event.target === nameBox || !KEY_NAMES[event.code] && !isEnter(event)) return;
+  if (event.target === nameBox || onlyLooks(event.code) || !KEY_NAMES[event.code] && !isEnter(event)) return;
   if (keyGoesOn(event.timeStamp)) waiting.add(event.code); else return waiting.delete(event.code);
   event.preventDefault();
   event.stopPropagation();
@@ -1215,7 +1223,7 @@ function readGamepad() {
 function padButton(name, down) {
   if (down) { Sound.unlock(); useTouch(false); }
   if (name === "start") return down ? pauseOrPlay() : null;
-  if (down && keyGoesOn(performance.now())) return;
+  if (down && !onlyLooks(name) && keyGoesOn(performance.now())) return;
   if (scene === "play") return KEY_WORDS.includes(name) ? press(name, down) : null;
   if (!down) return KEY_WORDS.includes(name) ? press(name, false) : null;
   if (scene === "maker") return Maker.key(PAD_IN_MIRROR[name] || name);
@@ -1266,7 +1274,7 @@ function ring(one) { one.focus({ focusVisible: true }); one.scrollIntoView({ blo
 // ---------- menus ----------
 
 function setScene(name) {
-  busyThumbs = ["play", "won"].includes(scene) && ["won", "card"].includes(name) && thumbsAreBusy();
+  busyThumbs = ["play", "won"].includes(scene) && ["won", "card", "home"].includes(name) && thumbsAreBusy();
   firstLook = busyThumbs || stillGoing && ["card", "string", "quick"].includes(name) || name === "card" && Story.isOn() && scene !== "pause";      // after a pause it is the page you were on already
   scene = name;
   justNow = performance.now();
@@ -1301,6 +1309,11 @@ function pauseOrPlay() {
   else if (scene === "pause") { breaths.since = null; Sound.setPaused(false); setScene(pausedFrom); }
 }
 
+// Did you open this room in My room? Then the way out goes back there. A class like the week on the wall says so itself (how.home), and the Story may wait behind it.
+// For all the others: not from the Story, not from Quick play, and not a room in the middle of a level.
+function fromMyRoom() { return isHomeClass() || pausedFrom === "play" && Boolean(world && world.room) && !waitingLevel && !Story.isOn() && !Quick.isOn(); }
+function isHomeClass() { const room = Rooms.now(); return Boolean(room && room.how.home); }
+
 // In a quiet chapter this page is the Break: breathe, go on, go home, and nothing else.
 function showPauseButtons() {
   const calm = isCalmNow(), onPage = pausedFrom === "card", standing = !onPage && Boolean(world && world.room), show = (id, yes) => { document.getElementById(id).hidden = !yes; }, words = (id, text) => { document.getElementById(id).textContent = text; };
@@ -1314,7 +1327,8 @@ function showPauseButtons() {
   show("breakHome", calm);
   show("restart", !calm && !onPage);                       // on a page nothing has started yet
   show("quit", !calm);
-  MatBag.showButton(document.getElementById("toBag"), !calm);
+  if (fromMyRoom()) words("quit", "My room");
+  MatBag.showButton(document.getElementById("toBag"), !calm && !(Rooms.now() && Rooms.now().plan.noBag));      // noBag: this room says it does not need your bag
   for (const button of document.querySelectorAll("#pause .toMoves, #pause .toTinker")) button.hidden = calm || standing;      // in a room nobody runs or jumps
   for (const button of document.querySelectorAll("#pause .fullScreen")) button.hidden = calm || !document.documentElement.requestFullscreen;
   stopBreathing();
@@ -1408,12 +1422,13 @@ function nextNewLevel() {
 // In a room and in a quiet chapter they wait until it is over, so nothing ever lies on the words there.
 // On the page My lights they wait, too: they would lie on its yellow button. And while you try a move, because Xochi tells you how.
 // On a page of the book they hang in the air above the paper, next to Pause. In a flat window there is no air, so they wait until the book is closed.
+// Messages about your card of 25 (cards.js) wait in every hard chapter, also in Día de los Muertos. The others may go first.
 const toasts = [], flatWindow = matchMedia("(max-height: 560px)");
 const SEEN = 1;                                          // seconds. Was it there that long? Then it does not come back later, on a page where it means nothing any more
 let toastEnd = 0, toastSince = 0;                        // toastEnd 0: the first one waits
 // page: these words belong to one page. You left it? Then they are gone, too.
 // go: what a tap on the message does. Without it you tap right through it.   shown: runs when the message comes on the screen
-function toast(text, page = "", go = null, shown = null) { toasts.push({ text, page, go, shown }); }
+function toast(text, page = "", go = null, shown = null) { const one = { text, page, go, shown }; toasts.push(one); return one; }
 
 document.getElementById("toast").addEventListener("click", () => {
   const one = toastEnd ? toasts[0] : null;                 // the message you see right now
@@ -1421,23 +1436,23 @@ document.getElementById("toast").addEventListener("click", () => {
   else if (one) toastEnd = clock;                          // you read it. In My room it goes away, and nothing under it is bought
 });
 
-function toastsWait() { return inRoom() || ["closet", "lights"].includes(scene) || scene === "play" && Boolean(world.trying) || scene === "card" && flatWindow.matches || ["play", "card", "pause", "won"].includes(scene) && isCalmNow(); }
+function toastsWait(one) { return one.aboutCard && isHard() || inRoom() || ["closet", "lights"].includes(scene) || scene === "play" && Boolean(world.trying) || scene === "card" && flatWindow.matches || ["play", "card", "pause", "won"].includes(scene) && isCalmNow(); }
 
 function moveToasts() {
-  if (toastEnd && toastsWait()) {
+  if (toastEnd && toastsWait(toasts[0])) {
     if (clock - toastSince > SEEN) toasts.shift();
     document.getElementById("toast").hidden = true;
     toastEnd = 0;
   }
-  if (toastEnd && (clock > toastEnd || toasts[0].page && toasts[0].page !== scene)) { toasts.shift(); toastEnd = 0; showToast(); }
-  if (toasts.length && !toastEnd && !toastsWait()) showToast();
+  if (toastEnd && (clock > toastEnd || toasts[0].page && toasts[0].page !== scene)) { toasts.shift(); toastEnd = 0; document.getElementById("toast").hidden = true; }
+  const next = toastEnd ? -1 : toasts.findIndex(one => !toastsWait(one));      // the first one that may come here
+  if (next >= 0) { toasts.unshift(...toasts.splice(next, 1)); showToast(); }
   placeToast();
 }
 
 function showToast() {
   const box = document.getElementById("toast");
-  box.hidden = toasts.length === 0;
-  if (toasts.length === 0) return;
+  box.hidden = false;
   box.textContent = toasts[0].text;
   box.classList.toggle("go", Boolean(toasts[0].go));
   toastSince = clock;
@@ -1510,15 +1525,18 @@ onClick("restart", () => { if (world.won) saveBest(world); Sound.setPaused(false
 onClick("quit", () => {
   bankCoins(world);
   if (pausedFrom === "play" && world.how && world.how.after) return world.how.after();      // back to where you tried something. On a page of the Story the world is still an old one
-  if (Story.isOn()) goToTitle(); else goToMap();
+  if (fromMyRoom()) homeFromPause(); else if (Story.isOn()) goToTitle(); else goToMap();
 });
 onClick("breakBreathe", startBreathing);
-onClick("breakHome", () => {
+onClick("breakHome", homeFromPause);
+// backToMyRoom and backFromClass in shop.js are something else: there My room is still as it was, and the Story waits.
+function homeFromPause() {
   Sound.setPaused(false);
+  if (isHomeClass()) return backFromClass();
   Sound.place(null);
   Sound.music("title");
   openHome();                                              // the Story keeps its place
-});
+}
 onClick("tryAgain", keepGoing);
 onClick("overQuit", () => { if (Story.isOn()) goToTitle(); else goToMap(); });
 onClick("nextLevel", () => { const next = nextLevelNumber(levelNumber); if (Story.isOn()) nextStep(); else if (Quick.isOn()) Quick.next(); else if (next > 0) startLevel(next); else goToMap(); });

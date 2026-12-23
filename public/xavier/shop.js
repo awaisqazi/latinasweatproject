@@ -205,7 +205,7 @@ function homeHello() {
 
 const homeTiles = [];
 let afterHome = null;            // the Story opened this room: the last button at the top calls this, once
-const homeFrom = { scene: "", level: "" };      // where you came from: Back goes there again. level: it was the won page of this level
+const homeFrom = { scene: "", level: "", world: null };      // where you came from: Back goes there again. level: it was the won page of this level, and world is that level
 
 // openHome() from a button. In a chapter: openHome(nextStep), then the Story waits until you press "Go on".
 function openHome(after) {
@@ -384,6 +384,23 @@ function backToMyRoom() {
   Sound.place(null);
   Sound.music("title");
   enterHome();
+}
+
+// From here you go to a class, like the week on the paper. The Story waits, and so does the won page you came from.
+// home: so the Pause page knows the way back, and a hard chapter of the Story has no say in this class (plugs.js).
+function goToClass(id) {
+  homeFrom.world = world;
+  startRoom(id, backFromClass, { home: true });
+}
+
+// And you come home again. That is a real walk in, so something new may wait for you.
+function backFromClass() {
+  bankCoins(world);
+  Rooms.close();
+  if (homeFrom.level) world = homeFrom.world;
+  clips.near = false;
+  meetRoomNews();
+  backToMyRoom();
 }
 
 // Your card: a park, a school gym or a library room. cards.js does the rest, and then you are back here.

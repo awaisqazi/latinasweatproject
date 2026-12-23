@@ -126,9 +126,9 @@
       done: r => { while (r.my.came.length < r.my.groups.length) letIn(r); } },
     { slow: true, start(r) { this.seconds = Math.max(0.1, r.my.free - r.time); } },             // first everybody is in
     { who: "meche", say: "Not too slow, mi cielo.", start: r => { r.my.meche = Math.max(r.time, r.my.free); Sound.play("cheer"); } },
-    { hand: "breathe", breaths: 1, say: "They are all looking at you. Deep breath.", start: r => { r.my.turned = r.time; r.still = -LESSON.look; Sound.play("whoosh"); } },
+    { hand: "breathe", breaths: 1, week: true, say: "They are all looking at you. Deep breath.", start: r => { r.my.turned = r.how.week ? -9 : r.time; r.still = -LESSON.look; Sound.play("whoosh"); } },
 
-    { hand: "lead", rings: LESSON.first, say: "Do a move. Wait for the back row.",
+    { hand: "lead", rings: LESSON.first, week: true, say: "Do a move. Wait for the back row.",
       each: (r, n) => newMove(r, r.you.pose, n === LESSON.wobbly),
       early: tangle, closed: gotIt, help: helperComes,
       done: r => { newMove(r, "stand"); helperGoes(r); } },
@@ -141,9 +141,9 @@
       start: goHome,
       each: (r, n) => newMove(r, r.you.pose, n === LESSON.wobbly),                 // she is in the last row now. The wobble gets there, too
       early: tangle, closed: gotIt, help: helperComes, done: helperGoes },
-    { hand: "breathe", breaths: LESSON.breaths, say: "Breathe with the whole room.", start: r => newMove(r, "breathe") },
+    { hand: "breathe", breaths: LESSON.breaths, week: true, say: "Breathe with the whole room.", start: r => newMove(r, "breathe") },
     { slow: true, seconds: 7, say: "All the candles are lit. You're ready.", start: lightTheLast }
-  ];
+  ].filter(beat => beat.week || !room.how.week);                                // week: in a week at the studio they are all here already, and you only teach
 
   // A mat for the next group. They come in one group after the other, however fast you tap, so everybody gets a cheer.
   function letIn(room) {
@@ -277,7 +277,7 @@
     brush.translate(look.x, look.y);
     brush.scale(look.size, look.size);
     if (look.y + look.size * room.box.top > room.box.top) kit.box(brush, room.box.left, room.box.top - room.box.tall, room.box.wide, room.box.tall + 2, CEILING);
-    room.painted(brush, "gradClass", paintClassSide);
+    room.painted(brush, "gradClass", wallBehind(room));
     if (look.visit > 1.2) drawCloserWall(brush, room, at);
     drawCandles(brush, room, at, t);
     drawRipple(brush, room, at);
@@ -400,6 +400,7 @@
 
   // The wall behind the two of you, painted once more for the camera that comes close. So it is not blurry.
   function closerWall(room, at) {
+    if (room.how.week) return;                             // then nobody walks to the last row, and the camera stays where it is
     const { box } = room, { size, x, y } = closeToYouTwo(room, at, 1);
     return { size, x, y, picture: room.strip("gradCloser", box.wide, box.tall, pen => { pen.translate(x - box.left, y - box.top); pen.scale(size, size); paintClassSide(pen, box); }) };
   }
@@ -481,17 +482,17 @@
   }
 
   function drawLeaning(brush, one, t) {
-    const { who, pose, x, y, size, lean = 0, flip, from, blend = 1, holds } = one;
+    const { who, pose, x, y, size, lean = 0, flip, from, blend = 1, holds } = one, person = whoIsHere(who);
     brush.save();
     brush.translate(x, y);
-    brush.rotate(lean);
-    drawPerson(brush, who, pose, 0, 0, t + x, { size, flip, holds, ...(from && blend < 1 ? { from, blend } : {}) });
+    brush.rotate(neverTips(person) ? 0 : lean);
+    drawPerson(brush, person, pose, 0, 0, t + x, { size, flip, holds, ...(from && blend < 1 ? { from, blend } : {}) });
     brush.restore();
   }
 
   // The classmates at the very back are one small painted strip for each pose, so a phone has less to do.
   const BACK_POSES = ["stand", "reachUp", "turnOut", "foldDown", "breathe", "clap", "cheer", "tangle"];
-  const backPeople = (room, at) => [...at.strip, ...room.my.faces.slice(0, at.faces.length).map((look, i) => [look, at.faces[i]])];
+  const backPeople = (room, at) => room.how.week ? weekRow(room.box) : [...at.strip, ...room.my.faces.slice(0, at.faces.length).map((look, i) => [look, at.faces[i]])];
 
   function backStrip(room, at, pose) {
     const row = at.rows[0], tall = 170 * row.size;
@@ -637,7 +638,7 @@
   };
   function classPlace(box) {
     const kind = kindOf(box), at = CLASS_SIDE[kind], across = part => box.left + box.wide * part, down = y => y < 1 ? at.foot + (box.bottom - at.foot) * y : y;
-    const row = ([y, size], away, people) => ({ y: down(y), size, away, people: Object.entries(people).filter(([who]) => isHere(who)).map(([who, part]) => [who, across(part)]) });
+    const row = ([y, size], away, people) => ({ y: down(y), size, away, people: Object.entries(people).filter(([who]) => isHere(who) || who === CHAIR_MAT && hasGuests()).map(([who, part]) => [who, across(part)]) });
     const back = row(at.back, 2, { margarita: LAST_MAT }), rows = [back, ...at.who.map((one, i) => row(at.rows[i], one.away, one.people))], you = { x: box.middle, y: box.bottom - at.youUp, size: at.youSize };
     // Two mats and you need room up to the wall. Xochi is wide, so then the shy one sits a bit farther in.
     const gap = (heroNow().noArms ? 108 : 92) * back.size, shy = at.side < 0 ? across(at.shy) : Math.min(across(at.shy), box.right - 8 - youWide(back.size * YOU_THERE) - gap);
@@ -706,10 +707,90 @@
     drawRoll(pen, left - 22, at.foot + 20, 0.9 * at.size, "#17b890");                                                           // Vanessa's trick: a mat holds the door
   }
 
+  // ---------- a week at the studio ----------
+
+  // Then your class is at Mural Park, so the brick room of the last chapter stands behind you.
+  // That room has less floor than this one. So we cut its picture in three: ceiling, wall and floor.
+  // The wall keeps its shape. Ceiling and floor get as long as we need them.
+  // foot: where the wall ends. high: how high it is, in steps.
+  function paintWeekWall(pen, box, foot, high) {
+    const { paint, places } = CHAPTERS.nextpage.loft, real = places(box), size = high / (real.foot - real.roof);      // 0.5 is half as big as in the last chapter
+    const wide = box.wide / size, loft = { ...box, left: 0, middle: wide / 2, right: wide, wide, top: 0, bottom: box.tall };
+    const { roof, foot: end } = places(loft), beam = roof - 8, doors = end + 30;                                       // the wall goes from the beam down to where the open doors end
+    const top = foot - (end - beam) * size, low = foot + (doors - end) * size;
+    const piece = (from, to, y, down) => {                 // this much of the loft, from y down to there
+      if (down <= y) return;
+      pen.save();
+      pen.beginPath();
+      pen.rect(box.left, y, box.wide, down - y + 1);
+      pen.clip();
+      pen.translate(box.left, y);
+      pen.scale(size, (down - y) / (to - from));
+      pen.translate(0, -from);
+      paint(pen, loft);
+      pen.restore();
+    };
+    piece(0, beam, box.top, top);                          // the ceiling
+    piece(doors, box.tall, low, box.bottom);               // the floor
+    piece(beam, doors, top, low);                          // the wall comes last, so its edges are clean
+    shadeFloor(pen, box, foot);
+    const { dusk } = Rooms.now().how;                      // a class in the evening? weekdoors.js says in which color
+    if (dusk) kit.box(pen, box.left, box.top, box.wide, box.tall, dusk);
+  }
+
+  // The floor of the loft is very light. In front it gets a bit darker, so you can see the rings and the light on it.
+  function shadeFloor(pen, box, foot) {
+    const shade = pen.createLinearGradient(0, foot, 0, box.bottom);
+    shade.addColorStop(0, "rgba(84, 44, 48, 0)");
+    shade.addColorStop(0.16, "rgba(84, 44, 48, 0.2)");
+    pen.fillStyle = shade;
+    pen.fillRect(box.left, foot, box.wide, box.bottom - foot);
+  }
+
+  const WEEK_WALL = { up: 200, wide: 190, low: 170, tablet: 150 };                 // how high the wall is, for each window
+  // The last row. At Mural Park everybody has a mat, so they need a bit more room. Nobody stands behind somebody of the next row.
+  const WEEK_ROW = { up: [0.08, 0.23, 0.38, 0.53], side: [0.17, 0.3, 0.425, 0.575] };
+  const weekRow = box => WEEK_ROW[box.upright ? "up" : "side"].map((part, i) => ["mate" + [1, 4, 3, 5][i], box.left + box.wide * part]);
+
+  function paintWeekSide(pen, box) {
+    const { foot, rows: [back] } = classPlace(box);
+    paintWeekWall(pen, box, foot, WEEK_WALL[kindOf(box)]);
+    for (const [who, x] of weekRow(box)) drawMat(pen, x, back.y + 5, back.size, matOf(who), 1);
+  }
+  const wallBehind = room => room.how.week ? paintWeekSide : paintClassSide;
+
+  // The people who came to your class stand in this room, too. weekdoors.js hands them over: how.guests is a list of looks.
+  // They get the mats of everybody who has no name in the story, first the ones close to you, then the last row.
+  const FOR_GUESTS = ["mate2", "dad", "tia", "mate4", "mate1", "mate3", "mate5", SHY];
+  const CLOSE_MATS = 3;                                    // so many of them are in the rows in front. In a round these people can be mixed up and lean over
+  // A wheelchair must not tip. So whoever comes in one gets Vanessa's mat: it is close to you, and in a round nobody on it is ever mixed up.
+  const CHAIR_MAT = "vanessa";
+  const ALL_MATS = [CHAIR_MAT, ...FOR_GUESTS];
+  const ONE_MORE = People.make(5757, "yoga", "shoes");     // comes when all the others are guests already, so no mat stays empty
+  const hasGuests = () => Boolean(Rooms.now() && Rooms.now().how.guests);
+  const neverTips = person => Boolean(Rooms.now() && Rooms.now().how.week) && onWheels(person);
+
+  // Who is on these mats today? First the guests. Is a mat left over? Then somebody who is always here, but nobody is here twice.
+  function giveMats(guests) {
+    const isGuest = who => guests.some(one => one.number === lookOf(who).number);
+    const always = [...FOR_GUESTS, ONE_MORE].filter(who => !isGuest(who)).sort((a, b) => onWheels(b) - onWheels(a));      // somebody on wheels always comes, too
+    const all = [...guests, ...always].slice(0, ALL_MATS.length), feet = all.filter(who => !onWheels(who)), [inFront, ...others] = all.filter(who => onWheels(who));
+    return [inFront, ...feet.slice(0, CLOSE_MATS), ...others, ...feet.slice(CLOSE_MATS)];
+  }
+
+  // Who stands on the mat of this person? Without guests it is always the same one.
+  function whoIsHere(who) {
+    const room = Rooms.now(), mat = ALL_MATS.indexOf(who);
+    if (!hasGuests() || mat < 0) return who;
+    room.my.onMats = room.my.onMats || giveMats(room.how.guests);
+    return room.my.onMats[mat];
+  }
+
   // ---------- candles ----------
 
   // Twenty candles. Each one is ten hours of training.
   function drawCandles(brush, room, at, t) {
+    if (room.how.week) return;                             // they stand on the shelf of the old studio
     const { left, wide } = room.box, gap = wide / (CANDLES.all + 0.6), size = Math.min(1.25, gap / 27);
     const lit = CANDLES.lit + (room.my.candles ? Math.floor((room.time - room.my.candles - 0.4) / CANDLES.every) + 1 : 0);
     const pale = room.my.round && !room.box.upright;       // in a wide picture the friend and the words of the round are in front of the candles. So they are pale
@@ -1445,6 +1526,7 @@
     ],
     quick: [{ room: "gradLesson", name: "Teach a Room", picture: drawLessonCard, youAt: 0.51 }],
     things: Object.fromEntries(LATER.map(level => [level, [["gradLight", 200]]])),
+    paintWeekWall,                                         // for every class of a week at the studio. lamp-loud.js has one, too
     drawPaper, drawLight, hasLight                         // for your wall and your mat bag: CHAPTERS.graduation.drawPaper(brush, x, y, wide)
   });
 

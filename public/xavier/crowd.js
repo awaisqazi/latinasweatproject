@@ -143,16 +143,37 @@ function asksForAll(g, one) {
   return !g.folks.some(friend => friend.wish === one.wish && !friend.waking && Math.abs(friend.dx - one.dx) < 140 && far(friend) < far(one));
 }
 
-function drawCrowdWish(ctx, one, x, y, t) {
-  const near = Math.abs(hero.x - x);
-  if (!one.wish || one.waking || near > 520) return;
-  ctx.save();
-  ctx.globalAlpha = Math.min(1, (520 - near) / 120);
+const seesWish = (one, x) => one.wish && !one.waking && Math.abs(hero.x - x) < 520;
+
+// Where is the middle of the bubble? x, y: the feet of the shy person.
+function wishPlace(x, y) {
   const matAbove = world.marbles.some(m => !m.got && Math.abs(m.x - x) < 80 && Math.abs(m.y - y + 122) < 60);
-  ctx.translate(x + 6, y - (matAbove ? 176 : 122) + Math.sin(t * 3 + x) * 3);
   const bigger = readable(18) / 18;                                      // on a phone the whole bubble grows, and its tail stays where it was
-  ctx.translate(0, 28 - 28 * bigger);
-  ctx.scale(bigger, bigger);
+  return { x: x + 6, y: y - (matAbove ? 176 : 122) + 28 - 28 * bigger, bigger };
+}
+
+// Words that fly up, like "Sound Bath!", would go right through a wish? Then they start over it. Gives back where.
+// But Xochi talks up there? Then your own words go beside hers, if that is not far. All others stay where they are, or they would fly behind hers.
+function overTheWishes(world, x, y, text) {
+  const half = text.length * 8, way = 60;                                // half as wide as the words, about. way: so far they fly up
+  let up = y;
+  for (const g of world.gadgets) if (g.kind === "crowd") for (const one of g.folks) {
+    if (!seesWish(one, g.x + one.dx) || !asksForAll(g, one)) continue;
+    const wish = wishPlace(g.x + one.dx, g.y - one.up), tall = 20 * wish.bigger + 16;
+    if (Math.abs(wish.x - x) < half + 52 * wish.bigger && up > wish.y - tall && up - way < wish.y + tall) up = wish.y - tall;
+  }
+  if (up === y || !buddy.words || up - way > view.y + buddy.under) return { x, y: up };
+  const beside = Math.max(x, view.x + buddy.edge + half + 60), yours = Math.abs(x - hero.x) < 60 && beside - x < 280 && beside + half < view.x + view.w;
+  return beside === x || yours ? { x: beside, y: up } : { x, y };
+}
+
+function drawCrowdWish(ctx, one, x, y, t) {
+  if (!seesWish(one, x)) return;
+  const place = wishPlace(x, y);
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, (520 - Math.abs(hero.x - x)) / 120);
+  ctx.translate(place.x, place.y + Math.sin(t * 3 + x) * 3);
+  ctx.scale(place.bigger, place.bigger);
   ctx.beginPath();
   Art.kit.roundBox(ctx, -50, -17, 100, 34, 14);
   ctx.moveTo(-10, 16);
@@ -491,8 +512,8 @@ function drawHushFace(ctx, x, y, t, thick, { smile = 0, peek = 0, watch = 0, siz
 //  XOCHI, THE LITTLE LIGHT WHO FLIES WITH YOU
 // ==========================================================
 
-// speed: how fast Xochi flies.   joy: 1 = somebody just woke up!   list: lines that belong together. Each one gets its full time.
-const buddy = { x: 0, y: 0, speed: 0, joy: 0, words: "", left: 0, shown: 0, waiting: [], list: [] };
+// speed: how fast Xochi flies.   joy: 1 = somebody just woke up!   far: so far her words make room.   edge, under: here her bubble ends in the picture, on the right and below.   list: lines that belong together. Each one gets its full time.
+const buddy = { x: 0, y: 0, speed: 0, joy: 0, words: "", left: 0, shown: 0, far: 0, edge: 0, under: 0, waiting: [], list: [] };
 const XOCHI_EDGE = 56;                                                   // Xochi's middle stays this far away from the edge of the picture
 const GO_BACK = "Some people are still asleep. Should we go back?";      // the one line that can not wait: soon the bell rings
 let buddyPuppet = null;
@@ -629,18 +650,21 @@ function drawBuddyWords(ctx, view) {
   const lesson = lessonFor(world, hero), tower = view.sky > 130, above = lesson && tower;      // sitting on a warm-up board? Then the words go next to Xochi...
   const onBoard = lesson && !above;                                        // ...or above, if there is lots of sky
   const letters = readable(19), high = letters * (onBoard ? 1.21 : 1.32);
+  const flat = !tower && letters > 20, little = flat && world.tries;       // a phone held sideways: the Pause button sits in the corner on the right. little: the little level of a new move (lights.js)
   const most = buddy.aside ? (tower ? 25 : 19) : view.w < 620 ? 19 : 34;                        // letters on one line
-  const lines = splitWords(buddy.words, onBoard ? Math.max(17, buddy.words.length / 2 + 4) : most);
+  const half = Math.max(17, buddy.words.length / 2 + 4);                                        // two lines, about as long as each other
+  const lines = splitWords(buddy.words, onBoard ? half : world.tries ? Math.min(most, half) : most);
   ctx.save();
   ctx.font = "bold " + letters + 'px "Arial Rounded MT Bold", "Trebuchet MS", sans-serif';
   const wide = 34 + Math.max(...lines.map(line => ctx.measureText(line).width)), tall = (onBoard ? 12 : 22) + lines.length * high;
-  const flat = !tower && letters > 20;                                     // a phone held sideways: the Pause button sits in the corner on the right
   const edge = (side, from) => from + (side - from) / view.zoom;           // the camera leans in, so you see a bit less of the picture
   const left = edge(view.x, hero.x), right = edge(view.x + view.w, hero.x), top = edge(view.y, hero.y - 60);
   const powers = tower && buddy.aside ? Object.values(hero.power && hero.power.left || {}).filter(Boolean).length : 0;      // words up high start beside the small pictures of your powers
   const least = left + wide / 2 + (tower || world.tries ? 12 + powers * 50 : view.w > 620 ? 140 : 130);        // not on top of the hearts and coins. In the little level of a new move there are none
-  const free = flat && world.tries || buddy.aside ? least : buddy.x + 60;  // in the little level of a new move (lights.js) the words go to the left, so you see what comes on the right
-  let x = Math.max(least, Math.min(right - wide / 2 - (tower ? 12 : flat ? 200 / view.scale : 92), free));
+  const free = little || buddy.aside ? least : buddy.x + 60;               // in the little level the words go to the left, so you see what comes on the right
+  const last = right - wide / 2 - (tower ? 12 : flat ? 200 / view.scale : 92);
+  let x = Math.max(least, Math.min(last, free));
+  if (world.tries && !tower) x += roomForPlanks(world, x, wide, last);
   let bottom = Math.min(view.y + (flat ? 20 : view.w > 620 ? 88 : 64) + tall, buddy.y - 40);     // up high, out of the way
   const over = Math.max(view.y + 14, view.y - view.sky + view.notch + 152 + tall);               // over the high coins, but under the number of people who are awake
   if (tower) bottom = Math.min(bottom, buddy.aside ? over : view.y + 150);                       // lots of sky? Then many lines grow up, not down
@@ -648,6 +672,7 @@ function drawBuddyWords(ctx, view) {
   const side = buddy.x - wide - 52 > left ? -1 : 1;                        // left of Xochi, or right if there is no room
   if (onBoard) { x = buddy.x + side * (wide / 2 + 48); bottom = top + 8 + tall; }
   if (above) bottom = buddy.y - 46;
+  Object.assign(buddy, { edge: x + wide / 2 - view.x, under: bottom - view.y });
   ctx.globalAlpha = Math.min(1, buddy.left * 4, buddy.shown * 7);
   ctx.beginPath();
   Art.kit.roundBox(ctx, x - wide / 2, bottom - tall, wide, tall, 14);
@@ -672,6 +697,15 @@ function drawBuddyWords(ctx, view) {
   ctx.textBaseline = "middle";
   lines.forEach((line, i) => ctx.fillText(line, x, bottom - tall + (onBoard ? 6 : 11) + (i + 0.5) * high));
   ctx.restore();
+}
+
+// In the little level a plank with coins hangs up there. Then the words go right beside it, if there is room. Gives back how far.
+function roomForPlanks(world, x, wide, last) {
+  let to = x;
+  for (const p of world.platforms) if (Math.abs(p.x + p.w / 2 - to) < (p.w + wide) / 2 + 14) to = p.x + p.w + wide / 2 + 14;
+  const far = to > last ? 0 : to - x;
+  buddy.far = buddy.shown < 0.1 ? far : buddy.far + (far - buddy.far) * 0.2;      // while you read, they slide there softly
+  return buddy.far;
 }
 
 function splitWords(text, most) {

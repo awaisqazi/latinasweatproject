@@ -55,7 +55,7 @@ const Lights = (() => {
     dance: { far: 160, long: 4, again: 14, shout: { ahead: 230, high: 150 } },      // shout: where the words "Dance party!" come up
     liftMe: { still: 0.5, far: 70, beside: 42, walk: 170 },
     highCoins: { apart: 28, up: 1.83, bow: 0.07, reach: 58, most: 300, behind: 250, ahead: 1500 },      // apart: from coin to coin. up: so many of your own jumps high. bow: so much higher in the middle. reach: from your feet to a coin over your head. most: any higher, and you do not see them on a phone that lies on its side. behind, ahead: so far from a bunch Xochi's words make room for it
-    tryIt: { read: 3, thumb: 1, cheer: 1.6 }      // the little level. read: so long you can read before a move begins that needs no thumb. thumb: then the big thumb shows you how. cheer: so long after "You did it!" a small bell shows you the way back
+    tryIt: { read: 3, thumb: 1, cheer: 1.6, plank: 400 }      // the little level. read: so long you can read before a move begins that needs no thumb. thumb: then the big thumb shows you how. cheer: so long after "You did it!" a small bell shows you the way back. plank: so near to the plank with the coins Xochi's words make room for it, in steps
   };
   // Where the big thumb shows you how, so that it never lies on a button. x: 0 is the left side of the screen, 1 the right side. y: so far under the floor, in dots.
   // flick: x for a thumb that flicks, a bit farther left. All the others stay over 0.5: a thumb that rests on the left half does not jump (thumbs.js).
@@ -312,7 +312,8 @@ const Lights = (() => {
   // Does something hang high up near you, or will you be there soon? Xochi asks this before she talks (crowd.js), so her words do not cover it.
   function highUp(w, h) {
     const { behind, ahead } = NUMBERS.highCoins, isNear = ({ x }) => x > h.x - behind && x < h.x + ahead;
-    return Boolean(w.tries) && w.tries.id === "superJump" || Boolean(w.marks) && (w.marks.bunches || []).some(coins => coins.some(isNear));
+    if (w.tries) return w.platforms.some(p => Math.abs(p.x + p.w / 2 - h.x) < NUMBERS.tryIt.plank);      // the plank with the coins in the little level
+    return Boolean(w.marks) && (w.marks.bunches || []).some(coins => coins.some(isNear));
   }
 
   plugIn("breathed", (w, h) => {
@@ -746,8 +747,7 @@ const Lights = (() => {
     w.didIt = w.time;
     Sound.play("cheer");
     if (!calmMotion) burst(w, hero.x, hero.y - 60, 24, [GOLD, WHITE, SKY, PINK]);
-    xochiSays("¡Eso! You did it!");
-    buddy.waiting.push(w.howTo);                              // and once more what it was that you did
+    xochiSays("¡Eso! You did it!");                          // and then she is quiet: the small bell shows you the way back (drawWayBack)
   }
 
   addEventListener("DOMContentLoaded", () => {
