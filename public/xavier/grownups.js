@@ -72,7 +72,7 @@ const GrownUps = (() => {
       " Far is not gone. (LAist, 2025)"],
 
     ["head", "If your family does not"],
-    ["dot", `Your child may now be afraid for themselves or for you. Tell the truth for your family: "Our family is not who they were looking for. Our neighbors were, and that matters to us."`],
+    ["dot", `Your child may now be afraid for themselves or for you. Tell the truth for your family: "We don't expect this to happen to our family. It did happen to families near us, and that matters to us."`],
     ["dot", `Keep it about what was done, not about bad people. "What they did was wrong" is enough for a 7 year old.`],
     ["dot", `"ICE is a part of the national government. The police officer and the crossing guard you know have a different job."`],
     ["dot", "The friend rule.", `"We never ask a friend where their family is from, or if they have papers. If a friend tells you something, it is theirs. You keep it."`],

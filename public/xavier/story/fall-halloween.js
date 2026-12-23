@@ -737,11 +737,40 @@
     if (id === "notToday") { my.notToday = my.notToday || room.time; return; }
     if (!my.down[id]) my.down[id] = room.time;
   }
-  // The neighbor in the green door says it, with a tail at the bubble. That is all, and nobody asks twice.
+  // The neighbor in the green door says it, in a bubble of her own. The words on top wait until she is done. That is all, and nobody asks twice.
+  const STAYS_HOME = "Not today.", TALKS = 3;                // what she says, and for how many seconds you see it
   function staysHome(room) {
-    const from = { name: "", x: doorX(MECHE) - room.my.cam, y: groundLine() - 110 };
-    room.say("Not today. I'll stay at my door.", from);
-    room.later(3, () => room.say("That's okay."));
+    room.my.saidNo = room.time;
+    room.say("");
+    room.later(TALKS, () => room.say("That's okay."));
+  }
+
+  // Her bubble hangs next to the window of Doña Meche, and the tail goes down to the head in the door. So everybody sees who said it.
+  const HER_LETTERS = 'px "Arial Rounded MT Bold", "Trebuchet MS", sans-serif';
+  function drawStaysHome(b, room, G) {
+    const since = room.time - room.my.saidNo;
+    if (!room.my.saidNo || since > TALKS) return;
+    const x = doorX(MECHE) - room.my.cam, letters = Math.max(17 / view.scale, 24), tall = letters * 1.3 + 14;      // as big as the words on top
+    b.save();
+    b.globalAlpha = part01(since * 6) * part01((TALKS - since) * 6);
+    b.font = "bold " + letters + HER_LETTERS;
+    b.textAlign = "center";
+    b.textBaseline = "alphabetic";
+    b.lineJoin = "round";
+    const wide = b.measureText(STAYS_HOME).width + 32, right = x - 36, low = G - 148;
+    b.beginPath();
+    roundBox(b, right - wide, low - tall, wide, tall, 14);
+    b.moveTo(right - 34, low - 1);
+    b.lineTo(x - 15, G - 118);
+    b.lineTo(right - 12, low - 1);
+    b.lineWidth = 7;
+    b.strokeStyle = INK;
+    b.stroke();
+    b.fillStyle = "#fff4e1";
+    b.fill();
+    b.fillStyle = INK;
+    b.fillText(STAYS_HOME, right - wide / 2, low - tall / 2 + letters * 0.36);
+    b.restore();
   }
   const isDown = (room, id) => room.my.down[id] ? smooth((room.time - room.my.down[id]) / 1.5) : 0;
 
@@ -753,7 +782,7 @@
 
     start(room) {
       const wide = room.box.wide;
-      return { hat: "", hatAt: -9, street: getStreet(), lit: 0, peek: 0, gray: GRAY, cam: TOP, lead: TOP + Math.min(330, wide * 0.5), up: 0, tapped: 0, end: 0, down: {}, notToday: 0, table: 1,
+      return { hat: "", hatAt: -9, street: getStreet(), lit: 0, peek: 0, gray: GRAY, cam: TOP, lead: TOP + Math.min(330, wide * 0.5), up: 0, tapped: 0, end: 0, down: {}, notToday: 0, saidNo: 0, table: 1,
                line: newLine(one => TOP + 26 + (351 - one.far) * Math.min(0.86, wide * 0.5 / 351), boxes.fall.hat || "cat", ["princess", "back"]) };
     },
 
@@ -812,6 +841,7 @@
       b.globalAlpha = 1;
       drawPorches(b, room, at, t);
       if (my.gray > 0.01) { b.fillStyle = "rgba(92, 92, 118, " + my.gray * 0.72 + ")"; b.fillRect(left, top, wide, tall); }
+      drawStaysHome(b, room, G);
       drawLine(b, my.line.filter(one => !one.away), my.lit ? t : 1, one => one.porch ? [one.x - cam, G - one.y, 1] : [one.x - cam, between(at.lane + (one.far % 3) * 3, G, end), between(at.kids, 1, end)]);
       if (my.sweets) drawSweets(b, my, at, t);
       if (end) drawNearSide(b, cam, G, end);

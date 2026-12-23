@@ -993,12 +993,18 @@
   const WALLED = [5, 6, 10, 11];
 
   // What stands where, counted in the closest layer. The bell is at about 4920.
+  // A third number: it only comes out when the picture is that far along. The last altar and its cross are for people who died,
+  // and the fence of lights (lamp-ddlm.js) is for families who are apart. So they wait until the fence is out of the picture.
+  const AFTER_FENCE = 8900, COMES_OUT = 220;
   const SCENE = [
     ["foodLine", 330], ["facePaints", 950], ["redCross", 1130], ["banda", 1400], ["gowns", 1790],
     ["ofrenda", 2400], ["class", 3130], ["facePaints", 3610], ["gowns", 3920],
-    ["ofrenda", 4460], ["greenCross", 4900], ["class", 5330]
+    ["ofrenda", 4460, AFTER_FENCE], ["greenCross", 4900, AFTER_FENCE], ["class", 5330]
   ];
   const ALTAR_LIGHTS = [[-210, -70], [-96, -130], [0, -206], [104, -130], [214, -70]];
+
+  // 0: it is not there yet. 1: you see all of it.
+  function isOut(view, from) { return from ? Math.max(0, Math.min(1, (view.x - from) / COMES_OUT)) : 1; }
 
   // Under the tent the grass is in the shade.
   function shadeTheGrass(ctx, view) {
@@ -1011,10 +1017,12 @@
   function drawScene(ctx, view, t) {
     const foot = FOOT + kit.layerY(view, NEAR), warm = goldenLight(view);
     shadeTheGrass(ctx, view);
-    for (const [name, spot] of SCENE) {
-      const x = spot - view.x * NEAR, half = pictures[name].w / 2;
-      if (x + half < 0 || x - half > view.w) continue;
+    for (const [name, spot, from] of SCENE) {
+      const x = spot - view.x * NEAR, half = pictures[name].w / 2, out = isOut(view, from);
+      if (x + half < 0 || x - half > view.w || !out) continue;
+      ctx.globalAlpha = out;
       stamp(ctx, name, x, foot + (name === "class" ? 6 : 0));
+      ctx.globalAlpha = 1;
       if (name === "gowns") drawMonarch(ctx, x + 2, foot - 104, 9, Math.sin(t * 0.8 + spot) * 2 + 1.5, 0.35);
     }
     // golden light over everything, and then the candles glow through it
@@ -1023,11 +1031,11 @@
       kit.box(ctx, 0, -view.sky, view.w, view.sky + view.h + view.soil, "#cf7a2a");
       ctx.globalAlpha = 1;
     }
-    for (const [name, spot] of SCENE) {
-      const x = spot - view.x * NEAR;
-      if (name !== "ofrenda" || x < -260 || x > view.w + 260) continue;
+    for (const [name, spot, from] of SCENE) {
+      const x = spot - view.x * NEAR, out = isOut(view, from);
+      if (name !== "ofrenda" || x < -260 || x > view.w + 260 || !out) continue;
       ALTAR_LIGHTS.forEach(function ([dx, dy], i) {
-        kit.glow(ctx, x + dx, foot + dy, 74, "255, 206, 110", 0.22 + 0.26 * warm + 0.05 * Math.sin(t * 4 + i * 2));
+        kit.glow(ctx, x + dx, foot + dy, 74, "255, 206, 110", (0.22 + 0.26 * warm + 0.05 * Math.sin(t * 4 + i * 2)) * out);
       });
     }
   }
@@ -1805,7 +1813,7 @@
       t.flat(260);
       t.power(130, "breath");
       t.hill(520, 110);
-      t.coinRow(9, 80);
+      t.coinRow(9, 80, 125);                                                  // high up: the fence of lights stands here, and you see its lights first
       t.flat(680);
       t.baddie("cuervito", 220, 50);
       t.coinArc(5, 330, 140, 60);
@@ -1815,7 +1823,7 @@
       t.down(320, 90);
       t.coinRow(6, 40);
       t.flat(1000);
-      t.sign(60, "We remember you,\ncon cariño");
+      t.sign(60, "We remember you,\ncon cariño", AFTER_FENCE);              // it belongs to the altar, so it waits for the altar
       for (let i = 0; i < 5; i++) t.gadget("ofrendaCandle", 200 + i * 110, 0, { group: 5 });
       t.gadget("petalSwirl", 255);
       t.gadget("petalSwirl", 475);

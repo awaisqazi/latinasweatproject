@@ -707,8 +707,8 @@
     });
   }
 
-  // A door, held open from the inside. You see a hand, a sleeve, and warm light.
-  const DOORS = { hall: { wall: "#a96b6e", trim: "#f0d3c4", leaf: "#4c7680", light: "255, 190, 225", inside: "#ffd3ec", sleeve: "#7a4fb0", skin: "#b97a4a" }, gold: { wall: "#8a5a34", trim: "#e2b25a", leaf: "#a4632f", light: "255, 226, 150", inside: "#ffe7a8", sleeve: "#17876f", skin: "#e0a878" } };
+  // A door full of warm light. A neighbor holds it open: the same two people as on the page of the book (DOOR_FRIENDS in book.js).
+  const DOORS = { hall: { wall: "#a96b6e", trim: "#f0d3c4", leaf: "#4c7680", light: "255, 190, 225", inside: "#ffd3ec" }, gold: { wall: "#8a5a34", trim: "#e2b25a", leaf: "#a4632f", light: "255, 226, 150", inside: "#ffe7a8" } };
   const doorPictures = {};
   GADGETS.popupsDoor = {
     layer: "back",
@@ -729,13 +729,11 @@
     pen.rect(x - 34, foot - 150, 68, 150);
     pen.clip();
     kit.glow(pen, x - 10, foot - 90, 84, "255, 255, 240", 0.9);
-    fill(pen, kit.mix(look.sleeve, look.inside, 0.45), () => { kit.roundBox(pen, x + 14, foot - 84, 40, 90, 16); kit.circle(pen, x + 36, foot - 98, 15); });      // somebody, mostly behind the door
     kit.box(pen, x - 36, foot - 6, 72, 8, look.wall);
     pen.restore();
-    kit.inkedLine(pen, x + 24, foot - 72, x + 48, foot - 80, 9, look.sleeve);
     kit.toy(pen, () => kit.polygon(pen, [x + 36, foot - 152, x + 78, foot - 164, x + 78, foot + 3, x + 36, foot]), look.leaf, 4, INK, () => kit.box(pen, x + 64, foot - 170, 16, 176, kit.SHADOW));
     kit.inked(pen, () => kit.polygon(pen, [x + 45, foot - 138, x + 69, foot - 145, x + 69, foot - 98, x + 45, foot - 95]), look.inside, 3, INK);
-    kit.inked(pen, () => kit.roundBox(pen, x + 40, foot - 86, 13, 11, 5), look.skin, 3, INK);                                                                  // and the hand that holds it
+    People.draw(pen, DOOR_FRIENDS[look === DOORS.hall ? 0 : 1], "holdDoor", x + 12, foot + 2, 0, { size: 1.2, ink: true });
   }
 
   // Your own little light, in the dark part. And somebody whistles your tune first.
@@ -804,7 +802,7 @@
     id: "popups", name: "Pop-Up Weeks", year: "Fall 2026", you: true, green: "boxes", picture,
     steps: [["pages", () => BOOK.popups.pages.slice(0, 2)], ["room", "popupsPack"], ["pack", "van", { boxes: 2, say: "You know how to do this.", bye: "" }],
             ["pages", () => BOOK.popups.pages.slice(2)], ["level", "popups"], ["won", "popups"]],
-    things: { popups: [["popupsVan", 990], ["popupsDoor", 2680, { look: "hall" }], ["popupsDoor", 7306, { look: "gold" }]] },
+    things: { popups: [["popupsVan", 990], ["popupsDoor", 2634, { look: "hall" }], ["popupsDoor", 7306, { look: "gold" }]] },
     moments: { van: "You know how to do this." },
     dress
   });

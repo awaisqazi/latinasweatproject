@@ -970,10 +970,10 @@
   }
 
   // Page 3, and the picture on the string: a small room, and everybody comes in. [who, how far to the right, how far to the front, how big], and who sits in the front is the last one.
-  const SITS = { flat: [[5147, 0.47, 0, 1], ["meche", 0.3, 1, 1], [5153, 0.12, 1, 1]], high: [[5147, 0.24, 0, 1], [5141, 0.55, 0, 1], [5153, 0.65, 0.88, 1.12], ["meche", 0.33, 1, 1.25]] };
+  const SITS = { flat: [[5147, 0.49, 0, 0.92], ["meche", 0.32, 1, 0.92], [5153, 0.13, 1, 0.92]], high: [[5147, 0.24, 0, 1], [5141, 0.55, 0, 1], [5153, 0.65, 0.88, 1.12], ["meche", 0.33, 1, 1.25]] };
   function drawSmallRoom(brush, wide, tall, t) {
     const high = tall > wide * 0.88, size = high ? Math.min(wide / 340, tall / 330) : tall / 245, wall = !WALL ? [2, 2] : high ? [0.65, 0.84] : [0.62, 0.7];      // high: the picture of an upright phone
-    const { box, at } = smallPlaces(wide, tall, size, wide * wall[0], wide * wall[1], high ? 0.48 : 0.6), last = tall - 16 * size, first = high ? at.foot + 97 * size : tall - 34 * size;
+    const { box, at } = smallPlaces(wide, tall, size, wide * wall[0], wide * wall[1], high ? 0.48 : 0.57), last = tall - (high ? 16 : 26) * size, first = high ? at.foot + 97 * size : tall - 46 * size;
     if (!WALL) at.rows = [{ y: high ? first : tall - 24 * size, unit: 92 * size, size, left: 0, long: wide * (high ? 0.7 : 0.58) / (92 * size) }];
     still(brush, "small", wide, tall, pen => { paintRoom(pen, box, at); if (WALL) paintNewWall(pen, box, at); else paintMorePeople(pen, box, at); });
     drawPerson(brush, People.make(5149, "yoga"), "carryMat", at.door.x, at.foot + 5, t, { size: size * 0.8 });
@@ -985,14 +985,27 @@
   }
   const smallPicture = (brush, wide, tall) => drawSmallRoom(brush, wide, tall, 0);
 
+  // Page 3 with Xochi. Her usual place is up on the left, and in a wide picture there is the door with somebody in it. So she flies in front of the white wall, where nobody is.
+  const IN_THE_FREE = { light: 0.6, fly: [40, 74], flyLow: [20, 52] };
+  function drawSmallRoomPage(brush, wide, tall, t, age) {
+    drawSmallRoom(brush, wide, tall, t);
+    const spot = xochiSpot(IN_THE_FREE, wide / 2, wide * 0.49, tall - 24, t);
+    drawPageLight(brush, IN_THE_FREE, spot, age);
+    drawPageXochi(brush, IN_THE_FREE, spot, t);
+  }
+
   // The true card: the whole room from above with 75 mats, and the same room with the wall, with 20.
-  function drawManyThenFew(brush, wide, tall) {
+  // Every mat counts, so Xochi and her light cover none of them. She flies over the two rooms, and in a high picture between them.
+  function drawManyThenFew(brush, wide, tall, t, age) {
+    const high = tall > wide * 0.88, page = { light: 0.6, flyLow: [-wide * 0.36, high ? tall / 2 + 16.5 : 46] }, spot = xochiSpot(page, wide / 2, 0, 0, t);      // the floor is 0 here, so flyLow is her place in every picture
+    kit.box(brush, 0, 0, wide, tall, "#f3dfc0");
+    drawPageLight(brush, page, spot, age);
     still(brush, "many", wide, tall, pen => {
-      const high = tall > wide * 0.88, across = high ? wide - 28 : (wide - 44) / 2, deep = high ? (tall - 80) / 2 : tall - 58 - 16;        // over the flat one Xochi needs a bit of air
-      kit.box(pen, 0, 0, wide, tall, "#f3dfc0");
+      const across = high ? wide - 28 : (wide - 44) / 2, deep = high ? (tall - 80) / 2 : tall - 58 - 16;        // over the flat one Xochi needs a bit of air
       paintFromAbove(pen, 14, high ? 14 : 58, across, deep, 15, false);
       paintFromAbove(pen, high ? 14 : wide - 14 - across, high ? tall - 14 - deep : 58, across, deep, 4, true);
     });
+    drawPageXochi(brush, page, spot, t);
   }
 
   // Five rows of mats, seen from above, with somebody on each. The wall stands right through the middle, and behind it there is only the sun from her window.
@@ -1017,11 +1030,11 @@
 
   const PAGES = WALL ? [
     { words: "Earlier that year, the building was sold.", light: 0.5, crowd: 4, poses: ["stand", "talk"], shoes: true, draw: drawBuilding, close: 262, fly: [-86, 46] },
-    { words: "One day there was a wall, right through the middle of our room.", light: 0.3, crowd: 0, draw: drawTheWall, fly: [-134, 66] },
-    { words: "A much smaller room. And everybody still wanted to come.", light: 0.6, crowd: 0, draw: drawSmallRoom, fly: [40, 74] }
+    { words: "One day there was a wall, right through the middle of our room.", light: 0.3, crowd: 0, draw: drawTheWall, fly: [-134, 66], flyLow: [-65, 47] },      // in a wide picture she flies in front of the mirror, where no head is
+    { words: "A much smaller room. And everybody still wanted to come.", light: 0.6, crowd: 0, xochi: false, draw: drawSmallRoomPage }
   ] : [
     { words: "So many people wanted to come. The room was full, from wall to wall.", light: 0.8, crowd: 7, poses: ["sit", "breathe", "sway"], mats: true },
-    { words: "So what do you do? You make a little space.", light: 0.8, crowd: 0, draw: drawSmallRoom, fly: [40, 74] }
+    { words: "So what do you do? You make a little space.", light: 0.8, crowd: 0, xochi: false, draw: drawSmallRoomPage }
   ];
 
 
@@ -1130,7 +1143,7 @@
       ["pages", PAGES],
       ["room", "wallSpace"],
       ...(WALL ? [["room", "wallNoise"]] : []),
-      ["card", WALL ? { big: "75, then 20", after: "Before the wall, the room held up to 75 people. After it, at most 20.", draw: drawManyThenFew } : { big: "25 to 240", after: "classes a month." }]
+      ["card", WALL ? { big: "75, then 20", after: "Before the wall, the room held up to 75 people. After it, at most 20.", xochi: false, draw: drawManyThenFew } : { big: "25 to 240", after: "classes a month." }]
     ],
     quick: [{ room: "wallSpace", name: "Make Space", picture: smallPicture }]
   });

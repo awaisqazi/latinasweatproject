@@ -354,13 +354,14 @@ const Rooms = (() => {
     mine.resting = false;
   }
 
-  function key(name, down) {
+  // byEnter: it was the Enter key, let go. A hand can ask for it in keyUp
+  function key(name, down, byEnter) {
     if (!room) return;
     const mine = room, { beat } = room, id = "key " + name, held = room.fingers.find(one => one.id === id);
     if (!down) {
       if (!held) return;                                   // it went down before this room was here
       forget(held);
-      if (held.beat === room.beatNow) send("keyUp", name);
+      if (held.beat === room.beatNow) send("keyUp", name, byEnter);
       return;
     }
     if (room.note) return turnNote();

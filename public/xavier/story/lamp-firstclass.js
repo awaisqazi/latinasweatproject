@@ -40,14 +40,14 @@
 
   // The first three lie closest to you, the dad right in front of you. After them come friends you met on the way.
   const WHO_COMES = ["xavier", "dad", "beto", "meche", "mate4"];      // mate4 rolls on wheels
-  const SIT_STILL = ["xavier", "beto", "meche"];                      // these three breathe sitting, with closed eyes. All the others lie down
+  const SIT_STILL = ["xavier", "dad", "beto", "meche"];               // the ones close to you breathe sitting, with closed eyes. The rows behind them lie down
   const HOW_MANY = 10;               // people on mats. You and your teacher are here, too
   const ONE_BY_ONE = 0.34;           // seconds between two people who arrive
   const WALK = 2.2, UNROLL = 0.5, LIE_DOWN = 0.9;      // seconds: walk in, roll out the mat, lie down
   const APPLAUSE = 7;                // seconds
   const DAD = { near: 1.1, nods: 3.7, away: 5, claps: 5.1 };             // seconds in the applause: we go near him, he nods, we go back, he claps, too
   const HEAD = 104, NEAREST = 2;     // how high a head is over the mat, at size 1. And how big everything may get when we go near
-  const SHOULDERS = 40;              // steps under your chin that stay in the picture when we go near
+  const SHOULDERS = 75;              // steps under your chin that stay in the picture when we go near
   const LAST_LOOK = 3.2;             // seconds with the park and your stamped card, before the story goes on
   const CARD_RESTS = 1.2;            // seconds. So long the list lies still before you can say a line of it
   const SURE = 0.6;                  // seconds between two touches. Faster than this is drumming, and drumming says nothing

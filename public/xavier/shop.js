@@ -6,12 +6,14 @@
 
 // ---------- remembering things in this browser ----------
 
-// Some browsers block saving. The game still works without it.
+// Some browsers block saving. The game still works without it: then it remembers things here, until you close the page.
+const notSaved = {};
 function readSaved(name) {
+  if (name in notSaved) return notSaved[name];
   try { return localStorage.getItem(name); } catch (error) { return null; }
 }
 function writeSaved(name, value) {
-  try { localStorage.setItem(name, value); } catch (error) { /* that's ok */ }
+  try { localStorage.setItem(name, value); delete notSaved[name]; } catch (error) { notSaved[name] = value; }
 }
 
 // Reads something that was saved. Broken or strange? Then you get null.

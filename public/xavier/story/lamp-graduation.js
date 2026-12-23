@@ -63,6 +63,7 @@
   const CONFETTI = ["#ff5d8f", "#ffd23f", "#17b890", "#4cc9f0"];
 
   const EVENING = "rgba(255, 176, 104, 0.17)";      // the low sun makes the whole studio warm
+  const CEILING = "#dad4cc";                        // the ceiling in that light. In a tall window the close camera sees a bit more of it
 
   // ---------- small helpers ----------
 
@@ -249,6 +250,7 @@
     brush.save();
     brush.translate(look.x, look.y);
     brush.scale(look.size, look.size);
+    if (look.y + look.size * room.box.top > room.box.top) kit.box(brush, room.box.left, room.box.top - room.box.tall, room.box.wide, room.box.tall + 2, CEILING);
     room.painted(brush, "gradClass", paintClassSide);
     if (look.visit > 1.2) drawCloserWall(brush, room, at);
     drawCandles(brush, room, at, t);
@@ -302,8 +304,8 @@
   const between = (a, b, part) => ({ size: mix(a.size, b.size, part), x: mix(a.x, b.x, part), y: mix(a.y, b.y, part) });
 
   function cameraNow(room, at) {
-    const part = visitPart(room), look = part ? between(WHOLE_ROOM, closeToYouTwo(room.box, at, wayNow(room)), part) : WHOLE_ROOM, last = lastRowPart(room);
-    return { ...(last ? between(look, closeToLastRow(room.box, at), last) : look), visit: look.size };
+    const part = visitPart(room), look = part ? between(WHOLE_ROOM, closeToYouTwo(room, at, wayNow(room)), part) : WHOLE_ROOM, last = lastRowPart(room);
+    return { ...(last ? between(look, closeToLastRow(room, at), last) : look), visit: look.size };
   }
 
   // When you walk to the shy one, the camera comes along. Somebody asked for less motion? Then it waits, and is there when you sit.
@@ -314,39 +316,63 @@
     return soft((room.time - visit) / 0.9) * (over ? 1 - soft((room.time - over) / 0.9) : 1);
   }
 
-  // When she comes in, we lean toward the last row. You go home? Then we lean back.
+  // When she comes in, we lean toward the last row. You go home? Then we lean back. Less motion? Then we are there at once.
   function lastRowPart(room) {
     const { last, back } = room.my;
-    if (!last || calmMotion) return 0;
+    if (!last) return 0;
+    if (calmMotion) return back ? 0 : 1;
     return soft((room.time - last) / 0.8) * (back ? 1 - soft((room.time - back) / 0.9) : 1);
   }
 
   // As close as it can be with all of this in the picture. left, right, top and bottom: what we want to see. free: from here down to there nothing covers it.
   function closeTo(box, { left, right, top, bottom }, free, most) {
     const size = Math.max(1, Math.min(most, box.wide * 0.94 / (right - left), (free[1] - free[0]) / (bottom - top)));
-    const inside = (push, from, to) => Math.max(to - size * to, Math.min(from - size * from, push));           // never past the end of the wall
-    return { size, x: inside(box.middle - size * (left + right) / 2, box.left, box.right), y: inside(Math.max(free[0] - size * top, (free[0] + free[1]) / 2 - size * (top + bottom) / 2), box.top, box.bottom) };
+    const y = Math.max(box.bottom - size * box.bottom, free[0] - size * top, (free[0] + free[1]) / 2 - size * (top + bottom) / 2);
+    return {
+      size, x: Math.max(box.right - size * box.right, Math.min(box.left - size * box.left, box.middle - size * (left + right) / 2)),           // never past the end of the wall
+      y: box.upright ? y : Math.min(box.top - size * box.top, y)                       // a tall window may look past the top: there is more ceiling. So people are in the middle, and not over a big empty floor
+    };
   }
   const freeBelow = (box, top) => [top, box.bottom - (box.upright ? 60 : 16)];
   const youWide = size => (heroNow().noArms ? 70 : 56) * size;                  // from your middle to your side, with room for a ponytail. Xochi is wider than a person
 
+  // The left end of the picture must not cut somebody of the back row in half. How far does the camera have to go to the side for that? As little as it can.
+  function stepAside(room, at, look, see) {
+    const { box } = room, { size } = look, edge = (box.left - look.x) / size, people = backPeople(room, at).map(([, x]) => x);
+    const first = Math.max(box.left, see.right + 4 - box.wide / size), end = Math.min(see.left, box.right - box.wide / size);            // all we want to see stays in
+    const space = x => Math.min(BODY * at.rows[0].size, ...people.map(one => Math.abs(one - x)));
+    let best = edge;
+    for (let x = first; x <= end; x += 1) {
+      const better = space(x) - space(best);
+      if (better > 0.01 || (better > -0.01 && Math.abs(x - edge) < Math.abs(best - edge))) best = x;
+    }
+    return (edge - best) * size;
+  }
+  const BODY = 30;                                                             // from the middle of a person to the side, with an elbow
+
   // You and the shy one, under the words and under the wish.
-  function closeToYouTwo(box, at, way) {
-    const you = onTheWay(at, way), back = at.rows[0], half = youWide(you.size), side = 46 * back.size;
-    const see = { left: Math.min(at.shy - side, you.x - half), right: Math.max(at.shy + side, you.x + half), top: back.y - 84 * back.size, bottom: you.y + 12 * you.size };
-    return closeTo(box, see, freeBelow(box, underWords(box) + WISH), (box.wide > box.tall ? LESSON.closestWide : LESSON.closest) * (heroNow().noArms ? 0.8 : 1));
+  function closeToYouTwo(room, at, way) {
+    const { box } = room, back = at.rows[0], side = 46 * back.size;
+    const most = (box.wide > box.tall ? LESSON.closestWide : LESSON.closest) * (heroNow().noArms ? 0.8 : 1), free = freeBelow(box, underWords(box) + WISH);
+    const see = how => {
+      const you = onTheWay(at, how), half = youWide(you.size);
+      return { left: Math.min(at.shy - side, you.x - half), right: Math.max(at.shy + side, you.x + half), top: back.y - 84 * back.size, bottom: you.y + 12 * you.size };
+    };
+    const look = closeTo(box, see(way), free, most);
+    return { ...look, x: look.x + soft(way) * stepAside(room, at, closeTo(box, see(1), free, most), see(1)) };          // a little more with every step, so the camera never jumps
   }
 
   // Her place in the last row, the shy one, and you next to them.
-  function closeToLastRow(box, at) {
-    const you = onTheWay(at, 1), back = at.rows[0], side = 46 * back.size;
+  function closeToLastRow(room, at) {
+    const { box } = room, you = onTheWay(at, 1), back = at.rows[0], side = 46 * back.size;
     const see = { left: at.last - 60 * back.size, right: Math.max(at.shy + side, you.x + youWide(you.size)), top: back.y - 84 * back.size, bottom: you.y + 12 * you.size };
-    return closeTo(box, see, freeBelow(box, underWords(box)), LESSON.lastRow);
+    const look = closeTo(box, see, freeBelow(box, underWords(box)), LESSON.lastRow);
+    return { ...look, x: look.x + stepAside(room, at, look, see) };
   }
 
   // The wall behind the two of you, painted once more for the camera that comes close. So it is not blurry.
   function closerWall(room, at) {
-    const { box } = room, { size, x, y } = closeToYouTwo(box, at, 1);
+    const { box } = room, { size, x, y } = closeToYouTwo(room, at, 1);
     return { size, x, y, picture: room.strip("gradCloser", box.wide, box.tall, pen => { pen.translate(x - box.left, y - box.top); pen.scale(size, size); paintClassSide(pen, box); }) };
   }
   function drawCloserWall(brush, room, at) {
@@ -436,7 +462,7 @@
 
   // The classmates at the very back are one small painted strip for each pose, so a phone has less to do.
   const BACK_POSES = ["stand", "reachUp", "turnOut", "foldDown", "breathe", "clap", "cheer", "tangle"];
-  const backPeople = (room, at) => [...at.strip, ...room.my.faces.map((look, i) => [look, room.box.left + room.box.wide * NEW_FACES[i]])];
+  const backPeople = (room, at) => [...at.strip, ...room.my.faces.slice(0, at.faces.length).map((look, i) => [look, at.faces[i]])];
 
   function backStrip(room, at, pose) {
     const row = at.rows[0], tall = 170 * row.size;
@@ -550,9 +576,10 @@
 
   // The rows, from the back to the front. The number is how far across the room somebody stands: 0 is left, 1 is right.
   // away: how many rows away from you that is, so your move gets there later.
-  const BACK = { mate1: 0.05, mate3: 0.165, mate4: 0.29, mate5: 0.555 };            // between the last two is a place for one more mat
+  const BACK = { mate1: 0.05, mate3: 0.165, mate4: 0.29, mate5: 0.53 };            // between the last two is a place for one more mat
   const LAST_MAT = 0.43;
   const NEW_FACES = [0.36, 0.228, 0.107];                                        // people who read about us, and came
+  const BACK_UP = { mate1: 0.045, mate4: 0.115, mate3: 0.185, mate5: 0.535 }, NEW_FACES_UP = [0.25];      // an upright phone is narrow: one of them has room there, and nobody covers the last mat
   const SHY = People.make(5743, "yoga"), HELPER = People.make(5751, "yoga");             // the shy one, and somebody who shows you how
 
   const TWO_ROWS = [
@@ -587,7 +614,7 @@
     const gap = (heroNow().noArms ? 108 : 92) * back.size, shy = at.side < 0 ? across(at.shy) : Math.min(across(at.shy), box.right - 8 - youWide(back.size * YOU_THERE) - gap);
     return {
       foot: at.foot, shelf: at.foot - at.shelf, rows, you, shy, beside: shy + at.side * gap, shyLook: SHY,
-      strip: Object.entries(BACK).map(([who, part]) => [who, across(part)]), helper: box.middle + at.helper, last: across(LAST_MAT)
+      strip: Object.entries(kind === "up" ? BACK_UP : BACK).map(([who, part]) => [who, across(part)]), faces: (kind === "up" ? NEW_FACES_UP : NEW_FACES).map(across), helper: box.middle + at.helper, last: across(LAST_MAT)
     };
   }
 

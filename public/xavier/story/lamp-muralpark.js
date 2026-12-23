@@ -119,7 +119,7 @@
   // look: where the picture goes, a place in the room.
   // seen: true when the thing that the words tell you has happened. Only then a tap goes on. Before that, a tap makes everybody hurry.
   const BEATS = [
-    { say: "First day of classes. Everybody's outside!", seconds: 5, seen: room => room.beatTime > 2, look: () => DOOR.x },      // a new day begins. So these words stay two seconds, even when you tap very fast
+    { say: "First day of classes. Everybody's outside!", seconds: 5, seen: room => room.beatTime > 2, look: () => DOOR.x, start: whoIsPaintedEarly },      // a new day begins. So these words stay two seconds, even when you tap very fast
     { hand: "muralApart", spots: handles, say: "Both of them. All the way!", look: () => DOOR.x,
       start(room) { room.my.friendsAt = now(room); },
       help(room) { room.my.helped = true; },
@@ -177,7 +177,7 @@
   addRoom("muralDoors", {
     chapter: "muralpark", name: "Open the doors", music: "muralpark", place: "muralpark",
     start: () => ({ clock: 0, pace: 1, hurryUntil: 0, hopAt: -9, finger: null, rings: [], pull: 0, open: 0, far: {}, arrow: false, taps: 0, shake: 0, helped: false, look: DOOR.x, friendsAt: 0, openedAt: 0, bellAt: 0, dingAt: 0, windowAt: 0, strollAt: 0,
-                    newAt: 0, comeInAt: 0, tuneAt: 0, tune: null, guests: guestList(), rows: null }),
+                    newAt: 0, comeInAt: 0, tuneAt: 0, tune: null, guests: guestList(), rows: null, early: [], nextEarly: 0 }),
     beats: BEATS,
     step(room, seconds) {
       const my = room.my, moved = my.open;
@@ -304,6 +304,7 @@
     brush.save();
     brush.translate(-at.left * at.s, at.foot);
     brush.scale(at.s, at.s);
+    paintEarly(brush, room);                                     // the wall comes right after it, so you never see this one
     brush.drawImage(wall, at.from, -at.above, at.to - at.from, at.above + at.below);
 
     const people = everybody(room, at, t);
@@ -325,6 +326,23 @@
     drawApart(brush, room);
   }
 
+  // The first picture of somebody takes longer: their paper is cut out then. And when eight of them run in at once, a small phone stumbles.
+  // So while the doors are still closed, everybody who comes soon is painted behind the wall, one after the other. Later they are quick.
+  const CUT_OUT = ["margarita", "vanessa", "vero", "beto", "xavier", "meche"], EARLY_EVERY = 0.04;      // in seconds
+  function whoIsPaintedEarly(room) {
+    const twice = (one, pose) => [{ one, pose }, { one, pose }];            // a face that is needed a second time becomes a stamp (people.js)
+    const { guests } = room.my, holders = guests.filter(one => one.holds), street = guests.filter(one => one.group === 0);
+    room.my.early = [...CUT_OUT.map(who => ({ who, pose: "stand" })), ...holders.flatMap(one => [...twice(one, "walk"), ...twice(one, "holdDoor")]), ...street.flatMap(one => twice(one, waitingPose(one)))];
+  }
+  function paintEarly(brush, room) {
+    const { my } = room;
+    if (!my.early.length || room.time < my.nextEarly) return;
+    const { who, one, pose } = my.early.shift(), y = one ? guestAt(room, one).y : 0;                    // as big as they are when you see them
+    my.nextEarly = room.time + EARLY_EVERY;
+    drawPerson(brush, one ? one.who : who, pose, DOOR.x, y, 0, { size: sizeAt(y) });
+  }
+  const waitingPose = one => ["wave", "talk", "cheer"][one.i % 3];
+
   // Everybody and everything that stands on the floor, each with its y, so nobody covers the wrong one.
   function everybody(room, at, t) {
     const my = room.my, list = [], put = (y, draw, lift) => list.push({ y, draw, lift });
@@ -341,7 +359,7 @@
       const spot = guestAt(room, one);
       if (!spot.here) continue;
       if (spot.there && spot.over > SITS_DOWN * WALK_SPEED) { paintGuest(rows, one); continue; }      // they are home. From now on they are part of the floor picture
-      const pose = spot.there ? one.sits : spot.waits ? ["wave", "talk", "cheer"][one.i % 3] : spot.pulls ? "holdDoor" : one.walk;
+      const pose = spot.there ? one.sits : spot.waits ? waitingPose(one) : spot.pulls ? "holdDoor" : one.walk;
       person(one.who, pose, spot.x, spot.y, { flip: spot.left, from: one.walk, blend: spot.there ? spot.over / (SITS_DOWN * WALK_SPEED) : 1, reach: one.holds ? -one.holds : one.i % 2 ? -1 : 1, holds: one.walk === "carryMat" && !spot.there ? "mat" : undefined });
     }
     rows.forEach((row, i) => put(row.y, pen => pen.drawImage(row.canvas, row.left, row.y - ROW_UP - hop * (i % 2 ? 1 : 0.6), row.wide, ROW_TALL)));

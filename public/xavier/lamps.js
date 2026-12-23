@@ -2,7 +2,7 @@
 //  LAMPS: the story on a string.
 //  Every chapter is one paper lamp. When you finished it, it
 //  shines, and you can play it again as often as you like.
-//  The last lamp is still dark: the story goes on.
+//  When all of them shine, you know the whole story.
 //
 //  Look for the small green mat. It is Doña Meche's. It hangs at the
 //  lamps where you have been, and shows where her mat was back then.
@@ -17,7 +17,7 @@ const LAMP_LOOK = {
   tassels: ["#ff5d8f", "#ffd23f", "#35a294", "#e4572e"],
   wide: 140, tall: 126,                                                // how big the paper ball is on its small canvas (360 by 440)
   oneByOne: 0.14,                                                      // seconds until the next lamp goes on, when you open this page
-  lookFirst: 1.5                                                       // seconds a dark lamp far ahead does not listen, when you open this page. A second tap on the button before is no wish for it
+  lookFirst: 2                                                         // seconds. So long a dark lamp far ahead does not listen, when you open this page. And so long a finger has to rest that only goes on tapping where a button was before
 };
 const MORE_IS_COMING = "More of the story is on its way!";
 
@@ -25,7 +25,7 @@ const Lamps = (() => {
   const { circle, oval, roundBox, inked, glow, star } = Art.kit;
   const INK = "#2b1b33", WIDE = 360, TALL = 440, X = WIDE / 2, Y = 200;
   const page = document.getElementById("lampList"), painted = {};
-  let openedAt = 0;
+  let openedAt = 0, oldSpots = [], goesOn = false;
 
   // ---------- opening the page ----------
 
@@ -43,6 +43,24 @@ const Lamps = (() => {
     showWhereYouAre(lamps, Math.max(0, ids.indexOf(Story.whereNow()) + 1 || lamps.length) - 1);
     Sound.play("lantern");
     openedAt = performance.now();
+    oldSpots = tapSpots.map(({ x, y, last }) => ({ x, y, at: Math.min(last, openedAt) }));
+  }
+
+  // ---------- a finger that only goes on ----------
+  // You tapped "Go on", and your finger goes on and on in that same spot? Then it means the page before, and not the lamp that hangs there now.
+  // So this spot has to rest first (lookFirst). Every other spot listens, and so does the lamp where your story goes on.
+  const NEAR = 60;                                         // pixels on the glass. Small fingers wander a little
+  page.parentElement.addEventListener("pointerdown", ({ clientX: x, clientY: y, timeStamp: at }) => {
+    const old = oldSpots.find(one => Math.hypot(x - one.x, y - one.y) < NEAR && at - one.at < LAMP_LOOK.lookFirst * 1000);
+    goesOn = Boolean(old);
+    if (old) Object.assign(old, { x, y, at });
+  });
+
+  // This tap did not count. But every tap gets an answer: Xochi's lamp hops and shines. There your story goes on.
+  function showTheWay() {
+    goesOn = false;
+    const swing = page.querySelector(".here").parentElement;
+    swing.animate({ filter: ["brightness(1)", "brightness(1.6)", "brightness(1)"], scale: calmMotion ? [1, 1] : [1, 1.07, 0.98, 1] }, 600);
   }
 
   // Is the last lamp alone in its row? Then it hangs in the middle, and the string goes from edge to edge.
@@ -134,7 +152,8 @@ const Lamps = (() => {
     lamp.setAttribute("aria-label", chapter.name + (lit ? ". Play it again" : ""));
     lamp.onclick = () => {
       const farAhead = !here && !lit, justOpened = performance.now() - openedAt < LAMP_LOOK.lookFirst * 1000;
-      if (tooFast() || farAhead && justOpened) return;
+      if (tooFast()) return;
+      if (!here && goesOn || farAhead && justOpened) return showTheWay();
       Sound.play("select");
       Story.playLamp(id);
     };
@@ -146,6 +165,7 @@ const Lamps = (() => {
     const lamp = makeLamp(i, "The story goes on", "", picturesOf("more", i));
     lamp.id = "lastLamp";
     lamp.onclick = () => {
+      if (goesOn) return showTheWay();
       Sound.play("boing");
       lamp.querySelector("b").textContent = MORE_IS_COMING;
       lamp.querySelector(".on").animate({ opacity: [0, 0.8, 0.1, 0.9, 0] }, 900);

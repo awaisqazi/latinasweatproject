@@ -654,7 +654,7 @@
 
   function drawCorner(brush, wide, t) {
     // In a narrow picture everything moves to the right, so you are in it with both arms. Without arms you are wider.
-    const shift = Math.max(0, (heroNow().noArms ? 330 : 284) - wide / 2), middle = wide / 2 + shift, size = 2.1, floor = FLOOR + 12;
+    const wider = heroNow().noArms, shift = Math.max(0, (wider ? 362 : 284) - wide / 2), middle = wide / 2 + shift, size = 2.1, floor = FLOOR + 12;
     stamp(brush, "corner " + shift, wide, pen => {
       fade(pen, 0, 0, wide, FLOOR, ["#8cc4e6", "#ffe3b0"]);
       kit.glow(pen, 60, 210, 300, "255, 244, 200", 0.9);
@@ -673,7 +673,10 @@
     });
     // The line comes around the corner. You are in front, and everybody holds a hand.
     const line2 = [["tia", -548, false], ["dino", -470, false], ["girl", -392, false], ["xavier", -310, false], ["you", -226, false]];
-    for (const [who, dx] of line2) person(brush, who, "walkHand", middle + dx, floor + 8, calmMotion ? 0 : t * 0.7 + dx, { size, reach: who === "you" ? -1 : 1 });
+    for (const [who, dx] of line2) {
+      const x = middle + dx - (wider && who !== "you" ? 44 : 0);                                               // behind a wide hero the others stay a bit further back
+      if (x > 14) person(brush, who, "walkHand", x, floor + 8, calmMotion ? 0 : t * 0.7 + dx, { size, reach: who === "you" ? -1 : 1 });      // no thin piece of somebody at the edge
+    }
     person(brush, "dad", "handOut", middle - 34, floor, t, { size: size * 1.05, flip: true });
     const hand = handSpot("dad", "handOut", middle - 34, floor, { size: size * 1.05, reach: -1 });
     drawCup(brush, hand.x, hand.y - 4 - Math.max(0, Math.sin(t * 1.6)) * 7, 1.7, t);
@@ -947,7 +950,7 @@
       }
       box(pen, left, 312, 848, 100, "#b9a48f");
       line(pen, left, 312, right, 312, 4, "#94806f");
-      drawRolledMatSpot(pen, right - 92, 384);
+      if (middle > 406) drawRolledMatSpot(pen, right - 92, 384);                                              // a narrow picture ends before that spot
       pen.restore();
       paintSidewalk(pen, 0, FLOOR, wide, 90, "#4f4470");
       shape(pen, "rgba(255, 217, 138, 0.3)", () => polygon(pen, [left, FLOOR + 3, right, FLOOR + 3, right + 90, 540, left - 90, 540]));
@@ -958,6 +961,7 @@
     brush.clip();
     const move = Math.floor(t / 3.2) % 3, pose = ["breathe", "reach", "sway"][move], up = heroNow().noArms ? "breathe" : "reachUp";      // without arms you breathe with them. No chalk person fits over your head here
     for (const [who, dx, back] of [["mate1", -352, 1], ["mate2", -272, 0], ["mate5", -170, 1], ["mate3", -96, 1], ["mate4", 266, 0]]) {
+      if (Math.abs(dx) + 56 > middle) continue;                                                               // a narrow picture has fewer people, and nobody is cut in half
       People.mat(brush, middle + dx, 390 - back * 12, 1.7, matColor(who));
       drawPerson(brush, who, calmMotion ? "breathe" : pose, middle + dx, 390 - back * 12, t + dx, { size: 1.72 });
     }

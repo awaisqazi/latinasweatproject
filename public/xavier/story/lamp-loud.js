@@ -946,7 +946,7 @@
 
   // ---------- picking ----------
 
-  // The see-through thumb on the button of a pair: touch here. It only comes to the edge, so you can still read the word.
+  // The see-through thumb on the button of a pair: touch here. It only comes to the lower corner, and its ring stays off the word.
   // The first button has nobody on its left, so there it is a left thumb. side is -1 (left) or 1 (right).
   function drawTapThumb(brush, room, i) {
     const { bench } = placesOf(room), side = i === 0 ? -1 : 1, button = room.spots()[i], now = room.time % 1.6, down = now > 0.6 && now < 1;
@@ -954,12 +954,23 @@
     brush.globalAlpha = 0.88;
     if (room.byKeys) drawKeys(brush, SHOW_TAP.keys, down ? SHOW_TAP.keys : [], bench.x[i], bench.y - 96 * bench.size);
     else {
-      const size = Math.max(1.2, 1.3 / view.scale), free = i === 1 ? (bench.apart - button.wide) / 2 : 99, out = Math.min(4.6 * size, free - 3 * size);      // the middle one has a neighbor: the thumb never points at that one
-      brush.translate(button.x + side * (button.wide / 2 + out), button.y + 6 * size);
+      const middle = i === 1, size = (middle ? 0.95 : 1.2) * Math.max(1, 1 / view.scale);                    // the middle one has a neighbor: a smaller thumb, and it never points at that one
+      const free = middle ? (bench.apart - button.wide) / 2 : 99, out = Math.min(9 / view.scale, free - 3 * size);      // a real touch right there still counts
+      if (middle) keepWord(brush, button);
+      brush.translate(button.x + side * (button.wide / 2 + out), button.y + 10 * size);
       brush.scale(side, 1);
       drawThumb(brush, () => ({ x: 0, y: 0, down }), now, 0, 0, size);
     }
     brush.restore();
+  }
+
+  // Middle is the longest word, and its neighbor is close. So there the ring goes behind the word: nothing is painted where the word is.
+  function keepWord(brush, { x, y, wide, letters }) {
+    const half = wide / 2 - letters * 0.7, tall = letters * 0.9;
+    brush.beginPath();
+    brush.rect(x - 2000, y - 2000, 4000, 4000);
+    brush.rect(x - half, y - tall / 2, half * 2, tall);
+    brush.clip("evenodd");
   }
 
   // Not enough coins: how far the "not today" is, 0 to 1. Below 0 there is none.

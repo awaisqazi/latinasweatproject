@@ -1,9 +1,10 @@
 // ============================================================
 //  LAMP 17: DÍA DE LOS MUERTOS
-//  The level is the one you know. Right before the bell there are
-//  two quiet places now. First a FENCE with lights in jars, for
-//  families who are apart. A few steps on an ALTAR, for people
-//  who died. They are two places on purpose: far is not gone.
+//  The level is the one you know. There are two quiet places in it
+//  now. On top of the last hill a FENCE with lights in jars, for
+//  families who are apart. Later, right before the bell, an ALTAR,
+//  for people who died. They are two places on purpose, and a
+//  long walk is between them: far is not gone.
 //
 //  Stand still next to one of them, and you can light one light.
 //  Nobody writes down a name. Nobody keeps score in here.
@@ -15,7 +16,12 @@
   const kit = Art.kit;
   const HOLD = 2.4;                // seconds your thumb stays down until the flame is awake
   const ONE_TAP = 0.2;             // a short tap wakes this much of it. So five taps are a flame, too
-  const ASKS = 14;                 // seconds the question waits for your thumb. Nobody touched the jar? Then it stays dark, and that is fine, too
+  const ASKS = 14;                 // seconds the question waits for you, and not one more. Nobody touched the jar? Then it stays dark, and that is fine, too
+  const SAYS_NO = 3;               // so many taps next to the jar mean: not today
+  const TAP_REST = 0.8;            // taps faster than this are only one tap. So a fast thumb still gets to read the question
+  const NEAR_JAR = 110;            // a tap this close to the jar is no "no". It only missed a little
+  const KEY_YES = 0.7;             // on a keyboard: so long Space stays down until it is a yes. A short press was only meant for the line before
+  const EVENING = 0.3;             // and so much darker the park gets with every "not today"
   const NAME_TIME = 6;             // so long nothing can hurry you while you say a name
   const COMES_IN = 2.3;            // seconds until your visitor stands next to you
   const PUTS_DOWN = 1.5;           // and until their light, or their bread, is on the ground
@@ -23,11 +29,14 @@
   const NAMES = 54;                // small lights in the park that wake up, one after another
   const MONARCHS = 11;
   const CLOSE = 130, STILL = 0.7;  // in the level: how near you stand, and for how many seconds
-  const FOOT_OF_HILL = 200;        // the fence reaches down the hill. At the foot of it, this far from the middle, you still stand next to it
+  const OVER_THE_TOP = 200;        // the fence goes over the top of a hill. On the other side, this far from the middle, you still stand next to it
   const SOFT_GRASS = 1500;         // you let go on the hill at the fence? Then the grass stops you this fast
   const LOOK_PACE = 110;           // the very first time, the grass at the fence is so deep that you walk this slowly. Running is 430
+  const YOUR_JAR = 26;             // your own jar stands this far in front of the middle of the fence
   const FENCE_FROM = 190, FENCE_TO = 130;                        // from so far in front of the middle until so far behind it
   const SHE_FLIES = 420;           // and from here Xochi flies ahead and waits for you there
+  const WALKED_ON = 320;           // you are this far behind the fence? Then you walked on, and her question goes away
+  const NO_FRAMES = 640;           // so far around the fence there is no empty frame. That is more than an upright phone shows you
   const READ_IT = 2;               // a line that matters stays at least this long (and a tiny bit more), however fast you tap
 
   const INK = "#2b1b33", CREAM = "#fff4e1", YELLOW = "#ffd23f", TEAL = "#17706a";
@@ -49,20 +58,52 @@
 
   // ==========================================================
   //  1. TWO HANDS. First the question: a touch on the jar is a yes.
+  //  Taps next to it are a "not today".
   //  Then hold your thumb, and a flame wakes up. Lift it and the
   //  flame just waits for you. Nothing is lost.
   // ==========================================================
 
   const REST_ON_JAR = () => ({ keys: ["jump"], thumb: now => ({ x: 0, y: 0, down: now > 0.3 && now < 2.2 }) });       // the big thumb that shows how: it rests on the jar
 
-  // Only the jar counts. A tap next to it is no answer, and nobody ever lights a light for you that you did not want.
+  // Only the jar is a yes. Nobody ever lights a light for you that you did not want.
   addHand("ddlmAsk", {
     down(room, beat, x, y) { if (room.beatTime > 0.6 && room.spotAt(x, y)) room.done(); },      // not in the first moment: a fast second tap was meant for the line before
-    key(room, beat, name) { if (room.beatTime > 0.6 && name === "jump") room.done(); },
-    step(room) { if (room.quiet > ASKS || room.beatTime > ASKS * 4) notToday(room); },
+    tap(room, beat, x, y) {
+      const { jar } = places(room);
+      if (Math.hypot(x - jar.x, y - jar.y + 34) > NEAR_JAR) sayNo(room);
+      showHow(room);
+    },
+    key(room, beat, name) { if (name !== "jump") sayNo(room); },
+    // That was too short for a yes. You turned the lines with Enter? Then a short press of Enter is a tap next to the jar: three of them are a "not today".
+    // A short press of Space is never a no.
+    keyUp(room, beat, name, byEnter) {
+      if (name !== "jump") return;
+      if (byEnter) sayNo(room);
+      showHow(room);
+    },
+    step(room, beat) {
+      const key = keyOnJar(room);
+      if (key && key.beat === room.beatNow) { if (room.time - key.since > KEY_YES) room.done(); }
+      else if (room.beatTime > ASKS) notToday(room);
+    },
     shows: REST_ON_JAR,
-    play: room => [["wait", 0.7], ["tap", places(room).jar.x, places(room).jar.y - 34]]
+    play: room => [["wait", 0.7], ["hold", KEY_YES + 0.2, places(room).jar.x, places(room).jar.y - 34]]
   });
+
+  // Space, or the A button, while there is a jar to touch.
+  const keyOnJar = room => room.beat.spots && room.finger && room.finger.name === "jump" ? room.finger : null;
+
+  // From now on the big thumb rests on the jar, or the key goes down under it. So you see what a yes looks like.
+  function showHow(room) { if (!room.misses) room.miss(); }
+
+  // One tap can be an accident. So the park only gets a little darker, and the third one is a no.
+  function sayNo(room) {
+    const my = room.my;
+    if (room.beatTime < 0.6 || room.time - my.noAt < TAP_REST) return;
+    my.noAt = room.time;
+    my.no++;
+    if (my.no === SAYS_NO) notToday(room);
+  }
 
   // The room ends here, softly. The jar in the park stays dark, and you can come back to it.
   function notToday(room) {
@@ -102,6 +143,7 @@
     ...calmLine(room => WORDS[room.my.at]),
     { hand: "ddlmAsk", gentle: true, spots: jarSpot, say: ASK },
     { hand: "ddlmFlame", patience: 5, spots: jarSpot,                                    // no words at all
+      start(room) { room.my.no = 0; },                                                   // you said yes, so the evening gets bright again
       done(room) {
         room.my.flame = 1;
         room.my.litAt = Math.max(0.01, room.time);
@@ -134,12 +176,14 @@
 
   addRoom("ddlmLight", {
     chapter: "ddlm", name: "Día de los Muertos", music: null, place: "ddlm", calm: true, quiet: true,
-    start: room => ({ at: room.how.at || lastPlace, again: wasHere(), flame: 0, before: 0, litAt: 0, comesAt: 0, namesAt: 0, liftAt: 0, leavesAt: 0, helper: 0, quiet: {} }),
+    start: room => ({ at: room.how.at || lastPlace, again: wasHere(), flame: 0, before: 0, litAt: 0, comesAt: 0, namesAt: 0, liftAt: 0, leavesAt: 0, helper: 0, no: 0, noAt: 0, gloom: 0, warm: 0, quiet: {} }),
     beats: BEATS,
     // You can't, or you don't want to? Then Xochi flies down and wakes the flame with you.
     step(room, dt) {
       const my = room.my, helping = room.together > 0 && room.beat.hand === "ddlmFlame";
       my.helper += ((helping ? 1 : 0) - my.helper) * Math.min(1, dt * 5);
+      my.gloom += (my.no * EVENING - my.gloom) * Math.min(1, dt * 5);                     // your taps next to the jar
+      my.warm += ((keyOnJar(room) ? 1 : 0) - my.warm) * Math.min(1, dt * 4);              // your key on the jar
       if (helping) my.flame = Math.min(1, my.flame + dt / 1.5);
     },
     draw
@@ -175,6 +219,7 @@
     drawFlames(brush, room, at, t);
     if (my.at === "fence") drawWhistle(brush, at, t);
     drawLightPool(brush, at, grown);
+    if (my.warm > 0.01) kit.glow(brush, at.jar.x, at.jar.y - 34, 60 + 90 * my.warm, WARM, 0.7 * my.warm);          // on a keyboard you see that the jar feels your key
     drawVisitors(brush, room, at, t);
     drawQuietly(brush, room, "you", holds ? "handOut" : "stand", at.you, at.floor, t, { size: at.size * (heroNow().id === "mascot" ? 0.6 : 1), reach: 1, whistle: my.at === "altar" ? false : undefined });      // no whistle at the altar
     drawJar(brush, room, at.jar.x, at.jar.y, 1, my.flame ? grown : 0, 0, t);
@@ -203,7 +248,7 @@
 
   // The picture comes out of the dark, and at the end it goes back to the park.
   function drawDusk(brush, room) {
-    const { left, top, wide, tall } = room.box, dark = Math.max(1 - part(room.time, 0.7), part(since(room, room.my.liftAt) - FLY_AWAY + 0.6, 0.6), part(since(room, room.my.leavesAt), 1.2));
+    const { left, top, wide, tall } = room.box, dark = Math.max(1 - part(room.time, 0.7), part(since(room, room.my.liftAt) - FLY_AWAY + 0.6, 0.6), part(since(room, room.my.leavesAt), 1.2), room.my.gloom);
     if (dark <= 0) return;
     brush.fillStyle = "rgba(29, 20, 52, " + dark + ")";
     brush.fillRect(left, top, wide, tall);
@@ -714,7 +759,7 @@
 
   // Stand still next to one. The first one you choose opens. The other one still tells you what it is.
   function waitsHere(world, g, h, dt, at) {
-    const far = Math.abs(h.x - g.x), close = at !== "fence" ? CLOSE : h.x > g.x ? FOOT_OF_HILL : g.told ? FENCE_FROM : CLOSE;      // told: Xochi asked you already. Then you can stop right where you are
+    const far = Math.abs(h.x - g.x), close = at !== "fence" ? CLOSE : h.x > g.x ? OVER_THE_TOP : g.told ? FENCE_FROM : CLOSE;      // told: Xochi asked you already. Then you can stop right where you are
     const still = far < close && Math.abs(h.vx) < 8 && h.onGround && !world.won;
     if (far > close + 40) g.asked = false;                        // you walked away and you come back? Then it asks once more
     g.still = still ? (g.still || 0) + dt : 0;
@@ -726,15 +771,15 @@
     visitRoom("ddlmLight", { at, thanked: world.thanked, park: world });       // the room reads room.how. Only there world.lightLit is set: one light for each visit to the park
   }
 
-  // You stopped, so her question is answered. When you come back out of the quiet room, she doesn't ask it again.
+  // You stopped, or you walked on. So her question is answered, and she doesn't ask it again.
   function stopAsking() {
     buddy.waiting = buddy.waiting.filter(words => words !== ASK);
     if (buddy.words === ASK) buddy.left = 0;
   }
 
-  // The fence stands on a hill, and down a hill a fast hero rolls and rolls. You let go of everything here? Then you want to stop, so the soft grass helps.
+  // The fence stands on top of a hill, and down a hill a fast hero rolls and rolls. You let go of everything here? Then you want to stop, so the soft grass helps.
   function softGrass(world, g, h, dt) {
-    const waits = Story.isOn() && !world.lightLit && !g.asked && Math.abs(h.x - g.x) < FOOT_OF_HILL;
+    const waits = Story.isOn() && !world.lightLit && !g.asked && Math.abs(h.x - g.x) < OVER_THE_TOP;
     if (!waits || !h.onGround || h.winding || ["left", "right", "spin", "jump"].some(name => keys[name])) return;
     h.spinning = false;
     h.speed = slowDown(h.speed, SOFT_GRASS * dt);
@@ -745,6 +790,7 @@
   function showThePlace(world, g, h, dt) {
     const way = h.x - g.x;
     if (way > FENCE_TO) g.shown = true;                           // you are on the other side. From now on you run like everywhere
+    if (way > WALKED_ON && g.told && !g.passed) { g.passed = true; stopAsking(); }
     if (way < -SHE_FLIES || g.shown || g.asked || world.lightLit || !firstTime()) return (g.guide = null);
     waitAtTheJar(g, dt);
     if (way < -FENCE_FROM) return (g.pace = 0);
@@ -762,7 +808,7 @@
 
   // Xochi leaves your side and hovers over the jar that is still dark. crowd.js pulls her back to you, as soon as we stop.
   function waitAtTheJar(g, dt) {
-    const x = g.x - 26, y = groundAt(world, x) - 150, pull = Math.min(1, dt * 4);
+    const x = g.x - YOUR_JAR, y = groundAt(world, x) - 150, pull = Math.min(1, dt * 4);
     g.guide ??= { x: buddy.x, y: buddy.y };
     g.guide.x += (x - g.guide.x) * pull;
     g.guide.y += (y - g.guide.y) * pull;
@@ -780,6 +826,13 @@
     xochiSays(line.words());
   }
 
+  // The old path of candles goes over the same hill. Its candles burn on. But an empty frame in this park is for somebody
+  // who died, so none of them stands where you see the fence.
+  function noFramesHere(world) {
+    const fence = world.gadgets.find(g => g.kind === "ddlmFence");
+    for (const path of world.gadgets.filter(g => g.kind === "candlePath")) path.frames = path.frames.filter(frame => Math.abs(frame.x - fence.x) > NO_FRAMES);
+  }
+
   GADGETS.ddlmFence = {
     layer: "back",
     update(world, g, h, dt) { softGrass(world, g, h, dt); showThePlace(world, g, h, dt); waitsHere(world, g, h, dt, "fence"); },
@@ -789,7 +842,7 @@
       ctx.drawImage(g.picture, g.x - 160, g.y - 170, 320, 320);
       jars.forEach((jar, i) => { kit.glow(ctx, jar.x, jar.y - 9, 30, WARM, 0.8); drawFlame(ctx, jar.x, jar.y - 7, 5, t, i); });
       drawWhistle(ctx, null, t, 0.5, g.x + 26, groundAt(world, g.x + 26) - 55);
-      drawYours(ctx, g, t, g.x - 26, "fence");
+      drawYours(ctx, g, t, g.x - YOUR_JAR, "fence");
     }
   };
 
@@ -807,6 +860,16 @@
     }
   };
 
+  // "Stay?" over the dark jar. It is drawn in front of everything, so the big sign next to the altar can't cover it.
+  GADGETS.ddlmStay = {
+    layer: "front",
+    update() {},
+    draw(ctx, g, t) {
+      const place = world.gadgets.find(one => one.kind === g.of);
+      if (Story.isOn() && !world.lightLit && !place.asked && Math.abs(hero.x - place.x) < 420) askToStay(ctx, g.x, groundAt(world, g.x), t);
+    }
+  };
+
   // Once your light is lit, it stays lit. You come back another day? Then it burns under the bell, where everybody comes by.
   // Not at the fence and not at the altar: nobody wrote down who it was for, so we don't guess.
   GADGETS.ddlmLastLight = {
@@ -815,12 +878,12 @@
     draw(ctx, g, t) { if (g.burns) drawSmallJar(ctx, g, g.x + 34, 1, true, t); }                 // to the right, so whoever rings the bell stands next to it
   };
 
-  // Your jar in the grass. It asks like the quiet people here do.
+  // Your jar in the grass.
   function drawYours(ctx, g, t, x, at) {
     if (Story.isOn() || !wasHere()) drawSmallJar(ctx, g, x, 1, world.lightLit === at, t);
-    if (Story.isOn() && !world.lightLit && !g.asked && Math.abs(hero.x - g.x) < 420) askToStay(ctx, x, groundAt(world, x), t);
   }
 
+  // The jar asks like the quiet people here do.
   // Does a candle next to it say "1 of 5" right now? Then the jar waits until those words are up in the air, and asks again.
   function askToStay(ctx, x, ground, t) {
     const words = world.words.filter(word => Math.abs(word.x - x) < 130).map(word => ground - word.y);
@@ -885,7 +948,8 @@
   addChapter({
     id: "ddlm", name: "Día de los Muertos", year: "Fall 2026", you: true, stopHere: true, picture: drawLampPicture,
     steps: [["pages", BOOK.ddlm.pages], ["level", "ddlm"], ["won", "ddlm"]],
-    things: { ddlm: [["ddlmFence", -900], ["ddlmAltar", -505], ["ddlmLastLight", -1]] },
+    things: { ddlm: [["ddlmFence", -2020], ["ddlmStay", -2020 - YOUR_JAR, { of: "ddlmFence" }], ["ddlmAltar", -505], ["ddlmStay", -505, { of: "ddlmAltar" }], ["ddlmLastLight", -1]] },        // how far in front of the bell. The fence is far away from the altar and from the sign "We remember you"
+    dress: noFramesHere,
     moments: WORDS                                                // fence and altar: Xochi says what each place is for, once
   });
 })();

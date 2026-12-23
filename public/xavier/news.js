@@ -981,8 +981,11 @@ const News = (function () {
       paintLight(pen, box, "rgba(255, 214, 140, 0.24)", -0.2);
     },
     live(brush, room, t, box, a) {
-      const { feet, paper } = morning(box, a), row = [viewer(11, 1), "beto", viewer(11, 2), "xavier", friend("vero", "mate1"), "you"], gap = a.up ? 98 : 136, last = row.length - 1;
-      const now = Math.min(last, Math.floor(t / PASS_IT)), big = glide(t, PASS_IT * last, 0.35), hand = i => a.cx + (i - last / 2) * gap;
+      const { feet, paper } = morning(box, a), row = [viewer(11, 1), "beto", viewer(11, 2), "xavier", friend("vero", "mate1"), "you"], last = row.length - 1;
+      const side = Math.min(1, (box.wide / 2 - 80) / 340);                                     // on a tablet the row moves together a little, so a wide hero at the end is not cut
+      const spots = a.up ? [-240, -148, -56, 24, 106, 206] : [-340, -204, -68, 68, 204, 340].map(x => x * side);      // upright there is little room: the child needs less of it, and you get more
+      const now = Math.min(last, Math.floor(t / PASS_IT)), big = glide(t, PASS_IT * last, 0.35);
+      const hand = way => { const i = Math.min(last - 1, Math.floor(way)); return a.cx + spots[i] + (spots[i + 1] - spots[i]) * (way - i); };      // 2.5 is halfway between the third and the fourth
       row.forEach((who, i) => person(brush, who, big > 0.5 ? "cheer" : i === now ? "handOut" : "stand", hand(i), feet + (i % 2) * 6, t + i, { size: a.size }));
       const way = clamp(t / PASS_IT, 0, last), small = { x: hand(way) + 20, y: feet - 40 * a.size - (calmMotion ? 0 : Math.abs(Math.sin(way * Math.PI)) * 34) };
       const size = 0.16 + 0.84 * big, x = small.x + (a.cx - small.x) * big, y = small.y + (paper.y + paper.tall / 2 - small.y) * big;

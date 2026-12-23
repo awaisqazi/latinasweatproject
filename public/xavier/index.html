@@ -234,11 +234,11 @@
   #breakLight { width: min(200px, 30vh); }
   #breakWords { font-size: 24px; min-height: 1.4em; }
   #cardNote { min-height: 44px; min-width: 0; padding: 4px 16px; margin-top: 8px; font-size: max(18px, calc(18 * var(--step))); background: #fff; }
-  #cardTell { display: grid; gap: 6px; margin-top: 8px; font-size: max(19px, calc(19 * var(--step))); line-height: 1.35; }
+  #cardTell { display: grid; gap: 6px; margin-top: -8px; scroll-margin-bottom: 14px; font-size: max(19px, calc(19 * var(--step))); line-height: 1.35; }
   #wonTrue { background: #fff4e1; color: #2b1b33; border: 4px solid #2b1b33; padding: 14px 22px; max-width: 560px; text-align: center; font-size: 19px; line-height: 1.35; }
   #wonTrue b { display: block; font-size: 30px; line-height: 1.15; color: #b3261e; }
   #wonTrue.quote b { font-size: 22px; }
-  #wonTrue b, #cardText { text-wrap: balance; }
+  #wonTrue b, #cardText, #cardTell p { text-wrap: balance; }
   #toast {
     position: fixed; bottom: calc(18px + var(--bottom)); left: 50%; transform: translateX(-50%); background: #ffd23f; color: #2b1b33;
     border: 3px solid #2b1b33; padding: 8px 20px; font-size: 20px; line-height: 1.25; pointer-events: none; z-index: 5;
@@ -430,7 +430,7 @@
     #cardPicture { position: static; grid-area: 1 / 1 / 3 / 2; }
     #card article { grid-area: 1 / 2; overflow-y: auto; grid-auto-rows: max-content; }      /* every line keeps its own height. Without this an open note lies on the words */
     @media (max-width: 640px) { body[data-rest="yes"] #cardYear { font-size: 14px; } body[data-rest="yes"][data-scene="card"] #pauseButton { padding-inline: 10px; } }      /* a long date fits beside the Pause button */
-    @media (max-height: 335px) { #card > div:has(#cardNote:not([hidden])) { grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); } }      /* the words get more room, so the button of a note is in view */
+    @media (max-height: 335px) { #card > div:has(#cardNote:not([hidden])) { grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); row-gap: 0; } #cardNote { margin-top: 4px; } }      /* the words get more room, so the button of a note is in view */
     body[data-rest="yes"] #cardYear { min-height: 36px; }                   /* the Pause button hangs at the right of the year. Everything else starts under it */
     body[data-rest="yes"] #card.quiet:not(.bare) #cardQuote { margin-top: 36px; }
     #cardText { min-height: 0; }
@@ -438,6 +438,12 @@
     body[data-rest="yes"] #card:not(.bare) #cardYear { position: sticky; top: 0; z-index: 1; width: 100%; background: #fff4e1; box-shadow: 0 var(--half, 0) 0 #fff4e1; }      /* when the words scroll (a note is open), they go under the date, never under the Pause button. Its paper covers half lines, too (hideHalfLine) */
     #cardTop .row { position: static; grid-area: 2 / 2; margin-bottom: 4px; }
     #cardLink { grid-area: 2 / 2; align-self: center; margin-top: 0; }      /* the place of Skip: a page with this link has none. So you see it without scrolling */
+    /* A note is open: the picture gets lower, and the answer stands under it. So the words of the page and the button stay where they are. */
+    #card.telling > div { grid-template-rows: minmax(0, 1fr) auto auto; row-gap: 0; }
+    #card.telling #cardPicture { grid-area: 1 / 1; }
+    #card.telling #cardTell { grid-area: 2 / 1 / 4 / 2; margin-top: 8px; }
+    #card.telling article { grid-area: 1 / 2 / 3 / 3; }
+    #card.telling :is(#cardTop .row, #cardLink) { grid-area: 3 / 2; }
     #home { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 16px; }
     #home header { grid-column: 1 / -1; }
     #homeTop { align-self: start; top: calc(-14px - var(--top)); }
@@ -768,8 +774,8 @@
       <p id="cardText"></p>
       <div id="cardQuote" hidden><b></b><span></span><small></small></div>
       <button id="cardNote" hidden></button>
-      <div id="cardTell" hidden></div>
     </article>
+    <div id="cardTell" hidden></div>
     <button id="cardLink" class="plain" hidden>For grown-ups</button>
   </div>
 </section>
@@ -850,155 +856,155 @@
   }
 </script>
 
-<script src="phone.js?v=27ea7444"></script>
+<script src="phone.js?v=034ef37c"></script>
 <script>check("phone.js", window.Phone);</script>
-<script src="tweaks.js?v=27ea7444"></script>
+<script src="tweaks.js?v=034ef37c"></script>
 <script>check("tweaks.js", window.TWEAKS);</script>
-<script src="sound.js?v=27ea7444"></script>
+<script src="sound.js?v=034ef37c"></script>
 <script>check("sound.js", window.Sound);</script>
-<script src="art.js?v=27ea7444"></script>
+<script src="art.js?v=034ef37c"></script>
 <script>check("art.js", window.Art);</script>
-<script src="people.js?v=27ea7444"></script>
+<script src="people.js?v=034ef37c"></script>
 <script>check("people.js", window.People);</script>
-<script src="builder.js?v=27ea7444"></script>
+<script src="builder.js?v=034ef37c"></script>
 <script>check("builder.js", typeof Track !== "undefined");</script>
-<script src="powers.js?v=27ea7444"></script>
+<script src="powers.js?v=034ef37c"></script>
 <script>check("powers.js", window.Powers);</script>
-<script src="puppet.js?v=27ea7444"></script>
+<script src="puppet.js?v=034ef37c"></script>
 <script>check("puppet.js", typeof drawAnyHero !== "undefined");</script>
-<script src="her-story.js?v=27ea7444"></script>
+<script src="her-story.js?v=034ef37c"></script>
 <script>check("her-story.js", typeof HER !== "undefined");</script>
-<script src="heroes.js?v=27ea7444"></script>
+<script src="heroes.js?v=034ef37c"></script>
 <script>check("heroes.js", typeof HEROES !== "undefined");</script>
-<script src="wheels.js?v=27ea7444"></script>
+<script src="wheels.js?v=034ef37c"></script>
 <script>check("wheels.js", window.Wheels);</script>
-<script src="me.js?v=27ea7444"></script>
+<script src="me.js?v=034ef37c"></script>
 <script>check("me.js", window.Me);</script>
-<script src="levels.js?v=27ea7444"></script>
+<script src="levels.js?v=034ef37c"></script>
 <script>check("levels.js", LEVELS.length > 0);</script>
-<script src="story/1-villita.js?v=27ea7444"></script>
+<script src="story/1-villita.js?v=034ef37c"></script>
 <script>check("story/1-villita.js", LEVELS.some(level => level.id === "villita"));</script>
-<script src="story/2-parks.js?v=27ea7444"></script>
+<script src="story/2-parks.js?v=034ef37c"></script>
 <script>check("story/2-parks.js", LEVELS.some(level => level.id === "parks"));</script>
-<script src="story/3-studio.js?v=27ea7444"></script>
+<script src="story/3-studio.js?v=034ef37c"></script>
 <script>check("story/3-studio.js", LEVELS.some(level => level.id === "studio"));</script>
-<script src="story/4-graduation.js?v=27ea7444"></script>
+<script src="story/4-graduation.js?v=034ef37c"></script>
 <script>check("story/4-graduation.js", LEVELS.some(level => level.id === "graduation"));</script>
-<script src="story/5-sweatfest.js?v=27ea7444"></script>
+<script src="story/5-sweatfest.js?v=034ef37c"></script>
 <script>check("story/5-sweatfest.js", LEVELS.some(level => level.id === "sweatfest"));</script>
-<script src="story/6-gala.js?v=27ea7444"></script>
+<script src="story/6-gala.js?v=034ef37c"></script>
 <script>check("story/6-gala.js", LEVELS.some(level => level.id === "gala"));</script>
-<script src="story/7-popups.js?v=27ea7444"></script>
+<script src="story/7-popups.js?v=034ef37c"></script>
 <script>check("story/7-popups.js", LEVELS.some(level => level.id === "popups"));</script>
-<script src="story/8-ddlm.js?v=27ea7444"></script>
+<script src="story/8-ddlm.js?v=034ef37c"></script>
 <script>check("story/8-ddlm.js", LEVELS.some(level => level.id === "ddlm"));</script>
-<script src="story/9-muralpark.js?v=27ea7444"></script>
+<script src="story/9-muralpark.js?v=034ef37c"></script>
 <script>check("story/9-muralpark.js", LEVELS.some(level => level.id === "muralpark"));</script>
-<script src="book.js?v=27ea7444"></script>
+<script src="book.js?v=034ef37c"></script>
 <script>check("book.js", typeof BOOK !== "undefined");</script>
-<script src="crowd.js?v=27ea7444"></script>
+<script src="crowd.js?v=034ef37c"></script>
 <script>check("crowd.js", typeof claim !== "undefined");</script>
-<script src="front.js?v=27ea7444"></script>
+<script src="front.js?v=034ef37c"></script>
 <script>check("front.js", typeof FrontRow !== "undefined");</script>
-<script src="life.js?v=27ea7444"></script>
+<script src="life.js?v=034ef37c"></script>
 <script>check("life.js", window.addLife);</script>
-<script src="moments.js?v=27ea7444"></script>
+<script src="moments.js?v=034ef37c"></script>
 <script>check("moments.js", window.addMoments);</script>
-<script src="home.js?v=27ea7444"></script>
+<script src="home.js?v=034ef37c"></script>
 <script>check("home.js", window.Home);</script>
-<script src="hero.js?v=27ea7444"></script>
+<script src="hero.js?v=034ef37c"></script>
 <script>check("hero.js", typeof updateHero !== "undefined");</script>
-<script src="things.js?v=27ea7444"></script>
+<script src="things.js?v=034ef37c"></script>
 <script>check("things.js", typeof updateThings !== "undefined");</script>
-<script src="moves.js?v=27ea7444"></script>
+<script src="moves.js?v=034ef37c"></script>
 <script>check("moves.js", window.drawMovesPage);</script>
-<script src="tinker.js?v=27ea7444"></script>
+<script src="tinker.js?v=034ef37c"></script>
 <script>check("tinker.js", window.drawTinkerPage);</script>
-<script src="shop.js?v=27ea7444"></script>
+<script src="shop.js?v=034ef37c"></script>
 <script>check("shop.js", typeof buy !== "undefined");</script>
-<script src="stickers.js?v=27ea7444"></script>
+<script src="stickers.js?v=034ef37c"></script>
 <script>check("stickers.js", typeof STICKERS !== "undefined");</script>
-<script src="thumbs.js?v=27ea7444"></script>
+<script src="thumbs.js?v=034ef37c"></script>
 <script>check("thumbs.js", typeof Thumbs !== "undefined");</script>
-<script src="maker.js?v=27ea7444"></script>
+<script src="maker.js?v=034ef37c"></script>
 <script>check("maker.js", window.Maker);</script>
-<script src="saves.js?v=27ea7444"></script>
+<script src="saves.js?v=034ef37c"></script>
 <script>check("saves.js", typeof boxes !== "undefined");</script>
-<script src="neighbors.js?v=27ea7444"></script>
+<script src="neighbors.js?v=034ef37c"></script>
 <script>check("neighbors.js", typeof drawPerson !== "undefined");</script>
-<script src="rooms.js?v=27ea7444"></script>
+<script src="rooms.js?v=034ef37c"></script>
 <script>check("rooms.js", typeof Rooms !== "undefined");</script>
-<script src="story.js?v=27ea7444"></script>
+<script src="story.js?v=034ef37c"></script>
 <script>check("story.js", typeof Story !== "undefined");</script>
-<script src="carry.js?v=27ea7444"></script>
+<script src="carry.js?v=034ef37c"></script>
 <script>check("carry.js", typeof Carry !== "undefined");</script>
-<script src="news.js?v=27ea7444"></script>
+<script src="news.js?v=034ef37c"></script>
 <script>check("news.js", typeof News !== "undefined");</script>
-<script src="grownups.js?v=27ea7444"></script>
+<script src="grownups.js?v=034ef37c"></script>
 <script>check("grownups.js", typeof GrownUps !== "undefined");</script>
-<script src="cards.js?v=27ea7444"></script>
+<script src="cards.js?v=034ef37c"></script>
 <script>check("cards.js", typeof TeachCard !== "undefined");</script>
-<script src="bag.js?v=27ea7444"></script>
+<script src="bag.js?v=034ef37c"></script>
 <script>check("bag.js", typeof MatBag !== "undefined");</script>
-<script src="lamps.js?v=27ea7444"></script>
+<script src="lamps.js?v=034ef37c"></script>
 <script>check("lamps.js", typeof Lamps !== "undefined");</script>
-<script src="quick.js?v=27ea7444"></script>
+<script src="quick.js?v=034ef37c"></script>
 <script>check("quick.js", typeof Quick !== "undefined");</script>
-<script src="story/lamp-opening.js?v=27ea7444"></script>
+<script src="story/lamp-opening.js?v=034ef37c"></script>
 <script>check("story/lamp-opening.js", CHAPTERS.opening || UNWRITTEN.opening);</script>
-<script src="story/lamp-chain.js?v=27ea7444"></script>
+<script src="story/lamp-chain.js?v=034ef37c"></script>
 <script>check("story/lamp-chain.js", CHAPTERS.chain || UNWRITTEN.chain);</script>
-<script src="story/lamp-villita.js?v=27ea7444"></script>
+<script src="story/lamp-villita.js?v=034ef37c"></script>
 <script>check("story/lamp-villita.js", CHAPTERS.villita || UNWRITTEN.villita);</script>
-<script src="story/lamp-shelter.js?v=27ea7444"></script>
+<script src="story/lamp-shelter.js?v=034ef37c"></script>
 <script>check("story/lamp-shelter.js", CHAPTERS.shelter || UNWRITTEN.shelter);</script>
-<script src="story/lamp-parks.js?v=27ea7444"></script>
+<script src="story/lamp-parks.js?v=034ef37c"></script>
 <script>check("story/lamp-parks.js", CHAPTERS.parks || UNWRITTEN.parks);</script>
-<script src="story/lamp-studio.js?v=27ea7444"></script>
+<script src="story/lamp-studio.js?v=034ef37c"></script>
 <script>check("story/lamp-studio.js", CHAPTERS.studio || UNWRITTEN.studio);</script>
-<script src="story/lamp-handover.js?v=27ea7444"></script>
+<script src="story/lamp-handover.js?v=034ef37c"></script>
 <script>check("story/lamp-handover.js", CHAPTERS.handover || UNWRITTEN.handover);</script>
-<script src="story/lamp-training.js?v=27ea7444"></script>
+<script src="story/lamp-training.js?v=034ef37c"></script>
 <script>check("story/lamp-training.js", CHAPTERS.training || UNWRITTEN.training);</script>
-<script src="story/lamp-lawn.js?v=27ea7444"></script>
+<script src="story/lamp-lawn.js?v=034ef37c"></script>
 <script>check("story/lamp-lawn.js", CHAPTERS.lawn || UNWRITTEN.lawn);</script>
-<script src="story/lamp-fall.js?v=27ea7444"></script>
+<script src="story/lamp-fall.js?v=034ef37c"></script>
 <script>check("story/lamp-fall.js", CHAPTERS.fall || UNWRITTEN.fall);</script>
-<script src="story/lamp-doors.js?v=27ea7444"></script>
+<script src="story/lamp-doors.js?v=034ef37c"></script>
 <script>check("story/lamp-doors.js", CHAPTERS.doors || UNWRITTEN.doors);</script>
-<script src="story/lamp-loud.js?v=27ea7444"></script>
+<script src="story/lamp-loud.js?v=034ef37c"></script>
 <script>check("story/lamp-loud.js", CHAPTERS.loud || UNWRITTEN.loud);</script>
-<script src="story/lamp-graduation.js?v=27ea7444"></script>
+<script src="story/lamp-graduation.js?v=034ef37c"></script>
 <script>check("story/lamp-graduation.js", CHAPTERS.graduation || UNWRITTEN.graduation);</script>
-<script src="story/lamp-firstclass.js?v=27ea7444"></script>
+<script src="story/lamp-firstclass.js?v=034ef37c"></script>
 <script>check("story/lamp-firstclass.js", CHAPTERS.firstclass || UNWRITTEN.firstclass);</script>
-<script src="story/lamp-sweatfest.js?v=27ea7444"></script>
+<script src="story/lamp-sweatfest.js?v=034ef37c"></script>
 <script>check("story/lamp-sweatfest.js", CHAPTERS.sweatfest || UNWRITTEN.sweatfest);</script>
-<script src="story/lamp-wall.js?v=27ea7444"></script>
+<script src="story/lamp-wall.js?v=034ef37c"></script>
 <script>check("story/lamp-wall.js", CHAPTERS.wall || UNWRITTEN.wall);</script>
-<script src="story/lamp-gala.js?v=27ea7444"></script>
+<script src="story/lamp-gala.js?v=034ef37c"></script>
 <script>check("story/lamp-gala.js", CHAPTERS.gala || UNWRITTEN.gala);</script>
-<script src="story/lamp-popups.js?v=27ea7444"></script>
+<script src="story/lamp-popups.js?v=034ef37c"></script>
 <script>check("story/lamp-popups.js", CHAPTERS.popups || UNWRITTEN.popups);</script>
-<script src="story/lamp-ddlm.js?v=27ea7444"></script>
+<script src="story/lamp-ddlm.js?v=034ef37c"></script>
 <script>check("story/lamp-ddlm.js", CHAPTERS.ddlm || UNWRITTEN.ddlm);</script>
-<script src="story/lamp-muralpark.js?v=27ea7444"></script>
+<script src="story/lamp-muralpark.js?v=034ef37c"></script>
 <script>check("story/lamp-muralpark.js", CHAPTERS.muralpark || UNWRITTEN.muralpark);</script>
-<script src="story/lamp-nextpage.js?v=27ea7444"></script>
+<script src="story/lamp-nextpage.js?v=034ef37c"></script>
 <script>check("story/lamp-nextpage.js", CHAPTERS.nextpage || UNWRITTEN.nextpage);</script>
-<script src="story/fall-whistle.js?v=27ea7444"></script>
+<script src="story/fall-whistle.js?v=034ef37c"></script>
 <script>check("story/fall-whistle.js", ROOMS.fallWhistle);</script>
-<script src="story/fall-walk.js?v=27ea7444"></script>
+<script src="story/fall-walk.js?v=034ef37c"></script>
 <script>check("story/fall-walk.js", ROOMS.fallWalk);</script>
-<script src="story/fall-cart.js?v=27ea7444"></script>
+<script src="story/fall-cart.js?v=034ef37c"></script>
 <script>check("story/fall-cart.js", ROOMS.fallCart);</script>
-<script src="story/fall-rights.js?v=27ea7444"></script>
+<script src="story/fall-rights.js?v=034ef37c"></script>
 <script>check("story/fall-rights.js", ROOMS.fallRights);</script>
-<script src="story/fall-kitchen.js?v=27ea7444"></script>
+<script src="story/fall-kitchen.js?v=034ef37c"></script>
 <script>check("story/fall-kitchen.js", ROOMS.fallKitchen);</script>
-<script src="story/fall-halloween.js?v=27ea7444"></script>
+<script src="story/fall-halloween.js?v=034ef37c"></script>
 <script>check("story/fall-halloween.js", ROOMS.fallLights);</script>
-<script src="game.js?v=27ea7444"></script>
+<script src="game.js?v=034ef37c"></script>
 <script>check("game.js", typeof startLevel !== "undefined" && document.body.dataset.scene);</script>
 </body>
 </html>

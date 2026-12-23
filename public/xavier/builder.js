@@ -94,7 +94,7 @@ class Track {
   cactus(at)            { this.cacti.push({ ...this.spot(at), w: 40 }); return this; }
   pinata(at, up = 150)  { this.pinatas.push({ ...this.spot(at, up), flatBase: true, hit: false }); return this; }
   lantern(at)           { this.lanterns.push({ ...this.spot(at), lit: false }); return this; }
-  sign(at, text)        { this.signs.push({ ...this.spot(at), text }); return this; }
+  sign(at, text, from)  { this.signs.push({ ...this.spot(at), text, from }); return this; }
   goal(at)              { this.bell = { ...this.spot(at), ring: 0 }; return this; }
 
   power(at, id, up = 60) { this.powers.push({ ...this.spot(at, up), id, flatBase: true }); return this; }

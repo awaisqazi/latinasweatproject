@@ -210,15 +210,16 @@ const hasGrownUps = typeof GrownUps !== "undefined";
 function showNote(note) {
   const button = document.getElementById("cardNote"), box = document.getElementById("cardTell");
   const { ask, tell } = Story.spanish && note && note.es || note || {};
+  const unfold = yes => { box.hidden = !yes; document.getElementById("card").classList.toggle("telling", yes); };
   button.hidden = !note || note.checked !== true;
-  box.hidden = true;
+  unfold(false);
   if (button.hidden) return;
   button.textContent = ask;
   button.onclick = () => {
     Sound.play("paper");
-    box.hidden = !box.hidden;
+    unfold(box.hidden);
     box.replaceChildren(...tell.map(text => { const line = document.createElement("p"); line.textContent = text; return line; }));
-    if (!box.hidden) box.scrollIntoView({ block: "nearest" });               // on a phone held sideways the last line would be below the edge
+    if (!box.hidden) box.scrollIntoView({ block: "nearest" });               // on a very small phone the last line would be below the edge
   };
 }
 
@@ -235,16 +236,18 @@ document.querySelector("#card article").addEventListener("scroll", hideHalfLine)
 // Two fast taps are one tap: a new page does not listen for a moment.
 let justNow = 0;                                         // when this page came
 function tooFast() { return performance.now() - justNow < (firstLook ? A_LOOK : A_MOMENT); }
+function isFirstLook() { return firstLook && tooFast(); }      // for the page of Quick play: it listens at once, but not under a thumb that still taps in the room before
 
 // You rang the bell and your thumbs still run and jump? Then they would turn the next page before you saw it.
 // So the won page, and the first page of the book after a level, a room or the won page, listen a bit later.
-// In the Story every true card and every first page does that, also for slow thumbs: a room can end while you are still tapping in it.
+// In the Story every true card and every first page does that, also for slow thumbs: a room can end while you are still tapping in it, and the title opens right where you stopped.
+// In a quiet chapter every page does it. The words there are hard, and nobody has read them in less than a second.
 const A_LOOK = 1200, JUST_TAPPED = 1500;                 // milliseconds
 let busyThumbs = false, firstLook = false;               // is this such a page?
 function thumbsAreBusy() { return scene === "won" || Object.values(keys).some(Boolean) || Thumbs.count() > 0 || performance.now() - firstTap.at < JUST_TAPPED || [keySpot, ...tapSpots].some(spot => spot.played && performance.now() - spot.last < FORGET_SPOT); }
 
 // Small fingers tap twice, and not always fast. Did the first tap open this page? Then the next one on the same spot was meant for the page before.
-// The pages of the book are left out, so you can turn them as quickly as you like.
+// The pages of the book are left out here. In a lively chapter you can turn them as quickly as you like.
 const DOUBLE_TAP = 700, SAME_SPOT = 40;                  // milliseconds, and pixels on the glass
 const firstTap = { x: 0, y: 0, at: -DOUBLE_TAP, again: false };
 
@@ -252,9 +255,16 @@ const firstTap = { x: 0, y: 0, at: -DOUBLE_TAP, again: false };
 // Did it play the level in that spot, for example on the big arrow? Now a button may lie there, on a page that nobody has seen yet.
 // So that spot does not listen at all for LONG_LOOK, and then it needs a longer rest (A_REST). Every other spot listens as always.
 const LONG_LOOK = 2500, FORGET_SPOT = 3000;              // milliseconds
-const newSpot = (at, x = 0, y = 0) => ({ x, y, since: at, last: -Infinity, played: false });      // since: its first tap. last: when it was touched last. played: that was in a level
+const newSpot = (at, x = 0, y = 0) => ({ x, y, since: at, last: -Infinity, played: false, going: false });      // since: its first tap. last: when it was touched last. played: that was in a level. going: it never rested since you played
 let tapSpots = [];                                       // where fingers tapped just now
 function inLevel() { return scene === "play" && !inRoom(); }
+
+// Did the tap of now come from a thumb that never rested since you played? Then nobody looked yet, and the page it opens waits for A_LOOK, too.
+let stillGoing = false;
+function touchSpot(spot, at, news) {
+  stillGoing = scene === "play" || spot.going && at - spot.last < A_REST;
+  Object.assign(spot, { played: spot.played || inLevel(), going: stillGoing, ...news });
+}
 
 function thumbGoesOn(spot, at) {
   const early = at - justNow, rested = at - spot.last;
@@ -267,7 +277,7 @@ addEventListener("pointerdown", event => {
   tapSpots = tapSpots.filter(one => at - one.last < FORGET_SPOT);
   const spot = tapSpots.find(near) || newSpot(at, x, y);
   firstTap.again = busyThumbs ? thumbGoesOn(spot, at) : near(firstTap) && at - firstTap.at < DOUBLE_TAP && justNow > firstTap.at && scene !== "card";
-  Object.assign(spot, { x, y, last: Infinity, played: spot.played || inLevel(), finger: event.pointerId });      // as long as the finger is down, it did not rest at all
+  touchSpot(spot, at, { x, y, last: Infinity, finger: event.pointerId });      // as long as the finger is down, it did not rest at all
   if (!tapSpots.includes(spot)) tapSpots.push(spot);
   if (!firstTap.again) Object.assign(firstTap, { x, y, at });
 }, true);
@@ -284,17 +294,19 @@ addEventListener("click", event => {
   event.stopPropagation();
 }, true);
 
-// The same for keys: you still tap Space for the last jump? Then the new page waits until your keys had a rest. All keys together are one spot.
+// The same for keys and for a controller: you still tap Space for the last jump? Then the new page waits until your keys had a rest. All of them together are one spot.
 let keySpot = newSpot(0);
+function keyGoesOn(at) {
+  if (at - keySpot.last > FORGET_SPOT) keySpot = newSpot(at);
+  const early = thumbGoesOn(keySpot, at);
+  touchSpot(keySpot, at, { last: at });
+  return early;
+}
 const waiting = new Set();                               // the keys that did not count. Letting go of them must not press a button, too
 
 addEventListener("keydown", event => {
   if (event.target === nameBox || !KEY_NAMES[event.code] && !isEnter(event)) return;
-  const at = event.timeStamp;
-  if (at - keySpot.last > FORGET_SPOT) keySpot = newSpot(at);
-  const early = thumbGoesOn(keySpot, at);
-  Object.assign(keySpot, { last: at, played: keySpot.played || inLevel() });
-  if (early) waiting.add(event.code); else return waiting.delete(event.code);
+  if (keyGoesOn(event.timeStamp)) waiting.add(event.code); else return waiting.delete(event.code);
   event.preventDefault();
   event.stopPropagation();
 }, true);
@@ -306,7 +318,8 @@ function nextPage() {
   Sound.play("paper");
   if (book.now === book.pages.length - 1) return closeBook();
   book.now++;
-  busyThumbs = firstLook = false;                          // you turned a page yourself, so you are looking
+  busyThumbs = false;                                      // you turned a page yourself, so you are looking
+  firstLook = stillGoing || isCalmNow();                   // or your thumb only goes on and on. Then this page waits, too, and so does every page of a quiet chapter
   showPage();
 }
 
@@ -693,7 +706,14 @@ function titleSpot(name, side) {
 const SMALLEST_LETTERS = 16;
 function readable(size) { return Math.max(size, SMALLEST_LETTERS / view.scale); }
 
-function drawSign(brush, sign, theme) { Art.sign(brush, { ...sign, text: signWords(sign.text), letters: readable(15) }, theme); }
+function drawSign(brush, sign, theme) {
+  const out = sign.from ? Math.max(0, Math.min(1, (view.x - sign.from) / 220)) : 1;      // from: this sign only comes out when the picture is that far along
+  if (!out) return;
+  brush.save();
+  brush.globalAlpha = out;
+  Art.sign(brush, { ...sign, text: signWords(sign.text), letters: readable(15) }, theme);
+  brush.restore();
+}
 
 function onScreen(x, extra = 120) {
   return x > view.x - extra && x < view.x + view.w + extra;
@@ -1068,9 +1088,9 @@ const KEY_NAMES = {
 const isEnter = event => event.code === "Enter" || event.code === "NumpadEnter";
 function enterGoesOn(event) { return isEnter(event) && !(document.activeElement && document.activeElement.closest("button, a, input")); }
 
-function press(name, down) {
+function press(name, down, byEnter) {
   if (down) firstTap.at = performance.now();               // a key is a tap, too
-  if (inRoom()) return Rooms.key(name, down);
+  if (inRoom()) return Rooms.key(name, down, byEnter);
   if (down && !keys[name]) {
     if (name === "jump") keys.jumpHit = true;
     if (name === "spin") keys.spinHit = true;
@@ -1102,7 +1122,7 @@ addEventListener("keydown", event => {
 });
 addEventListener("keyup", event => {
   const name = KEY_NAMES[event.code] || inRoom() && isEnter(event) && "jump";
-  if (name) press(name, false);
+  if (name) press(name, false, isEnter(event));
 });
 function takeABreak() { if (scene === "play" || canRestHere() && isCalmNow()) pauseOrPlay(); }      // you looked away. A lively page just waits
 addEventListener("blur", takeABreak);
@@ -1170,6 +1190,7 @@ function readGamepad() {
 function padButton(name, down) {
   if (down) { Sound.unlock(); useTouch(false); }
   if (name === "start") return down ? pauseOrPlay() : null;
+  if (down && keyGoesOn(performance.now())) return;
   if (scene === "play") return KEY_WORDS.includes(name) ? press(name, down) : null;
   if (!down) return KEY_WORDS.includes(name) ? press(name, false) : null;
   if (scene === "maker") return Maker.key(PAD_IN_MIRROR[name] || name);
@@ -1221,7 +1242,7 @@ function ring(one) { one.focus({ focusVisible: true }); one.scrollIntoView({ blo
 
 function setScene(name) {
   busyThumbs = ["play", "won"].includes(scene) && ["won", "card"].includes(name) && thumbsAreBusy();
-  firstLook = busyThumbs || name === "card" && Story.isOn() && ["play", "won", "card"].includes(scene);
+  firstLook = busyThumbs || stillGoing && ["card", "string", "quick"].includes(name) || name === "card" && Story.isOn() && scene !== "pause";      // after a pause it is the page you were on already
   scene = name;
   justNow = performance.now();
   if (name !== "play" && name !== "pause") matchMusicSpeed(1);

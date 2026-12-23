@@ -1520,39 +1520,52 @@
     }
   }
 
-  // The block, in our own lettering, and as big as it can be: this is the only place that says what the prize is for.
-  function paintBlock(pen, x, top, floor) {
-    const rows = [["Chicago Innovation Awards.", 17], ["November 17, 2026.", 14.5], ["A Chicago Neighborhood Award", 17], ["for the 200 Hour", 15.5], ["Yoga Teacher Training.", 17]];
-    inked(pen, () => roundBox(pen, x - 140, top, 280, floor - top, 5), CREAM, 3, INK);
-    box(pen, x - 138, floor - 7, 276, 6, "#e3cfae");
+  // The block, in our own lettering: this is the only place that says what the prize is for. So the letters are as big as they can be.
+  // A high picture (an upright phone) has room for more lines. Then the block is as wide as the picture, and the prize itself is the biggest.
+  // rows: [words, how big the letters are]
+  const BLOCKS = {
+    low:  { wide: 280, tall: 124, rows: [["Chicago Innovation Awards.", 17], ["November 17, 2026.", 14.5], ["A Chicago Neighborhood Award", 17], ["for the 200 Hour", 15.5], ["Yoga Teacher Training.", 17]] },
+    high: { wide: 332, tall: 206, rows: [["Chicago Innovation Awards.", 22], ["November 17, 2026.", 21], ["A Chicago", 30], ["Neighborhood Award", 30], ["for the 200 Hour", 24], ["Yoga Teacher Training.", 25]] }
+  };
+  const HIGH_PICTURE = 300;              // a picture with so many steps from top to bottom is a high one
+  const BLOCK_TOP = 38;                  // over the block there is always room for the star that stands on it
+
+  function paintBlock(pen, x, top, floor, { wide, rows }) {
+    inked(pen, () => roundBox(pen, x - wide / 2, top, wide, floor - top, 5), CREAM, 3, INK);
+    box(pen, x - wide / 2 + 2, floor - 7, wide - 4, 6, "#e3cfae");
     pen.fillStyle = INK;
     pen.textAlign = "center";
-    let y = top + 1;
+    const high = rows.reduce((sum, [, size]) => sum + size * 1.12, 0);
+    let y = top + (floor - 7 - top - high) / 2 - 2;                          // the lines stand in the middle of the block
     for (const [words, size] of rows) {
       pen.font = "bold " + size + "px " + LETTERS;
       y += size * 1.12;
-      pen.fillText(words, x, y, 268);
+      pen.fillText(words, x, y, wide - 14);
     }
   }
 
-  const LIGHT_AT = [22, 92];             // the light from the park, on the wall beside the stage
-  const BLOCK_TOP = 38;                  // the star stands on the block
-
-  // The same block, seen from farther away: a star stands on it, and the words are only lines.
+  // The same block, seen from farther away: the words are only lines.
   function paintSmallBlock(pen, x, floor) {
-    inked(pen, () => roundBox(pen, x - 44, floor - 54, 88, 54, 3), CREAM, 2.5, INK);
-    box(pen, x - 42.5, floor - 5, 85, 3.5, "#e3cfae");
-    [54, 34, 66, 40, 50].forEach((long, i) => line(pen, x - long / 2, floor - 45 + i * 8.4, x + long / 2, floor - 45 + i * 8.4, 3, i === 2 ? "#c98a1b" : "#8b7a86"));
+    inked(pen, () => roundBox(pen, x - 38, floor - 54, 76, 54, 3), CREAM, 2.5, INK);
+    box(pen, x - 36.5, floor - 5, 73, 3.5, "#e3cfae");
+    [48, 30, 60, 36, 44].forEach((long, i) => line(pen, x - long / 2, floor - 45 + i * 8.4, x + long / 2, floor - 45 + i * 8.4, 3, i === 2 ? "#c98a1b" : "#8b7a86"));
   }
 
+  // On the block: Xochi at one end, the star in the middle, the light from the park at the other end.
   function drawPrize(brush, wide, tall, t) {
-    const top = Math.max(BLOCK_TOP, tall * 0.89 - 124);                                          // in a high picture the block stays low, and it stands on the stage
-    pagePicture(brush, "prize", wide, tall, pen => { paintStage(pen, wide, tall); paintBlock(pen, wide / 2, top, tall * 0.89); paintChairs(pen, wide, tall, 7); });
-    glow(brush, wide / 2, top - 18, 56, "255, 220, 110", 0.8);
-    drawStar(brush, wide / 2, top - 17, 20, Math.sin(t * 1.4) * 0.05);
-    glow(brush, 66, top - 18, 34, "255, 226, 130", 0.8);
-    drawPerson(brush, "xochi", "cheer", 66, top - 2, t, { size: 0.36 });                   // she sits on the block
-    drawLightOnWall(brush, 18, 92, 0.5, t);
+    const block = tall > HIGH_PICTURE ? BLOCKS.high : BLOCKS.low, floor = tall * 0.89, middle = wide / 2, top = Math.max(BLOCK_TOP, floor - block.tall);      // in a high picture the block stays low, and it stands on the stage
+    pagePicture(brush, "prize", wide, tall, pen => { paintStage(pen, wide, tall); paintBlock(pen, middle, top, floor, block); paintChairs(pen, wide, tall, 7); });
+    const size = Math.min(26, top / 1.9), xochi = middle - block.wide / 2 + 44, high = Math.min(0.44, top / 122);      // little room over the block? Then they are smaller
+    brush.save();
+    brush.beginPath();
+    brush.rect(0, 0, wide, top + 1.5);                                       // all the light stays behind the block, so the letters are easy to read
+    brush.clip();
+    glow(brush, middle, top - size * 0.9, size * 2.8, "255, 220, 110", 0.8);
+    drawStar(brush, middle, top - size * 0.84, size, Math.sin(t * 1.4) * 0.05);
+    glow(brush, xochi, top - 44 * high, 94 * high, "255, 226, 130", 0.8);
+    drawPerson(brush, "xochi", "cheer", xochi, top - 2, t, { size: high });                // she sits on the block
+    drawLight(brush, middle + block.wide / 2 - 40, top - 1, Math.min(1.1, top / 44), t);
+    brush.restore();
   }
 
   function drawMicrophone(brush, x, floor, size) {
@@ -1562,24 +1575,25 @@
     inked(brush, () => oval(brush, x, floor - 66 * size, 5 * size, 7 * size), "#8d8aa0", 2, INK);
   }
 
-  // She is small, and the stage is big. back: how far she stands from the microphone.
+  // The camera is close to her, and the stage is still bigger than she is. back: how far she stands from the microphone.
+  const SPEECH = { close: 250, size: 0.92 };      // close: so many steps of the stage are in the picture. Fewer steps: everything is bigger
   function drawSpeech(brush, wide, tall, t, back = 0) {
-    const floor = tall * 0.89, x = wide / 2;
-    pagePicture(brush, "speech", wide, tall, pen => { paintStage(pen, wide, tall); paintSmallBlock(pen, x + 92, floor); paintChairs(pen, wide, tall); });
-    drawStar(brush, x + 92, floor - 66, 12);
-    glow(brush, x - back, floor - 40, 62, "255, 238, 200", 0.6);
-    drawPerson(brush, "margarita", back ? "wave" : "stand", x - 6 - back, floor - 5, t, { size: 0.66 });
-    drawMicrophone(brush, x + 14, floor - 3, 0.72);
-    drawLightOnWall(brush, ...LIGHT_AT, 0.55, t);
+    const floor = tall * 0.89, x = wide / 2 - 16, block = wide / 2 + 80;
+    pagePicture(brush, "speech", wide, tall, pen => { paintStage(pen, wide, tall); paintSmallBlock(pen, block, floor); paintChairs(pen, wide, tall, 5); });
+    drawStar(brush, block - 10, floor - 66, 13);
+    drawLight(brush, block + 22, floor - 55, 0.7, t);
+    glow(brush, x - back, floor - 54, 84, "255, 238, 200", 0.6);
+    drawPerson(brush, "margarita", back ? "wave" : "stand", x - back, floor - 5, t, { size: SPEECH.size });
+    drawMicrophone(brush, x + 28, floor - 3, SPEECH.size * 1.09);
   }
 
-  // Xochi is so happy that she flips.
+  // Xochi is so happy that she flips. She floats beside Margarita's head.
   function drawFlip(brush, wide, tall, t) {
-    const part = (t % 2.6) / 0.9, up = part < 1 ? Math.sin(part * Math.PI) * 16 : 0;
+    const part = (t % 2.6) / 0.9, up = part < 1 ? Math.sin(part * Math.PI) * 14 : 0, x = wide / 2 - 90, y = tall * 0.89 - 82 - up;
     drawSpeech(brush, wide, tall, t);
-    glow(brush, 74, 58 - up, 40, "255, 226, 130", 0.8);
+    glow(brush, x, y - 2, 42, "255, 226, 130", 0.8);
     brush.save();
-    brush.translate(74, 60 - up);
+    brush.translate(x, y);
     if (part < 1 && !calmMotion) brush.rotate(smooth(part) * TAU);
     drawPerson(brush, "xochi", "cheer", 0, 20, t, { size: 0.42 });
     brush.restore();
@@ -1692,7 +1706,7 @@
   const NO_XOCHI = { hush: 0, crowd: 0, xochi: false };
   const AWARD_NIGHT = [
     { words: "Two days after the ribbon, LSP won a prize. For the teacher training!", ...NO_XOCHI, draw: drawPrize },
-    { words: HER.microphone, ...NO_XOCHI, draw: drawFlip, button: "Next" }
+    { words: HER.microphone, ...NO_XOCHI, draw: drawFlip, close: SPEECH.close, button: "Next" }
   ];
   // One small question with two answers: "In honor of", and then the word "victims".
   const honor = HER.notes.honor, victims = HER.notes.victims;      // written out like this, so tools/trim-her.js can see them
@@ -1701,7 +1715,7 @@
   const HER_WORDS = [
     { quote: HER.said.C[0], ...NO_XOCHI, draw: drawFirstMats },
     { quote: HER.said.C[1], note: TWO_WORDS, ...NO_XOCHI, draw: drawTwoRowsOfLights },
-    { quote: HER.said.C[2], ...NO_XOCHI, draw: (brush, wide, tall, t) => drawSpeech(brush, wide, tall, t, 34), button: "Next" }
+    { quote: HER.said.C[2], ...NO_XOCHI, draw: (brush, wide, tall, t) => drawSpeech(brush, wide, tall, t, 36), close: SPEECH.close, button: "Next" }
   ];
   const LAST_PAGES = [
     { words: "This story is true. I'm made up, and so are a few friends you met.", light: 0.4, hush: 0, crowd: 0, xochi: false, draw: drawTrueStory },

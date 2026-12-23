@@ -295,12 +295,13 @@ const Quick = (() => {
   }
 
   // You just tapped "That's me!" in the mirror, maybe twice. That second tap is not for this page (see isTooEarly in game.js).
+  // The same after a room: "Teach a class" on the last page of the Story opens this page, and here lies something else under your thumb (see isFirstLook).
   function listenAfterMirror() {
     let early = false;
     page.addEventListener("pointerdown", event => { early = isTooEarly(Math.hypot(event.clientX - mirrorTap.x, event.clientY - mirrorTap.y) < 60); }, true);
     page.addEventListener("click", event => {
       const isKey = event.isTrusted && event.detail === 0;
-      if (isKey ? isTooEarly(true) : early) event.stopPropagation();
+      if ((isKey ? isTooEarly(true) : early) || isFirstLook()) event.stopPropagation();
       early = false;
     }, true);
   }
