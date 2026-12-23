@@ -100,12 +100,7 @@ const Carry = (() => {
   }
 
   // Things you carry never go into savings.owned. That list is only for My room.
-  function buy(row) {
-    if (!payCoins(row.price)) return false;                    // shop.js pays and saves first
-    now().owned.push(row.id);
-    keepBox("carry");
-    return true;
-  }
+  function buy(row) { return buyInto("carry", row.id, row.price); }      // shop.js pays and saves
 
   // A saved box with strange things in it? Good things stay, the rest goes. Things of a newer game are kept, too.
   function tidy(mine) {

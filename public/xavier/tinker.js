@@ -91,7 +91,7 @@ function drawTinkerPage(passed) {
   const flying = tryout.up > 0;
   brush.save();
   brush.translate(tryout.x, floor - tryout.up);
-  drawAnyHero(brush, chosenHero, { ...actor(flying ? "jump" : "run", tryout.t), vy: -tryout.vy, vx: TWEAKS.runSpeed, run: tryout.x * 0.055 }, tryout.t);
+  drawAnyHero(brush, typeof Closet === "undefined" ? chosenHero : Closet.dress(chosenHero, true), { ...actor(flying ? "jump" : "run", tryout.t), vy: -tryout.vy, vx: TWEAKS.runSpeed, run: tryout.x * 0.055 }, tryout.t);
   brush.restore();
   const roof = -floor * (zoom - far) / far;                                // the top of the picture
   if (floor - tryout.up < roof) drawUpHere(brush, tryout.x, roof + 14);

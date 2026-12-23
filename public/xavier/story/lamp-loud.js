@@ -475,9 +475,7 @@
   function pickWeights(room, kind) {
     const { my } = room, { key, price } = WEIGHTS[kind];
     if (!isFree(room, kind)) {
-      if (!payCoins(price)) { my.poor = { kind, since: room.time }; Sound.play("nocoins"); return; }
-      boxes.carry.owned.push(key);
-      keepBox("carry");
+      if (!buyInto("carry", key, price)) { my.poor = { kind, since: room.time }; Sound.play("nocoins"); return; }
       Sound.play("buy");
     } else Sound.play("pop");
     my.kind = kind;

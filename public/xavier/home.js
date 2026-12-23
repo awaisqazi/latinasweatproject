@@ -612,6 +612,8 @@ window.Home = (function () {
       water: [[692, 286, 0.94]], letters: [[672, 402, 1]], couch: [[826, 376, 1]], plants: [[890, 300, 1]]
     },
     dancers: [[302, 402], [344, 410]],
+    rail: { x: 319, y: 416, wide: 95, tall: 98, dancers: [[346, 370]] },
+    redBox: { x: 353, y: 418, wide: 50, tall: 48 }, railBox: { x: 325, y: 418, wide: 107, tall: 100 },
     boxes: [[318, 404, 38, 9], [764, 288, 46, 8], [772, 254, 34, 6], [812, 292, 38, 4], [420, 330, 44, 3], [452, 336, 30, 2], [714, 324, 38, 7]]
   };
 
@@ -625,11 +627,15 @@ window.Home = (function () {
       couch: [[116, 536, 1.05]], letters: [[546, 536, 1.1]]
     },
     dancers: [[262, 506], [334, 530], [406, 508]],
+    rail: { x: 300, y: 545, wide: 95, tall: 104, dancers: [[258, 488], [394, 508], [446, 522]] },
+    redBox: { x: 334, y: 549, wide: 50, tall: 48 }, railBox: { x: 306, y: 549, wide: 107, tall: 108 },
     boxes: [[286, 470, 44, 9], [330, 480, 34, 7], [296, 434, 30, 5], [470, 330, 40, 3], [148, 318, 34, 4], [420, 536, 46, 8]]
   };
 
   // My room moves with the story. Every place has the same two plans: sideways, and for a phone held upright.
   // posts: where the string lights hang. clips: where the clippings hang [x, y, wide, tall].
+  // rail: the clothes rail of closet.js. x is the middle of its feet, y is the floor under them. Its own list dancers: where the party dances when the rail is there.
+  // redBox: the box with the red clothes, at the foot of the rail. railBox: both together, because one button is enough for them.
   // paper: the one you signed. card: 25 small mats, one for each class [x, y, wide]. stay: where people stand who liked your class so much that they stay.
 
   // The studio on Morgan Street. It is smaller, so everything stands closer together.
@@ -643,6 +649,7 @@ window.Home = (function () {
       water: [[634, 286, 0.94]], letters: [[608, 404, 1]], couch: [[742, 378, 1]], plants: [[800, 302, 1]]
     },
     dancers: [[262, 402], [302, 410]],
+    rail: { x: 287, y: 417, wide: 80, tall: 96, dancers: [[316, 366]] },
     boxes: [[282, 406, 38, 9], [694, 290, 46, 8], [700, 256, 34, 6], [382, 330, 44, 3], [412, 336, 30, 2], [664, 326, 38, 7]]
   };
   const MORGAN_TALL = {
@@ -655,6 +662,7 @@ window.Home = (function () {
       couch: [[112, 540, 1.02]], letters: [[486, 540, 1.1]]
     },
     dancers: [[240, 508], [306, 532], [372, 510]],
+    rail: { x: 290, y: 545, wide: 95, tall: 104, dancers: [[246, 490], [366, 512], [408, 524]] },
     boxes: [[252, 474, 44, 9], [294, 484, 34, 7], [262, 438, 30, 5], [420, 336, 40, 3], [120, 326, 34, 4], [370, 538, 46, 8]]
   };
 
@@ -666,9 +674,10 @@ window.Home = (function () {
     spots: {
       board: [[50, 346, 0.95]], desk: [[156, 376, 0.96]], shoes: [[186, 282, 0.84]],
       mirrors: [[352, 280, 0.88]], speakers: [[254, 290, 0.78], [450, 290, 0.78]], floor: [[352, 398, 0.94]],
-      water: [[514, 286, 0.88]], letters: [[540, 408, 0.98]], couch: [[634, 368, 0.94]], plants: [[574, 312, 0.82]]
+      water: [[514, 286, 0.88]], letters: [[540, 408, 0.98]], couch: [[634, 368, 0.94]], plants: [[616, 322, 0.82]]
     },
     dancers: [[232, 408], [474, 372]],
+    rail: { x: 708, y: 415, wide: 80, tall: 104, dancers: [[264, 410], [454, 380]] },
     boxes: [[222, 408, 38, 9], [566, 290, 40, 8], [560, 340, 38, 7], [306, 330, 44, 3], [336, 336, 30, 2]]
   };
   const WALL_TALL = {
@@ -681,6 +690,7 @@ window.Home = (function () {
       couch: [[96, 540, 1.1]], letters: [[432, 540, 1.04]]
     },
     dancers: [[196, 512], [262, 530], [330, 512]],
+    rail: { x: 240, y: 539, wide: 95, tall: 104, dancers: [[232, 490], [320, 510], [362, 524]] },
     boxes: [[214, 476, 44, 9], [256, 486, 34, 7], [224, 440, 30, 5], [386, 340, 36, 3], [104, 326, 34, 4]]
   };
 
@@ -718,21 +728,27 @@ window.Home = (function () {
     };
   }
 
+  // A new thing on your shop list has no spot yet. Then it stands in front, so far from the left. On an upright phone it is a step to the right, because the clothes rail is in the middle.
+  const NEW_THING = { sideways: 0.5, upright: 0.62 };
+
   function spotsOf(room, id) {
     const slot = room.plan.slots && room.plan.slots[room.order.indexOf(id)];                      // in the van: what came first is at the bottom
-    const spots = slot ? [slot] : room.plan.spots[id] || [[room.plan.wide * 0.5, room.plan.tall - 14, 0.8]];
+    const spots = slot ? [slot] : room.plan.spots[id] || [[room.plan.wide * NEW_THING[room.plan === room.place.upright ? "upright" : "sideways"], room.plan.tall - 14, 0.8]];
     return spots.map(([x, y, size]) => ({ x: room.x(x), y: room.y(y), size }));
   }
 
   // The name of the picture: the thing itself, or a box with the thing in it.
   const nameOf = (room, id) => room.place.packed.includes(id) ? "box " + id : THINGS[id] ? id : "surprise";
 
-  // Where something hangs on the wall: "clips", "paper" or "card". The clippings stretch with the room, paper does not. In the van there is no wall.
+  // Where something hangs on the wall: "clips", "paper" or "card". The clippings and the lights stretch with the room, paper does not. In the van there is no wall.
+  // A thing that stands on the floor is a box: { x: the middle of its feet, y: the floor under them, wide, tall }. It keeps its size.
   function placeOnWall(room, what) {
-    if (!room.plan[what]) return null;
-    const [x, y, wide, tall = wide * tallPart(what)] = room.plan[what], grow = (room.floor - room.ceiling) / (room.plan.floor - room.plan.ceiling);
+    const spot = room.plan[what];
+    if (!spot) return null;
+    if (!Array.isArray(spot)) return { x: room.x(spot.x) - spot.wide / 2, y: room.y(spot.y) - spot.tall, wide: spot.wide, tall: spot.tall };
+    const [x, y, wide, tall = wide * tallPart(what)] = spot, grow = (room.floor - room.ceiling) / (room.plan.floor - room.plan.ceiling);
     const top = room.ceiling + (y - room.plan.ceiling) * grow, left = room.x(x), right = room.x(x + wide);
-    return what === "clips" ? { x: left, y: top, wide: right - left, tall: tall * grow } : { x: (left + right - wide) / 2, y: top, wide, tall };
+    return ["clips", "lights"].includes(what) ? { x: left, y: top, wide: right - left, tall: tall * grow } : { x: (left + right - wide) / 2, y: top, wide, tall };
   }
   const tallPart = what => what === "card" ? TeachCard.tall(1) : 400 / 560;
 
@@ -1197,9 +1213,12 @@ window.Home = (function () {
   const whoStays = (room, looks) => looks.slice(0, room.plan.stay.length).map((who, i) => (
     { comesFor: "class", who, number: 61 + i * 7, spot: room.plan.stay[i], flip: room.plan.stay[i][0] > room.plan.wide / 2, pose: i % 2 ? "stand" : "wave", party: i % 2 ? "clap" : "dance" }));
 
+  // Where they dance at the party. The clothes rail needs its own place, so when it is there they stand somewhere else.
+  const dancersIn = ({ plan }) => typeof Closet !== "undefined" && plan.rail && hasCome("rail") ? plan.rail.dancers : plan.dancers;
+
   // Where is this visitor right now? since is how long their thing has been here.
   function placeVisitor(v, room, party, since, t) {
-    const spot = v.spot ? { x: room.x(v.spot[0]), y: room.y(v.spot[1]), size: 1 } : v.stand ? standOf(v, room) : v.dancer === undefined ? spotsOf(room, v.at || v.comesFor)[0] : { x: room.x(room.plan.dancers[v.dancer][0]), y: room.y(room.plan.dancers[v.dancer][1]), size: 1 };
+    const spot = v.spot ? { x: room.x(v.spot[0]), y: room.y(v.spot[1]), size: 1 } : v.stand ? standOf(v, room) : v.dancer === undefined ? spotsOf(room, v.at || v.comesFor)[0] : { x: room.x(dancersIn(room)[v.dancer][0]), y: room.y(dancersIn(room)[v.dancer][1]), size: 1 };
     const goalX = spot.x + (v.dx || 0) * spot.size, y = spot.y + (v.dy || 0) * spot.size;
     const fromX = goalX > room.w / 2 ? room.w + 40 : -40;
     const walk = Math.min(1, Math.max(0, (since - 0.5) / 1.3)), here = walk >= 1;
@@ -1343,7 +1362,7 @@ window.Home = (function () {
   function drawEverybody(ctx, now) {
     const { room, owned, newest, since, party, warmth, t, yours } = now, list = [];
     const people = whoComes(room).filter(v => owned.includes(v.comesFor) || (party && v.comesFor === "party"))
-      .filter(v => v.dancer === undefined || room.plan.dancers[v.dancer])
+      .filter(v => v.dancer === undefined || dancersIn(room)[v.dancer])
       .map(v => placeVisitor(v, room, party, v.comesFor === newest ? since : v.comesFor === "party" ? since - 1.2 : 99, t));
     const fresh = yours.pairs % 5 === 0 ? yours.friends.length - 1 : -1;                      // was it your fifth class, or your tenth? Then somebody walks in right now
     people.push(...whoStays(room, yours.friends).map((v, i) => placeVisitor(v, room, party, i === fresh ? yours.sinceClass : 99, t)));
@@ -1357,6 +1376,7 @@ window.Home = (function () {
     for (const [x, y, size, until] of room.plan.boxes || []) {
       if (warmth * ITEMS.length < until - 0.5) list.push({ key: room.y(y), draw: () => drawBox(ctx, room.x(x), room.y(y), size, warmth) });
     }
+    runPlugs("floor", ctx, now, list, what => placeOnWall(room, what));      // a plug pushes { key, draw }. key is where it touches the floor
     list.sort((a, b) => a.key - b.key).forEach(thing => thing.draw());
   }
 
@@ -1515,6 +1535,7 @@ window.Home = (function () {
     if (yours.candles && room.place.ledge) drawCandles(ctx, { x: 0, y: room.ceiling * room.place.ledge, wide: room.w, shelf: true }, yours.candles, t, now.sharp);
     if (paper) hangSheet(ctx, paper, -0.05, now.sharp, "paper " + inkName(), paintPaper);
     if (card) hangCard(ctx, card, now);
+    runPlugs("wall", ctx, now, what => placeOnWall(room, what));
   }
 
   // News keeps the left third of its wall free for other papers. Here the frames may use all of it, so the wall starts further left.

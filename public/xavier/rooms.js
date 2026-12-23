@@ -65,11 +65,13 @@ const Rooms = (() => {
     room.calm = Boolean(plan.calm || (CHAPTERS[plan.chapter] || {}).calm);
     document.body.dataset.calm = room.calm ? "yes" : "";
     document.body.dataset.room = "yes";
-    room.my = plan.start ? plan.start(room) : {};
-    room.list = [...ask(plan.beats)];
+    const round = how.mode === "score" && plan.round ? plan.round(room) : null;      // a round to play again has its own start and its own beats
+    room.my = round ? round.start(room) : plan.start ? plan.start(room) : {};
+    room.list = [...ask(round ? round.beats : plan.beats)];
     Sound.music(plan.music || null);
     Sound.place(plan.place || null);
     nextBeat();
+    if (room) runPlugs("room", room);
   }
 
   function close() {
@@ -84,7 +86,7 @@ const Rooms = (() => {
   function leave() {
     const { id, how, after } = room;
     close();
-    TeachCard.led(id, how);                                // did you lead a class in there? Then it goes on your card (cards.js)
+    if (how.mode !== "score" || how.week) TeachCard.led(id, how);      // did you lead a class in there? Then it goes on your card (cards.js). A round is no class
     after();
   }
 
@@ -116,7 +118,7 @@ const Rooms = (() => {
     },
     tune(list) { const tune = Sound.tune(list); room.tunes.push(tune); return tune; },
     beatCount() { const beat = Sound.beat(); return beat && beat.count !== undefined ? beat.count : Math.floor(room.time / 0.6) % 4; },
-    done: beatDone, miss, good() {}, spots, spotAt, painted, strip
+    done: beatDone, miss, good(howMany = 1) { runPlugs("good", room, howMany); }, spots, spotAt, painted, strip
   };
 
   // ---------- pictures that are painted only once ----------
@@ -401,6 +403,7 @@ const Rooms = (() => {
     else if (noteHere()) drawButton(brush, noteSpot(), false);
     if (!room.note) drawHint(brush);
     if (room.plan.paper) drawPageWords(brush); else if (!room.together && !room.note) drawStrip(brush);        // on paper nothing covers the words, so they stay
+    runPlugs("overRoom", brush, room);
   }
 
   // On a page of the book the first button is the yellow one, as on every page in game.js.
@@ -536,7 +539,7 @@ const Rooms = (() => {
     const { safe, middle, wide, upright } = room.box, letters = type(17, 24), high = letters * 1.3, corner = px(104);      // the Pause button sits in the corner
     const most = Math.min(upright ? wide - 90 : wide - corner * 2 - 60, 900), text = linesNow(letters, most);
     const mark = tapGoesOn(room.beat) ? 20 : 0;            // room for the small mark behind the last word
-    const y = safe + px(upright ? 62 : 10), across = text.wide + 44 + mark, tall = text.lines.length * high + 20, { who } = room.voice;
+    const y = safe + px(room.how.mode === "score" ? (upright ? 88 : 56) : upright ? 62 : 10), across = text.wide + 44 + mark, tall = text.lines.length * high + 20, { who } = room.voice;
     brush.save();
     brush.lineJoin = "round";
     brush.beginPath();

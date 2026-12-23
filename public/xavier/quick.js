@@ -81,8 +81,10 @@ const Quick = (() => {
 
   // The place you picked last. Is it gone, or were you never here? Then the first level you have not finished.
   function placeNow() {
-    const all = places();
-    return all.find(place => place.id === boxes.quick.where) || all.find(place => place.number === whereToStart()) || all[0];
+    const all = places(), picked = all.find(place => place.id === boxes.quick.where);
+    if (picked) return picked;
+    const first = whereToStart();                          // it looks into the saves, so it is asked once and not for every place
+    return all.find(place => place.number === first) || all[0];
   }
 
   function keep(change) { Object.assign(boxes.quick, change); keepBox("quick"); }
@@ -114,13 +116,16 @@ const Quick = (() => {
     back = goToTitle;                                      // you play now. Where you were before is long ago
     const place = placeNow(), practice = isPractice();
     if (turns.on) chosenHero = turns.heroes[turns.now];
-    if (place.room) startRoom(place.room, roomOver, { quick: true, practice });
+    const how = { quick: true, practice };
+    runPlugs("go", how, place);
+    if (place.room) startRoom(place.room, roomOver, how);
     else startLevel(place.number, { pages: false });
     Object.assign(world, { quick: true, practice, again: start });
     if (place.room) return;
     const spot = turns.on ? turns.from[turns.now] : practice && world.lanterns[lantern - 1];
     if (spot) startAt(spot);
     say(world, hero.x + 210, hero.y - 210, place.name);
+    runPlugs("ready", world, place);
   }
 
   // Not from the beginning, but from a lantern. The ones before it are lit already.
@@ -402,13 +407,13 @@ const Quick = (() => {
   // ---------- where and how ----------
 
   let cardsToPaint = [], told = false;
-  const pictures = {};
+  const pictures = {};                                     // the picture of each place: { canvas, you }. you: what you looked like when it was painted
 
   function fillWhere() {
     cardsToPaint = [];
     parts.where.replaceChildren(...places().map(place => {
-      const key = place.id + (place.room ? chosenHero.id : ""), canvas = pictures[key] || hiddenCanvas(...QUICK.card, 1, () => {});      // in some rooms you are in the picture
-      if (!pictures[key]) cardsToPaint.push({ key, canvas, place });
+      const picture = pictures[place.id] = pictures[place.id] || { canvas: hiddenCanvas(...QUICK.card, 1, () => {}), you: null }, { canvas } = picture;
+      if (picture.you !== youIn(place)) cardsToPaint.push({ picture, place });
       const card = button(canvas, () => pickWhere(place));
       card.append(tag("span", "", place.name));
       card.dataset.place = place.id;
@@ -417,10 +422,14 @@ const Quick = (() => {
     }));
   }
 
+  // In some rooms you are in the picture. New clothes, a new face or another hero? Then these words change, and it is painted again.
+  function youIn(place) { return place.room ? heroNow().words || heroNow().id : ""; }
+
   function paintNextCard() {
-    const { key, canvas, place } = cardsToPaint.shift() || {};
-    if (!canvas) return;
-    const brush = canvas.getContext("2d"), [wide, tall] = QUICK.card;
+    const { picture, place } = cardsToPaint.shift() || {};
+    if (!picture) return;
+    const brush = picture.canvas.getContext("2d"), [wide, tall] = QUICK.card;
+    brush.clearRect(0, 0, wide, tall);
     brush.save();
     place.picture(brush, wide, tall);
     brush.restore();
@@ -429,7 +438,7 @@ const Quick = (() => {
     brush.scale(0.62, 0.62);
     if (place.room) paintMat(brush, "#17b890", true); else paintShoe(brush, "#e4572e", true);
     brush.restore();
-    pictures[key] = canvas;
+    picture.you = youIn(place);
   }
 
   function pickWhere(place) {
@@ -552,12 +561,13 @@ const Quick = (() => {
 
   function draw(t) {
     if (scene === "turn") return drawTurn(t);
+    const place = placeNow();
     paintNextCard();
-    drawWays(t);
+    drawWays(t, place);
     const { glass } = parts, sharp = Math.min(2, devicePixelRatio || 1), wide = Math.round(glass.clientWidth * sharp), tall = Math.round(glass.clientHeight * sharp);
     if (!wide || !tall) return;
     if (glass.width !== wide || glass.height !== tall) Object.assign(glass, { width: wide, height: tall });
-    const brush = glass.getContext("2d"), scale = Math.min(tall / 270, wide / 330), place = placeNow();
+    const brush = glass.getContext("2d"), scale = Math.min(tall / 270, wide / 330);
     paintStill(place, wide, tall, scale);
     brush.setTransform(1, 0, 0, 1, 0, 0);
     brush.drawImage(still.canvas, 0, 0);
@@ -569,7 +579,7 @@ const Quick = (() => {
   // The place itself does not move, so it is painted only once for each pick.
   // In a narrow picture there would be no room for you. Then the place is smaller, and you stand on the floor in front of it.
   function paintStill(place, wide, tall, scale) {
-    const both = boxes.quick.how === "turns", key = [place.id, wide, tall, both, place.room ? chosenHero.id : ""].join();
+    const both = boxes.quick.how === "turns", key = [place.id, wide, tall, both, youIn(place)].join();
     if (still.key === key) return;
     Object.assign(still, { key });
     Object.assign(still.canvas, { width: wide, height: tall });
@@ -619,6 +629,9 @@ const Quick = (() => {
     drawArrow(brush, x, floor - high - 14 - Math.abs(Math.sin(t * 4)) * (calmMotion ? 0 : 10));
   }
 
+  // In the clothes from the rail in My room. Go Gently and Día de los Muertos: there you wear your own, so the pictures show that, too.
+  function dressed(who, place) { return typeof Closet === "undefined" || Closet.ownClothesAt(place) ? who : Closet.dress(who, true); }
+
   // One hero, moving. high: how tall. later: so that two of them do not blink at the same time.
   function drawMe(brush, place, who, x, floor, high, t, later = 0) {
     const since = t - pickedAt, moves = place.room ? QUICK_MOVES.room : QUICK_MOVES.level, beat = since * (isPractice() ? 0.6 : 1) / 1.3, part = beat % 1;
@@ -634,7 +647,7 @@ const Quick = (() => {
     brush.save();
     brush.translate(at, floor - hop);
     brush.scale(size, size);
-    drawAnyHero(brush, who, h, t + later);
+    drawAnyHero(brush, dressed(who, place), h, t + later);
     brush.restore();
   }
 
@@ -651,6 +664,7 @@ const Quick = (() => {
     const dots = parts.glass.clientWidth / wide, big = Math.max(1, 0.6 / dots), room = wide / big - 28;
     brush.scale(big, big);
     writeOn(brush, place.name, 14, 24, 25, room);
+    runPlugs("card", brush, place, room);
     const saved = place.counts && boxes.quick.how === "play" && best[place.id];
     if (!saved) return;
     saved.mats.forEach((got, i) => {
@@ -761,7 +775,8 @@ const Quick = (() => {
   function drawArrow(brush, x, y) { inked(brush, () => polygon(brush, [x - 15, y - 16, x + 15, y - 16, x, y + 5]), YELLOW, 5, INK); }
 
   // The three ways to play. The runner is you.
-  function drawWays(t) {
+  function drawWays(t, place) {
+    const you = dressed(chosenHero, place);
     for (const one of parts.how.children) {
       const brush = one.firstChild.getContext("2d"), way = one.dataset.way, time = one.classList.contains("on") ? t : 0.1;
       brush.clearRect(0, 0, 120, 88);
@@ -769,7 +784,7 @@ const Quick = (() => {
       brush.save();
       brush.translate(way === "play" ? 60 : 52, 82);
       if (way === "practice") { brush.scale(0.8, 0.8); drawTurtle(brush, time); }
-      else { const size = 74 / (chosenHero.size || 64); brush.scale(size, size); drawAnyHero(brush, chosenHero, actor("run", time), time); }
+      else { const size = 74 / (chosenHero.size || 64); brush.scale(size, size); drawAnyHero(brush, you, actor("run", time), time); }
       brush.restore();
     }
   }

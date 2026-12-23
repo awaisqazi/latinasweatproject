@@ -160,6 +160,7 @@ function lightLantern(world, lantern) {
   burst(world, lantern.x, lantern.y - 90, 18, ["#ffd23f", "#ffb347", "#ffffff"]);
   say(world, lantern.x, lantern.y - 130, "Checkpoint!");
   if (homePower("lanternHeart") && world.hearts < 6) { world.hearts++; Sound.play("heart"); }
+  runPlugs("lantern", world, lantern);
 }
 
 function ringBell(world, h, bell) {

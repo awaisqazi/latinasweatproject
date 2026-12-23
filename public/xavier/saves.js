@@ -20,6 +20,8 @@ const BOX_KEYS = {
 
 // Lists that only ever grow. Two open tabs put them together, so nothing gets lost.
 const BOX_JOINS = ["done", "seen", "hung"];
+// Boxes of later parts say it themselves, key by key: BOX_GROWS.mats = { best: largerOnes, knows: bothLists }. See addBox.
+const BOX_GROWS = {};
 // These are one thing, the bookmark. They always come from the same tab.
 // waits: you tapped a lamp far ahead. So your old place { lamp, step, stepName } waits here until that lamp is done.
 const BOOKMARK = ["lamp", "step", "stepName", "waits"];
@@ -98,6 +100,25 @@ const boxes = {}, boxTexts = {};         // boxTexts: how each box looked in the
 for (const name in BOX_KEYS) boxes[name] = openBox(name);
 addEventListener("DOMContentLoaded", () => { for (const name in BOX_TIDY) BOX_TIDY[name](boxes[name]); });
 
+// A new part brings its own box:   addBox("mats", { best: {}, knows: [] }, box => box, { best: largerOnes, knows: bothLists });
+//   fresh   what an empty box looks like          tidy    throws broken things away. A thing it only does not know stays
+//   grows   how two open tabs put a key together. Before a number grows: hearBox("mats"), then add, then keepBox("mats")
+function addBox(name, fresh, tidy, grows = {}) {
+  if (BOX_KEYS[name]) return console.warn("There are two boxes called", name);
+  BOX_KEYS[name] = fresh;
+  BOX_GROWS[name] = grows;
+  if (tidy) BOX_TIDY[name] = tidy;
+  boxes[name] = openBox(name);
+}
+
+// What one tab has and what the other one has, together. Nothing ever gets less.
+function bothLists(theirs, mine) { return once([...theirs, ...mine]); }
+function largerOnes(theirs, mine) {
+  const larger = (a, b) => Math.max(Number(a) || 0, Number(b) || 0);
+  if (kindOf(mine) !== "box") return larger(theirs, mine);
+  return Object.fromEntries(Object.keys({ ...theirs, ...mine }).map(key => [key, larger(theirs[key], mine[key])]));
+}
+
 function openBox(name) {
   boxTexts[name] = readSaved("brinco-" + name);
   return tidyBox(name, readBox(boxTexts[name]));
@@ -142,7 +163,9 @@ function joinBox(name, text, empty) {
   if (name === "story" && !newMark && BOOKMARK.some(key => JSON.stringify(theirs[key]) !== JSON.stringify(box[key]))) markFromOtherTab = true;
   for (const key in theirs) {
     if (empty.includes(key)) continue;
-    if (BOX_JOINS.includes(key)) box[key] = once([...theirs[key], ...box[key]]);
+    const grow = (BOX_GROWS[name] || {})[key];
+    if (grow) box[key] = grow(theirs[key], box[key]);
+    else if (BOX_JOINS.includes(key) && Array.isArray(theirs[key]) && Array.isArray(box[key])) box[key] = once([...theirs[key], ...box[key]]);
     else if (!(BOOKMARK.includes(key) ? newMark : changed(key))) box[key] = theirs[key];
   }
 }

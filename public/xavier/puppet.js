@@ -667,7 +667,15 @@ function onTheFloor(ctx, paint) {
   }
 }
 
-function drawPiece(ctx, part) { if (part && part.image) ctx.drawImage(part.image, part.left, part.top); }
+function drawPiece(ctx, part) { if (part && part.image) ctx.drawImage(sideOf(ctx, part), part.left, part.top); }
+
+// A hero who looks left is the same picture, turned around. Words on a shirt would read backwards then.
+// So a shirt with words has another picture for looking left (cloth.js). Is the brush turned around right now? Then we take that one.
+function sideOf(ctx, part) {
+  if (!part.other) return part.image;
+  const { a, b, c, d } = ctx.getTransform();
+  return a * d - b * c < 0 ? part.other : part.image;
+}
 
 // How far to the left a piece of hair hangs from its pin. 0 is straight down.
 function hangsOut({ image, left, top, x, y }) {
@@ -755,7 +763,7 @@ function drawPart(ctx, hero, id, p) {
     return ctx.restore();
   }
   if (id !== "body") turnAround(ctx, part, p[id]);
-  ctx.drawImage(part.image, part.left, part.top);
+  ctx.drawImage(sideOf(ctx, part), part.left, part.top);
   ctx.restore();
 }
 

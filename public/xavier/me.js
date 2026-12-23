@@ -463,7 +463,7 @@ window.Me = (function () {
       },
       behind(b, c) { toy(b, c.cloth, () => oval(b, 206, 110, 64, 70)); },
       front(b, c) {
-        toy(b, c.cloth, () => {                                // over the chest and one shoulder
+        if (!c.piece) toy(b, c.cloth, () => {                  // over the chest and one shoulder. With an LSP shirt it is tucked in, or nobody could see the shirt
           b.moveTo(166, 188);
           b.quadraticCurveTo(138, 196, 142, 214);
           b.quadraticCurveTo(168, 244, 208, 246);
@@ -675,11 +675,12 @@ window.Me = (function () {
   // ==========================================================
 
   function paintArm(look, c) {
-    const thick = ARM[look.build];
+    const thick = ARM[look.build], dots = [240, 206, 270, 236, 262, 284], long = look.top === "long";
     return b => {
-      limb(b, [240, 206, 270, 236, 262, 284], thick, look.top === "long" ? c.top : c.skin);
+      limb(b, dots, thick, long ? c.top : c.layer || c.skin);
       if (look.top === "tee") paintSleeve(b, thick / 2 + 5, c);
-      if (look.top === "long") bend(b, [253, 270, 271, 272], 6, c.trim);
+      if (long || c.layer) bend(b, [253, 270, 271, 272], 6, long ? c.trim : dark(c.layer));
+      if (c.piece && c.piece.arm) c.piece.arm(b, dots, thick);
       kit.hand(b, 262, 288, 17, c.skin);
     };
   }
@@ -698,9 +699,10 @@ window.Me = (function () {
   }
 
   function paintLeg(look, c) {
-    const thick = LEG[look.build];
+    const thick = legThick(look, c), dots = [220, 292, 226, 322, 220, 356];
     return b => {
-      limb(b, [220, 292, 226, 322, 220, 356], look.bottom === "leggings" ? thick : thick - 5, look.bottom === "leggings" ? c.bottom : c.skin);
+      limb(b, dots, look.bottom === "leggings" ? thick : thick - 5, look.bottom === "leggings" ? c.bottom : c.skin);
+      if (c.legs && c.legs.leg) c.legs.leg(b, dots, thick);
       if (look.bottom === "shorts") {
         const wide = thick / 2 + 7;
         toy(b, c.bottom, () => { zigzag(b, [222 - wide, 284, 222 + wide, 284, 227 + wide, 314, 218 - wide, 314]); b.closePath(); },
@@ -710,12 +712,15 @@ window.Me = (function () {
     };
   }
 
+  // Joggers are wider than a leg.
+  const legThick = (look, c) => LEG[look.build] + (c.legs && c.legs.loose || 0);
+
   function paintBody(look, c) {
     const x = place => 202 + (place - 202) * WIDE[look.build];
     const low = look.bottom === "shorts" && look.legs !== "wheels" ? 294 : 306;                // shorts end higher, so your legs show
     return b => {
       toy(b, c.skin, () => kit.roundBox(b, 184, 160, 34, 44, 12), () => kit.shadeSide(b, 204), 10);   // neck
-      toy(b, look.top === "tank" ? c.skin : c.top, () => {
+      toy(b, look.top === "tank" ? c.layer || c.skin : c.top, () => {
         b.moveTo(x(158), 206);
         b.quadraticCurveTo(x(162), 188, x(184), 186);
         b.quadraticCurveTo(202, 200, x(220), 186);
@@ -729,14 +734,20 @@ window.Me = (function () {
         else bend(b, [x(182), 187, 202, 203, x(222), 187], 9, c.trim);
         fill(b, c.bottom, () => b.rect(120, 268, 170, 60));
         bend(b, [x(150), 270, 202, 278, x(254), 270], 7, c.bottomGlow);
+        if (c.legs && c.legs.waist) c.legs.waist(b, x);
+        if (c.piece && c.piece.under) c.piece.under(b, x);
         kit.shadeSide(b, x(224));
-        bend(b, [x(172), 212, x(170), 228, x(173), 248], 6, SHINE);
+        if (c.piece) c.piece.print(b, x, c);                   // words, where the bright line would be
+        else bend(b, [x(172), 212, x(170), 228, x(173), 248], 6, SHINE);
       });
+      if (c.piece && c.piece.over) c.piece.over(b, x);
       if (look.bottom === "skirt" && look.legs !== "wheels") paintSkirt(b, c, x);
     };
   }
 
   function paintTank(b, c, x) {
+    const pointed = c.piece && c.piece.neck === "v";
+    if (c.piece && c.tucked) fill(b, c.cloth, () => b.rect(x(178), 180, x(226) - x(178), 50));  // a hijab goes on under the neck of the shirt
     const shape = () => {
       b.moveTo(x(170), 180);
       b.quadraticCurveTo(x(176), 218, x(152), 236);
@@ -745,7 +756,8 @@ window.Me = (function () {
       b.lineTo(x(252), 236);
       b.quadraticCurveTo(x(228), 218, x(234), 180);
       b.lineTo(x(220), 180);
-      b.quadraticCurveTo(202, 232, x(184), 180);
+      if (pointed) { b.quadraticCurveTo(x(214), 208, 202, 222); b.quadraticCurveTo(x(190), 208, x(184), 180); }
+      else b.quadraticCurveTo(202, 232, x(184), 180);
       b.closePath();
     };
     fill(b, c.top, shape);
@@ -800,17 +812,59 @@ window.Me = (function () {
   // For the class poses: arms and legs that bend (heroes.js, bonesOf).
   function bonesFor(look, c) {
     const sleeve = { tank: "none", tee: "tee", long: "long" }[look.top];
-    const bones = kit.bonesOf({ skin: c.skin, top: c.top, trim: c.trim, sleeve, thick: ARM[look.build] },
-                       { skin: c.skin, cloth: c.bottom, shoes: c.shoes, thick: LEG[look.build], kind: look.bottom }, { skirt: look.bottom === "skirt" });
+    const arm = { skin: c.skin, top: c.top, trim: c.trim, sleeve, thick: ARM[look.build] };
+    if (c.piece && look.top === "tee") arm.sleeve = "none";                                   // withClothes paints it
+    if (c.layer) Object.assign(arm, { top: c.layer, trim: dark(c.layer), sleeve: "long" });
+    const bones = kit.bonesOf(arm, { skin: c.skin, cloth: c.bottom, shoes: c.shoes, thick: legThick(look, c), kind: look.bottom }, { skirt: look.bottom === "skirt" });
+    withClothes(bones, look, c);
     const { paintLeg } = bones, bladeIsFar = look.legs === "bladeLeft";
     if (!look.legs.startsWith("blade") || typeof Wheels === "undefined") return bones;
     return { ...bones, paintLeg: (b, dots, far) => Boolean(far) === bladeIsFar ? Wheels.liveBlade(b, dots, look, kit) : paintLeg(b, dots) };
   }
 
+  // The first part of an arm or a leg, the same bend but shorter. 0.5 ends in the middle of it.
+  function partOf([x, y, bx, by, ex, ey], part) {
+    const go = (from, to) => from + (to - from) * part, ax = go(x, bx), ay = go(y, by);
+    return [x, y, ax, ay, go(ax, go(bx, ex)), go(ay, go(by, ey))];
+  }
+
+  // The short sleeve of a tee on an arm that bends. It is as short as the one of paintSleeve, or it would grow when you wave.
+  function liveSleeve(b, dots, wide, c) {
+    const [x, y, , , ex, ey] = partOf(dots, 0.3), long = Math.hypot(ex - x, ey - y);
+    b.save();
+    b.translate(x, y);
+    b.rotate(Math.atan2(ey - y, ex - x));                      // now the arm points to the right
+    toy(b, c.top, () => {
+      b.arc(0, 0, wide, Math.PI / 2, Math.PI * 1.5);
+      b.lineTo(long, -wide - 1);
+      b.lineTo(long, wide + 1);
+      b.closePath();
+    }, () => bend(b, [long - 7, -wide - 4, long - 7, wide + 4], 6, c.trim), 11);           // the hem
+    b.restore();
+  }
+
+  // The same arms and legs with the X, the waffle and the cuffs of the LSP clothes on them.
+  function withClothes(bones, look, c) {
+    const { paintArm, paintLeg } = bones, thick = ARM[look.build];
+    if (c.piece) bones.paintArm = (b, dots) => {
+      paintArm(b, dots);
+      if (look.top === "tee") liveSleeve(b, dots, thick / 2 + 5, c);                         // also over your own long sleeves
+      if (c.piece.arm) c.piece.arm(b, dots, thick);
+    };
+    if (c.legs && c.legs.leg) bones.paintLeg = (b, dots, far) => { paintLeg(b, dots, far); c.legs.leg(b, dots, legThick(look, c)); };
+  }
+
   // What founder() in heroes.js needs to know to put a person together.
   // top: another color for the shirt (neighbors.js, dressed).
-  function planFor(look, top) {
-    const c = colorsOf(look, top), hairdo = HAIRDOS[look.hairdo], nothing = () => {};
+  // wear: LSP clothes over your own (cloth.js). { top: Cloth.of("lsp"), bottom: Cloth.of("leggings ivory") }, one of them may be missing.
+  function planFor(look, top, wear = {}) {
+    const { top: piece, bottom: legs } = wear;
+    const layer = piece && look.top === "long" && piece.cut !== "long" ? ME.top[look.topColor] : "";           // your own long sleeves stay under a tank or a tee
+    if (piece) look = { ...look, top: piece.cut };
+    if (legs) look = { ...look, bottom: "leggings", leggings: legs.color };                                    // wheels.js reads this, too
+    const c = colorsOf(look, piece ? piece.color : top), hairdo = HAIRDOS[look.hairdo], nothing = () => {};
+    if (piece) Object.assign(c, { piece, layer, trim: piece.trim, narrow: look.hairdo === "waves", tucked: look.hairdo === "hijab" });
+    if (legs) Object.assign(c, { legs, bottom: legs.color, bottomGlow: legs.trim });
     const leg = paintLeg(look, c), blade = typeof Wheels !== "undefined" ? b => Wheels.blade(b, look, kit) : leg;
     return {
       founder: false, name: "Me", about: "You, made by you.",
@@ -849,7 +903,7 @@ window.Me = (function () {
 
   function hero(anyLook, id = "me-1") {
     const look = tidy(anyLook), words = JSON.stringify({ ...look, uid: undefined });       // the uid is not in the picture
-    if (made[id] && made[id].words === words) return made[id];
+    if (made[id] && made[id].words === words) return Object.assign(made[id], { look });      // the same picture. But maybe it is somebody else who looks just like that, so the uid is new
     const me = made[id] || (made[id] = freshPages()), plan = planFor(look), body = kit.founder(plan);
     const rolls = look.legs === "wheels" && typeof Wheels !== "undefined";
     if (rolls) Object.assign(body.paint, Wheels.parts(look, kit));
@@ -1047,7 +1101,7 @@ window.Me = (function () {
   return {
     ME, HAIRDOS, EXTRAS, SMILES, LEGS, TOPS, BOTTOMS, SIZE,
     NAME_LETTERS, start, mix: mixUp, tidy, hero, face, save, rename, remove, choose,
-    people: () => read().people, planFor,
+    people: () => read().people, planFor, partOf,
     byUid(uid) { const { people } = read(), slot = people.findIndex(look => look.uid === uid); return slot < 0 ? null : { look: people[slot], slot }; },
     now: () => read().now,
     look: () => { const saved = read(); return saved.people[saved.now] || null; },

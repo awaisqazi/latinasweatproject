@@ -477,16 +477,17 @@ const Cartoons = (() => {
   }
 
   // Paints each part on a big page, and keeps only the piece with paint on it. So a neighbor needs little memory.
-  function pieceOf(paint) {
-    const big = blankPage(PAGE + ROOM * 2, PAGE + ROOM * 2);
-    big.brush.translate(ROOM, ROOM);
+  // A shirt or a leg fits on the page without the empty paper around it (room = 0), and that is quicker.
+  function pieceOf(paint, room = ROOM) {
+    const big = blankPage(PAGE + room * 2, PAGE + room * 2);
+    big.brush.translate(room, room);
     paint(big.brush);
     const area = paintOn(big);
     if (!area) return { image: null, left: 0, top: 0 };
     const small = blankPage(area.wide, area.tall);
     small.brush.drawImage(big, -area.left, -area.top);
     big.width = big.height = 0;                            // a phone gets the memory back right away
-    return { image: small, left: area.left - ROOM, top: area.top - ROOM };
+    return { image: small, left: area.left - room, top: area.top - room };
   }
 
   function puppet(name) {
@@ -533,7 +534,7 @@ const Cartoons = (() => {
   function grayPuppet(hero) {
     if (hero.gray && hero.gray.words === hero.words) return hero.gray;
     const parts = {}, gray = color => kit.mix(paler(color), "#8d8a9c", 0.55);
-    for (const id in hero.parts) parts[id] = { ...hero.parts[id], image: grayPicture(hero.parts[id].image) };
+    for (const id in hero.parts) parts[id] = { ...hero.parts[id], image: grayPicture(hero.parts[id].image), other: grayPicture(hero.parts[id].other) };
     const { bones } = hero, paint = name => bones && ((b, dots, far) => { kit.setGray(gray); bones[name](b, dots, far); kit.setGray(null); });
     hero.gray = { ...hero, parts, heads: {}, paintHead: null, headWith: null, gray: null, bones: bones && { ...bones, paintArm: paint("paintArm"), paintLeg: paint("paintLeg") } };
     return hero.gray;
@@ -560,17 +561,20 @@ const Cartoons = (() => {
   }
 
   // The same puppet in a shirt of another color: a teaching outfit. Everybody keeps the last one they wore.
+  // Somebody in LSP clothes (cloth.js) takes that shirt off for the lesson. The leggings stay on.
   const outfits = {};
   function dressed(one, top) {
-    const { plan, look } = one, kept = outfits[one.id];
-    if (kept && kept.top === top && kept.words === one.words) return kept;
+    const { plan, look, wear } = one, kept = outfits[one.id];
+    if (kept && kept.top === top && kept.from === one) return kept;
     if (!look && !plan) return one;                                    // a drawn hero keeps what you drew
-    const person = kit.founder(look ? Me.planFor(look, top) : { ...plan, top, sleeve: plan.sleeve === plan.skin ? plan.skin : top }), parts = { ...one.parts };
+    const own = one.own ? cutOut(one.own) : one, legs = wear && wear.bottom;
+    const person = kit.founder(look ? Me.planFor(look, top, { bottom: legs }) : { ...plan, top, sleeve: plan.sleeve === plan.skin ? plan.skin : top }), parts = { ...own.parts };
+    if (legs) Object.assign(parts, { legFront: one.parts.legFront, legBack: one.parts.legBack });
     for (const id of ["body", "armFront", "armBack"]) parts[id] = { ...pieceOf(person.paint[id]), ...person.joints[id] };
-    return outfits[one.id] = { ...one, top, parts, bones: person.bones, gray: null, heads: {} };
+    return outfits[one.id] = { ...own, top, from: one, parts, bones: person.bones, gray: null, heads: {} };
   }
 
-  return { puppet, cutOut, grayPuppet, dressed, star, flower, has: name => Boolean(PLANS[name]) };
+  return { puppet, cutOut, grayPuppet, dressed, pieceOf, star, flower, has: name => Boolean(PLANS[name]) };
 })();
 
 

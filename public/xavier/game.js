@@ -373,6 +373,7 @@ function step(dt) {
   updateCrowd(world, hero, dt);
   updateBuddy(world, hero, dt);
   updateCoach(world, hero, dt);
+  runPlugs("step", world, hero, dt);
   matchMusicSpeed(Powers.boost(hero, "run") > 1.1 ? 1.12 : 1);   // fast hero, fast music
   keys.jumpHit = keys.spinHit = false;
   keys.flick = 0;
@@ -404,9 +405,9 @@ function matchMusicSpeed(amount) {
 
 function gameOver() {
   bankCoins(world);
+  if (Quick.heartsOut()) return;                           // you take turns: the other one is next, and nothing sounds sad
   Sound.music(null);
   Sound.play("gameover");
-  if (Quick.heartsOut()) return;                           // you take turns: the other one is next
   document.getElementById("overQuit").textContent = Story.isOn() ? "Stop for now" : "Quick play";
   setScene("over");
 }
@@ -414,8 +415,10 @@ function gameOver() {
 function levelDone() {
   Sound.play("win");
   if (everybodyJoined(world) && !world.extra) world.coinCount += FULL_ROOM_COINS;
+  if (!world.practice) runPlugs("bell", world, LEVELS[levelNumber]);         // before we save: coins from a plug count, too
   const best = saveBest(world), level = LEVELS[levelNumber], ending = (BOOK[level.id] || {}).ending;
   bankCoins(world);
+  if (world.how && world.how.after) return world.how.after();      // a little level that somebody opened to try something
   if (!world.practice) lastRun = runOf(world);
   checkStickers("won", world, hero);
   if (level.lessons && !world.practice) movesLearned();
@@ -477,8 +480,8 @@ function fillWonPage(level, best, ran = world) {
 }
 
 function nameWonHome() {
-  const news = shopNews();
-  document.getElementById("wonHome").textContent = news ? "My room (" + news + " new)" : "My room";
+  const one = roomNews(), news = shopNews();
+  document.getElementById("wonHome").textContent = one ? "My room: " + one.words : news ? "My room (" + news + " new)" : "My room";
 }
 
 // One true thing about the story, after each story level.
@@ -529,7 +532,7 @@ function keepCameraInside() {
 // ---------- drawing ----------
 
 function draw() {
-  if (["maker", "quick", "turn", "grownups"].includes(scene)) return;      // these pages cover everything
+  if (PLUG_PAGES[scene] || ["maker", "quick", "turn", "grownups"].includes(scene)) return;      // these pages cover everything
   if (scene === "string") return Lamps.drawSky(ctx, clock);
   if (world && world.room && ["play", "pause", "still"].includes(scene)) { if (Rooms.now()) Rooms.draw(ctx); return; }      // between two rooms the last picture stays. "still" is for the test tools
   if ((scene === "card" || scene === "pause" && pausedFrom === "card") && (!world || world.id !== book.place.id)) return Art.background(ctx, { x: clock * 12, y: 0, w: view.w, h: view.h, sky: view.sky, soil: view.soil }, book.place.theme, clock);
@@ -577,6 +580,21 @@ async function showStoryButton() {
   storyButton.face = await Story.findFace();
 }
 
+// Something new waits in My room? Then its button on the first screen shines like the rail in there, and a small picture says what it is.
+// So you find the way without reading. It stays until you went in.
+const NEWS_PAPER = [84, 96];                             // the paper of that picture. On the screen it is a third as big
+
+function showHomeButton() {
+  const button = document.getElementById("toHome"), one = roomNews(), picture = document.createElement("canvas");
+  button.textContent = "My room";
+  button.classList.toggle("new", Boolean(one));
+  button.setAttribute("aria-label", one ? "My room: " + one.words : "My room");
+  if (!one || !one.picture) return;
+  [picture.width, picture.height] = NEWS_PAPER;
+  one.picture(picture.getContext("2d"), ...NEWS_PAPER);
+  button.prepend(picture);
+}
+
 function drawStoryButton(t) {
   const book = document.getElementById("storyPicture").getContext("2d");
   book.clearRect(0, 0, 320, 200);
@@ -611,7 +629,7 @@ function drawOpenBook(brush, one, t) {
     brush.clip();
     brush.translate(160, 196 + Math.sin(t * 2) * 3);
     brush.scale(size * 1.12, size * 1.12);
-    drawAnyHero(brush, one, actor("stand", t), t);
+    drawAnyHero(brush, typeof Closet !== "undefined" && one.clothes ? Closet.dress(one, true) : one, actor("stand", t), t);      // findFace picked the clothes. Asked again, because closet.js empties the pages it did not need for a while
     brush.restore();
   }
   brush.beginPath();                                       // the lower edge of the pages, in front of her
@@ -659,7 +677,7 @@ function drawTitle() {
   ctx.save();
   ctx.translate(spot.from ? (spot.from + view.w) / 2 : view.w * (spot.upright ? 0.5 : 0.74), spot.floor);
   ctx.scale(size, size);
-  drawAnyHero(ctx, chosenHero, actor(action, clock), clock);
+  drawAnyHero(ctx, typeof Closet === "undefined" ? chosenHero : Closet.dress(chosenHero, true), actor(action, clock), clock);
   ctx.restore();
 }
 
@@ -1033,7 +1051,7 @@ function drawNaming() {
   brush.translate(180, 326);
   Maker.paintMat(brush, Me.matColor(chosenHero.look), 230, 36);
   brush.scale(size, size);
-  drawAnyHero(brush, chosenHero, actor("dance", clock), clock);
+  drawAnyHero(brush, typeof Closet === "undefined" ? chosenHero : Closet.dress(chosenHero, true), actor("dance", clock), clock);
   brush.restore();
 }
 
@@ -1070,7 +1088,7 @@ function drawHeroTiles() {
     brush.translate(tile.one.me ? 74 : 90, 164);                   // a bit to the side, so the pencil has room
     if (tile.one.me) Maker.paintMat(brush, Me.matColor(tile.one.look), 118, 20);      // your own mat, so you find yourself faster
     brush.scale(size, size);
-    drawAnyHero(brush, tile.one, actor(picked ? "dance" : "stand", clock), clock);
+    drawAnyHero(brush, typeof Closet === "undefined" ? tile.one : Closet.dress(tile.one, true), actor(picked ? "dance" : "stand", clock), clock);
     brush.restore();
   }
 }
@@ -1110,7 +1128,7 @@ addEventListener("keydown", event => {
   if (event.code === "KeyM") return showMute(Sound.toggleMute());
   if (scene === "maker") { mirrorTap.last = performance.now(); if (Maker.key(Maker.KEYS[event.code], event.repeat)) event.preventDefault(); return; }
   if (scene === "naming" && event.code === "Escape") return leaveNaming();
-  if (["string", "home", "stickers", "moves", "tinker", "changing"].includes(scene) && event.code === "Escape") return goBackOnePage();
+  if ((PLUG_PAGES[scene] || ["string", "home", "stickers", "moves", "tinker", "changing"].includes(scene)) && event.code === "Escape") return goBackOnePage();
   if (event.code === "KeyP" || event.code === "Escape") return pauseOrPlay();
   if (scene === "card" && (KEY_NAMES[event.code] || enterGoesOn(event))) { event.preventDefault(); return event.repeat ? null : nextPage(); }
   const name = KEY_NAMES[event.code] || inRoom() && enterGoesOn(event) && "jump";
@@ -1339,6 +1357,7 @@ function leaveTheGame() {
 function goToTitle() {
   leaveTheGame();
   showStoryButton();
+  showHomeButton();
   Lamps.hello();
   Quick.whoInStory();
   setScene("title");
@@ -1385,9 +1404,16 @@ const toasts = [], flatWindow = matchMedia("(max-height: 560px)");
 const SEEN = 1;                                          // seconds. Was it there that long? Then it does not come back later, on a page where it means nothing any more
 let toastEnd = 0, toastSince = 0;                        // toastEnd 0: the first one waits
 // page: these words belong to one page. You left it? Then they are gone, too.
-function toast(text, page = "") { toasts.push({ text, page }); }
+// go: what a tap on the message does. Without it you tap right through it.
+function toast(text, page = "", go = null) { toasts.push({ text, page, go }); }
 
-function toastsWait() { return inRoom() || scene === "card" && flatWindow.matches || ["play", "card", "pause", "won"].includes(scene) && isCalmNow(); }
+document.getElementById("toast").addEventListener("click", () => {
+  const one = toastEnd ? toasts[0] : null;                 // the message you see right now
+  if (one && one.go) { Sound.unlock(); one.go(); }
+  else if (one) toastEnd = clock;                          // you read it. In My room it goes away, and nothing under it is bought
+});
+
+function toastsWait() { return inRoom() || scene === "closet" || scene === "card" && flatWindow.matches || ["play", "card", "pause", "won"].includes(scene) && isCalmNow(); }
 
 function moveToasts() {
   if (toastEnd && toastsWait()) {
@@ -1405,6 +1431,7 @@ function showToast() {
   box.hidden = toasts.length === 0;
   if (toasts.length === 0) return;
   box.textContent = toasts[0].text;
+  box.classList.toggle("go", Boolean(toasts[0].go));
   toastSince = clock;
   toastEnd = clock + Math.max(1.9, 0.8 + toasts[0].text.length * 0.06);      // long words stay longer
 }
@@ -1471,7 +1498,11 @@ onClick("resume", pauseOrPlay);
 onClick("toBag", () => MatBag.open());
 onClick("skipWarmup", skipWarmup);
 onClick("restart", () => { if (world.won) saveBest(world); Sound.setPaused(false); if (world.again) world.again(); else startLevel(levelNumber, world.how); });
-onClick("quit", () => { if (Story.isOn()) goToTitle(); else goToMap(); });
+onClick("quit", () => {
+  bankCoins(world);
+  if (pausedFrom === "play" && world.how && world.how.after) return world.how.after();      // back to where you tried something. On a page of the Story the world is still an old one
+  if (Story.isOn()) goToTitle(); else goToMap();
+});
 onClick("breakBreathe", startBreathing);
 onClick("breakHome", () => {
   Sound.setPaused(false);
@@ -1638,6 +1669,7 @@ function loop(now) {
   if (scene === "tinker") drawTinkerPage(passed);
   if (scene === "maker") Maker.draw(clock);
   if (scene === "quick" || scene === "turn") Quick.draw(clock);
+  if (PLUG_PAGES[scene]) PLUG_PAGES[scene](clock, passed);
   if (scene === "naming") drawNaming();
   if (scene === "pause") drawBreathing();
   requestAnimationFrame(loop);

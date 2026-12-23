@@ -63,11 +63,26 @@ function lookInPurse() {
 
 // The only place where coins go away. true: paid and saved. false: not enough, and nothing happened.
 //   if (payCoins(5)) my.given += 5;
-function payCoins(howMany) {
+// take: here you get what you pay for. It is saved in one go with the coins. Is the browser full, so it can not save?
+// Then on the next day everything is as before: no new thing, and all your coins.
+function payCoins(howMany, take = () => {}) {
   lookInPurse();
   if (!(howMany >= 0) || savings.coins < howMany) return false;
   savings.coins -= howMany;
+  take();
   keepSavings();
+  return true;
+}
+
+// Buys a thing that lives in a box of its own:   buyInto("carry", "snacks", 25)      true: it is yours. false: not enough coins.
+// First the thing is saved, and then the coins go. Is the browser full? Then you keep your coins, and the thing is yours until you close the page.
+function buyInto(name, id, price) {
+  hearBox(name);
+  lookInPurse();
+  if (boxes[name].owned.includes(id)) return true;         // you bought it in another tab a moment ago. Nobody pays twice
+  if (savings.coins < price) return false;
+  boxes[name].owned.push(id);
+  if (keepBox(name)) payCoins(price);
   return true;
 }
 
@@ -78,6 +93,7 @@ function bankCoins(world) {
   savings.coins += world.coinCount - (world.banked || 0);
   world.banked = world.coinCount;
   keepSavings();
+  runPlugs("bank", world);
 }
 
 // ---------- powers from the things you own ----------
@@ -103,10 +119,9 @@ const justBought = { id: null, at: 0, pointing: null };
 function canBuy(item) { return !savings.owned.includes(item.id) && savings.coins >= item.cost; }
 
 function buy(item) {
+  lookInPurse();
   if (savings.owned.includes(item.id)) return Sound.play("tick");
-  if (!payCoins(item.cost)) { Sound.play("nocoins"); return tellShop("You need " + (item.cost - savings.coins) + " more coins for that."); }
-  savings.owned.push(item.id);
-  keepSavings();
+  if (!payCoins(item.cost, () => savings.owned.push(item.id))) { Sound.play("nocoins"); return tellShop("You need " + (item.cost - savings.coins) + " more coins for that."); }
   homePowers = addUpPowers();
   Object.assign(justBought, { id: item.id, at: clock });
   Sound.play("buy");
@@ -177,6 +192,7 @@ function homePlace() {
 function homeTitle() { return storyRoom() === "mural" ? "Our new home" : "My room"; }
 
 function homeHello() {
+  if (roomNews.now) return roomNews.now.hello;
   const place = homePlace();
   if (place === "morgan") return "Our own room! What should we put here?";
   if (place === "wall" && savings.owned.includes("couch")) return "The couch waits in a box.";
@@ -200,6 +216,7 @@ function openHome(after) {
   afterHome = after || null;
   clips.near = false;
   if (typeof News !== "undefined" && boxes.story.done.includes("villita")) News.hang(1);      // the poster of chapter 2 is the first frame
+  meetRoomNews();                                          // only here: this is a real walk in. The Back of a page is not
   enterHome();
 }
 
@@ -291,15 +308,30 @@ function makeWallButton(canvas, { id, name, press }) {
 function placeWallButton(canvas, wide, tall, thing) {
   const button = document.getElementById(thing.id) || makeWallButton(canvas, thing);
   button.hidden = clips.near ? clips.near !== thing.what : !thing.there();
+  thing.at = null;
   if (button.hidden) return;
   const wall = clips.near ? { x: 0, y: 0, wide, tall } : Home.spotOnWall(wide, tall, homePlace(), thing.what), dot = canvas.clientWidth / wide;
   const width = Math.max(44, wall.wide * dot), height = Math.max(44, wall.tall * dot);       // never too small for a finger
   const left = canvas.offsetLeft + canvas.clientLeft + (wall.x + wall.wide / 2) * dot - width / 2;
   const top = canvas.offsetTop + canvas.clientTop + (wall.y + wall.tall / 2) * dot - height / 2;
-  const where = { left, top, width, height }, words = JSON.stringify(where);
+  const where = thing.at = moveAside(canvas, { left, top, width, height }, thing), words = JSON.stringify(where);
   if (button.dataset.where === words) return;               // it lies there already
   button.dataset.where = words;
   for (const side in where) button.style[side] = Math.round(where[side]) + "px";
+}
+
+// No two buttons lie on each other. Does this one touch a button that comes earlier in the list? Then it moves away from it, the shortest way inside the picture.
+function moveAside(canvas, spot, thing) {
+  const { width, height } = spot, others = WALL_BUTTONS.slice(0, WALL_BUTTONS.indexOf(thing)).map(one => one.at).filter(Boolean);
+  const edge = { left: canvas.offsetLeft + canvas.clientLeft, top: canvas.offsetTop + canvas.clientTop };
+  const isFree = ({ left, top }) => others.every(one => left + width <= one.left || left >= one.left + one.width || top + height <= one.top || top >= one.top + one.height);
+  const isInside = ({ left, top }) => left >= edge.left && top >= edge.top && left + width <= edge.left + canvas.clientWidth && top + height <= edge.top + canvas.clientHeight;
+  const far = one => Math.hypot(one.left - spot.left, one.top - spot.top);
+  if (isFree(spot)) return spot;
+  const lefts = [spot.left, ...others.flatMap(one => [one.left - width - 1, one.left + one.width + 1])];      // right beside another button, one dot away
+  const tops = [spot.top, ...others.flatMap(one => [one.top - height - 1, one.top + one.height + 1])];
+  const places = lefts.flatMap(left => tops.map(top => ({ left, top, width, height }))).filter(one => isInside(one) && isFree(one));
+  return places.sort((a, b) => far(a) - far(b))[0] || spot;
 }
 
 // A very quick second tap still belongs to the first one. It does not count yet.

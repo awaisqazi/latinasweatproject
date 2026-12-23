@@ -1741,6 +1741,7 @@
   addChapter({
     id: "nextpage", name: "The Next Page", year: "November 17, 2026", theme: "muralpark", style: "street", seed: 9900, you: true, stopHere: true,
     picture: drawLittleDoor, drawDoor: drawMyDoor,
+    loft: { paint: paintLoft, places, mat: drawMat, roll: drawRoll, quiet: drawGoodQuiet, button: drawLastButton },      // the studio, for games that play in it
     steps: [
       ["pages", AWARD_NIGHT],
       ["pages", HER_WORDS, { skip: false }],

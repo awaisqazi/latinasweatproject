@@ -271,7 +271,14 @@ const Story = (() => {
     nextStep();
   }
 
-  function leave() { on = false; wanted = detour = null; ticket++; Story.spanish = false; }
+  // The Story stops here. left: the chapter you came from, and the level or room that was there then. My room asks for it (plugs.js, lastPlace).
+  function leave() {
+    if (on) Story.left = { lamp: chapter.id, world };
+    on = false;
+    wanted = detour = null;
+    ticket++;
+    Story.spanish = false;
+  }
 
   // ---------- questions ----------
 
@@ -307,17 +314,24 @@ const Story = (() => {
     if (id) return "Go on: " + CHAPTERS[id].name;
     return isWhole() ? "All the lamps are on!" : "More soon. Try Quick play!";
   }
-  // The face on that button: Margarita, and yours as soon as the Story is about you.
-  async function findFace() { return !isHers() && await findMe() || findHero("margarita"); }
+  // The face on that button, and who waves at the lamp: Margarita, and you as soon as the Story is about you.
+  // In the clothes from the rail in My room, but at a lamp where you wear your own you do that here, too.
+  async function findFace() {
+    const one = !isHers() && await findMe() || await findHero("margarita");
+    return typeof Closet === "undefined" || Closet.ownClothesAt({ id: whereNow() }) ? one : Closet.dress(one, true);
+  }
 
   return { goOn, openLamp, playLamp, whereNow, isFresh, nextStep, goTo, levelAgain, leave, toLamps, visiting, movedUp, askWho, mySlot, isLit, isHers, isLastStep, place, whereWords, findFace,
            isOn: () => on, hero: () => hero, chapter: () => chapter, isCalm: () => on && Boolean(chapter.calm), stopsHere: () => isLastStep() && Boolean(chapter.stopHere),
-           now: () => on && { lamp: chapter.id, step: stepNow }, meet: one => { hero = one; }, spanish: false };
+           now: () => on && { lamp: chapter.id, step: stepNow }, meet: one => { hero = one; }, spanish: false, left: {} };
 })();
 
 const nextStep = Story.nextStep;
 // The hero to draw and to move. In the Story that is Margarita first, and later you.
-function heroNow() { return Story.isOn() && Story.hero() || chosenHero; }
+function heroNow() {
+  const one = Story.isOn() && Story.hero() || chosenHero;
+  return typeof Closet === "undefined" ? one : Closet.dress(one);      // in the clothes from the rail in My room
+}
 
 
 // ============================================================

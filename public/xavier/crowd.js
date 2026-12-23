@@ -266,6 +266,7 @@ function wakeUp(world, g, one) {
   Sound.play("join");
   burst(world, g.x + one.dx, g.y - 74, one.wish ? 14 : 5, ["#ffe27a", "#ffffff", "#ffb347"]);
   if (one.wish) dropCoins(world, g.x + one.dx, g.y - 80, 3);             // a thank-you
+  runPlugs("woke", world, g, one);
 }
 
 // What should this person do right now? The farther away, the later they copy you, like a wave.
@@ -359,6 +360,7 @@ function breatheTogether(world, h, dt) {
   burst(world, h.x, h.y - 60, 16, ["#ff5d8f", "#ffd23f", "#ffffff"]);
   say(world, h.x, h.y - 110, "That feels good!");
   if (!world.calm) world.coinCount += BREATH.coins;
+  runPlugs("breathed", world, h);
 }
 
 // How full of air is everybody? 0 is empty, 1 is full.

@@ -101,7 +101,11 @@ const GrownUps = (() => {
     ["end", "Know your rights. Know your neighbors."],
 
     ["head", "Where this page comes from"],
-    ["say", `American Academy of Pediatrics, HealthyChildren.org, "Talking with Children About Immigration Enforcement" (2026). The 19th, "How to talk to your children about ICE" (2026). LAist and PBS SoCal, "Struggling for words? Tips for talking to kids about immigration enforcement" (2025). Seattle's Child, "How to talk to kids about ICE" (2026).`]
+    ["say", `American Academy of Pediatrics, HealthyChildren.org, "Talking with Children About Immigration Enforcement" (2026). The 19th, "How to talk to your children about ICE" (2026). LAist and PBS SoCal, "Struggling for words? Tips for talking to kids about immigration enforcement" (2025). Seattle's Child, "How to talk to kids about ICE" (2026).`],
+
+    // One line for each part of the game that is only fun. They stand at the very end, far away from the hard part.
+    ["head", "The rest of the game"],
+    ["say", "The clothes in the closet are pretend. They cost only coins from the game."]
   ];
 
   // The same page in Spanish, line for line, with the same kinds: ["title", "..."], ["back", "..."], ["other", "English"] and so on.
