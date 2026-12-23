@@ -1105,7 +1105,7 @@
   function bounceOnGlobo(world, e, h) {
     h.vy = -(h.drilling ? GLOBO_DRILL : GLOBO_BOUNCE);
     h.drilling = h.spinning = h.shortHop = false;
-    h.jumpsLeft = TWEAKS.jumpsInAir;
+    freshJumps(h);
     h.airTime = 1;
     e.squish = 1;
     e.calm = 0.4;

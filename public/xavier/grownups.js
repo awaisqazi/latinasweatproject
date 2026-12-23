@@ -106,7 +106,8 @@ const GrownUps = (() => {
     // One line for each part of the game that is only fun. They stand at the very end, far away from the hard part.
     ["head", "The rest of the game"],
     ["say", "The clothes in the closet are pretend. They cost only coins from the game."],
-    ["say", "In Quick play, three rooms can be played as a round with a string of 30 lights. The friend who plays along is a made-up figure of the game, not another child."]
+    ["say", "In Quick play, three rooms can be played as a round with a string of 30 lights. The friend who plays along is a made-up figure of the game, not another child."],
+    ["say", "Everybody your child wakes up is one light, and enough lights turn on a new move, but never in the chapters about hard times. Lights only come from playing, never from coins."]
   ];
 
   // The same page in Spanish, line for line, with the same kinds: ["title", "..."], ["back", "..."], ["other", "English"] and so on.

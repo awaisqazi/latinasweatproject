@@ -144,6 +144,7 @@
   #toHome.new { display: flex; align-items: center; justify-content: center; gap: 6px; }
   #toHome.new:not(:active) { box-shadow: 0 4px 0 #2b1b33, 0 0 0 4px rgba(255, 226, 130, .75), 0 0 20px 7px rgba(255, 226, 130, .7); }
   #toHome canvas { width: 28px; height: 32px; margin-block: -4px; }
+  #wonHome canvas { display: inline-block; width: 24px; height: 28px; margin: -6px 5px -6px 0; vertical-align: middle; }      /* the same small picture, when a level is won */
   @media (max-height: 560px) {
     #title #toQuick b { font-size: 24px; }
     #storyRow small canvas { width: 22px; }
@@ -333,6 +334,7 @@
     .lamp b { font-size: 17px; }
     .lamp small { margin-top: 0; }
     .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 640px; }
+    #won .choices:has(#wonHome canvas) { max-width: 700px; gap: 8px; }      /* the small picture on My room needs a bit more room, so all four stay on one line */
     .score { font-size: 20px; }
     #card { --letters: max(17px, calc(22 * var(--step))); --edge: 8px; padding-top: calc(var(--edge) + var(--top)); }
     #card > div { padding: 8px; gap: 12px; }
@@ -429,6 +431,9 @@
     body[data-scene="play"]:not(.warmup, [data-room="yes"]) #pauseButton { right: calc(84px + var(--right)); }
     #won .choices { display: flex; gap: 8px; }                              /* all four on one line, so a sticker message has room under them */
     #won .choices button { min-width: 0; padding: 6px 11px; font-size: 15px; white-space: nowrap; }
+    #won .choices:has(#wonHome canvas) { gap: 6px; }                        /* the small picture on My room stands on that line, too. So the buttons are a bit closer */
+    #won .choices:has(#wonHome canvas) button { padding-inline: 8px; }
+    #wonHome canvas { width: 20px; height: 23px; margin-right: 3px; }
   }
 
   @media (max-height: 560px) and (min-width: 560px) {
@@ -457,6 +462,9 @@
     #homeTop { align-self: start; top: calc(-14px - var(--top)); }
     #homePicture { height: calc(100vh - 128px - var(--top) - var(--bottom)); height: calc(100dvh - 128px - var(--top) - var(--bottom)); min-height: 170px; }
     #homeWords { font-size: 16px; margin-top: 4px; }
+    body[data-scene="home"] #toast {                                        /* over the shop on the right, not on the words under the room */
+      left: 58vw; right: max(calc(16px + var(--right)), 5vw); transform: none; width: fit-content; max-width: none; margin-inline: auto;
+    }
     #homeList { grid-template-columns: 1fr; gap: 9px; padding-top: 8px; }
     #homeList canvas { width: 62px; height: 62px; }
   }
@@ -869,163 +877,167 @@
   }
 </script>
 
-<script src="phone.js?v=21bdfdc0"></script>
+<script src="phone.js?v=beeab3d8"></script>
 <script>check("phone.js", window.Phone);</script>
-<script src="tweaks.js?v=21bdfdc0"></script>
+<script src="tweaks.js?v=beeab3d8"></script>
 <script>check("tweaks.js", window.TWEAKS);</script>
-<script src="plugs.js?v=21bdfdc0"></script>
+<script src="plugs.js?v=beeab3d8"></script>
 <script>check("plugs.js", typeof plugIn !== "undefined");</script>
-<script src="sound.js?v=21bdfdc0"></script>
+<script src="sound.js?v=beeab3d8"></script>
 <script>check("sound.js", window.Sound);</script>
-<script src="art.js?v=21bdfdc0"></script>
+<script src="art.js?v=beeab3d8"></script>
 <script>check("art.js", window.Art);</script>
-<script src="people.js?v=21bdfdc0"></script>
+<script src="people.js?v=beeab3d8"></script>
 <script>check("people.js", window.People);</script>
-<script src="builder.js?v=21bdfdc0"></script>
+<script src="builder.js?v=beeab3d8"></script>
 <script>check("builder.js", typeof Track !== "undefined");</script>
-<script src="powers.js?v=21bdfdc0"></script>
+<script src="powers.js?v=beeab3d8"></script>
 <script>check("powers.js", window.Powers);</script>
-<script src="puppet.js?v=21bdfdc0"></script>
+<script src="puppet.js?v=beeab3d8"></script>
 <script>check("puppet.js", typeof drawAnyHero !== "undefined");</script>
-<script src="her-story.js?v=21bdfdc0"></script>
+<script src="her-story.js?v=beeab3d8"></script>
 <script>check("her-story.js", typeof HER !== "undefined");</script>
-<script src="heroes.js?v=21bdfdc0"></script>
+<script src="heroes.js?v=beeab3d8"></script>
 <script>check("heroes.js", typeof HEROES !== "undefined");</script>
-<script src="wheels.js?v=21bdfdc0"></script>
+<script src="wheels.js?v=beeab3d8"></script>
 <script>check("wheels.js", window.Wheels);</script>
-<script src="me.js?v=21bdfdc0"></script>
+<script src="me.js?v=beeab3d8"></script>
 <script>check("me.js", window.Me);</script>
-<script src="levels.js?v=21bdfdc0"></script>
+<script src="levels.js?v=beeab3d8"></script>
 <script>check("levels.js", LEVELS.length > 0);</script>
-<script src="story/1-villita.js?v=21bdfdc0"></script>
+<script src="story/1-villita.js?v=beeab3d8"></script>
 <script>check("story/1-villita.js", LEVELS.some(level => level.id === "villita"));</script>
-<script src="story/2-parks.js?v=21bdfdc0"></script>
+<script src="story/2-parks.js?v=beeab3d8"></script>
 <script>check("story/2-parks.js", LEVELS.some(level => level.id === "parks"));</script>
-<script src="story/3-studio.js?v=21bdfdc0"></script>
+<script src="story/3-studio.js?v=beeab3d8"></script>
 <script>check("story/3-studio.js", LEVELS.some(level => level.id === "studio"));</script>
-<script src="story/4-graduation.js?v=21bdfdc0"></script>
+<script src="story/4-graduation.js?v=beeab3d8"></script>
 <script>check("story/4-graduation.js", LEVELS.some(level => level.id === "graduation"));</script>
-<script src="story/5-sweatfest.js?v=21bdfdc0"></script>
+<script src="story/5-sweatfest.js?v=beeab3d8"></script>
 <script>check("story/5-sweatfest.js", LEVELS.some(level => level.id === "sweatfest"));</script>
-<script src="story/6-gala.js?v=21bdfdc0"></script>
+<script src="story/6-gala.js?v=beeab3d8"></script>
 <script>check("story/6-gala.js", LEVELS.some(level => level.id === "gala"));</script>
-<script src="story/7-popups.js?v=21bdfdc0"></script>
+<script src="story/7-popups.js?v=beeab3d8"></script>
 <script>check("story/7-popups.js", LEVELS.some(level => level.id === "popups"));</script>
-<script src="story/8-ddlm.js?v=21bdfdc0"></script>
+<script src="story/8-ddlm.js?v=beeab3d8"></script>
 <script>check("story/8-ddlm.js", LEVELS.some(level => level.id === "ddlm"));</script>
-<script src="story/9-muralpark.js?v=21bdfdc0"></script>
+<script src="story/9-muralpark.js?v=beeab3d8"></script>
 <script>check("story/9-muralpark.js", LEVELS.some(level => level.id === "muralpark"));</script>
-<script src="book.js?v=21bdfdc0"></script>
+<script src="book.js?v=beeab3d8"></script>
 <script>check("book.js", typeof BOOK !== "undefined");</script>
-<script src="crowd.js?v=21bdfdc0"></script>
+<script src="crowd.js?v=beeab3d8"></script>
 <script>check("crowd.js", typeof claim !== "undefined");</script>
-<script src="front.js?v=21bdfdc0"></script>
+<script src="front.js?v=beeab3d8"></script>
 <script>check("front.js", typeof FrontRow !== "undefined");</script>
-<script src="life.js?v=21bdfdc0"></script>
+<script src="life.js?v=beeab3d8"></script>
 <script>check("life.js", window.addLife);</script>
-<script src="moments.js?v=21bdfdc0"></script>
+<script src="moments.js?v=beeab3d8"></script>
 <script>check("moments.js", window.addMoments);</script>
-<script src="home.js?v=21bdfdc0"></script>
+<script src="home.js?v=beeab3d8"></script>
 <script>check("home.js", window.Home);</script>
-<script src="hero.js?v=21bdfdc0"></script>
+<script src="hero.js?v=beeab3d8"></script>
 <script>check("hero.js", typeof updateHero !== "undefined");</script>
-<script src="things.js?v=21bdfdc0"></script>
+<script src="things.js?v=beeab3d8"></script>
 <script>check("things.js", typeof updateThings !== "undefined");</script>
-<script src="moves.js?v=21bdfdc0"></script>
+<script src="moves.js?v=beeab3d8"></script>
 <script>check("moves.js", window.drawMovesPage);</script>
-<script src="tinker.js?v=21bdfdc0"></script>
+<script src="tinker.js?v=beeab3d8"></script>
 <script>check("tinker.js", window.drawTinkerPage);</script>
-<script src="shop.js?v=21bdfdc0"></script>
+<script src="shop.js?v=beeab3d8"></script>
 <script>check("shop.js", typeof buy !== "undefined");</script>
-<script src="stickers.js?v=21bdfdc0"></script>
+<script src="stickers.js?v=beeab3d8"></script>
 <script>check("stickers.js", typeof STICKERS !== "undefined");</script>
-<script src="thumbs.js?v=21bdfdc0"></script>
+<script src="thumbs.js?v=beeab3d8"></script>
 <script>check("thumbs.js", typeof Thumbs !== "undefined");</script>
-<script src="maker.js?v=21bdfdc0"></script>
+<script src="maker.js?v=beeab3d8"></script>
 <script>check("maker.js", window.Maker);</script>
-<script src="saves.js?v=21bdfdc0"></script>
+<script src="saves.js?v=beeab3d8"></script>
 <script>check("saves.js", typeof boxes !== "undefined");</script>
-<script src="neighbors.js?v=21bdfdc0"></script>
+<script src="neighbors.js?v=beeab3d8"></script>
 <script>check("neighbors.js", typeof drawPerson !== "undefined");</script>
-<script src="rooms.js?v=21bdfdc0"></script>
+<script src="rooms.js?v=beeab3d8"></script>
 <script>check("rooms.js", typeof Rooms !== "undefined");</script>
-<script src="story.js?v=21bdfdc0"></script>
+<script src="story.js?v=beeab3d8"></script>
 <script>check("story.js", typeof Story !== "undefined");</script>
-<script src="carry.js?v=21bdfdc0"></script>
+<script src="carry.js?v=beeab3d8"></script>
 <script>check("carry.js", typeof Carry !== "undefined");</script>
-<script src="news.js?v=21bdfdc0"></script>
+<script src="news.js?v=beeab3d8"></script>
 <script>check("news.js", typeof News !== "undefined");</script>
-<script src="grownups.js?v=21bdfdc0"></script>
+<script src="grownups.js?v=beeab3d8"></script>
 <script>check("grownups.js", typeof GrownUps !== "undefined");</script>
-<script src="cards.js?v=21bdfdc0"></script>
+<script src="cards.js?v=beeab3d8"></script>
 <script>check("cards.js", typeof TeachCard !== "undefined");</script>
-<script src="bag.js?v=21bdfdc0"></script>
+<script src="bag.js?v=beeab3d8"></script>
 <script>check("bag.js", typeof MatBag !== "undefined");</script>
-<script src="lamps.js?v=21bdfdc0"></script>
+<script src="lamps.js?v=beeab3d8"></script>
 <script>check("lamps.js", typeof Lamps !== "undefined");</script>
-<script src="quick.js?v=21bdfdc0"></script>
+<script src="quick.js?v=beeab3d8"></script>
 <script>check("quick.js", typeof Quick !== "undefined");</script>
-<script src="cloth.js?v=21bdfdc0"></script>
+<script src="cloth.js?v=beeab3d8"></script>
 <script>check("cloth.js", typeof Cloth !== "undefined");</script>
-<script src="closet.js?v=21bdfdc0"></script>
+<script src="closet.js?v=beeab3d8"></script>
 <script>check("closet.js", typeof Closet !== "undefined");</script>
-<script src="mats.js?v=21bdfdc0"></script>
+<script src="mats.js?v=beeab3d8"></script>
 <script>check("mats.js", typeof Mats !== "undefined");</script>
-<script src="story/lamp-opening.js?v=21bdfdc0"></script>
+<script src="lights.js?v=beeab3d8"></script>
+<script>check("lights.js", typeof Lights !== "undefined");</script>
+<script src="lights-page.js?v=beeab3d8"></script>
+<script>check("lights-page.js", typeof Lights !== "undefined" && Boolean(Lights.open));</script>
+<script src="story/lamp-opening.js?v=beeab3d8"></script>
 <script>check("story/lamp-opening.js", CHAPTERS.opening || UNWRITTEN.opening);</script>
-<script src="story/lamp-chain.js?v=21bdfdc0"></script>
+<script src="story/lamp-chain.js?v=beeab3d8"></script>
 <script>check("story/lamp-chain.js", CHAPTERS.chain || UNWRITTEN.chain);</script>
-<script src="story/lamp-villita.js?v=21bdfdc0"></script>
+<script src="story/lamp-villita.js?v=beeab3d8"></script>
 <script>check("story/lamp-villita.js", CHAPTERS.villita || UNWRITTEN.villita);</script>
-<script src="story/lamp-shelter.js?v=21bdfdc0"></script>
+<script src="story/lamp-shelter.js?v=beeab3d8"></script>
 <script>check("story/lamp-shelter.js", CHAPTERS.shelter || UNWRITTEN.shelter);</script>
-<script src="story/lamp-parks.js?v=21bdfdc0"></script>
+<script src="story/lamp-parks.js?v=beeab3d8"></script>
 <script>check("story/lamp-parks.js", CHAPTERS.parks || UNWRITTEN.parks);</script>
-<script src="story/lamp-studio.js?v=21bdfdc0"></script>
+<script src="story/lamp-studio.js?v=beeab3d8"></script>
 <script>check("story/lamp-studio.js", CHAPTERS.studio || UNWRITTEN.studio);</script>
-<script src="story/lamp-handover.js?v=21bdfdc0"></script>
+<script src="story/lamp-handover.js?v=beeab3d8"></script>
 <script>check("story/lamp-handover.js", CHAPTERS.handover || UNWRITTEN.handover);</script>
-<script src="story/lamp-training.js?v=21bdfdc0"></script>
+<script src="story/lamp-training.js?v=beeab3d8"></script>
 <script>check("story/lamp-training.js", CHAPTERS.training || UNWRITTEN.training);</script>
-<script src="story/lamp-lawn.js?v=21bdfdc0"></script>
+<script src="story/lamp-lawn.js?v=beeab3d8"></script>
 <script>check("story/lamp-lawn.js", CHAPTERS.lawn || UNWRITTEN.lawn);</script>
-<script src="story/lamp-fall.js?v=21bdfdc0"></script>
+<script src="story/lamp-fall.js?v=beeab3d8"></script>
 <script>check("story/lamp-fall.js", CHAPTERS.fall || UNWRITTEN.fall);</script>
-<script src="story/lamp-doors.js?v=21bdfdc0"></script>
+<script src="story/lamp-doors.js?v=beeab3d8"></script>
 <script>check("story/lamp-doors.js", CHAPTERS.doors || UNWRITTEN.doors);</script>
-<script src="story/lamp-loud.js?v=21bdfdc0"></script>
+<script src="story/lamp-loud.js?v=beeab3d8"></script>
 <script>check("story/lamp-loud.js", CHAPTERS.loud || UNWRITTEN.loud);</script>
-<script src="story/lamp-graduation.js?v=21bdfdc0"></script>
+<script src="story/lamp-graduation.js?v=beeab3d8"></script>
 <script>check("story/lamp-graduation.js", CHAPTERS.graduation || UNWRITTEN.graduation);</script>
-<script src="story/lamp-firstclass.js?v=21bdfdc0"></script>
+<script src="story/lamp-firstclass.js?v=beeab3d8"></script>
 <script>check("story/lamp-firstclass.js", CHAPTERS.firstclass || UNWRITTEN.firstclass);</script>
-<script src="story/lamp-sweatfest.js?v=21bdfdc0"></script>
+<script src="story/lamp-sweatfest.js?v=beeab3d8"></script>
 <script>check("story/lamp-sweatfest.js", CHAPTERS.sweatfest || UNWRITTEN.sweatfest);</script>
-<script src="story/lamp-wall.js?v=21bdfdc0"></script>
+<script src="story/lamp-wall.js?v=beeab3d8"></script>
 <script>check("story/lamp-wall.js", CHAPTERS.wall || UNWRITTEN.wall);</script>
-<script src="story/lamp-gala.js?v=21bdfdc0"></script>
+<script src="story/lamp-gala.js?v=beeab3d8"></script>
 <script>check("story/lamp-gala.js", CHAPTERS.gala || UNWRITTEN.gala);</script>
-<script src="story/lamp-popups.js?v=21bdfdc0"></script>
+<script src="story/lamp-popups.js?v=beeab3d8"></script>
 <script>check("story/lamp-popups.js", CHAPTERS.popups || UNWRITTEN.popups);</script>
-<script src="story/lamp-ddlm.js?v=21bdfdc0"></script>
+<script src="story/lamp-ddlm.js?v=beeab3d8"></script>
 <script>check("story/lamp-ddlm.js", CHAPTERS.ddlm || UNWRITTEN.ddlm);</script>
-<script src="story/lamp-muralpark.js?v=21bdfdc0"></script>
+<script src="story/lamp-muralpark.js?v=beeab3d8"></script>
 <script>check("story/lamp-muralpark.js", CHAPTERS.muralpark || UNWRITTEN.muralpark);</script>
-<script src="story/lamp-nextpage.js?v=21bdfdc0"></script>
+<script src="story/lamp-nextpage.js?v=beeab3d8"></script>
 <script>check("story/lamp-nextpage.js", CHAPTERS.nextpage || UNWRITTEN.nextpage);</script>
-<script src="story/fall-whistle.js?v=21bdfdc0"></script>
+<script src="story/fall-whistle.js?v=beeab3d8"></script>
 <script>check("story/fall-whistle.js", ROOMS.fallWhistle);</script>
-<script src="story/fall-walk.js?v=21bdfdc0"></script>
+<script src="story/fall-walk.js?v=beeab3d8"></script>
 <script>check("story/fall-walk.js", ROOMS.fallWalk);</script>
-<script src="story/fall-cart.js?v=21bdfdc0"></script>
+<script src="story/fall-cart.js?v=beeab3d8"></script>
 <script>check("story/fall-cart.js", ROOMS.fallCart);</script>
-<script src="story/fall-rights.js?v=21bdfdc0"></script>
+<script src="story/fall-rights.js?v=beeab3d8"></script>
 <script>check("story/fall-rights.js", ROOMS.fallRights);</script>
-<script src="story/fall-kitchen.js?v=21bdfdc0"></script>
+<script src="story/fall-kitchen.js?v=beeab3d8"></script>
 <script>check("story/fall-kitchen.js", ROOMS.fallKitchen);</script>
-<script src="story/fall-halloween.js?v=21bdfdc0"></script>
+<script src="story/fall-halloween.js?v=beeab3d8"></script>
 <script>check("story/fall-halloween.js", ROOMS.fallLights);</script>
-<script src="game.js?v=21bdfdc0"></script>
+<script src="game.js?v=beeab3d8"></script>
 <script>check("game.js", typeof startLevel !== "undefined" && document.body.dataset.scene);</script>
 </body>
 </html>

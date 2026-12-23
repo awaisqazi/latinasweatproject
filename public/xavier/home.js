@@ -604,7 +604,7 @@ window.Home = (function () {
 
   const WIDE = {
     wide: 960, tall: 420, ceiling: 78, floor: 272, smallest: 920,
-    posts: [331, 629], windows: [90, 760, 868], clips: [124, 104, 184, 88],
+    lights: [0, 0, 960, 98], posts: [331, 629], windows: [90, 760, 868], clips: [124, 104, 184, 88],
     paper: [648, 112, 70], card: [128, 197, 78], stay: [[640, 326], [26, 406], [706, 344], [130, 410], [936, 410]],
     spots: {
       board: [[68, 344, 0.95]], desk: [[196, 368, 1]], shoes: [[256, 282, 0.92]],
@@ -619,7 +619,7 @@ window.Home = (function () {
 
   const TALL = {
     wide: 653, tall: 560, ceiling: 88, floor: 292, smallest: 640,
-    posts: [190, 532], windows: [70, 604], clips: [212, 106, 298, 52],
+    lights: [0, 0, 653, 108], posts: [190, 532], hooks: [214, 439], windows: [70, 604], clips: [212, 106, 298, 52],
     paper: [204, 172, 54], card: [111, 112, 62], stay: [[462, 478], [214, 476], [24, 472], [634, 506], [370, 552]],
     spots: {
       shoes: [[80, 304, 0.92]], mirrors: [[361, 302, 1]], speakers: [[234, 312, 0.9], [488, 312, 0.9]], water: [[574, 308, 0.94]],
@@ -633,7 +633,8 @@ window.Home = (function () {
   };
 
   // My room moves with the story. Every place has the same two plans: sideways, and for a phone held upright.
-  // posts: where the string lights hang. clips: where the clippings hang [x, y, wide, tall].
+  // lights: where you can tap the strings of light [x, y, wide, tall]. posts: where they hang. clips: where the clippings hang.
+  // hooks: where they hang when the big bulbs are there. On an upright phone the posts are too close to the edge, so three big bulbs would be squeezed.
   // rail: the clothes rail of closet.js. x is the middle of its feet, y is the floor under them. Its own list dancers: where the party dances when the rail is there.
   // redBox: the box with the red clothes, at the foot of the rail. railBox: both together, because one button is enough for them.
   // paper: the one you signed. card: 25 small mats, one for each class [x, y, wide]. stay: where people stand who liked your class so much that they stay.
@@ -641,7 +642,7 @@ window.Home = (function () {
   // The studio on Morgan Street. It is smaller, so everything stands closer together.
   const MORGAN_WIDE = {
     wide: 860, tall: 420, ceiling: 86, floor: 272, smallest: 820,
-    posts: [286, 574], door: 62, window: [742, 116, 112], letterX: [644, 158, 40], clips: [118, 114, 168, 78],
+    lights: [0, 0, 860, 106], posts: [286, 574], door: 62, window: [742, 116, 112], letterX: [644, 158, 40], clips: [118, 114, 168, 78],
     paper: [124, 203, 58], card: [531, 108, 70], stay: [[586, 326], [20, 404], [654, 340], [112, 410], [842, 410]],
     spots: {
       board: [[60, 346, 0.95]], desk: [[178, 370, 1]], shoes: [[222, 282, 0.92]],
@@ -654,7 +655,7 @@ window.Home = (function () {
   };
   const MORGAN_TALL = {
     wide: 590, tall: 560, ceiling: 86, floor: 300, smallest: 580,
-    posts: [150, 440], window: [506, 126, 116], clips: [140, 112, 290, 50],
+    lights: [0, 0, 590, 106], posts: [150, 440], hooks: [193, 397], window: [506, 126, 116], clips: [140, 112, 290, 50],
     paper: [114, 172, 78], card: [12, 108, 94], stay: [[420, 480], [196, 480], [20, 474], [574, 508], [340, 554]],
     spots: {
       shoes: [[64, 312, 0.92]], mirrors: [[296, 310, 1]], speakers: [[178, 320, 0.88], [414, 320, 0.88]], water: [[502, 318, 0.94]],
@@ -669,7 +670,7 @@ window.Home = (function () {
   // The same room after the wall came. boards: where the new wall starts, at the back and in front. The couch waits in a box.
   const WALL_WIDE = {
     wide: 860, tall: 420, ceiling: 86, floor: 272, smallest: 820,
-    posts: [246, 470], door: 50, window: [706, 100, 112], boards: [604, 772], clips: [100, 112, 138, 78],
+    lights: [0, 0, 860, 106], posts: [246, 470], door: 50, window: [706, 100, 112], boards: [604, 772], clips: [100, 112, 138, 78],
     paper: [438, 112, 72], card: [528, 108, 70], stay: [[496, 338], [18, 406], [620, 408], [96, 410], [464, 410]], dog: [540, 340],
     spots: {
       board: [[50, 346, 0.95]], desk: [[156, 376, 0.96]], shoes: [[186, 282, 0.84]],
@@ -682,7 +683,7 @@ window.Home = (function () {
   };
   const WALL_TALL = {
     wide: 590, tall: 560, ceiling: 86, floor: 300, smallest: 580,
-    posts: [130, 350], window: [508, 108, 116], boards: [430, 556], clips: [112, 112, 266, 62],
+    lights: [0, 0, 590, 106], posts: [130, 350], hooks: [193, 397], window: [508, 108, 116], boards: [430, 556], clips: [112, 112, 266, 62],
     paper: [338, 184, 66], card: [10, 112, 92], stay: [[384, 480], [170, 482], [18, 474], [500, 478], [300, 556]], dog: [250, 540],
     spots: {
       shoes: [[56, 312, 0.86]], mirrors: [[242, 310, 0.86]], speakers: [[142, 320, 0.76], [342, 320, 0.76]], water: [[398, 318, 0.84]],
@@ -1340,6 +1341,7 @@ window.Home = (function () {
     sunrise(brush, room, warmth);
     hangYours(brush, now);
     drawStringLights(brush, now);
+    drawWhoHungIt(brush, now);
     drawOutlines(brush, now);
     drawEverybody(brush, now);
     drawDust(brush, now);
@@ -1460,27 +1462,87 @@ window.Home = (function () {
     }
   }
 
-  // A string of party lights from post to post. They turn on when the room is full.
+  // ---------- three strings of light ----------
+
+  // They hang from post to post, seven small bulbs on each. The small ones turn on when the room is full.
+  // Did your lights come (lights.js)? Then three bulbs on each string are big. Every big bulb is a move that you can turn on.
   const BULBS = ["#ffd23f", "#ff8a5c", "#7be0c0", "#ff9ec4"];
+  const STRING_COLORS = ["#8fdcff", "#ff9ec4", "#ffd23f"];      // Calm, Dance and Lead: the color of a big bulb that shines
+  const BIG = 11.5;                                             // half as wide as a big bulb
+  // up: how far under the ceiling a string starts. white: the same in the white studio. low: how deep it hangs. thick: the string.
+  const HANG_SMALL = { up: 14, white: 3, low: 22, thick: 1.6 }, HANG_BIG = { up: -1, white: 2, low: 8, thick: 1.8 };
+
+  const lightsCame = () => typeof Lights !== "undefined" && hasCome("lights");
 
   function drawStringLights(ctx, now) {
-    const { room, party, t } = now, y = room.ceiling + (room.place.pencil ? 3 : 14);
+    const { room } = now, came = lightsCame(), { up, white, low, thick } = came ? HANG_BIG : HANG_SMALL;
     if (!room.plan.posts) return;                         // on the street there is nothing to hang them on
-    const hooks = [-10, ...room.plan.posts.map(room.x), room.w + 10];
+    const inside = came && room.plan.hooks || room.plan.posts;      // where they hang inside the room. The two ends are a little outside
+    const y = room.ceiling + (room.place.pencil ? white : up), hooks = [-10, ...inside.map(room.x), room.w + 10];
     ctx.beginPath();
     for (let i = 0; i < hooks.length - 1; i++) {
       ctx.moveTo(hooks[i], y);
-      ctx.quadraticCurveTo((hooks[i] + hooks[i + 1]) / 2, y + 44, hooks[i + 1], y);
+      ctx.quadraticCurveTo((hooks[i] + hooks[i + 1]) / 2, y + low * 2, hooks[i + 1], y);
     }
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = thick;
     ctx.strokeStyle = "#3a2a3c";
     ctx.stroke();
+    const bigOnes = [];
     for (let i = 0; i < hooks.length - 1; i++) for (let k = 0; k < 7; k++) {
-      const u = (k + 0.5) / 7, x = hooks[i] + (hooks[i + 1] - hooks[i]) * u, bulbY = y + 88 * u * (1 - u) + 5;
-      const color = BULBS[(i * 7 + k) % 4], on = 0.75 + Math.sin(t * 3 + k * 2 + i) * 0.25;
-      if (party) kit.glow(ctx, x, bulbY, 30, "255, 206, 110", on);
-      flat(ctx, party ? lighter(color, 0.25) : mix(color, "#4a4668", 0.75), egg(x, bulbY, party ? 4.6 : 3.6, party ? 5.8 : 4.8));
+      const u = (k + 0.5) / 7, x = hooks[i] + (hooks[i + 1] - hooks[i]) * u, lineY = y + low * 4 * u * (1 - u);
+      if (came && k % 2) bigOnes.push({ x, y: lineY + 9, color: STRING_COLORS[i], look: bulbLook(i, (k - 1) / 2) });      // small, big, small, big, small, big, small
+      else drawSmallBulb(ctx, x, lineY + 5, i, k, now);
     }
+    const breath = calmMotion ? 0.7 : 0.5 + Math.sin(now.t * 2.4) * 0.5;                    // 0 to 1, slowly in and out
+    for (const bulb of bigOnes) glowBigBulb(ctx, bulb, breath);                             // all the light first, so no bulb gets pale
+    for (const bulb of bigOnes) drawBigBulb(ctx, bulb, breath);
+  }
+
+  function drawSmallBulb(ctx, x, y, i, k, { party, t }) {
+    const color = BULBS[(i * 7 + k) % 4], on = 0.75 + Math.sin(t * 3 + k * 2 + i) * 0.25;
+    if (party) kit.glow(ctx, x, y, 30, "255, 206, 110", on);
+    flat(ctx, party ? lighter(color, 0.25) : mix(color, "#4a4668", 0.75), egg(x, y, party ? 4.6 : 3.6, party ? 5.8 : 4.8));
+  }
+
+  // How a big bulb looks. "lit": it shines. "calls": you can turn it on now, and it breathes. "waits": the same, but it is quiet. "dark": later.
+  // They light up from left to right. So the first one that is not lit is the next one.
+  function bulbLook(string, place) {
+    const lit = Lights.onString(string);
+    if (place < lit) return "lit";
+    if (place > lit || Lights.sparks() < 1) return "dark";
+    return nobodyCalls() ? "waits" : "calls";
+  }
+
+  // In a visit of the Story, and after a hard chapter, nothing in the room calls you.
+  // Did something else come on this visit, for example a shirt? Then the bulbs are quiet, too. One thing at a time.
+  const nobodyCalls = () => Boolean(afterHome) || isQuiet() || Boolean(roomNews.now) && !roomNews.now.id.startsWith("light");
+
+  function glowBigBulb(ctx, { x, y, look }, breath) {
+    if (look === "lit") kit.glow(ctx, x, y, 46, "255, 220, 130", 0.9);
+    if (look !== "calls") return;
+    kit.glow(ctx, x, y, 46 + breath * 14, "255, 220, 130", 0.35 + breath * 0.65);
+    kit.glow(ctx, x, y, 34, "255, 252, 230", breath);                                       // nearly white in the middle: yellow light on yellow wood is hard to see
+  }
+
+  function drawBigBulb(ctx, { x, y, color, look }, breath) {
+    const lit = look === "lit", calls = look === "calls", dark = look === "dark";
+    kit.inked(ctx, block(x - 4.5, y - 15, 9, 7, 2), "#6c5a75", 2.6);                        // the cap
+    kit.inked(ctx, ball(x, y, BIG), lit ? color : dark ? "#5d4a63" : "#8d7392", 2.6);
+    if (calls) fillWithLight(ctx, x, y, breath);
+    ctx.beginPath();
+    if (lit) ctx.arc(x, y, BIG * 0.62, 3.5, 4.5);                                           // a white shine on the glass
+    else circle(ctx, x, y, BIG - 3.4 - (calls ? breath * 1.4 : 0));                         // a ring. It breathes, too
+    ctx.lineWidth = lit ? 2.6 : calls ? 2.4 : 1.8;
+    ctx.strokeStyle = lit ? "#fff" : dark ? "rgba(255, 244, 225, 0.35)" : "#fff4e1";
+    ctx.stroke();
+  }
+
+  // The light wants to come in: with every breath the glass gets bright, and dark again. In a sunny room you see this better than a glow.
+  function fillWithLight(ctx, x, y, breath) {
+    ctx.save();
+    ctx.globalAlpha *= breath * 0.9;
+    flat(ctx, "#fff3c4", ball(x, y, BIG - 1.3));
+    ctx.restore();
   }
 
   // Tiny specks that float in the light. It makes an empty room feel quiet.
@@ -1531,7 +1593,7 @@ window.Home = (function () {
   function hangYours(ctx, now) {
     const { room, yours, t } = now, at = what => yours[what] ? placeOnWall(room, what) : null;
     const paper = at("paper"), card = at("card");
-    if (yours.clips) hangClips(ctx, at("clips"), { floor: room.floor + 3, t, size: 0.8 });
+    if (yours.clips) hangClips(ctx, at("clips"), besideClips(now));
     if (yours.candles && room.place.ledge) drawCandles(ctx, { x: 0, y: room.ceiling * room.place.ledge, wide: room.w, shelf: true }, yours.candles, t, now.sharp);
     if (paper) hangSheet(ctx, paper, -0.05, now.sharp, "paper " + inkName(), paintPaper);
     if (card) hangCard(ctx, card, now);
@@ -1541,6 +1603,12 @@ window.Home = (function () {
   // News keeps the left third of its wall free for other papers. Here the frames may use all of it, so the wall starts further left.
   function hangClips(ctx, wall, who) {
     if (wall && typeof News !== "undefined") News.drawWall(ctx, wall.x - wall.wide / 2, wall.y, wall.wide * 1.5, wall.tall, who);
+  }
+
+  // The friend who hung up the newest frame still stands there. Painted after the strings of light, so no bulb hangs over that face.
+  const besideClips = ({ room, t }) => ({ floor: room.floor + 3, t, size: 0.8 });
+  function drawWhoHungIt(ctx, now) {
+    if (now.yours.clips && placeOnWall(now.room, "clips") && typeof News !== "undefined") News.drawWhoHungIt(ctx, besideClips(now));
   }
 
   // The card has something to do for you. So it glows a little, and now and then it swings.

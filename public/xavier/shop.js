@@ -259,6 +259,16 @@ function wayBack() {
   return homeFrom.scene === "string" ? () => Lamps.open() : null;
 }
 
+// The arrow keys walk from button to button, like the stick of a controller. Escape goes back (game.js does that).
+function walkWithArrows(event) {
+  const way = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" }[event.code];
+  if (scene !== "home" || !way || event.metaKey || event.ctrlKey || event.altKey) return;
+  event.preventDefault();                                  // the page moves along with the white ring, not by itself
+  useTouch(false);
+  moveRing(way);
+}
+addEventListener("DOMContentLoaded", () => addEventListener("keydown", walkWithArrows));      // not earlier: game.js loads last
+
 // Stickers are at the top of the page. Their Back button brings you here again.
 // Levels, Stickers and Back hold hands: no room beside the title? Then all three go to the next line.
 function makeStickersButton() {
@@ -280,6 +290,7 @@ function makeStickersButton() {
 // near: what you look at up close. last: the frame a key looked at.
 const clips = { near: false, since: 0, finger: null, last: 0, picture: null };
 const STEP_UP = 0.3;             // seconds
+const CLICK_COMES = 0.5;         // seconds. A click comes right after the finger lets go, never later than this
 
 const hasWall = () => homePlace() !== "boxes";
 function clipsHang() { return typeof News !== "undefined" && Boolean(News.look) && boxes.news.hung.length > 0 && hasWall(); }
@@ -293,45 +304,58 @@ const WALL_BUTTONS = [
   { id: "homeCard", what: "card", name: "Class of 25", there: () => cardHangs() && !afterHome, press: openThreeDoors }      // not while the Story waits for "Go on"
 ];
 
-function makeWallButton(canvas, { id, name, press }) {
+function makeWallButton(canvas, thing) {
+  const { id, name } = thing;
   const button = document.createElement("button");
   button.id = id;
   button.setAttribute("aria-label", name);
   button.style.cssText = "position: absolute; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; transform: none; touch-action: pan-y";
-  button.addEventListener("pointerdown", event => { clips.finger = { x: event.clientX, y: event.clientY }; });
+  button.addEventListener("pointerdown", event => { clips.finger = { id: event.pointerId, x: event.clientX, y: event.clientY }; });
+  button.addEventListener("pointercancel", () => { clips.finger = null; });      // the finger only moved the page
   canvas.parentElement.append(button);
-  onClick(id, press);
+  onClick(id, () => pressNearest(thing));
   return button;
 }
+
+// The finger let go and no click came? Then it slid away from the button, and we forget its spot.
+// If we kept it, a key that presses another button later would open what the finger touched.
+addEventListener("pointerup", event => {
+  const { finger } = clips;
+  if (!finger || finger.id !== event.pointerId) return;
+  setTimeout(() => { if (clips.finger === finger) clips.finger = null; }, CLICK_COMES * 1000);
+}, true);
 
 // It lies on its thing. Up close it is as big as the whole picture. wide and tall are dots of the picture.
 function placeWallButton(canvas, wide, tall, thing) {
   const button = document.getElementById(thing.id) || makeWallButton(canvas, thing);
   button.hidden = clips.near ? clips.near !== thing.what : !thing.there();
-  thing.at = null;
   if (button.hidden) return;
   const wall = clips.near ? { x: 0, y: 0, wide, tall } : Home.spotOnWall(wide, tall, homePlace(), thing.what), dot = canvas.clientWidth / wide;
   const width = Math.max(44, wall.wide * dot), height = Math.max(44, wall.tall * dot);       // never too small for a finger
   const left = canvas.offsetLeft + canvas.clientLeft + (wall.x + wall.wide / 2) * dot - width / 2;
   const top = canvas.offsetTop + canvas.clientTop + (wall.y + wall.tall / 2) * dot - height / 2;
-  const where = thing.at = moveAside(canvas, { left, top, width, height }, thing), words = JSON.stringify(where);
+  const edgeX = canvas.offsetLeft + canvas.clientLeft, edgeY = canvas.offsetTop + canvas.clientTop, inside = (at, from, long) => Math.max(from, Math.min(from + long, at));
+  const where = { left: inside(left, edgeX, canvas.clientWidth - width), top: inside(top, edgeY, canvas.clientHeight - height), width, height }, words = JSON.stringify(where);
   if (button.dataset.where === words) return;               // it lies there already
   button.dataset.where = words;
   for (const side in where) button.style[side] = Math.round(where[side]) + "px";
 }
 
-// No two buttons lie on each other. Does this one touch a button that comes earlier in the list? Then it moves away from it, the shortest way inside the picture.
-function moveAside(canvas, spot, thing) {
-  const { width, height } = spot, others = WALL_BUTTONS.slice(0, WALL_BUTTONS.indexOf(thing)).map(one => one.at).filter(Boolean);
-  const edge = { left: canvas.offsetLeft + canvas.clientLeft, top: canvas.offsetTop + canvas.clientTop };
-  const isFree = ({ left, top }) => others.every(one => left + width <= one.left || left >= one.left + one.width || top + height <= one.top || top >= one.top + one.height);
-  const isInside = ({ left, top }) => left >= edge.left && top >= edge.top && left + width <= edge.left + canvas.clientWidth && top + height <= edge.top + canvas.clientHeight;
-  const far = one => Math.hypot(one.left - spot.left, one.top - spot.top);
-  if (isFree(spot)) return spot;
-  const lefts = [spot.left, ...others.flatMap(one => [one.left - width - 1, one.left + one.width + 1])];      // right beside another button, one dot away
-  const tops = [spot.top, ...others.flatMap(one => [one.top - height - 1, one.top + one.height + 1])];
-  const places = lefts.flatMap(left => tops.map(top => ({ left, top, width, height }))).filter(one => isInside(one) && isFree(one));
-  return places.sort((a, b) => far(a) - far(b))[0] || spot;
+// On a small phone these buttons lie on each other. So a finger opens the thing whose picture is nearest to it.
+// A key has no place on the picture. It opens the thing of its own button.
+function pressNearest(thing) {
+  const { finger } = clips, here = WALL_BUTTONS.filter(one => !document.getElementById(one.id).hidden);
+  const nearest = finger && !clips.near ? here.sort((a, b) => fingerAway(finger, a) - fingerAway(finger, b))[0] : thing;
+  nearest.press();
+  clips.finger = null;
+}
+
+// From a finger to the picture of a thing. 0 means: right on it.
+function fingerAway(finger, { what }) {
+  const canvas = document.getElementById("homePicture"), box = canvas.getBoundingClientRect(), dot = canvas.clientWidth / canvas.width;
+  const x = (finger.x - box.left - canvas.clientLeft) / dot, y = (finger.y - box.top - canvas.clientTop) / dot;
+  const wall = Home.spotOnWall(canvas.width, canvas.height, homePlace(), what);
+  return Math.hypot(Math.max(wall.x - x, 0, x - wall.x - wall.wide), Math.max(wall.y - y, 0, y - wall.y - wall.tall));
 }
 
 // A very quick second tap still belongs to the first one. It does not count yet.

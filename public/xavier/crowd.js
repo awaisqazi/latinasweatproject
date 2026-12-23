@@ -127,6 +127,10 @@ function nextWish(world, x) {
 
 function wishCameTrue(one, h, far, dt) {
   if (far > 230) { one.waited = 0; return false; }
+  if (one.open) {                                                        // the move Open arms: a jump, a spin or a moment beside them. Everything is fine
+    one.waited = Math.abs(h.vx) < 8 && h.onGround ? (one.waited || 0) + dt : 0;
+    return !h.onGround && h.vy < -150 || h.spinning && h.onGround || one.waited > 0.6;
+  }
   if (one.wish === "Jump?") return !h.onGround && h.vy < -150;
   if (one.wish === "Spin?") return h.spinning && h.onGround;
   one.waited = Math.abs(h.vx) < 8 && h.onGround ? (one.waited || 0) + dt : 0;
@@ -496,7 +500,7 @@ let buddyPuppet = null;
 function meetBuddy(world, h) {
   const talk = LEVELS[levelNumber].talk || (BOOK[world.id] || {}).talk || [];      // a level of a chapter brings its own words
   buddyPuppet = buddyPuppet || buildPreset(HEROES.find(one => one.id === "mascot"));
-  Object.assign(buddy, { x: h.x - 60, y: h.y - 90, speed: 0, joy: 0, words: "", left: 0, shown: 0, waiting: [], list: [], bellRang: false });
+  Object.assign(buddy, { x: h.x - 60, y: h.y - 90, speed: 0, joy: 0, words: "", left: 0, shown: 0, aside: false, waiting: [], list: [], bellRang: false });
   buddy.talk = talk.map(([at, words]) => ({ at, words: whatToSay(world, at, words), said: false }));
 }
 
@@ -566,6 +570,7 @@ function updateBuddy(world, h, dt) {
   if (buddy.left <= 0 || hurry) {
     buddy.words = buddy.waiting.shift() || "";
     buddy.shown = 0;
+    buddy.aside = typeof Lights !== "undefined" && Lights.highUp(world, h);            // coins hang high up there? Then these words stay beside them, or over them if there is lots of sky
     if (buddy.words) { buddy.left = 2 + buddy.words.length * 0.05; Sound.play("chime"); }
   }
 }
@@ -624,17 +629,21 @@ function drawBuddyWords(ctx, view) {
   const lesson = lessonFor(world, hero), tower = view.sky > 130, above = lesson && tower;      // sitting on a warm-up board? Then the words go next to Xochi...
   const onBoard = lesson && !above;                                        // ...or above, if there is lots of sky
   const letters = readable(19), high = letters * (onBoard ? 1.21 : 1.32);
-  const lines = splitWords(buddy.words, onBoard ? Math.max(17, buddy.words.length / 2 + 4) : view.w < 620 ? 19 : 34);
+  const most = buddy.aside ? (tower ? 25 : 19) : view.w < 620 ? 19 : 34;                        // letters on one line
+  const lines = splitWords(buddy.words, onBoard ? Math.max(17, buddy.words.length / 2 + 4) : most);
   ctx.save();
   ctx.font = "bold " + letters + 'px "Arial Rounded MT Bold", "Trebuchet MS", sans-serif';
   const wide = 34 + Math.max(...lines.map(line => ctx.measureText(line).width)), tall = (onBoard ? 12 : 22) + lines.length * high;
   const flat = !tower && letters > 20;                                     // a phone held sideways: the Pause button sits in the corner on the right
   const edge = (side, from) => from + (side - from) / view.zoom;           // the camera leans in, so you see a bit less of the picture
   const left = edge(view.x, hero.x), right = edge(view.x + view.w, hero.x), top = edge(view.y, hero.y - 60);
-  const least = left + wide / 2 + (tower ? 12 : view.w > 620 ? 140 : 130);                       // not on top of the hearts and coins
-  let x = Math.max(least, Math.min(right - wide / 2 - (tower ? 12 : flat ? 200 / view.scale : 92), buddy.x + 60));
+  const powers = tower && buddy.aside ? Object.values(hero.power && hero.power.left || {}).filter(Boolean).length : 0;      // words up high start beside the small pictures of your powers
+  const least = left + wide / 2 + (tower || world.tries ? 12 + powers * 50 : view.w > 620 ? 140 : 130);        // not on top of the hearts and coins. In the little level of a new move there are none
+  const free = flat && world.tries || buddy.aside ? least : buddy.x + 60;  // in the little level of a new move (lights.js) the words go to the left, so you see what comes on the right
+  let x = Math.max(least, Math.min(right - wide / 2 - (tower ? 12 : flat ? 200 / view.scale : 92), free));
   let bottom = Math.min(view.y + (flat ? 20 : view.w > 620 ? 88 : 64) + tall, buddy.y - 40);     // up high, out of the way
-  if (tower) bottom = Math.min(bottom, view.y + 150);                      // lots of sky? Then many lines grow up, not down
+  const over = Math.max(view.y + 14, view.y - view.sky + view.notch + 152 + tall);               // over the high coins, but under the number of people who are awake
+  if (tower) bottom = Math.min(bottom, buddy.aside ? over : view.y + 150);                       // lots of sky? Then many lines grow up, not down
   else bottom = Math.max(bottom, top + tall + 6);                          // but never past the edge of the picture
   const side = buddy.x - wide - 52 > left ? -1 : 1;                        // left of Xochi, or right if there is no room
   if (onBoard) { x = buddy.x + side * (wide / 2 + 48); bottom = top + 8 + tall; }

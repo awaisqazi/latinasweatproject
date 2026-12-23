@@ -294,9 +294,10 @@ const Closet = (() => {
   }
 
   // The last piece that you did not see on the page yet. After a hard chapter, and while the Story waits for "Go on", nothing calls you: then it is "".
+  // Did something else come on this visit, for example the lights? Then the rail is quiet. One thing at a time.
   function newestOn(list) {
-    const { full, looks } = boxes.wear, isNew = words => words && full.indexOf(pieceOf(words).id) >= looks;
-    return afterHome || isQuiet() ? "" : list.filter(isNew).pop() || "";
+    const { full, looks } = boxes.wear, isNew = words => words && full.indexOf(pieceOf(words).id) >= looks, notMyTurn = roomNews.now && !MY_NEWS.includes(roomNews.now);
+    return afterHome || isQuiet() || notMyTurn ? "" : list.filter(isNew).pop() || "";
   }
 
   // The new piece hangs in front of the others, and now and then it swings. It is painted once, too.

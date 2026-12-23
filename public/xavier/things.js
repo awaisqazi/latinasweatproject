@@ -38,9 +38,9 @@ function movePlatforms(world, dt) {
 // ---------- coins and marbles ----------
 
 function collectCoins(world, h) {
-  const reach = homePower("magnet");                    // the front desk calls coins over to you
+  const reach = homePower("magnet");                    // the front desk calls coins over to you. Not the high ones (lights.js): they wait for a big jump
   for (const coin of world.coins) {
-    if (reach && !coin.got && Math.hypot(coin.x - h.x, coin.y - h.y + 22) < reach) {
+    if (reach && !coin.high && !coin.got && Math.hypot(coin.x - h.x, coin.y - h.y + 22) < reach) {
       coin.got = true;
       world.looseCoins.push({ x: coin.x, y: coin.y, vx: 0, vy: 0, age: 0.7 });
       continue;
@@ -131,7 +131,7 @@ function bounceOnSpring(h, spring) {
   h.airTime = 1;
   h.y = spring.y - 25;
   h.vy = -power;
-  h.jumpsLeft = TWEAKS.jumpsInAir;
+  freshJumps(h);
   spring.squash = 1;
   Sound.play("spring");
 }
@@ -183,6 +183,12 @@ function moveEnemies(world, h, dt) {
   const pace = TWEAKS.enemySpeed;
   for (const e of world.enemies) {
     if (e.gone) continue;
+    if (e.nap > 0 && !Powers.friendly(world)) {      // the move Lullaby: it sleeps, and its clock waits
+      e.nap -= dt;
+      e.dancing = false;
+      meetEnemy(world, e, h);
+      continue;
+    }
     e.clock += dt * pace;
     if (Powers.friendly(world)) { e.dancing = true; continue; }   // dancing baddies are friends
     e.dancing = false;
@@ -235,6 +241,7 @@ function meetEnemy(world, e, h) {
   const wide = plug.wide || 34, tall = plug.tall || 28;                  // how big it is
   const middle = e.kind === "moth" || plug.flies ? e.y : e.y - 3 - tall / 2;
   if (!heroTouches(h, e.x, middle, wide / 2, tall / 2)) return;
+  if (e.nap > 0 && !(h.spinning || h.drilling || !h.onGround && h.vy > 40 && h.y < middle + 14)) return;      // it sleeps, so you may walk past
   if (plug.meet && plug.meet(world, e, h)) return;                       // it has its own rules
 
   const fromAbove = !h.onGround && h.vy > 40 && h.y < middle + 14;
@@ -255,7 +262,7 @@ function bopEnemy(world, e, h, middle) {
     h.vy = -480;
     h.drilling = false;
     h.shortHop = false;
-    h.jumpsLeft = TWEAKS.jumpsInAir;
+    freshJumps(h);
   }
 }
 

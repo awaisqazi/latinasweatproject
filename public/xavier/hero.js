@@ -7,6 +7,9 @@ const HERO_HALF = 14;    // half as wide as the hero's body
 const HERO_TALL = 44;
 const LONGEST_SPIN = 1.3;   // seconds. Down a hill you can spin as long as you like
 
+// Did you turn on this move in My room? (lights.js)
+const hasMove = id => typeof Lights !== "undefined" && Lights.has(id);
+
 // Each hero is a little different. Power-ups and the things in your new home change them, too.
 // name: "run", "jump", "float" or "launch". 1 means normal.
 function boost(h, name) {
@@ -23,6 +26,9 @@ function newHero(x, y, stats) {
     onGround: true, standingOn: null,   // null = the ground, or a box or platform
     spinning: false, winding: false, drilling: false, charge: 0, spinTime: 0,
     jumpsLeft: TWEAKS.jumpsInAir, jumpWait: 0, airTime: 0, shortHop: false,
+    extraHop: true, leaf: 0.5, floating: false,       // for the moves One more step and Feather
+    wound: 0, woundFor: 0, stillFor: 0, touches: 0,   // for Super jump, Lift me up, Lullaby and Big turn
+    pushFor: 0, twirlFor: 0,     // for Super jump to a side, and for a little turn on the spot
     hurtTime: 0, safeTime: 0, hurt: false, happy: false,
     safeX: x, safeY: y           // the last safe place, in case we fall
   };
@@ -33,6 +39,10 @@ function updateHero(h, world, keys, dt) {
   h.hurtTime -= dt;
   h.safeTime -= dt;
   h.hurt = h.hurtTime > 0;
+  h.floating = false;
+  h.woundFor = h.winding ? 0.15 : h.woundFor - dt;       // a thumb that flicks up lets go of "down" a blink before it jumps
+  if (h.winding) h.wound = h.charge;
+  h.stillFor = h.onGround && Math.abs(h.speed) < 8 && !h.winding && !h.hurt ? h.stillFor + dt : 0;
   h.squash = Math.max(0, (h.squash || 0) - dt * 6);
   if (keys.jumpHit) h.jumpWait = 0.12;    // remembers a jump pressed a tiny bit early
 
@@ -121,35 +131,48 @@ function changeSpeed(h, push, dt) {
 function spinOnGround(h, world, keys, dt) {
   h.spinTime += dt;
   h.dizzy = Math.max(0, (h.dizzy || 0) - dt);
-  const pace = Math.abs(h.speed), downhill = Math.sin(h.angle) * Math.sign(h.speed) > 0.08;
+  const pace = Math.abs(h.speed), downhill = Math.sin(h.angle) * Math.sign(h.speed) > 0.08, bigTurn = hasMove("bigTurn");
+  const touches = Thumbs.count() || [keys.left, keys.right, keys.jump, keys.spin].filter(Boolean).length;
+  const newTouch = touches > h.touches;            // did a finger or a key come down just now?
+  h.touches = touches;
 
   if (h.winding) {
     h.charge = Math.min(1, h.charge + dt / TWEAKS.windUpTime * (homePower("windUp") || 1));
-    const longEnough = h.charge === 1 && h.spinTime > TWEAKS.windUpTime + 0.6;      // you may let go now!
+    if (h.jumpWait > 0 && hasMove("superJump")) return;                              // the jump comes right now, so do not launch
+    h.pushFor = keys.left || keys.right ? h.pushFor + dt : 0;                        // so long you push to a side already
+    const canWait = hasMove("superJump") && h.pushFor < 0.6;                         // With Super jump you can wait as long as you like. A short push to a side is for the jump. A long one: you want to go there
+    const longEnough = h.charge === 1 && h.spinTime > TWEAKS.windUpTime + 0.6 && !canWait;      // you may let go now!
     if (!keys.spin || longEnough) launch(h, world);
     return;
   }
   if (keys.spin && pace < 70) {                 // standing still: wind up
     h.winding = true;
     h.spinning = false;
-    h.charge = h.spinTime = 0;
+    h.charge = h.spinTime = h.pushFor = 0;
     Sound.play("windup", 0);
     return;
   }
+  const fast = pace > TWEAKS.runSpeed * 1.15;      // you were launched! Then you roll on, also when your thumb comes back to run
+  if (bigTurn && newTouch && !fast && h.spinTime > 0.35 && (keys.spinHit || !keys.spin)) h.spinning = false;      // you want to do something else now
   if (keys.spinHit && !h.spinning && !h.dizzy) {   // running: spin
     h.spinning = true;
     h.spinTime = 0;
     Sound.play("spin");
   }
-  const calm = !keys.spin && h.spinTime > 0.35 && pace <= TWEAKS.runSpeed;
-  const tooLong = h.spinTime > LONGEST_SPIN && pace <= TWEAKS.runSpeed * 1.1 && !downhill;
-  if (tooLong && h.spinning) h.dizzy = 0.4;        // nobody can spin all day
-  if (h.spinning && (calm || tooLong || pace < 60)) h.spinning = false;
+  const turnsOn = bigTurn && groundAt(world, h.x + h.dir * 100) !== null;      // a hole in front of you? Then a big turn ends as early as any other spin
+  const calm = !keys.spin && h.spinTime > (turnsOn ? 1.4 : 0.35) && pace <= TWEAKS.runSpeed;
+  const tooLong = h.spinTime > (bigTurn ? 2.5 : LONGEST_SPIN) && pace <= TWEAKS.runSpeed * 1.1 && !downhill;
+  if (tooLong && h.spinning) h.dizzy = bigTurn ? 0.1 : 0.4;        // nobody can spin all day
+  h.twirlFor -= dt;
+  if (h.spinning && (calm || tooLong || pace < 60 && !(h.twirlFor > 0))) h.spinning = false;
 }
 
 function launch(h, world) {
   h.winding = false;
-  if (h.charge < 0.2) { h.squash = 0.5; h.charge = 0; return; }      // just a tap: nothing happens
+  h.woundFor = 0;
+  if (h.charge < 0.2 && h.canTwirl && hasMove("dance")) return twirl(h, world);
+  const onlyJumps = world.trying === "superJump";                    // in its little level you stand up again and try once more. A launch would throw you into the hole
+  if (h.charge < 0.2 || onlyJumps) { h.squash = 0.5; h.charge = 0; return; }      // just a tap: nothing happens
   h.spinning = true;
   h.spinTime = 0;
   if (Powers.launched(world, h)) return;           // a power-up did something else with it
@@ -158,6 +181,16 @@ function launch(h, world) {
   Sound.play("launch", h.charge);
   puff(world, h.x - h.dir * 14, h.y - 6, 10, -h.dir);
   h.charge = 0;
+}
+
+// Dance party: a tap on Spin beside friends is a little turn (lights.js says when: h.canTwirl).
+// A hole there? Then you turn the other way. A hole on that side, too? Then you turn on the spot.
+function twirl(h, world) {
+  const floorThere = way => [30, 70, 110, 150].every(far => groundAt(world, h.x + way * far) !== null);
+  const way = [h.dir, -h.dir].find(floorThere) || 0;
+  Object.assign(h, { spinning: true, spinTime: 0, charge: 0, dir: way || h.dir, speed: way * 260, twirlFor: way ? 0 : 0.35 });
+  Sound.play("spin");
+  puff(world, h.x - h.dir * 12, h.y - 8, 6, -h.dir);
 }
 
 function stayOnSurface(h, world, dt) {
@@ -203,12 +236,17 @@ function rememberSafeSpot(h, world, ground) {
 
 function jump(h, world) {
   const rampHelp = Math.min(0, h.speed * Math.sin(h.angle)) * 0.6;   // ramps help you jump higher
+  const wound = hasMove("superJump") && h.woundFor > 0 ? h.wound : 0;      // Super jump: how far you pulled down, 0 to 1
+  const lift = h.hands ? 1 : 0;                                      // Lift me up: friends hold their hands under your feet (lights.js)
+  const allTheWay = wound > 0.2 || lift > 0;                         // these two fly all the way up, also when your thumb is gone at once
+  if (allTheWay) h.did = lift > wound ? "liftMe" : "superJump";      // lights.js makes the picture and the sound
+  h.woundFor = 0;
   h.vx = h.speed * Math.cos(h.angle);
   leaveGround(h);
-  h.vy = -TWEAKS.jumpPower * boost(h, "jump") + rampHelp;
+  h.vy = -TWEAKS.jumpPower * boost(h, "jump") * (1 + 0.4 * Math.max(wound, lift)) + rampHelp;      // the stronger one counts
   h.jumpWait = 0;
   h.airTime = 1;                 // no second "ground" jump
-  h.shortHop = true;             // let go early for a small hop
+  h.shortHop = !allTheWay;       // let go early for a small hop
   h.charge = 0;
   Sound.play("jump");
   Powers.jumped(world, h);
@@ -233,6 +271,10 @@ function moveInAir(h, world, keys, push, awake, dt) {
   if (awake && h.jumpWait > 0) {
     if (h.airTime < 0.09) return jump(h, world);       // just walked off an edge: still counts
     if (h.jumpsLeft > 0) whirl(h, world);
+    else if (h.extraHop && hasMove("oneMore")) {     // One more step: a third jump, a bit smaller
+      whirl(h, world);
+      Object.assign(h, { extraHop: false, jumpsLeft: 0, vy: h.vy * 0.6, did: "oneMore" });
+    }
   }
   if (awake && keys.spinHit && !h.drilling) {
     h.drilling = h.spinning = true;
@@ -244,7 +286,12 @@ function moveInAir(h, world, keys, push, awake, dt) {
   if (h.drilling) h.vy = TWEAKS.drillSpeed;
   else            h.vy = Math.min(1000, h.vy + TWEAKS.gravity / boost(h, "float") * dt);
   if (h.shortHop && !keys.jump && h.vy < -280) h.vy = -280;
+  if (awake && keys.jump && !h.drilling && h.vy > 150 && hasMove("feather") && ((h.leaf -= dt) > 0 || h.jumpsLeft > 0)) {
+    Object.assign(h, { vy: 150, spinning: false, floating: true });      // Feather: you fall like a leaf
+    if (Math.abs(h.vx) > 480) h.vx = slowDown(h.vx, 1800 * dt);          // and a leaf is not a rocket
+  }
   Powers.air(world, h, keys, dt);
+  if (h.jumpsLeft > 0) h.extraHop = h.leaf > 0;                          // float as long as you like. But after a long float the whirl is your last jump
 
   const faster = Math.sign(h.vx) === push && Math.abs(h.vx) >= TWEAKS.runSpeed * boost(h, "run");
   if (push !== 0 && !faster) h.vx += push * 1300 * dt;
@@ -291,6 +338,9 @@ function fallOrRise(h, world, keys, dt) {
   h.y = newY;
 }
 
+// You landed, or something threw you up: all your jumps are back. leaf: so long you can float and still do all of them, in seconds.
+function freshJumps(h) { Object.assign(h, { jumpsLeft: TWEAKS.jumpsInAir, extraHop: true, leaf: 0.5 }); }
+
 function land(h, world, keys, y, thing) {
   const slope = thing ? 0 : slopeAt(world, h.x);
   h.angle = Math.atan(slope);
@@ -303,7 +353,7 @@ function land(h, world, keys, y, thing) {
   h.vy = 0;
   h.onGround = true;
   h.standingOn = thing;
-  h.jumpsLeft = TWEAKS.jumpsInAir;
+  freshJumps(h);
 
   if (h.drilling) {
     h.drilling = h.spinning = false;

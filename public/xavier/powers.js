@@ -85,16 +85,18 @@ window.Powers = (function () {
     return world.powerBox;
   }
 
-  function give(world, h, id) {
+  // how: { seconds: 4, words: "Dance party!" } gives you a short one with its own words. A longer one that you have already stays.
+  function give(world, h, id, how = {}) {
     const box = boxOf(world);
     if (!INFO[id]) return;
-    box.left[id] = INFO[id].seconds * (homePower("powerTime") || 1) || Infinity;
+    const seconds = (how.seconds || INFO[id].seconds) * (homePower("powerTime") || 1) || Infinity;
+    box.left[id] = how.seconds ? Math.max(box.left[id] || 0, seconds) : seconds;
     h.power = box;
     if (id === "beat") box.beat = box.streak = 0;
     Sound.play("power");
     if (id === "bath") Sound.play("bong");
     if (id === "breath") Sound.play("bubble");
-    say(world, h.x, h.y - 74, INFO[id].name + "!");
+    say(world, h.x, h.y - 74, how.words || INFO[id].name + "!");
   }
 
   function endPower(world, h, id) {
@@ -341,7 +343,7 @@ window.Powers = (function () {
       if (!heroTouches(h, e.x, size.middle, size.wide / 2, size.tall / 2)) continue;
       h.vy = -TWEAKS.jumpPower * S.friendBounce * boost(h, "jump");
       h.drilling = h.spinning = h.shortHop = false;
-      h.jumpsLeft = TWEAKS.jumpsInAir;
+      freshJumps(h);
       playSometimes(box, "bong", 0.1);
       dropCoins(world, e.x, size.middle - 14, 1);
       burst(world, e.x, size.middle - 14, 8, ["#ffd23f", "#fff2b0"]);
@@ -366,7 +368,7 @@ window.Powers = (function () {
   function popBubble(world, h) {
     endPower(world, h, "breath");
     h.safeTime = Math.max(h.safeTime, 1.6);
-    h.jumpsLeft = TWEAKS.jumpsInAir;
+    freshJumps(h);
     Sound.play("pop");
     burst(world, h.x, h.y - 24, 18, ["#ffffff", "#bff0ff", "#8fe3ff"]);
     say(world, h.x, h.y - 74, "Phew!");
@@ -403,7 +405,7 @@ window.Powers = (function () {
 
   function moveScaredBaddies(world, h, box, dt) {
     for (const e of world.enemies) {
-      if (e.gone) continue;
+      if (e.gone || e.nap > 0) continue;                       // it sleeps (the move Lullaby), so it smells nothing
       const smells = box.left.sock && Math.abs(e.x - h.x) < S.stinkReach && Math.abs(e.y - h.y) < 160;
       e.scared = Boolean(smells);
       if (smells) runAway(world, e, h, box, dt);
@@ -869,6 +871,7 @@ window.Powers = (function () {
   // ---------- behind the hero ----------
 
   function drawBehind(ctx, world, h, t) {
+    if (typeof Lights !== "undefined") Lights.drawBehind(ctx, world, h, t);
     const box = boxOf(world), left = box.left;
     ctx.save();
     ctx.lineCap = ctx.lineJoin = "round";
@@ -993,6 +996,7 @@ window.Powers = (function () {
   // ---------- in front of the hero ----------
 
   function drawFront(ctx, world, h, t) {
+    if (typeof Lights !== "undefined") Lights.drawFront(ctx, world, h, t);
     const box = boxOf(world), left = box.left;
     ctx.save();
     ctx.lineCap = ctx.lineJoin = "round";

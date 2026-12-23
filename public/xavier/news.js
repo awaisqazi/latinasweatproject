@@ -1252,13 +1252,13 @@ const News = (function () {
 
   let wall = null;          // the finished wall, painted once: { key, picture, frames }
 
-  // more: { floor, t, size } is only for My room. Then the friend who hung the newest frame still stands next to it.
+  // more: { floor, t, size } is only for My room. There the friend who hung the newest frame still stands next to it: first the ladder, and later drawWhoHungIt.
   function drawWall(brush, x, y, wide, tall, more) {
     const hung = boxes.news.hung.filter(n => NEWS[n] && n > 0).sort((a, b) => a - b);          // in the order of the story: the poster first, the star last
     const m = brush.getTransform(), sharp = clamp(Math.hypot(m.a, m.b), 0.5, 2), close = Boolean(more && more.close), key = [hung, x, y, wide, tall, sharp.toFixed(2), close].join();
     if (!wall || wall.key !== key) wall = paintWall(key, hung, x, y, wide, tall, sharp, close);
     brush.drawImage(wall.picture, x, y - 20, wide, tall + 20);
-    if (more && newest) drawWhoHungIt(brush, wall.frames.find(one => one.n === newest.n), more);
+    if (more) drawLadder(brush, more);
   }
 
   function paintWall(key, hung, x, y, wide, tall, sharp, close) {
@@ -1271,15 +1271,24 @@ const News = (function () {
     return { key, picture, frames };
   }
 
-  // One hand is on the frame. Is it too high up? Then there is a ladder.
-  function drawWhoHungIt(brush, frame, { floor, t = 0, size = 1 }) {
-    if (!frame) return;
-    const x = frame.x - frame.wide / 2 * frame.size - 38 * size, feet = Math.min(floor, frame.y + 58 * size);
-    if (feet < floor - 8) {
-      for (const side of [-1, 1]) kit.inkedLine(brush, x + side * 17 * size, feet - 6, x + side * 25 * size, floor, 6 * size, "#c98a4b");
-      for (let y = feet + 2; y < floor - 8; y += 24 * size) kit.inkedLine(brush, x - 20 * size, y, x + 20 * size, y, 6 * size, "#e0a25c");
-    }
-    drawPerson(brush, newest.who, "handOut", x, feet, t, { size, reach: 1 });
+  // Where that friend stands: one hand is on the newest frame. null: nobody is here.
+  function whoStands({ floor, size = 1 }) {
+    const frame = newest && wall && wall.frames.find(one => one.n === newest.n);
+    return frame ? { x: frame.x - frame.wide / 2 * frame.size - 38 * size, feet: Math.min(floor, frame.y + 58 * size) } : null;
+  }
+
+  // Is the frame too high up? Then there is a ladder.
+  function drawLadder(brush, more) {
+    const { floor, size = 1 } = more, { x, feet } = whoStands(more) || { feet: floor };
+    if (feet >= floor - 8) return;
+    for (const side of [-1, 1]) kit.inkedLine(brush, x + side * 17 * size, feet - 6, x + side * 25 * size, floor, 6 * size, "#c98a4b");
+    for (let y = feet + 2; y < floor - 8; y += 24 * size) kit.inkedLine(brush, x - 20 * size, y, x + 20 * size, y, 6 * size, "#e0a25c");
+  }
+
+  // My room calls this after the strings of light, so no bulb hangs over this face.
+  function drawWhoHungIt(brush, more) {
+    const at = whoStands(more), { t = 0, size = 1 } = more;
+    if (at) drawPerson(brush, newest.who, "handOut", at.x, at.feet, t, { size, reach: 1 });
   }
 
   function paintNail(pen, x, y, s) {
@@ -1340,7 +1349,7 @@ const News = (function () {
   }
 
   makeRooms();
-  return { hang, newFaces, drawWall, frameAt, look };
+  return { hang, newFaces, drawWall, drawWhoHungIt, frameAt, look };
 })();
 
 

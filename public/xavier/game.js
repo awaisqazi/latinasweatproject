@@ -480,8 +480,9 @@ function fillWonPage(level, best, ran = world) {
 }
 
 function nameWonHome() {
-  const one = roomNews(), news = shopNews();
-  document.getElementById("wonHome").textContent = one ? "My room: " + one.words : news ? "My room (" + news + " new)" : "My room";
+  const one = roomNews(), news = shopNews(), button = document.getElementById("wonHome");
+  button.textContent = one ? "My room: " + one.words : news ? "My room (" + news + " new)" : "My room";
+  paintNews(button, one);
 }
 
 // One true thing about the story, after each story level.
@@ -585,11 +586,17 @@ async function showStoryButton() {
 const NEWS_PAPER = [84, 96];                             // the paper of that picture. On the screen it is a third as big
 
 function showHomeButton() {
-  const button = document.getElementById("toHome"), one = roomNews(), picture = document.createElement("canvas");
+  const button = document.getElementById("toHome"), one = roomNews();
   button.textContent = "My room";
   button.classList.toggle("new", Boolean(one));
   button.setAttribute("aria-label", one ? "My room: " + one.words : "My room");
+  paintNews(button, one);
+}
+
+// The small picture of what is new, in front of the words on a button.
+function paintNews(button, one) {
   if (!one || !one.picture) return;
+  const picture = document.createElement("canvas");
   [picture.width, picture.height] = NEWS_PAPER;
   one.picture(picture.getContext("2d"), ...NEWS_PAPER);
   button.prepend(picture);
@@ -1299,7 +1306,7 @@ function showPauseButtons() {
   const calm = isCalmNow(), onPage = pausedFrom === "card", standing = !onPage && Boolean(world && world.room), show = (id, yes) => { document.getElementById(id).hidden = !yes; }, words = (id, text) => { document.getElementById(id).textContent = text; };
   words("pauseTitle", calm ? "A little break" : "Paused");
   words("resume", calm ? "Keep going" : "Keep playing");
-  words("quit", Story.isOn() ? "Stop for now" : "Quick play");
+  words("quit", !onPage && world && world.how && world.how.after ? "Back" : Story.isOn() ? "Stop for now" : "Quick play");      // you only try something? Then you go back there
   words("skipWarmup", world && world.warmup ? "Skip the warm-up" : "I know the moves");
   words("restart", world && world.room ? "Start again" : "Start level again");
   show("skipWarmup", !calm && !onPage && world && world.lessons);
@@ -1399,13 +1406,14 @@ function nextNewLevel() {
 
 // Little messages at the top. If a few come at once, they wait their turn.
 // In a room and in a quiet chapter they wait until it is over, so nothing ever lies on the words there.
+// On the page My lights they wait, too: they would lie on its yellow button. And while you try a move, because Xochi tells you how.
 // On a page of the book they hang in the air above the paper, next to Pause. In a flat window there is no air, so they wait until the book is closed.
 const toasts = [], flatWindow = matchMedia("(max-height: 560px)");
 const SEEN = 1;                                          // seconds. Was it there that long? Then it does not come back later, on a page where it means nothing any more
 let toastEnd = 0, toastSince = 0;                        // toastEnd 0: the first one waits
 // page: these words belong to one page. You left it? Then they are gone, too.
-// go: what a tap on the message does. Without it you tap right through it.
-function toast(text, page = "", go = null) { toasts.push({ text, page, go }); }
+// go: what a tap on the message does. Without it you tap right through it.   shown: runs when the message comes on the screen
+function toast(text, page = "", go = null, shown = null) { toasts.push({ text, page, go, shown }); }
 
 document.getElementById("toast").addEventListener("click", () => {
   const one = toastEnd ? toasts[0] : null;                 // the message you see right now
@@ -1413,7 +1421,7 @@ document.getElementById("toast").addEventListener("click", () => {
   else if (one) toastEnd = clock;                          // you read it. In My room it goes away, and nothing under it is bought
 });
 
-function toastsWait() { return inRoom() || scene === "closet" || scene === "card" && flatWindow.matches || ["play", "card", "pause", "won"].includes(scene) && isCalmNow(); }
+function toastsWait() { return inRoom() || ["closet", "lights"].includes(scene) || scene === "play" && Boolean(world.trying) || scene === "card" && flatWindow.matches || ["play", "card", "pause", "won"].includes(scene) && isCalmNow(); }
 
 function moveToasts() {
   if (toastEnd && toastsWait()) {
@@ -1434,6 +1442,7 @@ function showToast() {
   box.classList.toggle("go", Boolean(toasts[0].go));
   toastSince = clock;
   toastEnd = clock + Math.max(1.9, 0.8 + toasts[0].text.length * 0.06);      // long words stay longer
+  if (toasts[0].shown) toasts[0].shown();
 }
 
 // On the first screen and on the page with the lamps, a message takes the place of the small words at the top for a moment.

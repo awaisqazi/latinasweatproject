@@ -1139,7 +1139,7 @@
     h.airTime = 1;
     h.y = g.y - 16;
     h.vy = perfect ? -PAD_BIG_JUMP : -PAD_JUMP;
-    h.jumpsLeft = TWEAKS.jumpsInAir;
+    freshJumps(h);
     g.squash = 1;
     g.heroWasUp = true;
     Sound.play("boing");
@@ -1414,7 +1414,7 @@
     h.vy = -600;
     h.y = e.y - 54;
     h.shortHop = false;
-    h.jumpsLeft = TWEAKS.jumpsInAir;
+    freshJumps(h);
     e.boing = 1;
     Sound.play("boing");
   }

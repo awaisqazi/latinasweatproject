@@ -1771,7 +1771,7 @@
     h.vx = Math.max(-100, Math.min(100, pace));
     h.vy = -820;
     h.spinning = h.drilling = false;
-    h.jumpsLeft = TWEAKS.jumpsInAir;
+    freshJumps(h);
     h.airTime = 1;
 
     Sound.play("boing");
@@ -1800,7 +1800,7 @@
     const justJumped = g.wasOn && !h.onGround && h.vy < -400;
     if (on && !g.wasOn) {
       top.dip = 1;
-      if (g.wasDrilling) { leaveGround(h); h.vy = -1000; h.airTime = 1; h.jumpsLeft = TWEAKS.jumpsInAir; Sound.play("boing"); }
+      if (g.wasDrilling) { leaveGround(h); h.vy = -1000; h.airTime = 1; freshJumps(h); Sound.play("boing"); }
     }
     if (justJumped) { h.vy *= TENT_BOUNCE; top.dip = 1; Sound.play("boing"); }
     g.wasOn = on && h.onGround;

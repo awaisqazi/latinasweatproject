@@ -80,12 +80,15 @@ function meetRoomNews() {
 }
 
 // You played before, and something new waits in your room? Then the first screen says it, once.
+// Another message is there already? Then this one comes after it. You left before that? Then it comes next time.
 addEventListener("load", () => {
-  const one = roomNews();
-  if (!one || !one.toast || scene !== "title" || toasts.length || boxes.story.seen.includes("toast:" + one.id)) return;
-  boxes.story.seen.push("toast:" + one.id);
-  keepBox("story");
-  toast(one.toast, "title", () => openHome());
+  const one = roomNews(), said = () => boxes.story.seen.includes("toast:" + one.id);
+  if (!one || !one.toast || scene !== "title" || said()) return;
+  toast(one.toast, "title", () => openHome(), () => {
+    if (scene !== "title" || said()) return;
+    boxes.story.seen.push("toast:" + one.id);
+    keepBox("story");
+  });
 });
 
 // ---------- one table of friends ----------
