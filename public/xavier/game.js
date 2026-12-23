@@ -222,6 +222,16 @@ function showNote(note) {
   };
 }
 
+// The words slid up under the date? Then you see a line whole, or not at all.
+function hideHalfLine() {
+  const page = document.querySelector("#card article"), date = document.getElementById("cardYear"), edge = date.getBoundingClientRect().bottom, all = document.createRange();
+  all.setStartAfter(date);
+  all.setEndAfter(page.lastElementChild);
+  const half = page.scrollTop > 1 && [...all.getClientRects()].find(line => line.height > 0 && line.height < 40 && line.top < edge - 1 && line.bottom > edge + 1);
+  page.style.setProperty("--half", half ? Math.ceil(half.bottom - edge) + "px" : "0px");
+}
+document.querySelector("#card article").addEventListener("scroll", hideHalfLine);
+
 // Two fast taps are one tap: a new page does not listen for a moment.
 let justNow = 0;                                         // when this page came
 function tooFast() { return performance.now() - justNow < (busyThumbs ? A_LOOK : A_MOMENT); }
@@ -252,6 +262,21 @@ addEventListener("click", event => {
   event.preventDefault();
   event.stopPropagation();
 }, true);
+
+// The same for keys: you still tap Space for the last jump? Then the new page waits until that key had a rest.
+let lastKey = -DOUBLE_TAP;
+const waiting = new Set();                               // the keys that did not count. Letting go of them must not press a button, too
+
+addEventListener("keydown", event => {
+  if (event.target === nameBox || !KEY_NAMES[event.code] && !isEnter(event)) return;
+  const at = event.timeStamp, early = busyThumbs && at - justNow < STILL_TAPPING && (event.repeat || at - lastKey < DOUBLE_TAP);
+  if (!event.repeat) lastKey = at;
+  if (early) waiting.add(event.code); else return waiting.delete(event.code);
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
+
+addEventListener("keyup", event => { if (waiting.delete(event.code)) event.preventDefault(); }, true);
 
 function nextPage() {
   if (tooFast()) return;

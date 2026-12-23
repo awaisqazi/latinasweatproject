@@ -62,6 +62,7 @@ const Lamps = (() => {
     wholeRowFirst(lamps[now], glass);
     const first = Math.max(0, lamps.findIndex(lamp => lamp.getBoundingClientRect().bottom > glass.top));
     lamps.forEach((lamp, i) => { lamp.querySelector(".on").style.animationDelay = Math.max(0, i - first) * LAMP_LOOK.oneByOne + "s"; });
+    if (!document.body.classList.contains("touching")) (lamps[now].closest("button") || lamps[now].querySelector("button") || lamps[now]).focus({ focusVisible: true, preventScroll: true });      // you play with keys? Then Enter goes on with your story
   }
 
   // Near the end of the page a lamp can not come up to the middle. Then the page gets some evening air under it.
@@ -322,6 +323,8 @@ const Lamps = (() => {
   const MAT_LIES = {
     window: [75, 116],
     kitchen: [75, 116],
+    boxes: [75, 34],
+    four: [106, 112],                                      // the four windows of Mural Park
   };
 
   function greenMat(where) {
@@ -334,6 +337,11 @@ const Lamps = (() => {
       };
       brush.lineJoin = brush.lineCap = "round";
       if (where === "window") glass(75, 104, 66, 92);
+      if (where === "four") for (const x of [22, 57, 92, 127]) glass(x, 100, 28, 58);
+      if (where === "boxes") {
+        ink("#d29a5c", () => brush.rect(34, 50, 82, 56));
+        box(brush, 68, 53, 14, 50, "#f3dcb4");
+      }
       if (where === "kitchen") {                           // her big pot, and it is warm
         for (const x of [56, 75, 94]) brush.stroke(new Path2D("M" + x + " 34 q9 -8 0 -15 q-9 -7 0 -14"));
         ink("#3f8fc2", () => roundBox(brush, 38, 50, 74, 56, 10));

@@ -44,6 +44,11 @@ const MatBag = (() => {
     { id: "paper",    from: "graduation", name: "The paper you signed",  wide: 140, tall: 100, turn: 0.05,  line: "A paper with a gold star. It says: you can teach.", sound: "paper" },
     { id: "matCard",  from: "firstclass", name: "The card with the mats", wide: 118, tall: 106, turn: -0.05, line: "No teacher behind you today. You know how.", sound: "paper" },
     { id: "ribbon",   from: "sweatfest",  name: "Your team ribbon",      wide: 88,  tall: 92,  turn: -0.08, line: "Welcome to the team!", sound: "ribbon", only: () => inATeam() },
+    { id: "shoes",    from: "gala",       name: "Fancy shoes",           wide: 124, tall: 76,  turn: 0.03,  line: "A museum, in fancy shoes. We brought the party.", sound: "step" },
+    { id: "tape",     from: "popups",     name: "A roll of tape",        wide: 88,  tall: 82,  turn: -0.1,  line: "The room is going in boxes. The people are not.", sound: "tape" },
+    { id: "marigold", from: "ddlm",       name: "A marigold",            wide: 84,  tall: 112, turn: 0.14,  line: "This quiet isn't empty. It's full of names.", sound: "chime" },
+    { id: "cut",      from: "muralpark",  name: "A piece of the ribbon", wide: 116, tall: 74,  turn: -0.06, line: "We're home.", sound: "ribbon" },
+    { id: "blank",    from: "nextpage",   name: "An empty page",         wide: 104, tall: 116, turn: 0.07,  line: "And it isn't over. The next page is blank.", sound: "paper" }
   ];
 
   const done = () => { const { done } = boxes.story || {}; return Array.isArray(done) ? done : []; };
@@ -132,6 +137,15 @@ const MatBag = (() => {
     return { top: matHue(), skin: colorOf("skin", "#c98a5c"), hair: colorOf(covered ? "cover" : "hair", "#3b2430"), leg: "#3b3550", legs: look && look.legs };
   }
 
+  function flower(pen, x, y, size) {
+    for (const [far, many, round, color] of [[0.66, 11, 0.36, "#f5891f"], [0.4, 8, 0.32, "#ffa63a"], [0.14, 5, 0.24, "#ffc257"]]) {
+      const petals = () => { for (let i = 0; i < many; i++) { const way = i / many * TAU + far; kit.circle(pen, x + Math.cos(way) * size * far, y + Math.sin(way) * size * far, size * round); } };
+      if (color === "#f5891f") { pen.beginPath(); petals(); pen.lineWidth = 7; pen.strokeStyle = INK; pen.stroke(); }
+      else { pen.beginPath(); petals(); pen.lineWidth = 2.6; pen.strokeStyle = "#c9551a"; pen.stroke(); }
+      paint(pen, color, petals);
+    }
+    paint(pen, "#c9551a", () => kit.circle(pen, x, y, size * 0.13));
+  }
 
   function whistle(pen, x, y, size, turn = 0) {
     pen.save();
@@ -181,6 +195,30 @@ const MatBag = (() => {
     kit.inked(pen, () => kit.roundBox(pen, x - 7 * size, y - 8 * size, 14 * size, 15 * size, 5 * size), knot, 3.6, INK);
   }
 
+  function gymShoe(pen, x, y, flip) {
+    pen.save();
+    pen.translate(x, y);
+    pen.scale(flip, 1);
+    const shoe = () => {
+      pen.moveTo(-26, 18);
+      pen.lineTo(-25, -24);
+      pen.quadraticCurveTo(-14, -31, -1, -26);
+      pen.lineTo(3, -7);
+      pen.quadraticCurveTo(25, -5, 33, 9);
+      pen.lineTo(33, 18);
+      pen.closePath();
+    };
+    kit.toy(pen, shoe, "#f5b92e", 4, INK, () => {
+      paint(pen, "#ffdf7a", () => kit.oval(pen, -13, -16, 7, 18));
+      paint(pen, "#cf8f1c", () => kit.oval(pen, 2, 21, 40, 8));
+      for (let i = 0; i < 26; i++) paint(pen, kit.pick(["#fffbe0", "#ffe88f", "#d98a1e"], i, 7), () => kit.circle(pen, -25 + kit.hash(i, 3) * 57, -26 + kit.hash(i, 4) * 40, 0.9 + kit.hash(i, 5)));
+    });
+    for (let i = 0; i < 3; i++) line(pen, [[-5 + i * 6, -17 + i * 7], [5 + i * 5, -21 + i * 7]], 3.2, "#fffdf6");
+    kit.inked(pen, () => kit.roundBox(pen, -29, 14, 65, 10, 5), "#fffdf6", 3.6, INK);
+    pen.restore();
+  }
+
+  function sparkle(pen, x, y, size) { paint(pen, "#fffbe0", () => kit.star(pen, x, y, 4, size, size * 0.22, 0)); }
 
   const NOTE_COLORS = ["#4c86c6", "#17b890", "#ffd23f", "#f2803a", "#ff5d8f"];      // the same colors as on the evening when you made it
 
@@ -341,8 +379,73 @@ const MatBag = (() => {
     matCard(pen) { TeachCard.draw(pen, -57, -TeachCard.tall(114) / 2, 114); },
 
     ribbon(pen) { bow(pen, 0, -10, 1.32, ...TEAM); },
+    shoes(pen) { gymShoe(pen, -26, -5, 1); gymShoe(pen, 22, 9, 1); sparkle(pen, -46, -25, 9); sparkle(pen, 51, -12, 11); sparkle(pen, 12, -29, 6); },
 
+    tape(pen) {
+      kit.inked(pen, () => { pen.moveTo(2, 20); pen.lineTo(38, 18); pen.lineTo(35, 24); pen.lineTo(39, 29); pen.lineTo(35, 37); pen.lineTo(-4, 38); pen.closePath(); }, "#e0b06e", 3.6, INK);
+      kit.toy(pen, () => kit.circle(pen, -4, 0, 37), "#d09a56", 4, INK, () => {
+        for (const round of [32, 27, 22]) { pen.beginPath(); kit.circle(pen, -4, 0, round); pen.lineWidth = 1.6; pen.strokeStyle = "rgba(120, 76, 40, 0.45)"; pen.stroke(); }
+        pen.beginPath();
+        pen.arc(-4, 0, 29, Math.PI * 1.05, Math.PI * 1.45);
+        pen.lineWidth = 6;
+        pen.strokeStyle = "rgba(255, 255, 255, 0.55)";
+        pen.stroke();
+      });
+      kit.inked(pen, () => { kit.circle(pen, -4, 0, 18); }, "#f6e2b8", 3.6, INK);
+      paint(pen, "#5b3a52", () => kit.circle(pen, -4, 0, 12.5));
+    },
 
+    marigold(pen) {
+      inkLine(pen, () => { pen.moveTo(1, -12); pen.quadraticCurveTo(-4, 24, 6, 52); }, 5, "#3fae6e");
+      for (const [y, side] of [[24, -1], [36, 1]]) {                                                        // two leaves
+        const leaf = () => { pen.moveTo(1, y); pen.quadraticCurveTo(side * 12, y - 20, side * 30, y - 15); pen.quadraticCurveTo(side * 22, y + 5, 1, y); };
+        kit.inked(pen, leaf, "#4fbf7c", 3.4, INK);
+      }
+      flower(pen, 0, -18, 35);
+    },
+
+    cut(pen) {
+      const red = "#e8384f";
+      const wave = () => {
+        pen.moveTo(-54, -14);
+        pen.bezierCurveTo(-34, -30, -22, 4, 2, -8);
+        pen.bezierCurveTo(22, -18, 32, -26, 54, -12);
+        pen.lineTo(44, 1);
+        pen.lineTo(52, 14);
+        pen.bezierCurveTo(32, 2, 22, 10, 2, 20);
+        pen.bezierCurveTo(-22, 32, -34, -2, -52, 14);
+        pen.lineTo(-44, 1);
+        pen.closePath();
+      };
+      kit.toy(pen, wave, red, 4, INK, () => {
+        paint(pen, "#c9253d", () => kit.oval(pen, -18, 14, 20, 12));
+        paint(pen, "#ff7a84", () => { kit.oval(pen, 30, -10, 18, 5); kit.oval(pen, -42, -11, 9, 4); });
+      });
+      for (const [x, y, turn] of [[-12, -29, 0.4], [22, 27, 2.1], [38, -30, 1.2], [-36, 28, 0.9]]) {        // snip!
+        pen.save();
+        pen.translate(x, y);
+        pen.rotate(turn);
+        kit.box(pen, -4, -2.4, 8, 4.8, x > 0 ? "#ffb0b6" : red);
+        pen.restore();
+      }
+    },
+
+    blank(pen) {
+      pen.save();
+      pen.translate(-6, 0);
+      sheet(pen, 86, 110);
+      kit.inked(pen, () => { pen.moveTo(43, 34); pen.lineTo(43, 52); pen.lineTo(22, 55); pen.closePath(); }, "#ead9b8", 3, INK);      // the corner wants to be turned
+      pen.restore();
+      pen.save();
+      pen.translate(12, 2);
+      pen.rotate(-0.92);
+      kit.inked(pen, () => { pen.moveTo(-42, -7); pen.lineTo(26, -7); pen.lineTo(44, 0); pen.lineTo(26, 7); pen.lineTo(-42, 7); pen.closePath(); }, GOLD, 3.6, INK);
+      kit.box(pen, -34, -1.2, 60, 2.6, "#e0a51f");
+      paint(pen, "#f6dcb4", () => kit.polygon(pen, [27, -5.4, 41, 0, 27, 5.4]));
+      paint(pen, INK, () => kit.polygon(pen, [36, -2.4, 42, 0, 36, 2.4]));
+      kit.inked(pen, () => kit.roundBox(pen, -50, -7, 12, 14, 4), "#ff8fae", 3.4, INK);
+      pen.restore();
+    }
   };
 
   function drawBead(pen, { x, y, turn, wide, tall, color }, big = 1) {
@@ -449,6 +552,7 @@ const MatBag = (() => {
   const ON_THE_WAY = [
     "doorsHold",
     "sweatfestSetUp",
+    "muralDoors",
   ];
   const SHEET = 300, SHARP = 1.25;                                                      // the small canvas with the closed bag
   let packed = { name: "" };

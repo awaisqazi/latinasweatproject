@@ -98,6 +98,7 @@ const BOOK = {
       { words: "And my light got very, very small.", light: 0.02, hush: 1, crowd: 0, xochi: 0.6, face: true },
       { words: "But look! The people were still there. So class went to them: a gallery that glowed pink, and a room with golden walls.", light: 0.4, hush: 0.3, crowd: 5, poses: ["warrior", "breathe", "cheer"],
         who: ["run", "run", "run"], props: [["marble", -142, 20]] },
+      { words: "This time, neighbors opened their doors for us, like Chicago Art Department and Sanctuary Health.", draw: drawNeighborsDoors, close: 346 }
     ],
     talk: [["start", "We left our room. And I'm so little again."], [0.155, "I can't see. Are you still there?"], [0.2, "Wait. A light! Somebody's there!"], ["lantern 1", "No arches here. But look who came!"], ["lantern 2", "Golden walls! I'm warm again."], ["bell", "We're still us!"]],
     big: HER.said.D.words, after: HER.said.D.under
@@ -114,10 +115,11 @@ const BOOK = {
     pages: [
       { words: "Then a door opened. Wooden beams. Brick walls. One big space at Mural Park, with nothing in it but an echo.", light: 0.6, hush: 0.95, crowd: 0, xochi: 1.1 },
       { words: "So friends came to help set it up. Mats! Plants! Boxes and boxes and boxes!", light: 0.75, hush: 0.2, crowd: 7, poses: ["carry", "carry", "talk"], props: [["box", 140, 0]] },
+      { words: HER.holdsOneOpen, draw: drawShutAndOpen, close: 250, story: true },
       { words: "Tonight the gold scissors are ready, and the whole room will count down. Hurry! They're waiting for us!", light: 0.85, hush: 0, crowd: 5, poses: ["film", "clap", "cheer"], who: ["stand", "happy", "happy"], ribbon: true, year: "November 15, 2026" }
     ],
     talk: [["start", "A new home! It smells like wood and paint."], ["lantern 1", "So much room! What should we put here?"], ["lantern 2", "Everybody we met came along! Even the Hush."], [0.775, "Listen! They're going to count down!"], ["won", "We're home."]],
-    big: "20,000", after: "square feet of room to flow. That is our new home at Mural Park.",
+    big: "November 15, 2026", after: "LSP cut the ribbon on its new home at Mural Park.",
     ending: [
       { words: "And my light? Look around. My light is everybody.", light: 1, hush: 0, crowd: 9, poses: ["cheer", "dance", "clap"], who: ["happy", "happy", "happy"], year: "November 15, 2026" },
       { words: "The Hush? It stayed! It comes at the end of every class, when everybody lies down and rests. That is the good kind of quiet.", light: 0.8, hush: 0.35, crowd: 6, poses: ["rest"], face: true, mats: true },
@@ -126,6 +128,8 @@ const BOOK = {
   }
 };
 
+// In the chapter before this one you decided about a wall. Here she says what came of it.
+if (TWEAKS.showWall !== false) BOOK.muralpark.talk[1][1] = [BOOK.muralpark.talk[1][1], "No wall in the middle. Just room!"];
 
 const FOUNDERS = ["margarita", "vanessa", "vero"];
 const founderPuppet = id => buildPreset(HEROES.find(one => one.id === id));
@@ -377,6 +381,82 @@ function drawYouGraduate(brush, wide, tall, t) {
   });
   drawPerson(brush, "margarita", "clap", middle + 130, floor + 2, t, { size: 0.9, flip: true });
   drawPerson(brush, "you", "cheer", middle, floor + 8, t, { size: 1.08 });
+}
+
+// Pop-Up Weeks: one room glows pink, one glows like gold. Somebody inside holds each door, and here we come with our mats.
+// The doors have the same colors as the two in the level (story/lamp-popups.js).
+function drawNeighborsDoors(brush, wide, tall, t) {
+  const middle = wide / 2, floor = tall - 24, high = floor - 14;
+  Art.kit.box(brush, 0, 0, middle, high, "#a96b6e");                       // two walls, and one sidewalk in front of them
+  Art.kit.box(brush, middle, 0, middle, high, "#8a5a34");
+  Art.kit.box(brush, 0, high, wide, tall - high, "#b7a9ab");
+  Art.kit.line(brush, middle, 0, middle, high, 3, PAGE_INK);
+  Art.kit.line(brush, 0, high, wide, high, 3, PAGE_INK);
+  drawPageDoor(brush, middle - 104, high, 66, 104, { room: "#ffd3ec", light: "255, 214, 232", door: "#4c7680", side: -1, friend: { sleeve: "#7a4fb0", skin: "#b97a4a" } });
+  drawPageDoor(brush, middle + 104, high, 66, 104, { room: "#ffe7a8", light: "255, 240, 190", door: "#a4632f", side: 1, friend: { sleeve: "#17876f", skin: "#e0a878" } });
+  Art.kit.glow(brush, middle, 38, 62, "255, 226, 150", 0.8);               // Xochi flies between the doors, so you see both
+  drawFounder(brush, "mascot", "jump", middle, 56 + Math.sin(t * 1.7) * 3, 0.46, t);
+  drawPerson(brush, "margarita", "carryMat", middle - 54, floor + 5, t, { size: 0.82, flip: true });
+  drawPerson(brush, "vero", "carryMat", middle + 52, floor + 5, t + 0.5, { size: 0.8 });
+  drawPerson(brush, "you", "carryMat", middle, floor + 14, t + 0.2, { size: 0.9 });
+}
+
+// Mural Park: on the left a gray office door that stayed shut. On the right she holds a door open, and there is light behind it.
+function drawShutAndOpen(brush, wide, tall, t) {
+  const { box, line, inked, roundBox } = Art.kit, middle = wide / 2, floor = tall - 30, left = middle / 2, right = middle * 1.5;
+  box(brush, 0, 0, middle, tall, "#9d9aab");
+  box(brush, 0, floor, middle, tall, "#7d798e");
+  line(brush, 0, floor, middle, floor, 3, PAGE_INK);
+  inked(brush, () => roundBox(brush, left - 42, floor - 116, 84, 116, 4), "#5f5b74", 3, PAGE_INK);
+  inked(brush, () => brush.rect(left - 33, floor - 107, 66, 107), "#7b7791", 3, PAGE_INK);
+  for (const x of [left - 24, left + 4]) {                                 // two sleepy windows
+    inked(brush, () => roundBox(brush, x, floor - 92, 20, 28, 3), "#c4c1d2", 2.6, PAGE_INK);
+    inked(brush, () => roundBox(brush, x, floor - 92, 20, 13, 3), "#5f5b74", 2.6, PAGE_INK);
+  }
+  inked(brush, () => roundBox(brush, left - 15, floor - 50, 30, 8, 3), "#4a4660", 2.6, PAGE_INK);      // a slot for papers
+  inked(brush, () => Art.kit.circle(brush, left + 25, floor - 38, 3.4), "#c4c1d2", 2.2, PAGE_INK);
+
+  box(brush, middle, 0, middle, tall, "#c67c5c");                          // brick
+  for (let row = 0; row * 15 < floor - 10; row++) for (let i = 0; i < 7; i++) box(brush, middle + 4 + i * 30 - row % 2 * 15, 4 + row * 15, 24, 2, "rgba(94, 44, 40, 0.28)");
+  box(brush, middle, floor, middle, tall, "#dccfb8");
+  line(brush, middle, floor, wide, floor, 3, PAGE_INK);
+  drawPageDoor(brush, right + 27, floor, 54, 118, { room: "#fbe3a4", light: "255, 250, 222", door: "#2a8f86", side: 1 });
+  Art.kit.glow(brush, right - 27, floor, 44, "255, 236, 170", 0.9);        // light under the door that is still shut
+  inked(brush, () => brush.rect(right - 54, floor - 118, 54, 114), "#2a8f86", 3, PAGE_INK);
+  box(brush, right - 52, floor - 4, 50, 4, "#fff0b8");
+  for (const [up, long] of [[104, 46], [50, 38]]) inked(brush, () => roundBox(brush, right - 45, floor - up, 30, long, 2), "#37a89c", 2.4, "#1d6b65");
+  inked(brush, () => roundBox(brush, right - 10, floor - 70, 5, 30, 2), "#ffd23f", 2.2, PAGE_INK);
+  drawFounder(brush, "margarita", "holdDoor", right + 34, floor + 14, 1.1, t);
+  line(brush, middle, 0, middle, tall, 5, PAGE_INK);
+}
+
+// A doorway full of light, and its door wide open. side: where the door hangs, -1 is left and 1 is right.
+// friend: { sleeve, skin } somebody inside holds the door for us. You see a shoulder in the light, and a hand on the door.
+function drawPageDoor(brush, x, floor, wide, tall, { room, light, door, side, friend }) {
+  const { toy, inked, polygon, glow, roundBox } = Art.kit, hinge = x + side * wide / 2, edge = hinge + side * wide * 0.42;
+  toy(brush, () => brush.rect(x - wide / 2, floor - tall, wide, tall), room, 3, PAGE_INK, () => glow(brush, x, floor - tall * 0.45, wide, light, 1));
+  brush.fillStyle = "rgba(" + light + ", 0.6)";                            // and it falls on the floor
+  brush.beginPath();
+  polygon(brush, [x - wide / 2, floor + 1, x + wide / 2, floor + 1, x + wide * 0.8, floor + 34, x - wide * 0.8, floor + 34]);
+  brush.fill();
+  if (friend) drawInTheLight(brush, x, floor, wide, tall, side, friend.sleeve);
+  if (friend) Art.kit.inkedLine(brush, hinge - side * 9, floor - 50, hinge + side * 7, floor - 57, 9, friend.sleeve);
+  inked(brush, () => polygon(brush, [hinge, floor, edge, floor + 8, edge, floor - tall - 7, hinge, floor - tall]), door, 3, PAGE_INK);
+  inked(brush, () => polygon(brush, [edge - side * 8, floor - tall * 0.34, edge - side * 4, floor - tall * 0.33, edge - side * 4, floor - tall * 0.58, edge - side * 8, floor - tall * 0.57]), "#ffd23f", 2, PAGE_INK);
+  if (friend) inked(brush, () => roundBox(brush, hinge + side * 6 - 6, floor - 63, 12, 10, 5), friend.skin, 2.4, PAGE_INK);
+}
+
+// Somebody stands behind the door frame. You see a shoulder in the light, but not quite who it is.
+function drawInTheLight(brush, x, floor, wide, tall, side, sleeve) {
+  const { inked, roundBox, circle } = Art.kit, at = x + side * (wide / 2 + 5);
+  brush.save();
+  brush.beginPath();
+  brush.rect(x - wide / 2 + 1.5, floor - tall + 1.5, wide - 3, tall - 3);
+  brush.clip();
+  inked(brush, () => circle(brush, at, floor - 75, 14), "#4a3140", 3, PAGE_INK);                       // hair
+  inked(brush, () => roundBox(brush, at - 16, floor - 34, 32, 44, 6), "#4b4468", 3, PAGE_INK);
+  inked(brush, () => roundBox(brush, at - 21, floor - 63, 42, 40, 14), sleeve, 3, PAGE_INK);
+  brush.restore();
 }
 
 

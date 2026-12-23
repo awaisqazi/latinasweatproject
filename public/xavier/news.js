@@ -31,6 +31,8 @@ const NEWS = [
   { lamp: "graduation", song: "studio", flies: 1, seconds: 5, brings: 1, letters: "Negocios Now, 40 Under 40. March 14, 2026. Margarita, for her work with the community.", xochi: "Shh. She hasn't seen it yet." },
   { lamp: "graduation", song: "studio", flies: 0.8, seconds: 5, brings: 2, letters: "WGN, Daytime Chicago. Making yoga accessible to all.", also: "WGN9, Around Town. 2026. A visit to the studio.", xochi: "They said: yoga is for everybody. Wave!" },
   { lamp: "sweatfest", song: "sweatfest", flies: 1.2, seconds: 5, brings: 2, letters: "Chicago Reader. August 21, 2026. Graduation night at the Pilsen studio.", xochi: "They wrote about your night!" },
+  { lamp: "gala", song: "gala", seconds: 8, brings: 3, letters: "ABC7 Chicago, Windy\u00a0City\u00a0Weekend. September 25, 2026. How a community came together.", xochi: "On TV, the same day as the gala!" },
+  { lamp: "nextpage", song: "muralpark", calm: true, seconds: 8, brings: 0, letters: "Chicago Innovation Awards. November 17, 2026. A Chicago Neighborhood Award for the 200 Hour Yoga Teacher Training.", xochi: "That's the training YOU did!" }
 ];
 
 const SEE_IT_FIRST = 0.8;       // a very quick tap comes from the picture before. It does not count yet
@@ -1001,6 +1003,89 @@ const News = (function () {
     line(pen, x - 30, y - 108, x + 31, y - 108, 7, CREAM);
   }
 
+  // ---------- 12. a whole window of TVs, and the whole street stops ----------
+  const TV_SHOP = { brick: "#8a4f63", awning: [YELLOW, "#e07b1f"], inside: "#5a3f63", base: "#43304f", curtain: "#f3c7a0", lit: true };
+  const SMALL_TVS = [["star", "#c8443c"], ["mat", "#3f8f5f"], ["people", "#4c6fb0"], ["heart", "#b8733f"]];
+  function tvWall(box, a) {
+    const shop = shopWindow(box, a), side = box.wide > 1000 && !a.up ? 170 : 0, { glass } = shop;
+    if (a.up) { glass.tall = 306; glass.y += 40; shop.win = { x: box.left + 30, y: glass.y - 190, wide: box.wide - 60, tall: 190 + glass.tall + 60 }; }
+    else shop.win = { x: glass.x - 46 - side, y: glass.y - 40, wide: glass.wide + 92 + side * 2, tall: glass.tall + 100 };
+    shop.small = a.up ? [0, 1, 2].map(i => ({ x: a.cx - 226 + i * 160, y: glass.y - 146, wide: 132, tall: 76 }))
+                      : side ? [0, 1, 2, 3].map(i => ({ x: i % 2 ? glass.x + glass.wide + 58 : glass.x - 58 - 118, y: glass.y + 4 + (i > 1) * (glass.tall / 2 + 14), wide: 118, tall: glass.tall / 2 - 50 })) : [];
+    return shop;
+  }
+  MOMENTS[12] = {
+    still(pen, box, a) {
+      const { foot, glass, win, small } = tvWall(box, a);
+      paintShop(pen, { ...box, upright: false }, win, foot, TV_SHOP);
+      paintSidewalk(pen, box, foot, "#d9bfae");
+      small.forEach((one, i) => paintSmallTV(pen, one, SMALL_TVS[i]));
+      paintLight(pen, box, "rgba(255, 190, 110, 0.24)", 0.02);
+      paintTV(pen, glass.x, glass.y, glass.wide, glass.tall, "#d08a3e", !a.up);
+      const back = a.up ? 9 : 14;                                                              // the back row is painted. It is a big crowd
+      for (let i = 0; i < back; i++) { const x = box.left + (i + 0.5) * box.wide / back; drawPerson(pen, viewer(12, i === 2 ? 3 : 20 + i, i % 3 ? "street" : "fancy"), pick(["stand", "clap", "talk"], i, 3), x, a.floor - 16, i, { size: a.size * 0.94, flip: x > a.cx }); }
+    },
+    live(brush, room, t, box, a) {
+      const { glass } = tvWall(box, a), low = box.bottom - (a.up ? 60 : 24), size = a.up ? 2.1 : 1.3, gap = a.up ? 128 : 150;      // the people you know stand in front, and you see their shoes
+      drawGlass(brush, NEWS[12].letters, glass.x, glass.y, glass.wide, glass.tall, t - 0.15, a.letters);
+      const front = [[viewer(12, 1, "fancy"), -2, "clap"], ["meche", -1, "cheer"], ["you", 0.04, "cheer"], ["beto", 1.05, "clap"], [viewer(12, 2, "fancy"), 2.05, "wave"]];
+      if (box.wide > 1000) front.unshift([viewer(12, 4), -3, "cheer"], [viewer(12, 5), 3.05, "clap"]);
+      front.forEach(([who, place, pose], i) => {
+        const come = glide(t, 0.1 + i * 0.1, 0.6), from = place < 0 ? -1 : 1;
+        person(brush, who, come < 1 ? "walk" : pose, a.cx + place * gap + from * (1 - come) * 300, low + (i % 2) * 14, t + i, { size, flip: place > 0 });
+      });
+      person(brush, "xavier", "cheer", a.cx + gap * 0.55, low + (a.up ? 24 : 16), t + 0.3, { size });
+    }
+  };
+  function paintSmallTV(pen, { x, y, wide, tall }, [kind, color]) {
+    shape(pen, color, () => roundBox(pen, x - 11, y - 11, wide + 22, tall + 34, 13), 5, () => fill(pen, x + wide, y - 12, 14, tall + 40, SHADE));
+    shape(pen, SCREEN, () => roundBox(pen, x, y, wide, tall, 9), 4);
+    const mx = x + wide / 2, my = y + tall / 2, s = tall * 0.32;
+    if (kind === "star") flat(pen, YELLOW, () => star(pen, mx, my + 2, 5, s * 1.15, s * 0.55, 0));
+    if (kind === "mat") sketchMat(pen, mx, my, s * 1.05);
+    if (kind === "heart") flat(pen, "#f0788c", () => { pen.moveTo(mx, my + s); pen.bezierCurveTo(mx - s * 2, my - s * 0.2, mx - s * 0.9, my - s * 1.5, mx, my - s * 0.4); pen.bezierCurveTo(mx + s * 0.9, my - s * 1.5, mx + s * 2, my - s * 0.2, mx, my + s); });
+    if (kind === "people") for (let i = -1; i < 2; i++) { flat(pen, CREAM, () => circle(pen, mx + i * s, my - s * 0.2, s * 0.26)); curve(pen, [mx + i * s - s * 0.34, my - s * 0.8, mx + i * s - s * 0.3, my + s * 0.1, mx + i * s, my + s * 0.2, mx + i * s + s * 0.3, my + s * 0.1, mx + i * s + s * 0.34, my - s * 0.8], s * 0.16, CREAM); line(pen, mx + i * s, my + s * 0.15, mx + i * s, my + s * 0.9, s * 0.3, CREAM); }
+    for (const i of [0, 1]) flat(pen, CREAM, () => circle(pen, x + wide - 8 - i * 15, y + tall + 12, 4.5));
+  }
+
+  // ---------- 13. not watched. Held ----------
+  function heldBlock(box, a) {
+    const wide = a.up ? 470 : Math.min(640, box.wide - 240), tall = a.up ? Math.max(296, a.letters * 11.4) : 250, y = box.bottom - tall - (a.up ? 134 : 26);
+    return { x: a.cx - wide / 2, y, wide, tall };
+  }
+  MOMENTS[13] = {
+    still(pen, box, a) {
+      const block = heldBlock(box, a), foot = block.y + (a.up ? 74 : 90);
+      paintBricks(pen, box.left, box.top, box.wide, box.tall, "#a8573f", 9);
+      for (let x = a.cx - (a.up ? 258 : 560); x < box.right; x += a.up ? 344 : 380) {
+        shape(pen, "#5a3a2c", () => roundBox(pen, x - 14, a.under - 60, 200, a.up ? 330 : 260, 6), 6);
+        for (let i = 0; i < 6; i++) shape(pen, i < 3 ? "#cdeaf0" : "#e6f4ee", () => pen.rect(x + (i % 3) * 58, a.under - 46 + Math.floor(i / 3) * (a.up ? 152 : 118), 54, a.up ? 146 : 112), 4);
+      }
+      fill(pen, box.left, foot + 22, box.wide, box.bottom - foot, "#a9714a");
+      for (let i = -9; i < 10; i++) line(pen, a.cx + i * 90, foot + 24, a.cx + i * 190, box.bottom, 3, "#8f5c3b");
+      fill(pen, box.left, foot + 20, box.wide, 6, INK);
+      fill(pen, box.left, box.top, box.wide, box.tall, "rgba(255, 214, 140, 0.16)");
+      kit.glow(pen, a.cx, block.y - 80, a.up ? 290 : 260, "255, 226, 140", 0.8);
+      const people = a.up ? [[viewer(13, 1), -240], ["mate1", -140], ["mate3", 140], [friend("vero", "mate2"), 236]] : [["mate1", -376], [viewer(13, 1), -480], ["mate5", -584], [friend("vero", "mate2"), 380], ["mate3", 484], [viewer(13, 2), 584]];
+      people.filter(([who, dx]) => a.up || Math.abs(dx) < box.wide / 2 - 40).forEach(([who, dx], i) => drawPerson(pen, who, "clap", a.cx + dx, foot + 44, i, { size: a.up ? 1.9 : 1.6, flip: dx > 0 }));
+    },
+    live(brush, room, t, box, a) {
+      const block = heldBlock(box, a), hero = heroNow(), skin = hero.look && Me.ME.skin[hero.look.skin] || "#cf935f";              // these are YOUR hands
+      const lift = (1 - pop(t, 0, 0.6)) * 160 + (calmMotion ? 0 : Math.sin(t * 1.5) * 3), y = block.y + lift, s = a.up ? 86 : 70;
+      paintStar(brush, a.cx, y - s * 0.72, s);
+      shape(brush, WOOD, () => roundBox(brush, block.x, y, block.wide, block.tall, 14), 7, () => {
+        fill(brush, block.x, y, block.wide, 14, lighter(WOOD, 0.4));
+        for (let i = 1; i < 6; i++) curve(brush, [block.x, y + i * block.tall / 6, a.cx, y + i * block.tall / 6 + (i % 2 ? 12 : -9), block.x + block.wide, y + i * block.tall / 6], 3, darker(WOOD, 0.12));
+        fill(brush, block.x + block.wide - 24, y, 24, block.tall, SHADE);
+      });
+      shape(brush, CREAM, () => roundBox(brush, block.x + 38, y + 24, block.wide - 76, block.tall - 46, 8), 4);
+      letter(brush, NEWS[13].letters, block.x + 50, y + 28, block.wide - 100, block.tall - 54, a.letters, ON_PAPER);
+      const grip = a.up ? 44 : 42;
+      drawGrip(brush, block.x + 6, y + block.tall * 0.52, grip, skin, TEAL, -1);
+      drawGrip(brush, block.x + block.wide - 6, y + block.tall * 0.52, grip, skin, TEAL, 1);
+    }
+  };
+
 
   // ==========================================================
   //  5. A MOMENT IS A SMALL ROOM
@@ -1103,6 +1188,7 @@ const News = (function () {
     9: p => { fill(p, 0, 0, 100, 76, "#f3efe6"); at(p, 50, 39, 0.06, 0.18, b => drawMagazine(b, 300, 360)); at(p, 50, 26, 0.06, 1, b => flat(b, CREAM, () => star(b, 0, 0, 5, 12, 6, 0))); },
     10: p => { fill(p, 0, 0, 100, 76, "#bfe5ec"); fill(p, 0, 64, 100, 20, "#9aa0ab"); paintCamera(p, 50, 74, 0.25); },
     11: p => { fill(p, 0, 0, 100, 76, "#f6c9b0"); at(p, 50, 40, 0.05, 0.16, b => drawOpenPaper(b, -260, -180, 520, 360)); at(p, 50, 31, 0.05, 1, b => { shape(b, INK, () => polygon(b, [-24, -4, 0, -14, 24, -4, 0, 6]), 2); shape(b, INK, () => roundBox(b, -12, 1, 24, 10, 3), 2); line(b, 18, -3, 20, 12, 3, "#e9a23b"); }); },
+    12: p => { fill(p, 0, 0, 100, 76, TV_SHOP.inside); SMALL_TVS.forEach((one, i) => at(p, 8 + (i % 2) * 46, 8 + Math.floor(i / 2) * 34, 0, 0.36, b => paintSmallTV(b, { x: 0, y: 0, wide: 104, tall: 62 }, one))); }
   };
   function paintClip(x, y, wide, tall, paint) { return b => { b.beginPath(); roundBox(b, x, y, wide, tall, 14); b.clip(); paint(b); }; }
   function tinyTV(p, x, y, s, paint) {
@@ -1200,6 +1286,7 @@ const News = (function () {
   function paintFrame(pen, { n, x, y, size, turn, wide, tall }) {
     const w = wide / 2, h = tall / 2, glass = () => { pen.beginPath(); pen.rect(8 - w, 8 - h, wide - 16, tall - 16); };
     at(pen, x, y, turn, size, () => {
+      if (n === 13) return paintAwardShelf(pen);
       for (const side of [-1, 1]) line(pen, 0, -h - 12, side * 26, 2 - h, 2.4, INK);
       flat(pen, SHADE, () => roundBox(pen, 6 - w, 8 - h, wide, tall + 2, 4));
       shape(pen, pick(["#b8733f", "#8a5a34", "#e9a23b", "#2f6f68", "#c8443c"], n, 12), () => roundBox(pen, -w, -h, wide, tall, 5), 4);
@@ -1218,6 +1305,18 @@ const News = (function () {
     });
   }
 
+  // The last one is not in a frame. It stands on a small shelf, with one light next to it.
+  function paintAwardShelf(pen) {
+    shape(pen, WOOD, () => roundBox(pen, -56, 30, 112, 11, 3), 4);
+    for (const side of [-1, 1]) shape(pen, darker(WOOD, 0.25), () => polygon(pen, [side * 38, 41, side * 48, 41, side * 38, 54]), 3);
+    shape(pen, darker(WOOD, 0.1), () => roundBox(pen, -34, 6, 52, 24, 3), 4);
+    fill(pen, -26, 13, 36, 3, CREAM);
+    fill(pen, -26, 20, 26, 3, CREAM);
+    paintStar(pen, -8, -18, 27);
+    kit.glow(pen, 38, 8, 26, "255, 214, 120", 0.8);
+    shape(pen, "#fff4e1", () => roundBox(pen, 31, 12, 14, 18, 3), 3);
+    flat(pen, "#ff9d2e", () => { pen.moveTo(38, -4); pen.quadraticCurveTo(46, 9, 38, 11); pen.quadraticCurveTo(30, 9, 38, -4); });
+  }
 
   // Which frame is under this place? The number of the moment, or null.
   function frameAt(x, y) {

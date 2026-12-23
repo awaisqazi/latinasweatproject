@@ -142,6 +142,7 @@ function hadRoomBefore() {
 // ---------- where My room is ----------
 
 // "morgan": the white studio on Morgan Street. "mural": the big room at Mural Park.
+// "wall": the same studio, after the wall came. "boxes": moving day.
 // From these lamps of the Story on, My room is there.
 const ROOM_MOVES = { studio: "morgan", wall: "wall", popups: "boxes", muralpark: "mural" };
 const BEHIND_THE_DOOR = ["studioHome:", "room:studioFull"];      // in the chapter "studio" you need the key first. These steps come after it

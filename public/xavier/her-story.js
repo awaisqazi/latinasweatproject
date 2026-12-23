@@ -35,15 +35,22 @@ const HER = herTable({
   stillYourLight: "She is your teacher now. And I'm still your light.",
   twoNights: "Halloween night, 1993. A little girl in a princess dress was on her way to this city, and her dad was waiting.",
   oneSentence: "Your teacher ended her classes with one sentence. What's yours?",
+  holdsOneOpen: "Once, a door stayed shut for her. Now she holds one open.",
+  rememberGray: "Remember the gray room? This room has space for her street.",
+  microphone: "That's the training YOU did! Then Margarita went up to the microphone.",
   about: "She leads the studio. She is an engineer too, and she wrote a children's book!",
   said: herTable({
     A: {"words":"“You just took a class by an immigrant that lives here in Chicago.”","under":"Margarita, at the end of the classes she taught at a big yoga chain.","small":"The gray room in this game is made up."},
+    B: {"words":"“The power of the people is we have 20,000 square feet to flow.”","under":"Margarita, at the ribbon cutting."},
+    C: [{"words":"“This award belongs to the women of Chicago.”","under":""},{"words":"“It belongs to the immigrant community, the Latinos of Chicago, our allies, and in honor of the victims of Midway Blitz.”","under":""},{"words":"“Thank you for this.”","under":"Margarita, November 17, 2026."}],
     D: {"words":"“It has always been the people standing in this room.”","under":"Margarita, on graduation night. Chicago Reader, August 21, 2026."}
   }),
   notes: herTable({
     immigrant: {"checked":true,"ask":"What's an immigrant?","tell":["An immigrant is somebody who moved here from another country. To make a home."]},
     dreamer: {"checked":true,"ask":"What's a Dreamer?","tell":["Dreamers came here as kids. This is home.","Some have something called DACA. It lets them work here, two years at a time.","It doesn't say: stay for good. Many still wait for that."]},
-    ice: {"checked":true,"ask":"What's ICE?","tell":["ICE is a part of the government. It sounds like ice, but it is three letters: I, C, E.","Part of its job is about who may stay in this country.","The police officer and the crossing guard you know have a different job."]}
+    ice: {"checked":true,"ask":"What's ICE?","tell":["ICE is a part of the government. It sounds like ice, but it is three letters: I, C, E.","Part of its job is about who may stay in this country.","The police officer and the crossing guard you know have a different job."]},
+    honor: {"checked":true,"ask":"In honor of","tell":["It means: with love and respect for somebody."]},
+    victims: {"checked":true,"ask":"Victims","tell":["People who were hurt. Here, in the fall of 2025."]}
   })
 });
 

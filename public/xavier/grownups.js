@@ -44,6 +44,7 @@ const GrownUps = (() => {
     ["say", "Doña Meche, Don Beto and the children are made up, and so is every other neighbor in the game. What the neighbors did is true. Margarita, Vanessa and Vero are real: they founded the Latina Sweat Project. The small scenes with them are how the game tells the story, not a record of who did what on which day."],
     ["say", "About the whistle.", "A real whistle on the street was a warning: agents are near, look out, stay in if you need to. The game says this plainly and never plays that sound. In the game your child only practices passing a tune along. Please tell your child the difference."],
     ["more", "Tap for more: What the game leaves out.", `The game does not show tear gas, arrests, or the Broadview building. A man was killed by an ICE agent in Franklin Park on September 12, 2025. The game does not show or name this.`,
+      `The game's Día de los Muertos altar is "for people who died". A fence of lights beside it is for families who are apart.`
     ],
 
     ["head", "Your child can walk around this part"],
@@ -67,6 +68,7 @@ const GrownUps = (() => {
     ["dot", "Make a list together of five grown-ups they can go to. (The 19th)"],
     ["dot", `Tell them it is not their fault, and not your family's shame. "We belong here."`],
     ["dot", "If somebody you love is far away: keep them near with calls, letters and stories." +
+      " In the game there is a light for them." +
       " Far is not gone. (LAist, 2025)"],
 
     ["head", "If your family does not"],
