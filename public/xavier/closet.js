@@ -801,14 +801,14 @@ const Closet = (() => {
   }
 
   function tapTile(piece) {
-    const wasTrying = trying;
+    const wasTrying = trying, wasUnder = wasTrying && pieceOf(wasTrying).part === piece.part;      // your own piece was under the one you tried. So a tap on it brings it back
     if (isSecondTap(piece.id)) return;
     newOnes.delete(piece.id);
     trying = "";                                           // every tap ends the try-on
     if (isWaiting(piece)) notYet(piece);
     else if (wasTrying && pieceOf(wasTrying) === piece) takeOff("Go on. Try something on!");
     else if (!has(piece.id)) tryOn(piece);
-    else if (isOn(piece)) { setOn(person, piece.part, ""); takeOff("Your own is nice, too."); }
+    else if (isOn(piece) && !wasUnder) { setOn(person, piece.part, ""); takeOff("Your own is nice, too."); }
     else putOn(piece, shownWords(piece));
     showAll();
   }

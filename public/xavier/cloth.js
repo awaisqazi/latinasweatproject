@@ -353,7 +353,7 @@ const Cloth = (() => {
       if (isWaffle) waffle(b, side < 0 ? -66 : 32, 4, 34, 96, 4);
       fill(b, edge, () => b.rect(side < 0 ? -64 : 42, 100, 22, 14));
       if (side < 0) fill(b, SHADY, () => b.rect(-66, 0, 34, 116));
-      if (hasX) patchX(b, 49.4, 43.5, 8, CREAM, color);      // high on the sleeve, just where it is wide enough
+      if (hasX) patchX(b, 46.3, 46.5, 8, CREAM, color);      // as high as the whole X fits. Higher up, the ink line would cut a corner off
     }, THIN);
   }
 
