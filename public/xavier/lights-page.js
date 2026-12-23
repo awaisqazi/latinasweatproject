@@ -1003,6 +1003,7 @@ if (typeof Lights !== "undefined") (() => {
 
   // The arrow keys walk from bulb to bulb. Enter presses, and Escape goes back (game.js does that).
   addEventListener("keydown", event => {
+    if (typeof scene === "undefined") return;      // the files are still coming. Then there is no scene yet
     const way = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" }[event.code];
     if (scene !== "lights" || !way || event.metaKey || event.ctrlKey || event.altKey) return;
     event.preventDefault();
@@ -1014,7 +1015,7 @@ if (typeof Lights !== "undefined") (() => {
   }, true);
 
   // Another open tab turned on a bulb, or woke somebody up? saves.js heard it already. Here we write the words again.
-  addEventListener("storage", event => { if (event.key === "brinco-lights" && scene === "lights") tell(); });
+  addEventListener("storage", event => { if (event.key === "brinco-lights" && typeof scene !== "undefined" && scene === "lights") tell(); });
 
   PLUG_PAGES.lights = drawPage;
   Object.assign(Lights, { open, drawStrings });

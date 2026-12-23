@@ -1074,6 +1074,7 @@ const Closet = (() => {
 
   // The arrow keys walk from button to button, like the stick of a controller. Escape goes back.
   addEventListener("keydown", event => {
+    if (typeof scene === "undefined") return;                                      // the files are still coming. Then there is no scene yet
     if (scene !== "closet" || event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.repeat && ["Enter", "NumpadEnter", "Space"].includes(event.code)) return event.preventDefault();      // held down: that is one tap, or the shirt goes on and off all the time
     const way = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" }[event.code];
@@ -1088,6 +1089,7 @@ const Closet = (() => {
 
   // The other tab changed something? Then this page shows it, too. saves.js looked into the box just before.
   addEventListener("storage", event => {
+    if (typeof scene === "undefined") return;                                      // a page that closes still saves, and the new one hears it while its files are coming
     lookAgain();
     if (roomNews.now && roomNews.now.id === "redBox" && !boxWaits()) {            // you opened the red box over there. Then nobody talks about it here
       roomNews.now = null;
