@@ -24,7 +24,7 @@
   //  1. NUMBERS AND WORDS
   // ==========================================================
 
-  const QUIET = [6.5, 6, 5.2, 4.5, 3.8, 3.1, 2.4, 1.8, 1.3];     // seconds of quiet between the bangs. They get shorter and shorter
+  const QUIET = [6.5, 5.2, 4, 3, 2.2, 1.5];                      // seconds of quiet between the bangs. They get shorter and shorter. All together the noise takes about half a minute
   const BANGS = 3, BANG_APART = 0.6;                             // bang, bang, bang
   const IN = 1.9, OUT = 1.9;                                     // seconds for one breath in, and one breath out
   const ALONE = 5;                                               // nobody touches for this long? Then the breath goes on by itself
@@ -33,9 +33,10 @@
   const WALK_IN = 1.1;                                           // seconds from the door to a mat
   const TO_WALL = 1.8, SEES_YOU = 3.2;                           // Doña Meche walks to the new wall and looks at it. After so many seconds she looks at you
   const NAME_IT = 5.5, TOO_LOUD = 4.5;                           // so many seconds these two lines stay. You breathe on, and no fast thumb can skip them
+  const STAYS = 4.5;                                             // a line that answers your tap stays at least this long, however fast you tap
   const PACK = 2, WALK_OUT = 5.2;                                // seconds to stand up and roll the mats, and then to walk to the street
   const RING_ALONE = 0.22, RING_WITH_YOU = 0.07;                 // how fast a lost ring comes back by itself: nobody touches, or you breathe. Your breath out is much faster
-  const TRICK_SHOWN = 4;                                         // so many times the noise comes with words: when to wait, and when to breathe out
+  const TRICK_SHOWN = 3;                                         // so many times the noise comes with words: when to wait, and when to breathe out
 
   // The big things that go in a box. The first one you have is the one. "saved" is its name in home.js.
   const BIG_THINGS = [["couch", "the couch"], ["desk", "the front desk"], ["speakers", "the big speaker"], ["board", "the welcome board"],
@@ -1015,7 +1016,7 @@
   }
 
   const PAGES = WALL ? [
-    { words: "Earlier that year, the building was sold.", light: 0.5, crowd: 4, poses: ["stand", "talk"], draw: drawBuilding, close: 262, fly: [-86, 46] },
+    { words: "Earlier that year, the building was sold.", light: 0.5, crowd: 4, poses: ["stand", "talk"], shoes: true, draw: drawBuilding, close: 262, fly: [-86, 46] },
     { words: "One day there was a wall, right through the middle of our room.", light: 0.3, crowd: 0, draw: drawTheWall, fly: [-134, 66] },
     { words: "A much smaller room. And everybody still wanted to come.", light: 0.6, crowd: 0, draw: drawSmallRoom, fly: [40, 74] }
   ] : [
@@ -1035,12 +1036,15 @@
     { hand: "tap", spots: gapSpots, say: "Tap the little space.", done: room => comeIn(room, who), ...more }
   ];
 
+  // A line that answers your tap. First no fast thumb can take it away. Then it stays for so many seconds more, and a tap goes on.
+  const answer = (say, more, start) => [{ slow: true, seconds: STAYS, say, start }, { seconds: more, say }];
+
   const boxSpots = room => { const at = placesOf(room.box), seat = seatOf(room, "thing"); return [{ id: "from", x: seat.x, y: seat.y - 40 * seat.size, size: 46 * seat.size }, { id: "to", x: at.box.x, y: at.box.y - 34 * at.size, size: 44 * at.size }]; };
 
   const greenMat = [
     { slow: true, seconds: SEES_YOU + 1.4, start: room => Object.assign(room.my, { door: ["meche"], lookSince: room.time }) },      // she looks at the wall. She looks at you
     ...makeSpace(["meche"], "Slide your mat over."),
-    { say: "Her window is behind the wall now. She picked the spot next to you.", start: room => { room.my.sunny = true; } }
+    ...answer("Her window is behind the wall now. She picked the spot next to you.", 6, room => { room.my.sunny = true; })
   ];
   const bigBox = [
     { hand: "drag", spots: boxSpots, say: room => [room.my.thing.words, "Slide it in the box."],
@@ -1059,7 +1063,7 @@
       each: (room, who) => turn(room, [who]), done: room => { turn(room, ["friend5", "friend7"]); room.my.push = { left: 1, right: 1 }; } },
     { hand: "tap", spots: gapSpots, say: "Tap the little space.", done: room => { turn(room, ["friend3", "friend4"]); comeIn(room, ["friend3", "friend4"]); } },
     ...makeSpace(["beto", "xavier"], "Slide a mat over."),
-    { seconds: 7.5, say: "Everybody here today has a spot. Elbows and all!", start: room => { room.my.zip = room.time + WALK_IN; } }
+    ...answer("Everybody here today has a spot. Elbows and all!", 3, room => { room.my.zip = room.time + WALK_IN; })      // arms go up like a zipper, and nobody misses it
   ];
 
   function turn(room, who) {

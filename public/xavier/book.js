@@ -18,6 +18,9 @@
 //    words   what it says
 //    light   how big Xochi's light is, 0 to 1      hush   how gray the air is, 0 to 1
 //    crowd   how many people, and their poses are in people.js. They wake up when there is more light.
+//    seed    a number. Another number brings other people. Without it, they are the people of this chapter
+//    awake   true: this crowd is awake from the first moment. Nobody has to wake up here
+//    shoes   true: this page is on a street, so people in yoga clothes wear shoes
 //    who     what Margarita, Vanessa and Vero are doing (leave it out and they are not there. "" means: this one is not there)
 //            "wave": they wave one after the other, when their name comes
 //    props   things around them: [what, how far from the middle, how high]
@@ -78,8 +81,8 @@ const BOOK = {
   },
   sweatfest: {
     pages: [
-      { words: "For one summer day, class had no walls at all. The whole street was the studio!", light: 0.85, hush: 0.15, crowd: 9, poses: ["dance", "pushup", "cheer", "warrior"] },
-      { words: "It starts with a run at sunrise. It ends with a dance party at night. Ready? The sun is coming up!", light: 0.9, hush: 0, crowd: 5, poses: ["jog", "jog", "cheer"], who: ["run", "run", "run"] }
+      { words: "For one summer day, class had no walls at all. The whole street was the studio!", light: 0.85, hush: 0.15, crowd: 9, poses: ["dance", "pushup", "cheer", "warrior"], awake: true },
+      { words: "It starts with a run at sunrise. It ends with a dance party at night. Ready? The sun is coming up!", light: 0.9, hush: 0, crowd: 5, poses: ["jog", "jog", "cheer"], who: ["run", "run", "run"], awake: true }
     ],
     talk: [["start", "Good morning, Pilsen!"], [0.3, "Water break! Then more running."], ["lantern 1", "Everybody came. Everybody!"], ["lantern 2", "I have NEVER been this big!"], ["bell", "Pachanga time!"]],
     big: "14 hours", after: "of moving together, from the sunrise run to the end of the dance party."
@@ -87,7 +90,7 @@ const BOOK = {
   gala: {
     pages: [
       { words: "It takes a lot of friends to keep a light going. So everybody dressed up for dinner, music and a fashion show.", light: 0.8, hush: 0.2, crowd: 6, poses: ["talk", "clap", "cheer"], who: ["happy", "stand", "dance"] },
-      { words: "But the Hush was close that night. By then, everybody knew: soon it would be time to leave Morgan Street.", light: 0.5, hush: 0.75, crowd: 6, poses: ["talk", "stand", "sit", "sway", "talk", "clap"], pairs: true, face: true }
+      { words: "But the Hush was close that night. By then, everybody knew: soon it would be time to leave Morgan Street.", light: 0.5, hush: 0.75, crowd: 6, poses: ["talk", "stand", "holdHand", "holdHand", "stand", "talk"], pairs: true, seed: 3666, face: true }
     ],
     talk: [["start", ["Look at us! So fancy.", "A museum, in fancy shoes. We brought the party."]], ["lantern 1", "All these friends came to help."], ["lantern 2", "The runway is all yours. Strut!"], [0.73, "Brr. Did you feel that? The Hush is back."], ["bell", "Whatever comes next, we're together."]],
     big: "$71,000", after: "and more was raised to help keep classes going."
@@ -222,16 +225,19 @@ function drawPageHush(brush, page, wide, tall, floor, t) {
 // People stand behind the founders. When there is light, they wake up one after another.
 // Is a high picture too narrow for all of them? Then every second one steps back into a row of their own.
 // pairs: they stand two and two and look at each other, like people who talk.
+// Under real words somebody said (quote) nobody has to wake up first: they all have their colors right away.
 function drawPageCrowd(brush, level, page, middle, floor, t, age) {
   const style = (CROWDS[level.id] || level).style || "street", howMany = page.crowd || 0, spread = Math.min(318, middle * 2 - 14);
   const back = floor > 180 && spread / howMany < (page.poses.includes("rest") ? 70 : 34) ? 30 : 3;      // who lies down needs more room
-  const people = Array.from({ length: howMany }, (_, i) => i);
+  const people = Array.from({ length: howMany }, (_, i) => i), number = page.seed || level.seed || (level.order || 0) * 40;
   if (back > 3) people.sort((a, b) => b % 2 - a % 2);                         // the row in the back is painted first
   for (const i of people) {
     const x = middle - spread / 2 + (i + 0.5) * spread / howMany + (page.pairs ? 6 - i % 2 * 12 : 0), pose = page.poses[i % page.poses.length], up = i % 2 * back;
-    const lit = page.light > 0.15 ? Math.max(0, Math.min(1, (age - 0.5 - Math.abs(x - middle) / 130) * 2)) : 0;
+    const lit = page.quote || page.awake ? 1 : page.light > 0.15 ? Math.max(0, Math.min(1, (age - 0.5 - Math.abs(x - middle) / 130) * 2)) : 0;
     if (page.mats || page.poses.includes("dog")) People.mat(brush, x, floor - 4 - (back > 3 ? up : 0), 0.8, Art.kit.pick(["#17b890", "#e4572e", "#7a5bb0", "#4c86c6"], i, 3));
-    People.draw(brush, People.make((level.seed || (level.order || 0) * 40) + i, style), pose, x, floor - 5 - up, t + i, { size: 0.86, awake: lit, flip: page.pairs ? i % 2 === 1 : i % 3 === 1 });
+    const who = People.make(number + i, style);
+    if (page.shoes && !who.shoes) who.shoes = "#f4efe6";
+    People.draw(brush, who, pose, x, floor - 5 - up, t + i, { size: 0.86, awake: lit, flip: page.pairs ? i % 2 === 1 : i % 3 === 1 });
   }
 }
 

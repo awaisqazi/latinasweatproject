@@ -1400,8 +1400,9 @@
     brush.fill();
   }
 
-  const PLAIN_FIRST = { words: "January 30, 2026. All over the country, people stood up and said: ICE out.", light: 0.6, draw: drawStreetPage, fly: [-84, 84] };
-  const GENTLE_FIRST = { words: "January 30, 2026. A day when neighbors stood up for each other.", light: 0.6, draw: drawStreetPage, fly: [-84, 84] };        // the family tells that part, or you walked around the fall
+  // The date of this day already stands on top of every page: see "year" at the end of this file.
+  const PLAIN_FIRST = { words: "All over the country, people stood up and said: ICE out.", light: 0.6, draw: drawStreetPage, fly: [-84, 84] };
+  const GENTLE_FIRST = { words: "A day when neighbors stood up for each other.", light: 0.6, draw: drawStreetPage, fly: [-84, 84] };        // the family tells that part, or you walked around the fall
   const NEXT_PAGES = [
     { words: "The LSP team took a vote. Should the doors stay open today?", light: 0.6, draw: drawVotePage, fly: [134, 90] },
     { words: "The doors stayed open. For everybody.", light: 0.9, draw: drawOpenPage, fly: [134, 90] },

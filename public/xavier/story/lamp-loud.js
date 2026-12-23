@@ -290,7 +290,7 @@
 
   const FACES = [9103, 9110];                              // they take the mat of whoever is you
   const TEACHERS = [9201, 9207, 9212, 9218, 9224].map((number, i) => ({ ...People.make(number, "yoga", i === 1 ? "wheels" : "shoes"), hat: "loudBand", glasses: i === 3 }));
-  const NOT_YET = [null, null, { pose: "film" }, { pose: "dance" }, { pose: "rest", face: "closed" }];     // what the last three do until they get it
+  const NOT_YET = [null, null, { pose: "film" }, { pose: "dance" }, { pose: "loudSit", face: "closed" }];  // what the last three do until they get it. The last one sits on the mat and rests
 
   // Who is in class today, and in which order they wake up. The first one waits for a fast song since the very first chapter.
   function theClass() {
@@ -489,7 +489,11 @@
   function touchWeights(room, kind) {
     const { my } = room, { price } = WEIGHTS[kind];
     if (isFree(room, kind) || savings.coins < price) return pickWeights(room, kind);
-    if (my.lit !== kind) { Object.assign(my, { lit: kind, litAt: room.time }); return Sound.play("tick"); }
+    if (my.lit !== kind) {
+      Object.assign(my, { lit: kind, litAt: room.time });
+      room.misses = 1;                                                                                    // now the see-through thumb comes at once: once more, and they are yours
+      return Sound.play("tick");
+    }
     if (room.beatTime > BENCH_RESTS && (my.calmHand || room.time - my.litAt > LOOKED)) return pickWeights(room, kind);
     my.hopAt = room.time;                                                                                 // too fast to be sure. They hop: yes, once more!
     Sound.play("tick");
@@ -511,11 +515,16 @@
       const kind = pairAt(room, x, y);
       room.my.touched = room.time;
       if (kind) { if (room.beatTime > 0.3) touchWeights(room, kind); return; }
+      if (room.my.lit) room.misses = 0;
       room.my.lit = "";                                                                                   // a touch somewhere else puts them down again
       if (++room.my.beside >= DRUMS && room.beatTime > 6) pickWeights(room, "little");                     // somebody drums on everything? Then the little ones hop into their hands
     },
     pick(room, beat, spot) { this.down(room); if (WEIGHTS[spot.id]) touchWeights(room, spot.id); },          // the keys end up here
-    hint(brush, room) { if (!room.my.lit && !(notToday(room) >= 0)) drawTapThumb(brush, room, room.byKeys ? room.glow : 0); },
+    hint(brush, room) {
+      const { lit, litAt } = room.my, kind = lit ? Object.keys(WEIGHTS).indexOf(lit) : room.byKeys ? room.glow : 0;
+      if (notToday(room) >= 0 || lit && room.time - litAt < 0.35) return;
+      drawTapThumb(brush, room, kind);
+    },
     play(room) { const { bench } = placesOf(room); return [["wait", 0.5], ["tap", bench.x[0], bench.words]]; }
   });
 
@@ -588,7 +597,7 @@
   //  4. THE PICTURE
   // ==========================================================
 
-  // The last teacher of the row lies on the floor first, so that place needs room on both sides.
+  // The last teacher of the row sits on the mat first, so that place needs room on both sides.
   // Where everything is. x is a part of the width (0.5 is the middle), y is steps, then how big.
   // class: the first one is Doña Meche, then the row behind you, then the row at the wall. The order is the order of theClass().
   const PLACES = {
@@ -716,6 +725,11 @@
     return { hip: [0, -33], chest: [0, -54], head: [shake(t, 19, far * 0.3), -72], kneeL: [-6, -17], kneeR: [6, -17], footL: [-7, 0], footR: [7, 0], elbowL: [-x + 1 + a * 0.4, (y - 54) / 2], elbowR: [x - 1 + b * 0.4, (y - 54) / 2], handL: [-x - 1 + a, y + b], handR: [x + 1 + b, y + a] };
   };
   for (const [name, pose] of [["loudHang", crowdArms(-28, 17, 1.6)], ["loudShaky", crowdArms(-74, 23, 3.4)]]) if (!People.hasPose(name)) People.addPose(name, pose, pose);
+  // Sitting on the mat with both arms around the knees, for somebody who still rests.
+  if (!People.hasPose("loudSit")) People.addPose("loudSit", t => {
+    const air = Math.sin(t * 1.4) * 0.8;
+    return { hip: [-9, -8], chest: [-7, -30 - air], head: [-2, -48 - air], kneeL: [21, -33], kneeR: [15, -37], footL: [23, 0], footR: [15, 0], elbowL: [2, -16], elbowR: [7, -16], handL: [20, -20], handR: [19, -19], floor: true };
+  });
 
   // How high the hands are now. What they carry stands on this line, so it never covers a face.
   function overHands(who, x, y, size, up) {
@@ -932,13 +946,19 @@
 
   // ---------- picking ----------
 
-  // The see-through thumb on the word of a pair: touch here. The weights and the price stay in sight.
+  // The see-through thumb on the button of a pair: touch here. It only comes to the edge, so you can still read the word.
+  // The first button has nobody on its left, so there it is a left thumb. side is -1 (left) or 1 (right).
   function drawTapThumb(brush, room, i) {
-    const { bench } = placesOf(room), x = bench.x[i] + 20 / view.scale, y = bench.words + 2, now = room.time % 1.6, down = now > 0.6 && now < 1;
+    const { bench } = placesOf(room), side = i === 0 ? -1 : 1, button = room.spots()[i], now = room.time % 1.6, down = now > 0.6 && now < 1;
     brush.save();
     brush.globalAlpha = 0.88;
     if (room.byKeys) drawKeys(brush, SHOW_TAP.keys, down ? SHOW_TAP.keys : [], bench.x[i], bench.y - 96 * bench.size);
-    else drawThumb(brush, () => ({ x: 0, y: 0, down }), now, x, y, Math.max(1.5, 1.7 / view.scale));
+    else {
+      const size = Math.max(1.2, 1.3 / view.scale), free = i === 1 ? (bench.apart - button.wide) / 2 : 99, out = Math.min(4.6 * size, free - 3 * size);      // the middle one has a neighbor: the thumb never points at that one
+      brush.translate(button.x + side * (button.wide / 2 + out), button.y + 6 * size);
+      brush.scale(side, 1);
+      drawThumb(brush, () => ({ x: 0, y: 0, down }), now, 0, 0, size);
+    }
     brush.restore();
   }
 
@@ -990,7 +1010,6 @@
       if (lit && room.beat.hand === "loudPick") drawPayingCoin(brush, room, x, bench.y + 6 * size, 52 * size);
     });
     brush.restore();
-    if (my.lit && room.beat.hand === "loudPick" && room.time - my.litAt > 0.35) drawTapThumb(brush, room, Object.keys(WEIGHTS).indexOf(my.lit));      // once more, and they are yours
     if (room.beat.hand === "loudPick" && !room.how.practice && !["middle", "big"].every(owned)) drawPurse(brush, room);
   }
   const lettersOf = () => Math.max(24, 17 / view.scale);
@@ -1080,7 +1099,7 @@
     if (room.beat.hand === "breathe") drawAir(brush, room, at.row[i], 14);
     if (end) return drawPerson(brush, who, room.beat.hand === "breathe" ? "breatheStand" : "cheer", x, y, t + (room.beat.hand === "breathe" ? 0 : i * 0.4), { size, flip: true });
     if (!follows) return drawPerson(brush, who, NOT_YET[i].pose, x, y, t + i, { size, flip: true, face: NOT_YET[i].face });
-    if (since < 0.5) return drawPerson(brush, who, "cheer", x, y, t, { size, flip: true });
+    if (since < 0.5) return drawPerson(brush, who, "cheer", x, y, t, { size, flip: true, from: NOT_YET[i].pose, blend: soft(since / 0.2) });      // who sat gets up
     drawLifter(brush, room, who, x, y, size, lagOf(i), t, { flip: true });
   }
 

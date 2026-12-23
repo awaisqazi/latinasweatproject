@@ -119,7 +119,7 @@
   // look: where the picture goes, a place in the room.
   // seen: true when the thing that the words tell you has happened. Only then a tap goes on. Before that, a tap makes everybody hurry.
   const BEATS = [
-    { say: "First day of classes. Everybody's outside!", seconds: 5, look: () => DOOR.x },
+    { say: "First day of classes. Everybody's outside!", seconds: 5, seen: room => room.beatTime > 2, look: () => DOOR.x },      // a new day begins. So these words stay two seconds, even when you tap very fast
     { hand: "muralApart", spots: handles, say: "Both of them. All the way!", look: () => DOOR.x,
       start(room) { room.my.friendsAt = now(room); },
       help(room) { room.my.helped = true; },
@@ -575,7 +575,8 @@
     paintFloor(pen, at);
     for (const x of WINDOWS) paintWindow(pen, x);
     paintHallway(pen);
-    if (!at.upright) { paintMatShelf(pen, -196); paintPoster(pen, 40, 0); }
+    if (at.upright) paintCalendar(pen, DOOR.x, wallTop + 30, 0.68);      // a phone sees only the doors at first. So there it hangs over them
+    else { paintMatShelf(pen, -196); paintCalendar(pen, 40, -234, 1.15); }
     paintPoster(pen, 610, 1);
     for (const x of [-60, 576, 880, 1040, 1200, 1400]) if (x > from) paintPost(pen, x, wallTop);
     kit.box(pen, from, -9, wide, 9, "#8c5a45");
@@ -714,6 +715,20 @@
       pen.fill();
       for (let i = 0; i < 3; i++) kit.line(pen, x - 18, -180 + i * 7, x + 18, -184 + i * 7, 4, kind ? "#2f4fa8" : CORAL);
     });
+  }
+
+  // Yesterday was the ribbon. The calendar on the wall says that today is the next day.
+  function paintCalendar(pen, x, top, size) {
+    pen.save();
+    pen.translate(x, top);
+    pen.scale(size, size);
+    kit.toy(pen, () => kit.roundBox(pen, -40, 0, 80, 78, 3), CREAM, 4, INK, () => kit.box(pen, -40, 0, 80, 27, CORAL));
+    kit.line(pen, -38, 27, 38, 27, 3, INK);
+    Object.assign(pen, { textAlign: "center", textBaseline: "middle", fillStyle: CREAM, font: 'bold 21px "Arial Rounded MT Bold", "Trebuchet MS", sans-serif' });
+    pen.fillText("NOV", 0, 15);
+    Object.assign(pen, { fillStyle: INK, font: 'bold 44px "Arial Rounded MT Bold", "Trebuchet MS", sans-serif' });
+    pen.fillText("16", 0, 54);
+    pen.restore();
   }
 
   function paintPlant(pen, x, foot, size, seed) {

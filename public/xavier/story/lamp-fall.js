@@ -35,8 +35,8 @@
   //  1. THE WORDS
   //  A line can have es, the same line in Spanish:
   //      { words: "...", es: "..." }
-  //  A person writes it, and a person checks it. When every line
-  //  has one, the button "Leer en español" shows up at the door.
+  //  A person writes it, and a person checks it. Never fill one in
+  //  yourself. As long as one is missing, nobody sees any of them.
   // ==========================================================
 
   const DOOR = {
@@ -68,7 +68,7 @@
 
   const TWO_HALLOWEENS = [
     { words: HER.twoNights, light: 0.2, draw: onPage(drawTwoHands), fly: [0, 84] },
-    { words: "Halloween night, 2025. A whole street was waiting.", light: 0.5, draw: onPage(drawFromAbove), button: "Next" }
+    { words: "Halloween night, 2025. A whole street was waiting.", light: 0.5, draw: onPage(drawWholeStreet), fly: [0, 60], button: "Next" }
   ];
 
   const PAGES_AFTER = [
@@ -80,8 +80,8 @@
 
   // Walking around is just as good. It loses nothing, and nobody can see later which way you took.
   const AROUND_PAGES = [
-    { words: "That fall was hard for many neighbors. They looked out for each other.", light: 0.6, draw: onPage(drawLookingOut) },
-    { words: "You can come back any time, or never. Both are fine.", light: 0.7, draw: onPage(drawAnyTime), button: "Go on" }
+    { words: "That fall was hard for many neighbors. They looked out for each other.", light: 0.6, draw: onPage(drawLookingOut), fly: [134, 116] },
+    { words: "You can come back any time, or never. Both are fine.", light: 0.7, draw: onPage(drawAnyTime), fly: [-150, 84], button: "Go on" }
   ];
 
   // One true thing after each part. The kitchen has none: that was you.
@@ -653,8 +653,9 @@
   // ---------- the morning after the first walk ----------
 
   function drawCorner(brush, wide, t) {
-    const middle = wide / 2, size = 2.1, floor = FLOOR + 12;
-    stamp(brush, "corner", wide, pen => {
+    // In a narrow picture everything moves to the right, so you are in it with both arms. Without arms you are wider.
+    const shift = Math.max(0, (heroNow().noArms ? 330 : 284) - wide / 2), middle = wide / 2 + shift, size = 2.1, floor = FLOOR + 12;
+    stamp(brush, "corner " + shift, wide, pen => {
       fade(pen, 0, 0, wide, FLOOR, ["#8cc4e6", "#ffe3b0"]);
       kit.glow(pen, 60, 210, 300, "255, 244, 200", 0.9);
       paintTree(pen, 150, FLOOR, 400, ["#f2a03d", "#e8743b", "#f7c04f"]);
@@ -746,67 +747,92 @@
     brush.restore();
   }
 
-  // ---------- Halloween night, 2025: the same street from above ----------
-  // Two rows of lights, and a river of small costumes in between.
+  // ---------- Halloween night, 2025: the whole street ----------
+  // You look over the heads of the neighbors on this side. On the other side stand just as many. In between goes a river of small costumes.
 
-  const RIVER = 42;
+  const FAR_SIDE = { zoom: 0.74, floor: 204, from: 560 };                                  // the houses over there: how big, where their sidewalk is, and which piece of 26th Street
+  const RIVER = [[256, 0.98, 60], [318, 1.16, 71], [390, 1.38, 85]];                       // the rows of kids: where their feet are, how big they are, and how far apart
+  const COSTUMES = ["ghost", "dinosaur", "princess", "taco", "cat", "tamal", "ghost", "wreath", "dinosaur", "taco", "crown", "cat"];      // cat, wreath and crown are only a hat
+  const STEPS_A_SECOND = 3.4;
 
-  function drawFromAbove(brush, wide, t) {
-    stamp(brush, "from above", wide, pen => {
-      box(pen, 0, 0, wide, 540, "#221a3d");
-      fade(pen, 0, 118, wide, 304, ["#4b3a66", "#3a2d55", "#4b3a66"]);
-      for (const y of [96, 408]) box(pen, 0, y, wide, 36, "#75628a");
-      for (const y of [132, 408]) line(pen, 0, y, wide, y, 4, INK);
-      for (let x = 20; x < wide; x += 88) box(pen, x, 268, 44, 5, "rgba(255, 244, 225, 0.16)");
-      let x = -30;
-      for (let i = 0; x < wide; i++) {                                                                          // roofs on both sides
-        const long = 120 + hash(i, 1) * 90;
-        for (const [top, tall] of [[-30, 124], [446, 130]]) {
-          const color = mix(["#b4513c", "#d3a15f", "#96463f", "#c96f55", "#9a5a42"][(i + (top > 0 ? 2 : 0)) % 5], "#2b2350", 0.55);
-          inked(pen, () => roundBox(pen, x, top, long - 8, tall, 5), color, 5, INK);
-          box(pen, x + 9, top + (top > 0 ? 9 : 0), long - 26, tall - 14, lighter(color, 0.07));
-          inked(pen, () => roundBox(pen, x + 24 + hash(i, top + 60) * 50, top > 0 ? 484 : 28, 26, 22, 3), darker(color, 0.2), 4, INK);
-          for (let k = 0; k * 22 < long - 30; k++) shape(pen, k % 2 ? CREAM : ["#e8705a", "#2f8f83", "#f2b84b"][i % 3], () => pen.rect(x + 11 + k * 22, top > 0 ? 432 : 88, 22, 18));
-          pen.lineWidth = 4;
-          pen.strokeStyle = INK;
-          pen.strokeRect(x + 11, top > 0 ? 432 : 88, Math.ceil((long - 30) / 22) * 22, 18);
-        }
-        x += long;
-      }
-      for (let k = 0; k * 58 < wide + 58; k++) for (const [y, shift] of [[116, 0], [424, 29]]) {
-        kit.glow(pen, k * 58 + shift, y + (y < 200 ? 18 : -18), 58, "255, 208, 110", 0.75);
-        paintFromTop(pen, k * 58 + shift, y, 1.15, someone(20 + (k + (y > 200 ? 7 : 0)) % 12), y < 200 ? 1 : -1);
+  function drawWholeStreet(brush, wide, t) {
+    const { zoom, floor, from } = FAR_SIDE;
+    stamp(brush, "whole street", wide, pen => {
+      fade(pen, 0, 0, wide, floor, ["#171538", "#4a3266"]);
+      pen.save();
+      pen.scale(zoom, zoom);
+      ART.litHouses(pen, from, wide / zoom, floor / zoom);
+      pen.restore();
+      box(pen, 0, floor - 3, wide, 20, "#8d82ad");                                                           // their sidewalk
+      line(pen, 0, floor + 17, wide, floor + 17, 4, INK);
+      fade(pen, 0, floor + 19, wide, 540 - floor, ["#54427a", "#3b3063", "#4b3a6c"]);
+      for (let x = 14; x < wide; x += 96) box(pen, x, 318, 52, 5, "rgba(255, 244, 225, 0.14)");
+      for (let k = 0; k * 66 < wide + 66; k++) {                                                              // the neighbors over there. Everybody has a light
+        const x = k * 66 + 14, y = floor + 6 + (k % 2) * 6, side = k % 3 === 1 ? -1 : 1;
+        kit.glow(pen, x, y + 6, 74, "255, 196, 96", 0.4);
+        drawPerson(pen, someone(20 + k % 12), "stand", x, y, k, { size: 0.94, flip: side < 0 });
+        ART.lantern(pen, x + side * 17, y - 32, 0.86, 1);
       }
     });
-    const flow = calmMotion ? 0 : t * 15, across = wide + 130, apart = across / (RIVER / 6);
-    for (let i = 0; i < RIVER; i++) {                                                                           // six rows, and nobody walks in a straight line
-      const row = i % 6, x = (Math.floor(i / 6) * apart + row * 61 + hash(i, 5) * 74 + flow * (0.9 + row * 0.03)) % across - 65, y = 178 + row * 37 + (hash(i, 6) - 0.5) * 16;
-      drawSmallCostume(brush, x, y + (calmMotion ? 0 : Math.sin(t * 5 + i * 2) * 1.6), i);
+    const flow = calmMotion ? 0 : t * 17, kids = kidPictures(brush, wide);
+    RIVER.forEach(([y, size, apart], row) => {
+      const many = Math.ceil((wide + 120) / apart), across = many * apart;
+      for (let i = 0; i < many; i++) {
+        const number = row * 5 + i * 7, x = (i * apart + row * 23 + (hash(number, 5) - 0.5) * 16 + flow * (1 + row * 0.12)) % across - 60, step = calmMotion ? 0 : t * STEPS_A_SECOND + hash(number, 6) * 2;
+        const picture = kids[number % kids.length][Math.floor(step) % 2], { wide: w, tall: h } = KID_PAPER, bob = calmMotion ? 0 : Math.abs(Math.sin(step * Math.PI)) * 3 * size;
+        shape(brush, "rgba(24, 16, 48, 0.3)", () => oval(brush, x, y + 1, 15 * size, 3.6 * size));
+        brush.drawImage(picture, x - w / 2 * size, y - bob - (h - 6) * size, w * size, h * size);
+      }
+    });
+    drawThisSide(brush, wide, t);
+  }
+
+  // Every costume is painted twice, once for each foot. Then the whole river is only copied.
+  const KID_PAPER = { wide: 74, tall: 88 };
+  const river = { sharp: 0, kids: [] };
+  function kidPictures(brush, wide) {
+    const sharp = Math.min(3, brush.canvas.width / wide * 1.3);
+    if (river.sharp !== sharp) Object.assign(river, { sharp, kids: COSTUMES.map((wears, i) => {
+      const kid = { ...People.make(6100 + i * 3, "street"), wears: HATS[wears] ? "hat" : wears, hat: wears, tall: wears === "ghost" ? 0.8 : 0.88 + hash(i, 8) * 0.2 };
+      return [-0.8, 0.8].map(step => kit.hiddenCanvas(KID_PAPER.wide, KID_PAPER.tall, sharp, pen => ART.kid(pen, kid, KID_PAPER.wide / 2, KID_PAPER.tall - 6, { step })));
+    }) });
+    return river.kids;
+  }
+
+  // The neighbors on this side, from behind. They hold their lights up for the kids.
+  const THIS_SIDE = { y: 508, apart: 132, size: 2.05 };
+  function drawThisSide(brush, wide, t) {
+    const { y, apart, size } = THIS_SIDE, many = Math.ceil(wide / apart / 2);
+    for (let k = -many; k <= many; k++) {
+      const x = wide / 2 + (k + 0.5) * apart, look = someone(32 + (k + 60) % 9), up = (hash(k + 9, 3) - 0.5) * 16 + (calmMotion ? 0 : Math.sin(t * 1.3 + k * 2) * 3);
+      const hand = { x: x + 51, y: y - 34 + up };
+      line(brush, x + 35, y + 22, hand.x, hand.y, 25, INK);
+      line(brush, x + 35, y + 22, hand.x, hand.y, 15, look.top);
+      ART.lantern(brush, hand.x, hand.y - 4, size * 0.9, 1);
+      inked(brush, () => circle(brush, hand.x, hand.y, 11), look.skin, 5, INK);
+      paintFromBehind(brush, x, y + (k % 3) * 5, look);
     }
   }
 
-  // One neighbor from above, with a light held out over the street.
-  function paintFromTop(pen, x, y, size, look, side) {
-    line(pen, x, y, x + 5 * size, y + side * 17 * size, 8 * size, INK);
-    line(pen, x, y, x + 5 * size, y + side * 17 * size, 4.6 * size, look.skin);
-    inked(pen, () => oval(pen, x, y, 16 * size, 9.5 * size), look.top, 3.6, INK);
-    inked(pen, () => circle(pen, x, y, 8.4 * size), look.hair, 3.4, INK);
-    inked(pen, () => circle(pen, x + 5 * size, y + side * 19 * size, 5.4 * size), "#fff3b8", 3, INK);
-  }
-
-  // Ghosts, dinosaurs, cats, crowns and one or two tamales. All from above, all very serious about candy.
-  function drawSmallCostume(brush, x, y, i) {
-    const kind = (i * 5 + Math.floor(i / 6)) % 6, color = [CREAM, "#58b56a", "#6d5fa8", "#f48fb4", "#f0d79a", "#ff8f3f"][kind];
-    brush.save();
-    brush.translate(x, y);
-    brush.scale(1.45, 1.45);
-    x = y = 0;
-    inked(brush, () => oval(brush, x, y, 11, 14), color, 3.6, INK);
-    if (kind === 1) for (const dx of [-12, -5, 2]) shape(brush, "#2f7d48", () => polygon(brush, [x + dx - 4, y - 3, x + dx + 4, y, x + dx - 4, y + 3]));
-    if (kind === 2) for (const dy of [-8, 8]) inked(brush, () => polygon(brush, [x + 1, y + dy - 4, x + 9, y + dy, x + 1, y + dy + 4]), color, 2.6, INK);
-    inked(brush, () => circle(brush, x + 2, y, 7.4), kind === 0 ? CREAM : kind === 3 ? YELLOW : kind === 4 ? "#8fbf6a" : kind === 5 ? "#f59a1b" : lighter(color, 0.12), 3, INK);
-    inked(brush, () => circle(brush, x + 12, y + 10, 4.6), "#ff8f3f", 2.6, INK);                             // a bag for the sweets
-    brush.restore();
+  // A head and two shoulders, seen from behind.
+  function paintFromBehind(pen, x, y, look) {
+    const { hairdo, hair, skin, top } = look, shine = lighter(hair, 0.16);
+    inked(pen, () => { pen.moveTo(x - 52, 560); pen.quadraticCurveTo(x - 54, y + 8, x - 20, y + 2); pen.lineTo(x + 20, y + 2); pen.quadraticCurveTo(x + 54, y + 8, x + 52, 560); pen.closePath(); }, top, 6, INK);
+    inked(pen, () => roundBox(pen, x - 12, y - 14, 24, 24, 8), darker(skin, 0.12), 5, INK);
+    for (const side of [-1, 1]) inked(pen, () => oval(pen, x + side * 31, y - 34, 6, 8), skin, 5, INK);
+    if (hairdo === "bun") inked(pen, () => circle(pen, x, y - 78, 14), hair, 6, INK);
+    if (hairdo === "puffs") for (const side of [-1, 1]) inked(pen, () => circle(pen, x + side * 24, y - 64, 17), hair, 6, INK);
+    if (hairdo === "long") inked(pen, () => roundBox(pen, x - 31, y - 44, 62, 74, 20), hair, 6, INK);
+    if (hairdo === "curls") inked(pen, () => { for (const [dx, dy] of [[-27, -30], [-25, -52], [-8, -68], [14, -66], [28, -48], [26, -26]]) circle(pen, x + dx, y + dy, 15); }, hair, 6, INK);
+    inked(pen, () => circle(pen, x, y - 38, 31), hairdo === "bald" ? skin : hair, 6, INK);
+    if (hairdo === "cap") inked(pen, () => { pen.moveTo(x - 32, y - 34); pen.arc(x, y - 38, 32, Math.PI * 0.97, Math.PI * 2.03); pen.closePath(); }, top === "#e8705a" ? "#4c86c6" : "#e8705a", 6, INK);
+    if (hairdo === "tail") inked(pen, () => { pen.moveTo(x - 9, y - 40); pen.quadraticCurveTo(x - 20, y, x + 2, y + 34); pen.quadraticCurveTo(x + 18, y, x + 9, y - 40); pen.closePath(); }, hair, 6, INK);
+    if (hairdo === "braids") for (const side of [-1, 1]) inked(pen, () => roundBox(pen, x + side * 20 - 8, y - 26, 16, 60, 8), hair, 5, INK);
+    pen.beginPath();
+    pen.arc(x, y - 38, 21, Math.PI * 1.1, Math.PI * 1.6);
+    pen.lineWidth = 6;
+    pen.strokeStyle = shine;
+    pen.stroke();
   }
 
   // ---------- after: the middle of November ----------
@@ -930,17 +956,17 @@
     brush.beginPath();
     brush.rect(left, 52, 848, sill - 52);
     brush.clip();
-    const move = Math.floor(t / 3.2) % 3, pose = ["breathe", "reach", "sway"][move];
-    for (const [who, dx, back] of [["mate1", -352, 1], ["mate2", -244, 0], ["mate3", -84, 1], ["mate5", 178, 1], ["mate4", 268, 0]]) {
+    const move = Math.floor(t / 3.2) % 3, pose = ["breathe", "reach", "sway"][move], up = heroNow().noArms ? "breathe" : "reachUp";      // without arms you breathe with them. No chalk person fits over your head here
+    for (const [who, dx, back] of [["mate1", -352, 1], ["mate2", -272, 0], ["mate5", -170, 1], ["mate3", -96, 1], ["mate4", 266, 0]]) {
       People.mat(brush, middle + dx, 390 - back * 12, 1.7, matColor(who));
       drawPerson(brush, who, calmMotion ? "breathe" : pose, middle + dx, 390 - back * 12, t + dx, { size: 1.72 });
     }
-    People.mat(brush, middle - 160, 398, 1.8, matColor("you"));
-    drawPerson(brush, "you", calmMotion ? "breathe" : ["breathe", "reachUp", "breathe"][move], middle - 160, 398, t, { size: 1.8 });
-    People.mat(brush, middle + 60, 398, 1.8, "#7a5bb0");
-    drawPerson(brush, "margarita", "wave", middle + 60, 398, t, { size: 1.85 });                              // your teacher is in the row, with everybody
+    People.mat(brush, middle + 134, 398, 1.8, "#7a5bb0");
+    drawPerson(brush, "margarita", "wave", middle + 134, 398, t, { size: 1.85 });                             // your teacher is in the row, with everybody
+    People.mat(brush, middle, 398, 1.8, matColor("you"));
+    drawPerson(brush, "you", calmMotion ? "breathe" : ["breathe", up, "breathe"][move], middle, 398, t, { size: 1.8 });
     brush.restore();
-    for (const x of [middle - 212, middle, middle + 212]) line(brush, x, 52, x, sill - 2, 9, INK);
+    for (const x of [middle - 212, middle + 212]) line(brush, x, 52, x, sill - 2, 9, INK);
     line(brush, left, 52, left, sill, 8, INK);
     line(brush, right, 52, right, sill, 8, INK);
     inked(brush, () => roundBox(brush, left - 32, sill - 4, 912, 22, 5), "#8a7bab", 7, INK);
@@ -1104,15 +1130,16 @@
     });
     person(brush, someone(11, { hairdo: "bun" }), "talk", middle - 34, FLOOR - 40, t, { size: 1.95 });
     person(brush, someone(12, { hairdo: "cap" }), "carry", middle + 60, FLOOR + 10, t, { size: 2.1, flip: true });      // a box for the neighbor
-    person(brush, someone(13), "talk", middle + 236, FLOOR + 10, t + 2, { size: 2.1 });
-    person(brush, someone(14, { size: 0.64, head: 1.3 }), "stand", middle + 304, FLOOR + 12, t, { size: 2.2, flip: true });
-    person(brush, someone(15, { hairdo: "long" }), "stand", middle + 372, FLOOR + 10, t + 1, { size: 2.05, flip: true });
-    person(brush, someone(16, { hairdo: "tail" }), "clap", middle - 236, FLOOR + 10, t + 1, { size: 2.1 });
-    drawCup(brush, middle + 268, FLOOR - 92, 1.5, t, "#5ad1c0");
+    const near = fits(wide, 270) ? 236 : 166;                                                                 // in a narrow picture the next two stand closer, and the last two stay at home
+    person(brush, someone(13), "talk", middle + near, FLOOR + 10, t + 2, { size: 2.1 });
+    drawCup(brush, middle + near + 32, FLOOR - 92, 1.5, t, "#5ad1c0");
+    if (fits(wide, 304)) person(brush, someone(14, { size: 0.64, head: 1.3 }), "stand", middle + 304, FLOOR + 12, t, { size: 2.2, flip: true });
+    if (fits(wide, 372)) person(brush, someone(15, { hairdo: "long" }), "stand", middle + 372, FLOOR + 10, t + 1, { size: 2.05, flip: true });
+    person(brush, someone(16, { hairdo: "tail" }), "clap", middle - near, FLOOR + 10, t + 1, { size: 2.1 });
   }
 
   function drawAnyTime(brush, wide, t) {
-    const middle = wide / 2, x = middle - 60;
+    const middle = wide / 2, narrow = !fits(wide, 330), x = middle - (narrow ? 4 : 60);
     stamp(brush, "any time", wide, pen => {
       fade(pen, 0, 0, wide, FLOOR, ["#8cc4e6", "#ffe3b0"]);
       paintWallWithDoor(pen, x - 330, x + 330, FLOOR, 30, x, 1, color => color);
@@ -1121,8 +1148,8 @@
       paintMarigolds(pen, x - 150, FLOOR + 4, 1.4);
       paintMarigolds(pen, x + 330, FLOOR + 6, 1.3);
     });
-    person(brush, "margarita", "wave", x + 176, FLOOR + 8, t, { size: 2.4, flip: true });
-    person(brush, "you", "wave", x - 260, FLOOR + 14, t, { size: 2.35 });
+    person(brush, "margarita", "wave", x + (narrow ? 156 : 176), FLOOR + 8, t, { size: 2.4, flip: true });
+    person(brush, "you", "wave", x - (!narrow ? 260 : heroNow().noArms ? 148 : 166), FLOOR + 14, t, { size: heroNow().noArms ? 1.5 : 2.35 });      // in a narrow picture you stand closer, or nobody would see you
   }
 
 
@@ -1283,13 +1310,13 @@
       kit.glow(pen, middle, FLOOR - 110, 420, "255, 206, 120", 0.5);
     });
     lampRow(brush, wide, 40, t);
-    person(brush, "meche", "wave", middle + 150, FLOOR - 10, t + 140, { size: 2.4, flip: true });
-    drawCart(brush, middle + 238, FLOOR - 8, t, { size: 1.7, lid: 0.5, steam: 1 });                        // in front of her, so the whole sign can be read
-    const all = [["dad", -286, "stand", 2.3], ["tia", -146, "stand", 2.35], ["beto", -2, "stand", 2.4], ["girl", -216, "wave", 2.4], ["dino", -78, "stand", 2.4], ["xavier", 66, "stand", 2.4]];
-    for (const [number, dx] of [[53, -390], [54, -496], [55, 424], [56, 530]]) if (fits(wide, dx)) person(brush, someone(number), number % 2 ? "stand" : "wave", middle + dx, FLOOR + 4, t + number, { size: 2.25, flip: dx > 0 });
+    person(brush, "meche", "wave", middle + 106, FLOOR - 10, t + 140, { size: 2.4, flip: true });
+    drawCart(brush, middle + 238, FLOOR - 8, t, { size: 1.7, lid: 0.5, steam: 1 });                        // in front of her, so the whole sign can be read. The pot stays beside her face
+    const all = [["dad", -304, "stand", 2.3], ["tia", -168, "stand", 2.35], ["beto", -30, "stand", 2.4], ["girl", -236, "wave", 2.4], ["dino", -100, "stand", 2.4], ["xavier", 40, "stand", 2.4]];
+    for (const [number, dx] of [[53, -408], [54, -512], [55, 424], [56, 530]]) if (fits(wide, dx)) person(brush, someone(number), number % 2 ? "stand" : "wave", middle + dx, FLOOR + 4, t + number, { size: 2.25, flip: dx > 0 });
     for (const [who, dx, pose, size] of all) person(brush, who, pose, middle + dx, FLOOR + (["girl", "dino", "xavier"].includes(who) ? 22 : 6), t + dx, { size, flip: dx > 60 });
-    hangWhistle(brush, middle - 2, FLOOR + 6, 2.4, WHISTLE_COLORS[0]);
-    hangWhistle(brush, middle - 146, FLOOR + 6, 2.3, WHISTLE_COLORS[1]);
+    hangWhistle(brush, middle - 30, FLOOR + 6, 2.4, WHISTLE_COLORS[0]);
+    hangWhistle(brush, middle - 168, FLOOR + 6, 2.3, WHISTLE_COLORS[1]);
   }
 
 

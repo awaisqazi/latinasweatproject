@@ -151,6 +151,7 @@
   // Walk to the next stop.
   function walkTo(stop, more) {
     return { hand: "walk", stop, to: partOfWay(stop), seconds: WAY / WALK_SPEED, soft: true, move: copyMe, tooFast, ...more,
+             start(room) { rememberWay(stop); if (more.start) more.start(room); },
              done(room) { room.my.met = true; room.my.farthest = partOfWay(stop); if (more.done) more.done(room); } };
   }
 
@@ -180,8 +181,38 @@
     { say: "Everybody got to school. Every one.", at: "school" },
     { hand: "tap", who: "xavier", say: "¿Mañana?", at: "school", start: room => { room.my.asks = true; }, each: wave },
     { say: "Mañana.", at: "school", done: room => { room.my.byeAt = room.my.byeAt || room.time; } },
-    { slow: true, seconds: 7, at: "school", start: walkHome }
+    { slow: true, seconds: 7, at: "school", start: walkHome, done: () => rememberWay("") }
   ];
+
+  // ---------- your place on the way ----------
+  // This is a long walk. Did you stop in the middle of it? Then it goes on where you were, and not at the first stoop.
+
+  // COMES: who holds a hand when you set off to this stop, from the front to the back. BEHIND_YOU: how far behind you they walk.
+  const COMES = { snail: [], girl: [], dino: ["girl"], leaves: ["dino", "girl"], fourth: ["dino", "girl"], curb: ["dino", "girl", "fourth"], school: ["dino", "girl", "middle", "fourth", "back"] };
+  const BEHIND_YOU = [126, 176, 236, 304, 372];
+  const firstTime = () => { const now = Story.isOn() && Story.now(); return Boolean(now) && now.lamp === "fall" && !Story.isLit("fall"); };
+
+  function rememberWay(stop) {
+    if (!firstTime() || (boxes.fall.walk || "") === stop) return;
+    boxes.fall.walk = stop;
+    keepBox("fall");
+  }
+
+  // Puts you and everybody who walks with you where you were, and starts with that beat.
+  function goOnFrom(room, my, stop) {
+    const names = Object.keys(STOPS), before = names[names.indexOf(stop) - 1], farther = where => names.indexOf(stop) > names.indexOf(where);
+    my.farthest = room.walked = partOfWay(before);
+    Object.assign(my, { from: stop, met: true, touched: true, zip: 1, over: true, leap: 1 });
+    if (farther("leaves")) Object.assign(my, { leavesAt: -9, leafLeap: 1 });
+    my.x = START + my.farthest * WAY + my.leap * LEAP + my.leafLeap * LEAF_LEAP;
+    COMES[stop].forEach((name, i) => Object.assign(my.line[name], { x: my.x - BEHIND_YOU[i], y: 0, want: true, join: 1 }));
+    my.line.xavier.x = my.x - 76;
+    my.gray = GRAY * (1 - COMES[stop].length / 5);
+    if (stop === "school") Object.assign(my, { cars: 1, beto: { ...my.beto, x: AVENUE + 128, y: -14, does: "stop", isThere: true } });
+    else my.beto = { ...my.beto, x: my.x - 160, y: 150, does: "ride" };
+    room.idle = 0;
+    room.beatNow = beats.findIndex(beat => beat.stop === stop) - 1;
+  }
 
   function overThePuddle(room) {
     if (room.time - room.my.jumpAt > 1) room.my.jumpAt = room.time;        // nobody touched? Then you jump together now
@@ -220,11 +251,13 @@
     }
   }
 
-  function start() {
+  function start(room) {
     for (const name of ["beto", "xavier"]) Cartoons.puppet(name);           // their pictures are painted now, not while you walk
-    return { x: START, over: false, leap: 0, leavesAt: 0, leafLeap: 0, stride: 0, going: 0, line: homes(), beto: { x: DOORS.beto - 22, y: -70, stride: 0, going: 0, does: "sit" },
+    const my = { x: START, over: false, leap: 0, leavesAt: 0, leafLeap: 0, stride: 0, going: 0, line: homes(), beto: { x: DOORS.beto - 22, y: -70, stride: 0, going: 0, does: "sit" },
              zip: 0, paper: 0, paperOut: false, met: false, held: 0, sleeve: false, keys: false, gumAt: -9, stretch: 0,
              jumpAt: -9, twirlAt: -9, waveAt: -9, chinAt: -9, free: 0, touched: false, learned: false, asks: false, homeAt: 0, byeAt: 0, cars: 0, gray: GRAY, nudge: 0, farthest: 0, ahead: 0, eye: null };
+    if (firstTime() && Object.keys(COMES).includes(boxes.fall.walk)) goOnFrom(room, my, boxes.fall.walk);
+    return my;
   }
 
 
@@ -243,7 +276,7 @@
     moveLine(room, my, dt);
     moveBeto(room, my, dt);
     if (room.beat.corner || room.beat.far || room.beat.at) my.cars += ((my.beto.isThere ? 1 : 0.5) - my.cars) * Math.min(1, dt * (my.beto.isThere ? 2.2 : 0.5));
-    my.zip = toward(my.zip, room.time > 1 && my.line.xavier.gone <= AT_DOOR ? 1 : 0, dt / 2.4);        // inside it is warm. So you see him smile
+    my.zip = toward(my.zip, (room.time > 1 || room.beatNow > 0) && my.line.xavier.gone <= AT_DOOR ? 1 : 0, dt / 2.4);        // inside it is warm. So you see him smile
     my.paper = toward(my.paper, my.paperOut ? 1 : 0, dt * 2.2);
     const many = LINE.filter(name => my.line[name].want).length;
     my.gray = toward(my.gray, GRAY * (1 - (many - 1) / 5), dt * 0.03);
@@ -433,10 +466,10 @@
     showHow(brush, room, my);
   }
 
-  // The first try waits for you: a see-through thumb goes down, slides to the right and stays there.
+  // The first try waits for you: a see-through thumb goes down, slides to the right and stays there. You see it again when you come back after a break.
   function showHow(brush, room, my) {
     const { finger, beat, box: { middle, right, bottom, upright } } = room, rests = finger && room.time - finger.since > 2.5;
-    if (!beat.first || my.learned || my.sleeve || room.beatTime < 1.2 || finger && !rests) return;
+    if (!beat.first && (!my.from || beat.stop !== my.from) || my.learned || my.sleeve || room.beatTime < 1.2 || finger && !rests) return;
     const pixel = 1 / view.scale, now = (room.beatTime - 1.2) % 3.2, x = upright ? middle + 10 : right - 210 * pixel, y = bottom - (upright ? 110 : 80) * pixel;
     brush.save();
     brush.globalAlpha = 0.85;

@@ -1388,13 +1388,19 @@
     burst(world, g.x, g.y - 68, 10, [GOLD, "#fff3bd", MARIGOLD]);
     const group = world.gadgets.filter(other => other.kind === "ofrendaCandle" && other.group === g.group);
     const lit = group.filter(candle => candle.lit).length;
-    if (lit < group.length) return say(world, g.x, g.y - 100, lit + " of " + group.length);
+    if (lit < group.length) return say(world, besideTheSign(world, g), g.y - 100, lit + " of " + group.length);
 
     const maker = group.find(candle => candle.path);
     if (maker) startPath(world, maker);
     else say(world, g.x, g.y - 100, "All lit!");
     Sound.play("ribbon");
     for (const candle of group) burst(world, candle.x, candle.y - 60, 8, PETALS);
+  }
+
+  // A sign stands right next to this candle? Then "1 of 5" goes up on the other side, so you can read both.
+  function besideTheSign(world, g) {
+    const sign = world.signs.find(one => Math.abs(one.x - g.x) < 150 && Math.abs(one.y - g.y) < 40);
+    return sign ? g.x + Math.sign(g.x - sign.x) * 50 : g.x;
   }
 
   function startPath(world, g) {

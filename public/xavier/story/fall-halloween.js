@@ -737,6 +737,12 @@
     if (id === "notToday") { my.notToday = my.notToday || room.time; return; }
     if (!my.down[id]) my.down[id] = room.time;
   }
+  // The neighbor in the green door says it, with a tail at the bubble. That is all, and nobody asks twice.
+  function staysHome(room) {
+    const from = { name: "", x: doorX(MECHE) - room.my.cam, y: groundLine() - 110 };
+    room.say("Not today. I'll stay at my door.", from);
+    room.later(3, () => room.say("That's okay."));
+  }
   const isDown = (room, id) => room.my.down[id] ? smooth((room.time - room.my.down[id]) / 1.5) : 0;
 
   // How the first part ends: the light is up, the kids are on their way.
@@ -773,7 +779,7 @@
       // 6: wave, and they come down
       { hand: "tap", times: 2, say: "Doña Meche has candy. And opinions about every costume.",
         spots: room => porchSpots(room),
-        each(room, id) { if (id === "notToday") { room.count--; room.say("Not today. That's okay."); } comeDown(room, id === "anywhere" ? "back" : id); },
+        each(room, id) { if (id === "notToday") { room.count--; staysHome(room); } comeDown(room, id === "anywhere" ? "back" : id); },
         done(room) { for (const one of PORCHES) comeDown(room, one.id); comeDown(room, "notToday"); room.my.gray = 0.05; } },
       // 7: no words. Don Beto takes your light, and nods toward the kids
       { seconds: 7, slow: true, start: room => { room.my.waved = room.time; lastTwo(room); }, run(room, s) { Object.assign(room.my, { beto: s, end: smooth((s - 4.4) / 2) }); }, 
@@ -1062,16 +1068,22 @@
 
   const CARD = { zoom: 1.34, floor: 446, from: 640, people: 2, row: 484 };
 
-  function drawHalloweenCard(b, wide, t) {
-    const { zoom, floor, from, people, row } = CARD, sees = wide / zoom, G = floor / zoom, { on } = getStreet(), sharp = on.width / TILE;
-    b.save();
-    b.scale(zoom, zoom);
-    Art.background(b, { x: from, y: 420 - G, w: sees, h: 540 / zoom }, "fallNight", calmMotion ? 0 : t);
+  // The houses with every light on, from this place in the street on. sees: how much of it. G: where the people stand.
+  function drawLitHouses(b, from, sees, G) {
+    const { on } = getStreet(), sharp = on.width / TILE;
     for (let x = 0, at = from; x < sees; at = 0) {
       const long = Math.min(TILE - at, sees - x);
       b.drawImage(on, at * sharp, 0, long * sharp, on.height, x, G - FLOOR, long + 0.4, TALL);
       x += long;
     }
+  }
+
+  function drawHalloweenCard(b, wide, t) {
+    const { zoom, floor, from, people, row } = CARD, sees = wide / zoom, G = floor / zoom;
+    b.save();
+    b.scale(zoom, zoom);
+    Art.background(b, { x: from, y: 420 - G, w: sees, h: 540 / zoom }, "fallNight", calmMotion ? 0 : t);
+    drawLitHouses(b, from, sees, G);
     Art.ground(b, [{ x: -60, y: G }, { x: sees / 2, y: G }, { x: sees + 60, y: G }], 600, "fallNight");
     b.restore();
     glow(b, wide / 2, row - 60, 380, LAMP, 0.3);
@@ -1079,7 +1091,7 @@
     line.forEach((one, i) => { one.hop = one.big || calmMotion ? 0 : Math.max(0, Math.sin(t * 2.6 - i * 0.7)) * 5; });
     drawLine(b, line, t, one => [one.x, row, people]);
   }
-  CHAPTERS.fall.art.halloween = drawHalloweenCard;
+  Object.assign(CHAPTERS.fall.art, { halloween: drawHalloweenCard, litHouses: drawLitHouses, kid: drawKid, lantern: paintLantern });      // lamp-fall.js shows them on its pages
 
 
   // ==========================================================

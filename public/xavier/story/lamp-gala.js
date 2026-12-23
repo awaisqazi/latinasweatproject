@@ -386,19 +386,27 @@
   // ==========================================================
 
   // The first page: everybody really is dressed up. In the back your class, and in the middle you.
+  // Your class stands like in a class picture: in the gaps between the heads in front, or so high that the whole face is over them.
   const PLACES = { vanessa: -116, margarita: -62, vero: 78 };         // how far from the middle, like in book.js
+  const IN_THE_BACK = [[-58, 60, "clap"], [82, 54, "dance"], [-91, 38, "talk"], [-29, 38, "clap"], [42, 38, "talk"], [119, 18, "talk"]];      // how far from the middle, how far up, what they do. Whoever is farthest away comes first
+  const BEHIND_THREE = [[-61, 58, "clap"], [82, 54, "dance"], [-114, 30, "talk"], [-37, 38, "clap"], [40, 38, "talk"], [119, 18, "talk"]];      // are you Margarita? Then only three stand in front
+  const HER_LIGHT = 0.8;                    // Xochi shines behind the people, so nobody is pale
   function drawAllDressedUp(brush, wide, tall, t, age) {
-    const middle = wide / 2, floor = tall - 24, friends = MyClass.list(6), spread = Math.min(318, wide - 14), you = youOnPages();
-    friends.forEach((look, i) => {
-      const x = middle - spread / 2 + (i + 0.5) * spread / friends.length, up = i % 2 ? 26 : 4;
-      const lit = Math.max(0, Math.min(1, (age - 0.4 - Math.abs(x - middle) / 130) * 2));
-      People.draw(brush, dressedUp(look, i), ["clap", "film", "talk"][i % 3], x, floor - 5 - up, t + i, { size: 0.86, awake: lit, flip: i % 3 === 1 });
+    const middle = wide / 2, floor = tall - 24, you = youOnPages(), rolls = look => look.legs === "wheels" ? 1 : 0;
+    const friends = MyClass.list(6).map(dressedUp).sort((a, b) => rolls(a) - rolls(b));      // whoever rolls gets the last place. Nobody stands in front of it
+    const isLow = floor < 150;                                              // a low and wide picture, like on a tablet: the last row comes down a little, so no head is cut off
+    const xochi = { light: HER_LIGHT, flyLow: isLow ? [40 - middle, 52] : [6, 48] }, fly = xochiSpot(xochi, middle, 40, floor, t);      // she flies where no face is: on the left, or over you
+    drawPageLight(brush, xochi, fly, age);
+    (you ? IN_THE_BACK : BEHIND_THREE).forEach(([far, up, pose], i) => {
+      const lit = Math.max(0, Math.min(1, (age - 0.4 - Math.abs(far) / 130) * 2));
+      if (friends[i]) People.draw(brush, friends[i], pose, middle + far, floor - 5 - (isLow ? Math.min(up, 44) : up), t + i, { size: 0.86, awake: lit, flip: i % 3 === 1 });
     });
     const [margarita, vanessa, vero] = BOOK.gala.pages[0].who, stand = you ? PLACES : { ...PLACES, vanessa: -78, margarita: 0 };
     for (const [id, action, size] of [["vanessa", vanessa, 1], ["vero", vero, 1], ["margarita", margarita, you ? 1.08 : 1.2]]) if (!you || you.id !== id) drawHeroOnPage(brush, founderBest(founderPuppet(id)), action, middle + stand[id], floor + (id === "margarita" ? 3 : -1), size, t + stand[id]);
     if (you) drawHeroOnPage(brush, you, margarita, middle + 4, floor + 6, you.id === "mascot" ? 0.92 : 1.2, t + 0.2);
+    if (!you || you.id !== "mascot") drawPageXochi(brush, xochi, fly, t);      // are you Xochi? Then she does not fly over herself
   }
-  const firstPage = () => [{ ...BOOK.gala.pages[0], crowd: 0, who: null, close: 292, draw: drawAllDressedUp, button: "Next" }];
+  const firstPage = () => [{ ...BOOK.gala.pages[0], crowd: 0, who: null, xochi: false, close: 292, draw: drawAllDressedUp, button: "Next" }];      // xochi: false, because the picture draws her
   const nextPages = () => BOOK.gala.pages.slice(1);
 
   // The small picture on the string of lamps: the night windows, and two earrings.

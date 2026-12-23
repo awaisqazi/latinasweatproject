@@ -16,7 +16,8 @@ const LAMP_LOOK = {
   cold: "#a292bd", asleep: "96, 78, 124",                              // the evening on a dark lamp
   tassels: ["#ff5d8f", "#ffd23f", "#35a294", "#e4572e"],
   wide: 140, tall: 126,                                                // how big the paper ball is on its small canvas (360 by 440)
-  oneByOne: 0.14                                                       // seconds until the next lamp goes on, when you open this page
+  oneByOne: 0.14,                                                      // seconds until the next lamp goes on, when you open this page
+  lookFirst: 1.5                                                       // seconds a dark lamp far ahead does not listen, when you open this page. A second tap on the button before is no wish for it
 };
 const MORE_IS_COMING = "More of the story is on its way!";
 
@@ -24,10 +25,11 @@ const Lamps = (() => {
   const { circle, oval, roundBox, inked, glow, star } = Art.kit;
   const INK = "#2b1b33", WIDE = 360, TALL = 440, X = WIDE / 2, Y = 200;
   const page = document.getElementById("lampList"), painted = {};
+  let openedAt = 0;
 
   // ---------- opening the page ----------
 
-  // theEnd: the very last chapter is over. For a moment you see only its lamp, and then all the others.
+  // theEnd: the very last chapter is over, and no lamp is dark any more. For a moment you see only its lamp, and then all the others.
   function open(theEnd = false) {
     leaveTheGame();
     const ids = LAMPS.filter(id => CHAPTERS[id]), lamps = ids.map(lampFor);
@@ -40,6 +42,7 @@ const Lamps = (() => {
     lastInTheMiddle();
     showWhereYouAre(lamps, Math.max(0, ids.indexOf(Story.whereNow()) + 1 || lamps.length) - 1);
     Sound.play("lantern");
+    openedAt = performance.now();
   }
 
   // Is the last lamp alone in its row? Then it hangs in the middle, and the string goes from edge to edge.
@@ -51,46 +54,27 @@ const Lamps = (() => {
   }
   addEventListener("resize", () => { if (typeof scene !== "undefined" && scene === "string") lastInTheMiddle(); });      // a phone can turn while the files are still coming. Then there is no scene yet
 
-  // The page opens at the lamp where your story goes on. It is in the middle of the picture.
+  // The page opens at the lamp where your story goes on, close to the middle of the picture.
   // The lamps light up one by one, and the first one is the first one you see.
   function showWhereYouAre(lamps, now) {
-    const glass = page.parentElement.getBoundingClientRect();
-    page.style.removeProperty("--air");
-    lamps[now].scrollIntoView({ block: "center" });
-    giveItAir(lamps[now], glass);
-    neverCutTheTop(lamps[now], glass, lamps[now].offsetTop === lamps[0].offsetTop);
-    wholeRowFirst(lamps[now], glass);
+    const paper = page.parentElement, glass = paper.getBoundingClientRect(), here = lamps[now];
+    page.style.setProperty("--air", "0px");
+    paper.scrollTop = 0;
+    const to = bestPlace(lamps, here, glass), most = paper.scrollHeight - paper.clientHeight;
+    page.style.setProperty("--air", Math.max(0, Math.ceil(to - most)) + "px");      // near the end the page gets some evening air under it, or it could not go up that far
+    paper.scrollTop = to;
     const first = Math.max(0, lamps.findIndex(lamp => lamp.getBoundingClientRect().bottom > glass.top));
     lamps.forEach((lamp, i) => { lamp.querySelector(".on").style.animationDelay = Math.max(0, i - first) * LAMP_LOOK.oneByOne + "s"; });
-    if (!document.body.classList.contains("touching")) (lamps[now].closest("button") || lamps[now].querySelector("button") || lamps[now]).focus({ focusVisible: true, preventScroll: true });      // you play with keys? Then Enter goes on with your story
+    if (!document.body.classList.contains("touching")) here.focus({ focusVisible: true, preventScroll: true });      // you play with keys or a controller? Then Enter goes on with your story
   }
 
-  // Near the end of the page a lamp can not come up to the middle. Then the page gets some evening air under it.
-  function giveItAir(lamp, glass) {
-    const row = lamp.getBoundingClientRect(), short = (row.top + row.bottom - glass.top - glass.bottom) / 2;
-    if (short < 1) return;
-    page.style.setProperty("--air", Math.ceil(short) + "px");
-    lamp.scrollIntoView({ block: "center" });
-  }
-
-  // You see the big words and their buttons whole, or not at all. The first row of lamps always has them.
-  function neverCutTheTop(lamp, glass, firstRow) {
-    const paper = page.parentElement, top = paper.querySelector("header").getBoundingClientRect();
-    if (top.bottom <= glass.top) return;                   // they are gone already
-    const fits = lamp.getBoundingClientRect().bottom + paper.scrollTop <= glass.bottom, down = paper.scrollTop + top.bottom - glass.top;
-    const tooFar = down > paper.scrollHeight - paper.clientHeight;      // on a big glass the page is too short to roll them away. Then we stay at the top
-    paper.scrollTop = firstRow || fits || tooFar ? 0 : down;
-  }
-
-  // On a phone held sideways only one row fits. Then it starts at the top edge, or you would read the names of lamps you can't see.
-  // Is it the last row? Then the page gets as much air under it as it needs (--air).
-  function wholeRowFirst(lamp, glass) {
-    const paper = page.parentElement, row = lamp.getBoundingClientRect();
-    if (!paper.scrollTop || glass.height > row.height * 2) return;
-    page.style.removeProperty("--air");
-    const top = paper.scrollTop + row.top - glass.top, most = paper.scrollHeight - paper.clientHeight;
-    if (top > most) page.style.setProperty("--air", Math.ceil(top - most) + "px");
-    paper.scrollTop = top;
+  // How far down does the page go? The top edge of the glass never cuts through a row of lamps or through the big words:
+  // the page stays at the very top, or a row begins right at the edge. Of all these places we take the one with your lamp closest to the middle.
+  function bestPlace(lamps, here, glass) {
+    const top = one => one.getBoundingClientRect().top - glass.top, mine = top(here), tall = here.getBoundingClientRect().height, middle = mine - (glass.height - tall) / 2;
+    const words = page.parentElement.querySelector("header").getBoundingClientRect().bottom - glass.top, iSeeIt = from => from <= mine && mine + tall <= from + glass.height;
+    if (mine === top(lamps[0]) || middle < words && iSeeIt(0)) return 0;      // the first row always has the big words above it
+    return lamps.map(top).filter(iSeeIt).reduce((best, from) => Math.abs(from - middle) < Math.abs(best - middle) ? from : best, mine);
   }
 
   // The words and the buttons at the top scroll away with the lamps. Then a small Back button waits in the corner.
@@ -109,22 +93,26 @@ const Lamps = (() => {
   }
 
   // How the small Back button looks. On a phone held sideways nothing hangs under it: the lamps leave a strip free at the right.
-  // --edge is what is dark at the side of the evening: the phone's camera, or the rest of a very wide window (see 2.4 in game.js).
-  const FREE = 54;                                         // how wide that strip is
+  // --edge is what is dark at the side of the evening: the phone's camera, or the rest of a very wide window (see 2.4 in game.js). --edgeLeft is the same on the other side.
+  const FREE = 54, AIR = 8;                                // how wide that strip is, and the air at the left, so no name starts right at the edge
   const LOOK = `
     #lampList { padding-bottom: var(--air, 0px); }
     .lamp.alone { grid-column: 1 / -1; justify-self: center; width: calc(100% / var(--columns)); }
+    .lamp.alone small { white-space: nowrap; }
+    #string .lamp { padding-bottom: 8px; }
+    #string .lamp:focus-visible { outline-offset: -4px; }      /* the white ring stays inside, or the edge of the glass cuts it */
     @keyframes laterOn { from { opacity: 0; visibility: hidden; } }
     #string.theEnd :is(header, .backAgain, .lamp:not(:last-child)) { animation: laterOn 1.2s 2.4s both; }
-    #string { --edge: max(var(--right), 50vw - 120vh); --inside: max(16px + var(--right), 5vw); }
+    #string { --edge: max(var(--right), 50vw - 120vh); --inside: max(16px + var(--right), 5vw); --edgeLeft: max(var(--left), 50vw - 120vh); --insideLeft: max(16px + var(--left), 5vw); }
     #string > :is(header, .backAgain) { grid-area: 1 / 1; }
     .backAgain { position: sticky; top: 0; height: 0; z-index: 2; }
     .backAgain[hidden] { display: none; }
     .backAgain button { position: absolute; top: -8px; right: calc(6px + var(--edge) - var(--inside)); width: 46px; min-width: 0; min-height: 44px; padding: 2px; display: grid; place-items: center; }
     .backAgain svg { width: 24px; fill: #2b1b33; }
     @media (max-height: 560px) and (orientation: landscape) {
-      #lampList { grid-template-columns: repeat(5, 1fr); margin-right: calc(${FREE}px + var(--edge) - var(--inside)); }
+      #lampList { grid-template-columns: repeat(5, 1fr); margin-right: calc(${FREE}px + var(--edge) - var(--inside)); margin-left: calc(${AIR}px + var(--edgeLeft) - var(--insideLeft)); }
       #string .lamp { padding-inline: 0; }
+      #string .lamp small { font-size: 15px; }
     }
     @media (max-height: 560px) and (max-width: 699px) and (orientation: landscape) {
       #lampList { grid-template-columns: repeat(4, 1fr); }
@@ -144,11 +132,16 @@ const Lamps = (() => {
     else if (!lit) swing.append(chalkStar());
     if (chapter.green && (lit || here)) swing.append(greenMat(chapter.green));
     lamp.setAttribute("aria-label", chapter.name + (lit ? ". Play it again" : ""));
-    lamp.onclick = () => { if (tooFast()) return; Sound.play("select"); Story.playLamp(id); };
+    lamp.onclick = () => {
+      const farAhead = !here && !lit, justOpened = performance.now() - openedAt < LAMP_LOOK.lookFirst * 1000;
+      if (tooFast() || farAhead && justOpened) return;
+      Sound.play("select");
+      Story.playLamp(id);
+    };
     return lamp;
   }
 
-  // Nobody has written this one yet. It flickers when you tap it, and its name says: soon!
+  // Only when a lamp in LAMPS has no chapter yet. It flickers when you tap it, and its name says: soon!
   function lastLamp(i) {
     const lamp = makeLamp(i, "The story goes on", "", picturesOf("more", i));
     lamp.id = "lastLamp";
@@ -164,7 +157,8 @@ const Lamps = (() => {
   function makeLamp(i, name, year, [off, on]) {
     const lamp = document.createElement("button"), swing = document.createElement("span"), title = document.createElement("b"), small = document.createElement("small");
     lamp.innerHTML = '<svg viewBox="0 0 100 20" preserveAspectRatio="none">' + rope(0) + '</svg>';      // its piece of the string
-    if (i < LAMPS.length - 1) lamp.firstChild.innerHTML += rope(1);                       // and the next piece, so the string goes on to the edge
+    lamp.firstChild.innerHTML += rope(-1);                                                // the piece before it
+    if (i < LAMPS.length - 1) lamp.firstChild.innerHTML += rope(1);                       // and the next one, so the string goes from edge to edge
     lamp.className = "lamp";
     lamp.style.setProperty("--i", i);
     swing.className = "swing";

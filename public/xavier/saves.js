@@ -23,6 +23,7 @@ const BOX_JOINS = ["done", "seen", "hung"];
 // These are one thing, the bookmark. They always come from the same tab.
 // waits: you tapped a lamp far ahead. So your old place { lamp, step, stepName } waits here until that lamp is done.
 const BOOKMARK = ["lamp", "step", "stepName", "waits"];
+let markFromOtherTab = false;            // true: the bookmark in the box comes from another open tab. story.js looks at it before it writes its own
 
 const MOST_FRIENDS = 24, MOST_STAMPS = 25, MOST_NEWS = 13, MOST_POCKETS = 2, MOST_SEATS = 4, MOST_GIVEN = 50;
 const SENTENCES = ["neighbor", "teacher", "immigrant", "city", "shy", "jump", "me"];      // how "This class is for..." can end. Every person you make has their own
@@ -138,6 +139,7 @@ function keepBox(name, { empty = [] } = {}) {
 function joinBox(name, text, empty) {
   const box = boxes[name], theirs = tidyBox(name, readBox(text)), before = tidyBox(name, readBox(boxTexts[name]));
   const changed = key => JSON.stringify(box[key]) !== JSON.stringify(before[key]), newMark = BOOKMARK.some(changed);
+  if (name === "story" && !newMark && BOOKMARK.some(key => JSON.stringify(theirs[key]) !== JSON.stringify(box[key]))) markFromOtherTab = true;
   for (const key in theirs) {
     if (empty.includes(key)) continue;
     if (BOX_JOINS.includes(key)) box[key] = once([...theirs[key], ...box[key]]);
@@ -145,12 +147,16 @@ function joinBox(name, text, empty) {
   }
 }
 
+// Did another tab save this box since we last looked? Then its news comes in here.
+function hearBox(name, text = readSaved("brinco-" + name)) {
+  if (!text || text === boxTexts[name]) return;
+  joinBox(name, text, []);
+  boxTexts[name] = text;
+}
+
 // Two open tabs: when the other one saves something, this one hears about it.
 addEventListener("storage", event => {
   const name = String(event.key).replace("brinco-", "");
-  if (BOX_KEYS[name] && event.key === "brinco-" + name && event.newValue) {
-    joinBox(name, event.newValue, []);
-    boxTexts[name] = event.newValue;
-  }
+  if (BOX_KEYS[name] && event.key === "brinco-" + name && event.newValue) hearBox(name, event.newValue);
   if (event.key === "brinco-home" && typeof lookInPurse === "function") lookInPurse();
 });

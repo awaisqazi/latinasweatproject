@@ -240,10 +240,9 @@ window.People = (function () {
 
   // Every color this person needs. awake goes from 0 (gray) to 1 (bright).
   // air is a little of the background color, so people stay behind the game.
-  // big: this is for a room, where people are big.
   let howManyColors = 0;
-  function colorsOf(who, awake, air, howMuchAir, big) {
-    const step = Math.round(awake * 6), key = step + air + howMuchAir + (big ? "big" : "");
+  function colorsOf(who, awake, air, howMuchAir) {
+    const step = Math.round(awake * 6), key = step + air + howMuchAir;
     if (who.colors[key]) return who.colors[key];
     const paint = color => {
       const gray = grayOf(color);
@@ -253,7 +252,7 @@ window.People = (function () {
     const skin = paint(who.skin);
     who.colors[key] = {
       id: ++howManyColors,                                                 // so a stamp knows whose colors it has
-      skin, skinDark: mix(skin, "#2b1230", 0.16), hair: paint(big ? clearHair(who) : who.hair), top: paint(who.top), topDark: paint(mix(who.top, "#2b1230", 0.22)),
+      skin, skinDark: mix(skin, "#2b1230", 0.16), hair: paint(clearHair(who)), shaved: paint(shavedHair(who)), top: paint(who.top), topDark: paint(mix(who.top, "#2b1230", 0.22)),
       bottom: paint(who.bottom), bottomDark: paint(mix(who.bottom, "#2b1230", 0.25)), shoes: who.shoes ? paint(who.shoes) : skin,
       frame: paint(who.frame), tire: paint("#3f3850"), steel: paint("#a9aec0"),
       ink: paint("#2b1b33"), white: paint("#fff6e6"), flower: paint("#f59a1b"), flowerDark: paint("#d8641a"), gold: paint("#ffd23f"), box: paint("#c98a4b")
@@ -272,6 +271,13 @@ window.People = (function () {
     const now = brightness(hair), goal = brightness(skin) * 0.55, darkest = brightness(DARK_HAIR);
     if (apart > TOO_CLOSE || now <= Math.max(goal, darkest)) return hair;
     return mix(hair, DARK_HAIR, Math.min(1, (now - goal) / (now - darkest)));
+  }
+
+  // "bald" is hair cut very, very short. The skin looks through it. SHAVED is how much hair you see: 0 is none, 1 is all of it.
+  const SHAVED = 0.55;
+  function shavedHair({ skin, hair }) {
+    const easyToSee = Math.abs(brightness(hair) - brightness(skin)) > 60;
+    return mix(skin, easyToSee ? hair : DARK_HAIR, SHAVED);
   }
 
   // Halfway between two poses. That is how people get up, sit down and change moves smoothly.
@@ -300,7 +306,7 @@ window.People = (function () {
     if (more.reach === -1) joints = otherSide(joints);
     if (more.hand) joints = handTo(joints, more.hand);
     if (more.otherHand) joints = handTo(joints, more.otherHand, more.hand && (more.hand[0] < joints.chest[0] ? "R" : "L"));
-    const c = colorsOf(who, more.gray === undefined ? awake : 1 - more.gray, more.air || "", more.howMuchAir || 0, more.ink);
+    const c = colorsOf(who, more.gray === undefined ? awake : 1 - more.gray, more.air || "", more.howMuchAir || 0);
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(more.flip ? -size : size, size);
@@ -410,8 +416,10 @@ window.People = (function () {
 
     atHead(ctx, who, j, () => hairBehind(ctx, who, j, c));
     if (j.floor) group(farArm);
+    // Who sits on the floor has crossed legs: the left foot is on the right side. In a room you see them in front of the body.
+    const crossed = inkColor && !rolls && j.floor && j.footL[0] > j.footR[0];
     if (rolls) chair(ctx, who, j, c);
-    else legs(ctx, who, j, c);
+    else if (!crossed) legs(ctx, who, j, c);
 
     group(() => {
       // The body is one fat line from the hips to the chest.
@@ -424,6 +432,8 @@ window.People = (function () {
       if (who.cut === "suit" && !j.floor) shirt(ctx, j, c);
       if (who.cut === "gown" && !j.floor && !rolls) gown(ctx, j, c);
     });
+
+    if (crossed) legs(ctx, who, j, c, true);
 
     if (extra.over) {                                      // a costume, or a coat (COSTUMES in neighbors.js). It leans with the body
       ctx.save();
@@ -466,7 +476,7 @@ window.People = (function () {
     ctx.restore();
   }
 
-  function legs(ctx, who, j, c) {
+  function legs(ctx, who, j, c, crossed) {
     const bare = who.cut === "shorts" || who.cut === "skirt";
     const shoe = foot => {
       if (extra.socks) limb(ctx, foot, foot, [foot[0], foot[1] - 5], 7.5, extra.socks);
@@ -474,6 +484,7 @@ window.People = (function () {
       ctx.ellipse(foot[0] + 2, foot[1] - 2.4, 5.4, 2.8, 0, 0, TAU);
       fillShape(ctx, extra.socks && !who.shoes ? extra.socks : c.shoes);
     };
+    if (bare && crossed) group(() => limb(ctx, [j.hip[0] - 7, j.hip[1] - 4], [j.hip[0], j.hip[1] - 4], [j.hip[0] + 7, j.hip[1] - 4], 11, c.bottom));      // the bare legs lie in front of the shorts
     if (inkColor) {                                          // with a dark line every leg is a shape of its own
       const ends = foot => [foot[0], foot[1] - 4.5];
       group(() => { limb(ctx, [j.hip[0] - 4, j.hip[1]], j.kneeL, ends(j.footL), 8.5, bare ? c.skinDark : c.bottomDark); shoe(j.footL); });
@@ -484,7 +495,7 @@ window.People = (function () {
       else limb(ctx, [j.hip[0] + 4, j.hip[1]], j.kneeR, j.footR, 8.5, bare ? c.skin : c.bottom);
       for (const foot of who.legs === "blade" ? [j.footL] : [j.footL, j.footR]) shoe(foot);
     }
-    if (bare) group(() => shortsOrSkirt(ctx, who, j, c));
+    if (bare && !crossed) group(() => shortsOrSkirt(ctx, who, j, c));
   }
 
   function shortsOrSkirt(ctx, who, j, c) {
@@ -641,10 +652,28 @@ window.People = (function () {
       ctx.quadraticCurveTo(x - 10, y - 4, x - 13.2, y + 5);
       fillShape(ctx, c.hair);
     }
+    if (who.hairdo === "bald" && !edge) shaved(ctx, x, y, r, c);
     if (who.hairdo === "bun") dot(ctx, x - 3, y - 17, 6.5, c.hair);
     if (who.hairdo === "cap") cap(ctx, x, y, c);
     if (who.crown) crown(ctx, x, y, c);
     if (who.beard) beard(ctx, x, y, c);
+  }
+
+  // Very short hair stays inside the round head. And without long hair you see an ear.
+  function shaved(ctx, x, y, r, c) {
+    ctx.beginPath();
+    ctx.arc(x, y, r, Math.PI * 0.95, Math.PI * 1.9);
+    ctx.quadraticCurveTo(x + 5, y - 8.5, x - 3, y - 6.5);
+    ctx.quadraticCurveTo(x - 7, y - 5, x - 8, y + 1);
+    ctx.fillStyle = c.shaved;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x - 6.4, y + 2.4, 2.8, Math.PI * 0.45, Math.PI * 1.75);
+    ctx.fillStyle = c.skin;
+    ctx.fill();
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = c.ink;
+    ctx.stroke();
   }
 
   function beard(ctx, x, y, c) {

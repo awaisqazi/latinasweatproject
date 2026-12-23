@@ -30,7 +30,11 @@
     wobbly: 1,                 // which move of a round wobbles. They count from 0
     look: 1.2,                 // seconds you look at the class before your one deep breath begins
     breaths: 2,                // breaths of the whole room at the end
-    closest: 2.9, closestWide: 2.5      // so many times bigger the camera makes you and the shy one. closestWide: on a phone on its side
+    closest: 2.9, closestWide: 2.5,     // so many times bigger the camera makes you and the shy one. closestWide: on a phone on its side
+    lastRow: 1.55,             // the same, for the last row when somebody special comes
+    comes: 1.7,                // seconds she needs to her place. Then she unrolls her mat
+    waves: 3.2,                // so many seconds after she came in, you go back to the front of the class
+    home: 1.4                  // and so long you walk there
   };
   const COMING = { gap: 62, pause: 0.45 };                 // steps between two people of a group, and seconds between two groups
   const CANDLES = { all: 20, lit: 12, every: 0.3 };        // twelve are lit already. The last eight light up here
@@ -104,10 +108,10 @@
 
     { hand: "walk", to: 1, seconds: 3.2, fastest: 0.6, soft: true, most: 30, say: "One is shy. Go sit by them and just breathe.", start: r => { r.my.visit = r.time; } },
     { hand: "breathe", breaths: 2, say: "Breathe with them.", done: r => { r.my.shy = r.time; Sound.play("join"); } },
-    ...(isHere("margarita") ? [{ slow: true, say: "Look who's in the last row!", start: r => { r.my.back = r.my.last = r.time; r.my.lastBeat = r.beatNow; r.later(1.7, () => Sound.play("mat")); } }] : []),
+    ...(isHere("margarita") ? [{ slow: true, say: "Look who's in the last row!", start: sheComes }] : []),
 
     { hand: "lead", rings: LESSON.again, say: "Lead three more moves.",
-      start: r => { r.my.back = r.my.back || r.time; },
+      start: goHome,
       each: (r, n) => newMove(r, r.you.pose, n === LESSON.wobbly),                 // she is in the last row now. The wobble gets there, too
       early: tangle, closed: gotIt, help: helperComes, done: helperGoes },
     { hand: "breathe", breaths: LESSON.breaths, say: "Breathe with the whole room.", start: r => newMove(r, "breathe") },
@@ -133,6 +137,18 @@
     room.my.before = room.my.move.pose;
     room.my.move = { pose, since: room.time };
     if (wobbly) room.my.wobble = room.time;
+  }
+
+  // You are still next to the shy one when she comes in, so you see her together. Then you go back to your place.
+  function sheComes(room) {
+    room.my.last = room.time;
+    room.later(LESSON.comes, () => Sound.play("mat"));
+    room.later(LESSON.waves, () => goHome(room));
+  }
+  function goHome(room) {
+    if (room.my.back) return;                              // you are on your way already
+    room.my.back = room.time;
+    room.moved("stand");
   }
 
   // Is it hard to wait? Then a neighbor comes and does it next to you. After that she goes back to her mat.
@@ -229,6 +245,7 @@
 
   function drawClass(brush, room, t) {
     const at = classPlace(room.box), my = room.my, back = at.rows[0], look = cameraNow(room, at);
+    const slide = room.box.bottom - at.rows[1].y + 115 * at.rows[1].size;           // so far down the rows in front have to go, and nobody sees them any more
     brush.save();
     brush.translate(look.x, look.y);
     brush.scale(look.size, look.size);
@@ -237,13 +254,13 @@
     drawCandles(brush, room, at, t);
     drawRipple(brush, room, at);
     drawMat(brush, at.shy, back.y + 5, back.size, "#8fb8de", 1);
-    if (my.last) drawMat(brush, at.last, back.y + 5, back.size, matColor("margarita"), (room.time - my.last - 1.7) * 1.4);
+    if (my.last) drawMat(brush, at.last, back.y + 5, back.size, matColor("margarita"), (room.time - my.last - LESSON.comes) * 1.4);
     drawBackRow(brush, room, at, look, t);
 
     if (room.beat.hand === "breathe" && room.walked === 1 && !my.back) drawOneBreath(brush, at, roomBreath(room), look.size);
 
     // From the back to the front: the rows, and everybody who can walk between them.
-    const rows = at.rows.slice(1).map(row => ({ y: row.y, paint: () => drawRow(brush, room, row, look, t) }));
+    const rows = at.rows.slice(1).map(row => ({ y: row.y, paint: () => drawRow(brush, room, row, slide, t) }));
     const alone = castOf(room, at, t).map(one => ({ y: one.y, paint: () => drawLeaning(brush, one, t) }));
     for (const { paint } of [...rows, { y: at.you.y - 1, paint: () => drawWaitRing(brush, room, at) }, ...alone].sort((a, b) => a.y - b.y)) paint();
 
@@ -260,12 +277,18 @@
   const sizeOf = who => ["xavier", "girl", "dino", "fourth"].includes(who) ? 0.62 : 1;
   const seatColor = who => ({ girl: SMALL_MATS[0], fourth: SMALL_MATS[1] })[who] || matOf(who);      // the two small mats
 
-  // One row on its mats. When you go to the shy one you walk past them, so they slide down and out of the picture.
-  function drawRow(brush, room, row, look, t) {
-    const past = soft((look.visit - 1.12) / 0.75);
-    if (past === 1) return;
+  // While you are with the shy one, the rows in front are away. So nobody stands in your way, and no heads line the edge of the picture.
+  // 0: they are here, 1: they are gone. You are almost back in your place? Then they come back, too, and you never walk through anybody.
+  function rowsAway({ time, my: { visit, back } }) {
+    return visit ? soft((time - visit) / 0.9) * (back ? 1 - soft((time - back - LESSON.home + 0.4) / 0.9) : 1) : 0;
+  }
+
+  // One row on its mats. To go away it slides down and out of the picture. Somebody asked for less motion? Then it fades.
+  function drawRow(brush, room, row, slide, t) {
+    const away = rowsAway(room);
+    if (away === 1) return;
     brush.save();
-    brush.translate(0, past * 420);
+    if (calmMotion) brush.globalAlpha = 1 - away; else brush.translate(0, away * slide);
     for (const [who, x] of row.people) drawMat(brush, x, row.y + 5, row.size * (sizeOf(who) < 1 ? 0.7 : 1), seatColor(who), 1);
     for (const [who, x] of row.people) drawLeaning(brush, { who, x, y: row.y, size: row.size, lean: leanOf(room, row.away, who === "xavier" ? 2 : 1), ...poseIn(room, row.away) }, t);
     brush.restore();
@@ -285,32 +308,40 @@
 
   // When you walk to the shy one, the camera comes along. Somebody asked for less motion? Then it waits, and is there when you sit.
   function visitPart(room) {
-    const { visit, back } = room.my;
+    const { visit, last, back } = room.my, over = last || back;
     if (!visit) return 0;
-    if (calmMotion) return room.walked === 1 && !back ? 1 : 0;
-    return soft((room.time - visit) / 0.9) * (back ? 1 - soft((room.time - back) / 0.9) : 1);
+    if (calmMotion) return room.walked === 1 && !over ? 1 : 0;
+    return soft((room.time - visit) / 0.9) * (over ? 1 - soft((room.time - over) / 0.9) : 1);
   }
 
-  // As close as it can be with you and the shy one in the picture, and under the words.
-  function closeToYouTwo(box, at, way) {
-    const you = onTheWay(at, way), back = at.rows[0], half = (heroNow().noArms ? 70 : 46) * you.size;      // Xochi is wider than a person
-    const left = Math.min(at.shy - 46 * back.size, you.x - half), right = Math.max(at.shy + 46 * back.size, you.x + half);
-    const top = back.y - 84 * back.size, bottom = you.y + 12 * you.size, free = [underWords(box) + WISH, box.bottom - (box.upright ? 60 : 16)];
-    const size = Math.max(1, Math.min(box.wide > box.tall ? LESSON.closestWide : LESSON.closest, box.wide * 0.94 / (right - left), (free[1] - free[0]) / (bottom - top)));
+  // When she comes in, we lean toward the last row. You go home? Then we lean back.
+  function lastRowPart(room) {
+    const { last, back } = room.my;
+    if (!last || calmMotion) return 0;
+    return soft((room.time - last) / 0.8) * (back ? 1 - soft((room.time - back) / 0.9) : 1);
+  }
+
+  // As close as it can be with all of this in the picture. left, right, top and bottom: what we want to see. free: from here down to there nothing covers it.
+  function closeTo(box, { left, right, top, bottom }, free, most) {
+    const size = Math.max(1, Math.min(most, box.wide * 0.94 / (right - left), (free[1] - free[0]) / (bottom - top)));
     const inside = (push, from, to) => Math.max(to - size * to, Math.min(from - size * from, push));           // never past the end of the wall
     return { size, x: inside(box.middle - size * (left + right) / 2, box.left, box.right), y: inside(Math.max(free[0] - size * top, (free[0] + free[1]) / 2 - size * (top + bottom) / 2), box.top, box.bottom) };
   }
+  const freeBelow = (box, top) => [top, box.bottom - (box.upright ? 60 : 16)];
+  const youWide = size => (heroNow().noArms ? 70 : 56) * size;                  // from your middle to your side, with room for a ponytail. Xochi is wider than a person
 
-  // When she comes in, we lean toward the last row for a moment.
-  function lastRowPart(room) {
-    if (!room.my.last || calmMotion) return 0;
-    const age = room.time - room.my.last, over = Math.max(age - 3.6, room.beatNow === room.my.lastBeat ? -1 : room.beatTime);      // you tapped on? Then we lean back right away
-    return soft(age / 0.8) * (1 - soft(over / 0.9));
+  // You and the shy one, under the words and under the wish.
+  function closeToYouTwo(box, at, way) {
+    const you = onTheWay(at, way), back = at.rows[0], half = youWide(you.size), side = 46 * back.size;
+    const see = { left: Math.min(at.shy - side, you.x - half), right: Math.max(at.shy + side, you.x + half), top: back.y - 84 * back.size, bottom: you.y + 12 * you.size };
+    return closeTo(box, see, freeBelow(box, underWords(box) + WISH), (box.wide > box.tall ? LESSON.closestWide : LESSON.closest) * (heroNow().noArms ? 0.8 : 1));
   }
 
+  // Her place in the last row, the shy one, and you next to them.
   function closeToLastRow(box, at) {
-    const size = 1.55, x = at.last, y = at.rows[0].y - 20;
-    return { size, x: box.middle - size * x, y: y + 88 - size * y };
+    const you = onTheWay(at, 1), back = at.rows[0], side = 46 * back.size;
+    const see = { left: at.last - 60 * back.size, right: Math.max(at.shy + side, you.x + youWide(you.size)), top: back.y - 84 * back.size, bottom: you.y + 12 * you.size };
+    return closeTo(box, see, freeBelow(box, underWords(box)), LESSON.lastRow);
   }
 
   // The wall behind the two of you, painted once more for the camera that comes close. So it is not blurry.
@@ -364,26 +395,34 @@
 
   // Margarita comes in at the side, unrolls a mat and does what you do. She does not help.
   function lastRow(room, at, back) {
-    const age = room.time - room.my.last, x = mix(room.box.left - 60, at.last, soft(age / 1.7));
-    if (age < 1.7) return { who: "margarita", x, y: back.y, size: back.size, pose: "walk", holds: "mat" };
-    return { who: "margarita", x: at.last, y: back.y, size: back.size, lean: leanOf(room, back.away), ...(age < 3.4 && room.count === 0 ? { pose: "wave" } : poseIn(room, room.my.taught ? "she" : back.away)) };
+    const age = room.time - room.my.last, x = mix(room.box.left - 60, at.last, soft(age / LESSON.comes));
+    if (age < LESSON.comes) return { who: "margarita", x, y: back.y, size: back.size, pose: "walk", holds: "mat" };
+    return { who: "margarita", x: at.last, y: back.y, size: back.size, lean: leanOf(room, back.away), ...(age < LESSON.waves ? { pose: "wave" } : poseIn(room, room.my.taught ? "she" : back.away)) };
   }
 
   // How far you are on your way: 0 is in front of the class, 1 is next to the shy one.
-  function wayNow(room) { return room.my.back ? 1 - soft((room.time - room.my.back) / 1.8) : room.walked; }
+  function wayNow(room) { return room.my.back ? 1 - soft((room.time - room.my.back) / LESSON.home) : room.walked; }
 
-  // You never walk through anybody: you go around the rows, and you stop one mat away from the shy one.
+  // You go to the shy one, more to the side at first, so you never cover them. You stop one mat away.
   function onTheWay(at, way) {
-    const back = at.rows[0], i = Math.max(1, at.turns.findIndex(turn => way <= turn)), part = clamp((way - at.turns[i - 1]) / (at.turns[i] - at.turns[i - 1]));
-    const x = mix(at.path[i - 1][0], at.path[i][0], part), y = mix(at.path[i - 1][1], at.path[i][1], part);
-    return { x, y, size: mix(back.size * 1.05, at.you.size, clamp((y - back.y) / (at.you.y - back.y))), right: at.path[i][0] >= at.path[i - 1][0] };
+    const back = at.rows[0];
+    return { x: mix(at.you.x, at.beside, Math.sin(way * Math.PI / 2)), y: mix(at.you.y, back.y + 8, way), size: mix(at.you.size, back.size * YOU_THERE, way) };
   }
+  const YOU_THERE = 1.05;                                  // you are a little bit closer to us than the shy one
 
   // Where you are, and what you do there.
   function youNow(room, at) {
-    const my = room.my, way = wayNow(room), going = room.beat.hand === "walk", { x, y, size, right } = onTheWay(at, way), there = way === 1;
-    const pose = there ? "breathe" : way > 0 ? (going && Math.abs(room.speed) < 0.03 ? "stand" : "walk") : my.taught && room.time > my.candles + 2.4 ? "cheer" : room.you.pose;
-    return { who: "you", x, y, size, pose, lean: leanOf(room, -1), from: my.before, blend: clamp((room.time - my.move.since) * 4), flip: there ? x > at.shy : way > 0 && right === Boolean(my.back) };
+    const my = room.my, way = wayNow(room), going = room.beat.hand === "walk", you = { who: "you", ...onTheWay(at, way), lean: leanOf(room, -1) };
+    if (way === 1) return { ...you, ...nextToThem(room), flip: at.beside > (my.last ? at.last : at.shy) };                                     // you look at them, and then at her
+    const pose = way > 0 ? (going && Math.abs(room.speed) < 0.03 ? "stand" : "walk") : my.taught && room.time > my.candles + 2.4 ? "cheer" : room.you.pose;
+    return { ...you, pose, from: my.before, blend: clamp((room.time - my.move.since) * 4), flip: way > 0 && Boolean(my.back) };
+  }
+
+  // First you two just breathe. Somebody comes in? Then you get up, and you wave back.
+  function nextToThem({ time, my }) {
+    const age = time - my.last;
+    if (!my.last) return { pose: "breathe" };
+    return age < LESSON.comes ? { pose: "stand", from: "breathe", blend: clamp(age * 4) } : { pose: "wave", from: "stand", blend: clamp((age - LESSON.comes) * 4) };
   }
 
   function drawLeaning(brush, one, t) {
@@ -436,7 +475,8 @@
 
   // The two of you breathe together, so there is one ring behind both.
   function drawOneBreath(brush, at, air, close) {
-    const { y, size } = at.rows[0], x = (at.shy + at.beside) / 2, round = Math.abs(at.shy - at.beside) / 2 + (36 + air * 14) * size;
+    const { y, size } = at.rows[0], side = Math.sign(at.beside - at.shy), from = at.shy - side * 36 * size, to = at.beside + side * (heroNow().noArms ? 60 : 36) * size;
+    const x = (from + to) / 2, round = Math.abs(to - from) / 2 + air * 14 * size;
     kit.glow(brush, x, y - 34 * size, round * 1.3, "255, 226, 150", 0.35 + air * 0.5);
     brush.beginPath();
     brush.arc(x, y - 34 * size, round, 0, Math.PI * 2);
@@ -532,22 +572,21 @@
 
   // shelf: how high over the end of the wall the candles stand. They have to stay clear of the words and of the Pause button.
   // back and rows: [where the floor is, how big]. On an upright phone the floor is a part of the way from the wall to the bottom.
-  // aisle: where you can walk past the rows. shy: the place by the window. turns: how far you are at each corner of your way.
+  // shy: the place by the window. side: where you sit down next to them, 1 is on the right and -1 on the left.
   const CLASS_SIDE = {
-    up:     { foot: 74,  shelf: 108, back: [124, 1.08], rows: [[0.26, 1.32], [0.515, 1.66], [0.735, 2]], who: THREE_ROWS, youUp: 78, youSize: 2.1, helper: 175, shy: 0.69,  aisle: 0.915, turns: [0, 0.28, 0.84, 1] },
-    wide:   { foot: 250, shelf: 104, back: [290, 0.92], rows: [[430, 1.08]],                             who: ONE_ROW,    youUp: 10, youSize: 1.42, helper: 112, shy: 0.875, aisle: 0.5,  turns: [0, 0.3, 0.88, 1] },
-    low:    { foot: 230, shelf: 84,  back: [254, 0.62], rows: [[319, 0.75], [396, 0.88]],                who: TWO_ROWS,   youUp: 12, youSize: 1.2,  helper: 130, shy: 0.82,  aisle: 0.94, turns: [0, 0.4, 0.88, 1] },
-    tablet: { foot: 198, shelf: 84,  back: [224, 0.64], rows: [[295, 0.78], [381, 0.93]],                who: TWO_ROWS,   youUp: 12, youSize: 1.25, helper: 130, shy: 0.79,  aisle: 0.94, turns: [0, 0.4, 0.88, 1] }
+    up:     { foot: 74,  shelf: 108, back: [124, 1.08], rows: [[0.26, 1.32], [0.515, 1.66], [0.735, 2]], who: THREE_ROWS, youUp: 78, youSize: 2.1, helper: 175, shy: 0.69,  side: 1 },
+    wide:   { foot: 250, shelf: 104, back: [290, 0.92], rows: [[430, 1.08]],                             who: ONE_ROW,    youUp: 10, youSize: 1.42, helper: 112, shy: 0.875, side: -1 },
+    low:    { foot: 230, shelf: 84,  back: [254, 0.62], rows: [[319, 0.75], [396, 0.88]],                who: TWO_ROWS,   youUp: 12, youSize: 1.2,  helper: 130, shy: 0.82,  side: -1 },
+    tablet: { foot: 198, shelf: 84,  back: [224, 0.64], rows: [[295, 0.78], [381, 0.93]],                who: TWO_ROWS,   youUp: 12, youSize: 1.25, helper: 130, shy: 0.79,  side: -1 }
   };
   function classPlace(box) {
     const kind = kindOf(box), at = CLASS_SIDE[kind], across = part => box.left + box.wide * part, down = y => y < 1 ? at.foot + (box.bottom - at.foot) * y : y;
     const row = ([y, size], away, people) => ({ y: down(y), size, away, people: Object.entries(people).filter(([who]) => isHere(who)).map(([who, part]) => [who, across(part)]) });
     const back = row(at.back, 2, { margarita: LAST_MAT }), rows = [back, ...at.who.map((one, i) => row(at.rows[i], one.away, one.people))], you = { x: box.middle, y: box.bottom - at.youUp, size: at.youSize };
-    // With the way through the middle you walk behind the front row. With the way at the side you walk past all of them.
-    const shy = across(at.shy), aisle = across(at.aisle), middle = at.aisle === 0.5, gap = (heroNow().noArms ? 108 : 92) * back.size, beside = shy + (middle ? -gap : gap), behind = (back.y + rows[1].y) / 2 - 10;
-    const path = [[you.x, you.y], [aisle, middle ? behind : you.y - 30], middle ? [beside - 20, behind] : [aisle, back.y + 40 * back.size], [beside, back.y + 8]];
+    // Two mats and you need room up to the wall. Xochi is wide, so then the shy one sits a bit farther in.
+    const gap = (heroNow().noArms ? 108 : 92) * back.size, shy = at.side < 0 ? across(at.shy) : Math.min(across(at.shy), box.right - 8 - youWide(back.size * YOU_THERE) - gap);
     return {
-      foot: at.foot, shelf: at.foot - at.shelf, rows, you, shy, beside, path, turns: at.turns, shyLook: SHY,
+      foot: at.foot, shelf: at.foot - at.shelf, rows, you, shy, beside: shy + at.side * gap, shyLook: SHY,
       strip: Object.entries(BACK).map(([who, part]) => [who, across(part)]), helper: box.middle + at.helper, last: across(LAST_MAT)
     };
   }

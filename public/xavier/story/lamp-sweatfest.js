@@ -50,10 +50,12 @@
 
   // An upright phone has room below: the row stands under everything that you built.
   // A phone on its side has room left and right: the water and the pad go to the outside, and the row stands in the middle.
+  // row: where their feet are. On its side the two buttons come up right below, so all feet stay free above them.
   function places(box) {
     const { upright: up, middle: m, wide, left, right, bottom } = box, roomy = !up && wide > 1100;
+    const button = Math.max(44 / view.scale, 52);                                 // how tall a button is. On a small screen a finger needs more steps
     const tents = up ? Math.min(180, wide * 0.262) : roomy ? wide * 0.21 : wide * 0.33, sides = up ? 160 : roomy ? wide / 2 - 142 : 168;
-    const back = up ? 304 : 280, front = up ? 484 : 358, row = up ? 650 : 458, apart = up ? 86 : Math.min(98, wide * 0.1), free = m + apart / 2;
+    const back = up ? 304 : 280, front = up ? 484 : 358, row = up ? 650 : bottom - 64 - button / 2, apart = up ? 86 : Math.min(98, wide * 0.1), free = m + apart / 2;
     return {
       up, big: up ? 1.16 : 1, foot: up ? 196 : 190, row, apart, size: up ? 1.5 : 1.12,      // big: an upright phone is narrow, so there everything is a bit bigger
       tentLeft: { x: m - tents, y: back }, tentRight: { x: m + tents, y: back }, music: { x: m, y: up ? back + 76 : back - 16 }, water: { x: m - sides, y: front }, pad: { x: up ? m + 188 : m + sides, y: up ? front - 26 : front },

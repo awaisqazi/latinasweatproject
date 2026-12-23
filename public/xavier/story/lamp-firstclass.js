@@ -47,6 +47,7 @@
   const APPLAUSE = 7;                // seconds
   const DAD = { near: 1.1, nods: 3.7, away: 5, claps: 5.1 };             // seconds in the applause: we go near him, he nods, we go back, he claps, too
   const HEAD = 104, NEAREST = 2;     // how high a head is over the mat, at size 1. And how big everything may get when we go near
+  const SHOULDERS = 40;              // steps under your chin that stay in the picture when we go near
   const LAST_LOOK = 3.2;             // seconds with the park and your stamped card, before the story goes on
   const CARD_RESTS = 1.2;            // seconds. So long the list lies still before you can say a line of it
   const SURE = 0.6;                  // seconds between two touches. Faster than this is drumming, and drumming says nothing
@@ -159,12 +160,24 @@
     return soft(room.beatTime - DAD.near) * (1 - soft((room.beatTime - DAD.away) * 1.1));
   }
 
-  // Where he goes in the picture, and how big everything gets. The card with your sentence lies on top,
-  // so we only go so near that every head is still under it. In a wide window you stay in the picture, too.
+  // Your chin: so many steps over your feet, at size 1. The X has its face in the middle, so its chin is much lower than yours.
+  // headSpot (neighbors.js) has to draw you to find out. So we ask once for each hero and keep the answer.
+  const chin = { hero: null, high: 45 };
+  function chinHigh() {
+    const hero = heroNow();
+    if (chin.hero === hero) return chin.high;
+    const head = headSpot("you", "stand", 0, 0);
+    Object.assign(chin, { hero, high: head ? -head.y - head.size * 66 : 45 });
+    return chin.high;
+  }
+
+  // Where he goes in the picture, and how big everything gets. The card with your sentence lies on top, and you stand in front.
+  // So we only go so near that every head is still under the card, his mat is in the picture, and so is your whole face.
   function closeUp(box, dad, spots) {
-    const at = places(box), card = sentencePlace(box), under = card.y + card.tall + 22, low = box.top + box.tall * (box.upright ? 0.83 : 0.94);
-    const highest = Math.max(...spots.map(one => dad.y - one.y + one.size * HEAD)), size = Math.max(1, Math.min(NEAREST, (low - under) / highest));
-    return { size, y: Math.min(low, under + highest * size), x: box.upright ? dad.x : box.left + (dad.x - at.you + at.size * 38) * size };
+    const at = places(box), card = sentencePlace(box), under = card.y + card.tall + 22, half = at.size * (heroNow().noArms ? 56 : 42);     // half: so wide is one side of you
+    const highest = Math.max(...spots.map(one => dad.y - one.y + one.size * HEAD)), yourChin = at.floor - chinHigh() * at.size - dad.y;
+    const forHim = (box.top + box.tall * 0.94 - under) / highest, forYou = (box.bottom - SHOULDERS - under) / (highest + yourChin), size = Math.max(1, Math.min(NEAREST, forHim, forYou));
+    return { size, y: under + highest * size, x: box.upright ? dad.x : box.left + (dad.x - at.you + half) * size };
   }
 
   // What you do in each beat.
@@ -175,11 +188,11 @@
     return card === "stamps" && room.my.stamped ? "cheer" : "stand";
   }
 
-  function drawYou(brush, room, at, t) {
-    const my = room.my, pose = yourPose(room);
+  function drawYou(brush, room, at, t, up) {
+    const my = room.my, pose = yourPose(room), floor = at.floor - closer(at.size) * limit(up / HIDES);
     if (pose !== my.pose) Object.assign(my, { was: my.pose, pose, since: room.time });
-    People.mat(brush, at.you, at.floor + 6, at.size * 0.95, matColor("you"));
-    drawPerson(brush, "you", pose, at.you, at.floor, t, { size: at.size, from: my.was, blend: limit((room.time - my.since) * 3) });
+    People.mat(brush, at.you, floor + 6, at.size * 0.95, matColor("you"));
+    drawPerson(brush, "you", pose, at.you, floor, t, { size: at.size, from: my.was, blend: limit((room.time - my.since) * 3) });
   }
 
   // Three pigeons came to class. They brought leaves to sit on, and they breathe, too.
@@ -253,12 +266,17 @@
     return { ...card, head, size, lines };
   }
 
+  // A card at the bottom hides so many steps of you. That is over the face of a hero with a low chin, like the X.
+  // Then you stand so many steps closer to your class, and your whole face looks over the edge.
+  const HIDES = 70;
+  const closer = (size, hides = HIDES) => Math.max(0, hides + 8 - chinHigh() * size);
+
   // Is there room for the question over the list? In a narrow window your face looks over the list, and no words may lie on it.
   // So on a small phone and on a very low one the question goes away. You just read it.
   function hasRoom(box) {
     const size = letters(24), lines = Math.ceil(HER.oneSentence.length * size * 0.55 / Math.min(box.upright ? box.wide - 90 : box.wide - 208 / view.scale - 60, 900));
     const bubble = box.safe + (box.upright ? 62 : 10) / view.scale + lines * size * 1.3 + 20;
-    return listCard(box).y - (box.upright ? 128 : 0) > bubble + 8;
+    return listCard(box).y - (box.upright ? 128 + closer(places(box).size) : 0) > bubble + 8;
   }
 
   function lineAt(room, x, y) {
@@ -348,7 +366,7 @@
   // A card at the bottom of a narrow window: the park moves up, so your head looks over its edge, and your class stays in the picture.
   function lookUp(room, at) {
     const most = at.floor - at.size * 122 - room.box.top;                // never so far that your head is cut off
-    const over = (card, open) => card.beside ? 0 : soft(open) * Math.max(0, Math.min(most, at.floor - card.y - 70));
+    const over = (card, open) => card.beside ? 0 : soft(open) * Math.max(0, Math.min(most, at.floor - card.y - HIDES));
     return Math.max(over(listCard(room.box), room.my.open.list), over(TeachCard.place(room.box), room.my.open.stamps));
   }
 
@@ -459,7 +477,7 @@
     for (let i = my.people.length - 1; i >= 0; i--) drawStudent(brush, room, my.people[i], i, spots[i], t, air);
     drawLeaves(brush, box, at, t, soft(my.open.line));
     if (up < 60) drawPigeons(brush, box, t, air, room.beat.card === "line");
-    drawYou(brush, room, at, t);
+    drawYou(brush, room, at, t, up);
     if (breathing) drawRing(brush, at.you, at.floor - 62 * at.size, 62 + air * 46, 1, "rgba(255, 246, 220, 0.9)");
     brush.restore();
     if (my.open.list) drawList(brush, room, soft(my.open.list));
@@ -721,7 +739,7 @@
     id: "firstclass", name: "Class 1 of 25", year: "", theme: "parks", style: "yoga", seed: 6200, you: true, green: "window",
     picture: drawLamp,
     endings: ENDINGS, yourSentence,                                     // whoever ends a later class of yours finds the words here, and which ones are yours ("" when you said nothing yet)
-    keepSentence, drawList, listCard, hasRoom,                          // cards.js shows the same list in your later classes, so you can say something else one day
+    keepSentence, drawList, listCard, hasRoom, closer,                  // cards.js shows the same list in your later classes, so you can say something else one day
     steps: [
       ["pages", () => { Sound.music("parks"); return PAGES; }],
       ["room", "firstclassPark"],

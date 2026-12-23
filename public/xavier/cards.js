@@ -977,10 +977,11 @@ const TeachCard = (() => {
   }
 
   function drawYou(brush, room, at, t) {
-    const how = poseOfYou(room), wind = windNow(room), { size } = at;
-    drawMat(brush, at.you, at.floor + 6, size * 0.72, matColor("you"), wind * 0.3, t);
+    const how = poseOfYou(room), wind = windNow(room), { size } = at, { closer } = words();
+    const floor = at.floor - (closer ? closer(size, 60) * limit(lookUp(room, at) / 60) : 0);      // a card is open and your face is low, like in the X? Then you stand a little closer
+    drawMat(brush, at.you, floor + 6, size * 0.72, matColor("you"), wind * 0.3, t);
     brush.save();
-    brush.translate(at.you, at.floor);
+    brush.translate(at.you, floor);
     brush.rotate(calmMotion ? 0 : wind * Math.sin(t * 6) * 0.03);
     drawPerson(brush, "you", how.pose, 0, 0, t, { size, from: how.from, blend: how.blend });
     brush.restore();

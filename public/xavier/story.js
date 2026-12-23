@@ -8,12 +8,12 @@
 //  story/lamp-opening.js, story/lamp-chain.js and so on.
 // ============================================================
 
-// The order of the story. A lamp whose chapter is not written yet is simply not there.
+// The order of the story. Do you add a lamp of your own? As long as its chapter is not written, it is simply not there.
 const LAMPS = ["opening", "chain", "villita", "shelter", "parks", "studio", "handover", "training", "lawn", "fall", "doors", "loud",
                "graduation", "firstclass", "sweatfest", "wall", "gala", "popups", "ddlm", "muralpark", "nextpage"];
 const CHAPTERS = {};
 const STEPS = {};
-const UNWRITTEN = {};                    // chapters that are only a stand-in so far
+const UNWRITTEN = {};                    // chapters that are only a stand-in so far. Today every chapter is written
 
 function addChapter(chapter) {
   if (!LAMPS.includes(chapter.id)) return console.warn("story.js has no lamp called", chapter.id);
@@ -89,6 +89,7 @@ const Story = (() => {
   // The Story button: on with the bookmark, or the first lamp that is not lit yet.
   // All of them are lit? Then you see the string, or the page that says: more is on its way.
   function goOn() {
+    takeBookmark();
     const id = whereNow();
     if (!id) return isWhole() ? Lamps.open() : moreIsComing();
     if (id === boxes.story.waits.lamp) comeBack();
@@ -107,6 +108,7 @@ const Story = (() => {
   // A dark one that is not your turn yet? You may play it, too. Your place waits, and when that lamp shines you are back there.
   // You stopped in the middle of that one? A tap on it goes on there. The Story button and Xochi stay with the place that waits.
   function playLamp(id) {
+    takeBookmark();
     const now = whereNow(), waiting = myPlace() !== boxes.story;
     if (waiting && id === now) comeBack();
     else if (id !== now && !isLit(id) && !waiting) { boxes.story.waits = now === boxes.story.lamp ? placeNow() : { lamp: now, step: 0, stepName: "" }; keepBox("story"); }
@@ -189,9 +191,20 @@ const Story = (() => {
 
   function remember(lamp, step, stepName) {
     if (replay) return;
+    hearBox("story");
+    if (isBehind({ lamp, step, stepName })) return;
     Object.assign(boxes.story, { lamp, step, stepName });
     keepBox("story");
+    markFromOtherTab = false;
   }
+
+  // Is the game open in two tabs, and the other one is further in the story? Then its bookmark stays.
+  // In one tab you may go back as you like: to the door of the fall, or to play a level again.
+  const howFar = ({ lamp, step, stepName }) => LAMPS.indexOf(lamp) * 1000 + (stepName === "done" ? 999 : step);      // 1000: no chapter has that many steps
+  const isBehind = place => markFromOtherTab && !boxes.story.waits.lamp && howFar(place) < howFar(boxes.story);
+
+  // You go on from the place that is saved, no matter which tab wrote it. From here it is the bookmark of this tab.
+  function takeBookmark() { hearBox("story"); markFromOtherTab = false; }
 
   // A room opens in the middle of this level, or it ended and you stand in the level again (no id).
   function visiting(id) {
@@ -219,11 +232,12 @@ const Story = (() => {
     detour = null;
     if (after) return openLamp(after.id, after.how);
     const skipped = next && !CHAPTERS[next] && whereNow();                  // this was the last chapter there is, but an earlier lamp is still dark
-    if (!next || chapter.stopHere || replay || skipped) { const theEnd = chapter.id === LAMPS[LAMPS.length - 1]; leave(); return Lamps.open(theEnd); }
+    const theEnd = chapter.id === LAMPS[LAMPS.length - 1] && !whereNow();   // the very last lamp, and all the others shine, too
+    if (!next || chapter.stopHere || replay || skipped) { leave(); return Lamps.open(theEnd); }
     openLamp(next);
   }
 
-  // The next lamp is not written yet. A kind page, and it shows the way to all the levels you can play until then.
+  // Only when you added a lamp to LAMPS and its chapter is not written yet: a kind page, and it shows the way to all the levels you can play until then.
   // The bookmark waits here. When the chapter is there one day, the Story button opens it.
   function moreIsComing() {
     leave();

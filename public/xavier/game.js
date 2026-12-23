@@ -234,26 +234,47 @@ document.querySelector("#card article").addEventListener("scroll", hideHalfLine)
 
 // Two fast taps are one tap: a new page does not listen for a moment.
 let justNow = 0;                                         // when this page came
-function tooFast() { return performance.now() - justNow < (busyThumbs ? A_LOOK : A_MOMENT); }
+function tooFast() { return performance.now() - justNow < (firstLook ? A_LOOK : A_MOMENT); }
 
 // You rang the bell and your thumbs still run and jump? Then they would turn the next page before you saw it.
 // So the won page, and the first page of the book after a level, a room or the won page, listen a bit later.
+// In the Story every true card and every first page does that, also for slow thumbs: a room can end while you are still tapping in it.
 const A_LOOK = 1200, JUST_TAPPED = 1500;                 // milliseconds
-let busyThumbs = false;                                  // is this such a page?
-function thumbsAreBusy() { return scene === "won" || Object.values(keys).some(Boolean) || Thumbs.count() > 0 || performance.now() - firstTap.at < JUST_TAPPED; }
+let busyThumbs = false, firstLook = false;               // is this such a page?
+function thumbsAreBusy() { return scene === "won" || Object.values(keys).some(Boolean) || Thumbs.count() > 0 || performance.now() - firstTap.at < JUST_TAPPED || [keySpot, ...tapSpots].some(spot => spot.played && performance.now() - spot.last < FORGET_SPOT); }
 
 // Small fingers tap twice, and not always fast. Did the first tap open this page? Then the next one on the same spot was meant for the page before.
 // The pages of the book are left out, so you can turn them as quickly as you like.
-// On a page for busy thumbs, a finger that goes on and on in the same spot has to rest first, but never longer than STILL_TAPPING.
 const DOUBLE_TAP = 700, SAME_SPOT = 40;                  // milliseconds, and pixels on the glass
-const firstTap = { x: 0, y: 0, at: -DOUBLE_TAP, last: -DOUBLE_TAP, again: false };      // last: the newest tap, also when it did not count
+const firstTap = { x: 0, y: 0, at: -DOUBLE_TAP, again: false };
+
+// A page for busy thumbs is stricter: a thumb that goes on and on in its spot has to rest first, but never longer than STILL_TAPPING.
+// Did it play the level in that spot, for example on the big arrow? Now a button may lie there, on a page that nobody has seen yet.
+// So that spot does not listen at all for LONG_LOOK, and then it needs a longer rest (A_REST). Every other spot listens as always.
+const LONG_LOOK = 2500, FORGET_SPOT = 3000;              // milliseconds
+const newSpot = (at, x = 0, y = 0) => ({ x, y, since: at, last: -Infinity, played: false });      // since: its first tap. last: when it was touched last. played: that was in a level
+let tapSpots = [];                                       // where fingers tapped just now
+function inLevel() { return scene === "play" && !inRoom(); }
+
+function thumbGoesOn(spot, at) {
+  const early = at - justNow, rested = at - spot.last;
+  if (!busyThumbs || spot.since > justNow || early > STILL_TAPPING) return false;
+  return rested < (spot.played ? A_REST : DOUBLE_TAP) || spot.played && early < LONG_LOOK;
+}
 
 addEventListener("pointerdown", event => {
-  const { clientX: x, clientY: y, timeStamp: at } = event;
-  const same = Math.hypot(x - firstTap.x, y - firstTap.y) < SAME_SPOT && at - (busyThumbs ? firstTap.last : firstTap.at) < DOUBLE_TAP;
-  firstTap.again = same && justNow > firstTap.at && (busyThumbs ? at - justNow < STILL_TAPPING : scene !== "card");
-  firstTap.last = at;
+  const { clientX: x, clientY: y, timeStamp: at } = event, near = one => Math.hypot(x - one.x, y - one.y) < SAME_SPOT;
+  tapSpots = tapSpots.filter(one => at - one.last < FORGET_SPOT);
+  const spot = tapSpots.find(near) || newSpot(at, x, y);
+  firstTap.again = busyThumbs ? thumbGoesOn(spot, at) : near(firstTap) && at - firstTap.at < DOUBLE_TAP && justNow > firstTap.at && scene !== "card";
+  Object.assign(spot, { x, y, last: Infinity, played: spot.played || inLevel(), finger: event.pointerId });      // as long as the finger is down, it did not rest at all
+  if (!tapSpots.includes(spot)) tapSpots.push(spot);
   if (!firstTap.again) Object.assign(firstTap, { x, y, at });
+}, true);
+
+for (const end of ["pointerup", "pointercancel"]) addEventListener(end, event => {
+  const spot = tapSpots.find(one => one.finger === event.pointerId);
+  if (spot) Object.assign(spot, { x: event.clientX, y: event.clientY, last: event.timeStamp, finger: null });      // it may have moved
 }, true);
 
 addEventListener("click", event => {
@@ -263,14 +284,16 @@ addEventListener("click", event => {
   event.stopPropagation();
 }, true);
 
-// The same for keys: you still tap Space for the last jump? Then the new page waits until that key had a rest.
-let lastKey = -DOUBLE_TAP;
+// The same for keys: you still tap Space for the last jump? Then the new page waits until your keys had a rest. All keys together are one spot.
+let keySpot = newSpot(0);
 const waiting = new Set();                               // the keys that did not count. Letting go of them must not press a button, too
 
 addEventListener("keydown", event => {
   if (event.target === nameBox || !KEY_NAMES[event.code] && !isEnter(event)) return;
-  const at = event.timeStamp, early = busyThumbs && at - justNow < STILL_TAPPING && (event.repeat || at - lastKey < DOUBLE_TAP);
-  if (!event.repeat) lastKey = at;
+  const at = event.timeStamp;
+  if (at - keySpot.last > FORGET_SPOT) keySpot = newSpot(at);
+  const early = thumbGoesOn(keySpot, at);
+  Object.assign(keySpot, { last: at, played: keySpot.played || inLevel() });
   if (early) waiting.add(event.code); else return waiting.delete(event.code);
   event.preventDefault();
   event.stopPropagation();
@@ -283,7 +306,7 @@ function nextPage() {
   Sound.play("paper");
   if (book.now === book.pages.length - 1) return closeBook();
   book.now++;
-  busyThumbs = false;                                      // you turned a page yourself, so you are looking
+  busyThumbs = firstLook = false;                          // you turned a page yourself, so you are looking
   showPage();
 }
 
@@ -687,6 +710,7 @@ function drawWorld() {
 
   drawGadgets("back", t);
   drawFriendlyHush(ctx, view, w, clock);
+  if (w.pal) for (const s of w.signs) if (onScreen(s.x, 200)) drawSign(ctx, s, theme);      // the friendly Hush floats behind the signs, so their words stay free
   const chunks = groundChunks();
   drawHoles(chunks);
   for (const chunk of chunks) Art.ground(ctx, chunk, view.y + view.h + view.soil + 60, theme);
@@ -1197,6 +1221,7 @@ function ring(one) { one.focus({ focusVisible: true }); one.scrollIntoView({ blo
 
 function setScene(name) {
   busyThumbs = ["play", "won"].includes(scene) && ["won", "card"].includes(name) && thumbsAreBusy();
+  firstLook = busyThumbs || name === "card" && Story.isOn() && ["play", "won", "card"].includes(scene);
   scene = name;
   justNow = performance.now();
   if (name !== "play" && name !== "pause") matchMusicSpeed(1);
@@ -1549,10 +1574,15 @@ function fitWindow() {
   canvas.height = Math.round((540 + extra) * scale * sharp);
   ctx.setTransform(scale * sharp, 0, 0, scale * sharp, 0, view.sky * scale * sharp);
 }
-let widthBefore = innerWidth;
+// A phone can tell its new size two or three times while it turns. That is still one turn, so the game takes one break.
+const ONE_TURN = 500;                                      // milliseconds
+let widthBefore = innerWidth, turnedAt = -ONE_TURN;
 addEventListener("resize", () => {
-  const turnedOrFolded = Math.abs(innerWidth - widthBefore) > widthBefore / 4;
-  if (turnedOrFolded && document.body.classList.contains("touching")) takeABreak();
+  const turnedOrFolded = Math.abs(innerWidth - widthBefore) > widthBefore / 4, now = performance.now();
+  if (turnedOrFolded && now - turnedAt > ONE_TURN) {
+    turnedAt = now;
+    if (document.body.classList.contains("touching")) takeABreak();
+  }
   widthBefore = innerWidth;
   fitWindow();
 });

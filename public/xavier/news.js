@@ -37,6 +37,7 @@ const NEWS = [
 
 const SEE_IT_FIRST = 0.8;       // a very quick tap comes from the picture before. It does not count yet
 const READ_IT_FIRST = 2.5;     // the words are there. You tapped sooner than this? Then the picture stays until now, so you see what it says, and goes on by itself
+const READ_MORE_FIRST = 4;     // the same for a moment with letters in its picture. That is more to read, so it stays longer
 const LOOK_LONGER = 20;        // keep a finger down and the picture waits for you, up to this many seconds
 const LOOK_AGAIN = 12;         // a moment you opened from the wall stays this long, or until you tap
 const TURN_IT = 6;             // only the storybook frame has a back: its front stays this long, and then it waits this long for your tap
@@ -1129,12 +1130,12 @@ const News = (function () {
   const frameSpot = room => [{ id: "frame", x: room.box.middle, y: room.box.upright ? (room.box.top + room.box.bottom) / 2 : room.box.bottom - 210, size: 60 }];
   const BACK_OF_FRAME = [
     { hand: "tap", patience: TURN_IT, say: "Tap to turn it over.", spots: frameSpot, start: room => { room.my.back = 0; }, done: room => { room.my.back = 1; room.my.turnedAt = room.time; Sound.play("paper"); } },
-    { hand: "newsLook", seconds: READ_THE_BACK, start: room => { room.my.back = 1; } }
+    { hand: "newsLook", flies: 0, reads: READ_IT_FIRST, seconds: READ_THE_BACK, start: room => { room.my.back = 1; } }
   ];
 
   // The first time a moment goes on by itself. Opened again from the wall, it waits for you.
   function beatsOf(n, again) {
-    const look = { hand: "newsLook", flies: NEWS[n].flies || 0, seconds: !again ? NEWS[n].seconds : n === 3 ? TURN_IT : LOOK_AGAIN, say: NEWS[n].xochi };
+    const look = { hand: "newsLook", flies: NEWS[n].flies || 0, reads: !again && NEWS[n].letters ? READ_MORE_FIRST : READ_IT_FIRST, seconds: !again ? NEWS[n].seconds : n === 3 ? TURN_IT : LOOK_AGAIN, say: NEWS[n].xochi };
     return again && n === 3 ? [look, ...BACK_OF_FRAME] : [look];
   }
 
@@ -1350,7 +1351,7 @@ addHand("newsLook", {
   quietIsRight: true,
   step(room, beat) {
     const looking = room.finger && room.time - room.finger.since > 0.3 && room.beatTime < beat.seconds + LOOK_LONGER;
-    const goesOn = room.my.tapped === room.beatNow ? beat.flies + READ_IT_FIRST : beat.seconds;
+    const goesOn = room.my.tapped === room.beatNow ? Math.min(beat.seconds, beat.flies + beat.reads) : beat.seconds;
     if (room.beatTime > goesOn && !looking) room.done();
   },
   tap(room) { if (room.beatTime > SEE_IT_FIRST) room.my.tapped = room.beatNow; },      // an early tap is not forgotten: see step

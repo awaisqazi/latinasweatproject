@@ -1874,11 +1874,12 @@
 
     build(t) {
       // ---------- the courtyard: meet the ribbon ----------
+      t.pal = { x: 360, y: 205, t: 0 };                        // the friendly Hush is here already (crowd.js moves it). Or it would fly in from the right, over the words on the first sign
       t.flat(560);
       t.coinRow(5, 330);
 
       t.flat(460);
-      t.sign(190, "Run, then hold Down\nto cut the ribbon");      // not closer to the first two people: somebody shy says "Stay?" there, right over their heads
+      t.sign(230, "Run, then hold Down\nto cut the ribbon");      // not closer to the first two people: somebody shy says "Stay?" there, right over their heads
       t.taken = [[560, 700]];                                  // this piece of floor stays free
       t.gadget("ribbon", 330);
 

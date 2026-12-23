@@ -25,6 +25,10 @@
   const CLOSE = 130, STILL = 0.7;  // in the level: how near you stand, and for how many seconds
   const FOOT_OF_HILL = 200;        // the fence reaches down the hill. At the foot of it, this far from the middle, you still stand next to it
   const SOFT_GRASS = 1500;         // you let go on the hill at the fence? Then the grass stops you this fast
+  const LOOK_PACE = 110;           // the very first time, the grass at the fence is so deep that you walk this slowly. Running is 430
+  const FENCE_FROM = 190, FENCE_TO = 130;                        // from so far in front of the middle until so far behind it
+  const SHE_FLIES = 420;           // and from here Xochi flies ahead and waits for you there
+  const READ_IT = 2;               // a line that matters stays at least this long (and a tiny bit more), however fast you tap
 
   const INK = "#2b1b33", CREAM = "#fff4e1", YELLOW = "#ffd23f", TEAL = "#17706a";
   const MARIGOLD = "#f5891f", GOLD = "#ffc53d", PINK = "#e4518f", PURPLE = "#7c46a5", SEA = "#23a29b";
@@ -36,6 +40,7 @@
     fence: "These lights are for families who are apart. Far is not gone.",
     altar: "This altar is for people who died."
   };
+  const ASK = "Want to light one for somebody you love? It stays lit.";
   const SAY_IT = "Is there a name you want to say? Say it out loud, I'll wait.";
   const THANKS = BOOK.ddlm.talk.find(([at]) => at === "bell")[1];        // what she always said at this bell
 
@@ -90,9 +95,12 @@
 
   const jarSpot = room => { const { jar } = places(room); return [{ id: "jar", x: jar.x, y: jar.y - 34, size: 52 }]; };
 
+  // A line that matters. First no fast thumb can take it away. After that a tap goes on, as always.
+  const calmLine = (say, start) => [{ slow: true, seconds: READ_IT, say, start }, { say }];
+
   const BEATS = [
-    { say: room => WORDS[room.my.at] },
-    { hand: "ddlmAsk", gentle: true, spots: jarSpot, say: "Want to light one for somebody you love? It stays lit." },
+    ...calmLine(room => WORDS[room.my.at]),
+    { hand: "ddlmAsk", gentle: true, spots: jarSpot, say: ASK },
     { hand: "ddlmFlame", patience: 5, spots: jarSpot,                                    // no words at all
       done(room) {
         room.my.flame = 1;
@@ -108,8 +116,8 @@
         room.my.comesAt = Math.max(0.01, room.time);
         room.later(COMES_IN + PUTS_DOWN, () => Sound.play("chime"));
       } },
-    { say: "Look. You're not the only one with a light here." },
-    { say: "This quiet isn't empty. It's full of names.", start(room) { room.my.namesAt = Math.max(0.01, room.time); } },
+    ...calmLine("Look. You're not the only one with a light here."),
+    ...calmLine("This quiet isn't empty. It's full of names.", room => { room.my.namesAt = Math.max(0.01, room.time); }),
     { slow: true, seconds: FLY_AWAY, say: room => room.how.thanked ? "" : THANKS,                       // the monarchs lift off
       start(room) {
         room.my.liftAt = Math.max(0.01, room.time);
@@ -706,7 +714,7 @@
 
   // Stand still next to one. The first one you choose opens. The other one still tells you what it is.
   function waitsHere(world, g, h, dt, at) {
-    const far = Math.abs(h.x - g.x), close = at === "fence" && h.x > g.x ? FOOT_OF_HILL : CLOSE;
+    const far = Math.abs(h.x - g.x), close = at !== "fence" ? CLOSE : h.x > g.x ? FOOT_OF_HILL : g.told ? FENCE_FROM : CLOSE;      // told: Xochi asked you already. Then you can stop right where you are
     const still = far < close && Math.abs(h.vx) < 8 && h.onGround && !world.won;
     if (far > close + 40) g.asked = false;                        // you walked away and you come back? Then it asks once more
     g.still = still ? (g.still || 0) + dt : 0;
@@ -714,7 +722,14 @@
     if (!Story.isOn() || world.lightLit) return world.lightLit !== at && bookMoment(at);
     lastPlace = at;
     g.asked = true;
+    stopAsking();
     visitRoom("ddlmLight", { at, thanked: world.thanked, park: world });       // the room reads room.how. Only there world.lightLit is set: one light for each visit to the park
+  }
+
+  // You stopped, so her question is answered. When you come back out of the quiet room, she doesn't ask it again.
+  function stopAsking() {
+    buddy.waiting = buddy.waiting.filter(words => words !== ASK);
+    if (buddy.words === ASK) buddy.left = 0;
   }
 
   // The fence stands on a hill, and down a hill a fast hero rolls and rolls. You let go of everything here? Then you want to stop, so the soft grass helps.
@@ -723,6 +738,35 @@
     if (!waits || !h.onGround || h.winding || ["left", "right", "spin", "jump"].some(name => keys[name])) return;
     h.spinning = false;
     h.speed = slowDown(h.speed, SOFT_GRASS * dt);
+  }
+
+  // The very first time you come by in the Story, you can't miss this place. Xochi flies ahead to the dark jar and asks you,
+  // and the grass is so deep that you walk, also when you hold Right down. Then you choose: let go and stay, or just walk on.
+  function showThePlace(world, g, h, dt) {
+    const way = h.x - g.x;
+    if (way > FENCE_TO) g.shown = true;                           // you are on the other side. From now on you run like everywhere
+    if (way < -SHE_FLIES || g.shown || g.asked || world.lightLit || !firstTime()) return (g.guide = null);
+    waitAtTheJar(g, dt);
+    if (way < -FENCE_FROM) return (g.pace = 0);
+    if (!g.pace) {                                                // the first step into the deep grass
+      g.pace = Math.max(LOOK_PACE, Math.abs(h.onGround ? h.speed : h.vx));
+      if (!g.told) xochiSays(ASK);
+      g.told = true;
+    }
+    g.pace += (LOOK_PACE - g.pace) * Math.min(1, dt * 6);         // softly, not all at once
+    if (h.onGround) h.spinning = false;
+    h.speed = Math.max(-g.pace, Math.min(g.pace, h.speed));
+    h.vx = Math.max(-g.pace, Math.min(g.pace, h.vx));             // a jump is slow here, too. So nobody flies over it by accident
+  }
+  const firstTime = () => Story.isOn() && !wasHere() && !boxes.story.done.includes("ddlm");
+
+  // Xochi leaves your side and hovers over the jar that is still dark. crowd.js pulls her back to you, as soon as we stop.
+  function waitAtTheJar(g, dt) {
+    const x = g.x - 26, y = groundAt(world, x) - 150, pull = Math.min(1, dt * 4);
+    g.guide ??= { x: buddy.x, y: buddy.y };
+    g.guide.x += (x - g.guide.x) * pull;
+    g.guide.y += (y - g.guide.y) * pull;
+    Object.assign(buddy, g.guide, { speed: 0 });
   }
 
   // In the Story Xochi's thank-you comes after the lights. So her line for the bell waits here.
@@ -738,7 +782,7 @@
 
   GADGETS.ddlmFence = {
     layer: "back",
-    update(world, g, h, dt) { softGrass(world, g, h, dt); waitsHere(world, g, h, dt, "fence"); },
+    update(world, g, h, dt) { softGrass(world, g, h, dt); showThePlace(world, g, h, dt); waitsHere(world, g, h, dt, "fence"); },
     draw(ctx, g, t) {
       const jars = [-104, -52, 0, 52, 104].map((dx, i) => ({ x: g.x + dx, y: groundAt(world, g.x + dx) - 21 - (i % 2) * 5 }));
       g.picture ??= paintSmallFence(g);

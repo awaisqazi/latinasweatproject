@@ -263,18 +263,21 @@ const GrownUps = (() => {
   // Children tap everything. So this page opens only for somebody who reads what the button says and keeps it down.
   // since is when the finger, the key or the button of the controller came down. 0: nobody holds it.
   function showDoor() {
-    const fill = tag("i"), one = tag("button", fill, tag("span", DOOR.hold)), help = paragraph("say", [DOOR.keep]);
+    const fill = tag("i"), one = tag("button", fill, tag("span", DOOR.hold)), help = paragraph("say", [DOOR.keep]), why = paragraph("start", [DOOR.say]);
     door = { since: 0, touched: false, fill, help };
     one.className = "hold";
+    why.id = "grownupsWhy";
+    one.setAttribute("aria-describedby", why.id);          // a screen reader starts at the button, so it says the line above it, too
     help.hidden = true;
     one.onpointerdown = () => { door.touched = true; hold(); };
     one.onpointerup = one.onpointerleave = one.onpointercancel = letGo;
-    one.onkeydown = event => { if (HOLD_KEYS.includes(event.code)) { event.preventDefault(); if (!event.repeat) hold(); } };
+    one.onkeydown = event => { if (HOLD_KEYS.includes(event.code)) { event.preventDefault(); door.touched = false; if (!event.repeat) hold(); } };
     one.onkeyup = event => { if (HOLD_KEYS.includes(event.code)) { event.preventDefault(); letGo(); } };
-    one.onblur = letGo;
+    one.onblur = () => { if (door && !door.touched) letGo(); };      // only for keys. In Safari a mouse that presses a button takes the ring away from it
     one.oncontextmenu = event => event.preventDefault();   // on some phones a long touch opens a menu
     one.onclick = () => { if (door.touched) door.touched = false; else openDoor(); };      // a click without a finger comes from a screen reader. It can not hold a button, so its click is enough
-    fillPage(ENGLISH, tag("article", paragraph("start", [DOOR.say]), one, help));
+    fillPage(ENGLISH, tag("article", why, one, help));
+    one.focus({ preventScroll: true });                    // so Space and Enter can be held right away
   }
 
   function hold() {
@@ -332,7 +335,6 @@ const GrownUps = (() => {
     setScene("grownups");
     if (atOnce) openDoor(); else { showDoor(); Sound.play("select"); beQuiet(); }
     page.scrollTop = 0;
-    page.focus({ preventScroll: true });
     readStick();
   }
 

@@ -111,7 +111,7 @@
     brush.restore();
   }
 
-  // The light you lit in the park. It is in every picture of this chapter, and nobody says a word about it.
+  // A small light from the park. Maybe you lit it, maybe somebody else did. It is in every picture of this chapter, for everybody.
   function drawLight(brush, x, y, size, t) {
     const flicker = 1 + Math.sin(t * 9) * 0.06 + Math.sin(t * 5.3) * 0.05;
     glow(brush, x, y - 14 * size, 54 * size * flicker, "255, 206, 110", 0.75);
@@ -381,7 +381,7 @@
     brush.fill();
   }
 
-  // The last mat. After you put it there, it is in every picture. It stays empty.
+  // The last mat. After you put it there, you see it again and again. It stays empty.
   function drawLastMat(brush, area, open) {
     const { spot } = places(area);
     glow(brush, spot.x, spot.y, 120 * spot.size, "255, 236, 160", 0.5 * open);
@@ -826,12 +826,14 @@
   // ---------- drawing on your own door ----------
 
   function toyPlaces(room) {
-    const { upright, middle, left, right, bottom, top, tall } = room.box, big = doorPlaces(room.box).big, reach = Math.max(78, 47 / view.scale), size = 32, list = [];
-    TOYBOX.forEach((id, i) => list.push(upright
-      ? { id, size, x: middle + (i - 2.5) * Math.min(reach * 1.06, room.box.wide / 6.1), y: big.foot + reach * 0.95 }
-      : { id, size, x: left + reach * (0.8 + (i % 2) * 1.15) + 20, y: big.foot - big.tall + reach * (0.9 + Math.floor(i / 2) * 1.2) }));
-    list.push(upright ? { id: "rub", size, x: middle - 190, y: big.foot + reach * 2.15 } : { id: "rub", size, x: right - reach * 1.4, y: big.foot - big.tall * 0.62 });
-    list.push(upright ? { id: "ready", x: middle + 60, y: big.foot + reach * 2.15, name: "Go on", size: reach * 0.6 } : { id: "ready", x: right - reach * 1.4, y: big.foot - reach * 0.8, name: "Go on", size: reach * 0.6 });
+    const { upright, middle, left, right } = room.box, big = doorPlaces(room.box).big, reach = Math.max(78, 47 / view.scale), size = 32;
+    const step = reach * 1.06, next = reach * 1.13, first = big.foot - big.tall + reach * 0.62;      // from one round place to the next one
+    // Six small pictures and the sponge sit together like honeycomb: four, and three in the gaps. Upright they are two rows under the door, sideways two columns beside it.
+    const list = [...TOYBOX, "rub"].map((id, i) => upright
+      ? { id, size, x: middle + (i < 4 ? i - 2.5 : i - 6) * step, y: big.foot + reach * (i < 4 ? 0.92 : 1.96) }
+      : { id, size, x: left + 20 + reach * (0.8 + (i % 2) * 1.08), y: first + (Math.floor(i / 2) + (i % 2) / 2) * next });
+    // "Go on" is on the other side, all alone.
+    list.push({ id: "ready", name: "Go on", size: reach * 0.6, ...(upright ? { x: middle + step * 2.08, y: big.foot + reach * 1.2 } : { x: right - reach * 1.4, y: big.foot - reach * 0.8 }) });
     return list;
   }
 
@@ -1209,39 +1211,55 @@
     brush.closePath();
   }
 
-  // Two small feet. Everything above them is lost in the light, so nobody has a face, and it can be anybody.
-  // The feet are painted on a small glass of their own, because the light has to eat them away from the top.
-  const FEET = { wide: 70, tall: 80, x: 35, y: 74, sharp: 6 };
+  // Two thin legs and two small shoes. Everything above the knees is lost in the light, so nobody has a face, and it can be anybody.
+  // They are painted on a small glass of their own, because the light has to eat them away from the top.
+  const FEET = { wide: 70, tall: 86, x: 35, y: 80, sharp: 6, legs: "#46283f", shoes: "#ff8f6b" };      // the shoes have the color of the last mat
   let feet = null;
-  function paintFeet(steps, running) {
+  // running: 0 stands still, 1 runs. hug: 1 is in your arms, and one foot flies up.
+  function paintFeet(steps, running, hug) {
     feet = feet || kit.hiddenCanvas(FEET.wide, FEET.tall, FEET.sharp, () => {});
-    const pen = feet.getContext("2d"), color = "#46283f";
+    const pen = feet.getContext("2d");
     pen.clearRect(0, 0, FEET.wide, FEET.tall);
     pen.save();
     pen.translate(FEET.x, FEET.y);
+    pen.lineCap = pen.lineJoin = "round";
     for (const side of [-1, 1]) {
-      const up = Math.max(0, Math.sin(steps) * side) * 13 * running;
-      line(pen, side * 9, -70, side * 12, -9 - up, 14, color);             // a leg
-      pen.beginPath();
-      oval(pen, side * 14, -5.5 - up, 12.5, 8);                            // and a shoe
-      pen.fillStyle = color;
-      pen.fill();
-      line(pen, side * 14 - 8, -1.2 - up, side * 14 + 8, -1.2 - up, 2.6, "#f3dcc0");       // with a light sole
+      const bend = Math.max(Math.max(0, Math.sin(steps) * side) * running, side > 0 ? hug : 0), up = bend * 21;      // how far this knee is bent, and how high the foot is then
+      const knee = [side * (6.5 + bend * 7), -36 - bend * 5], heel = [side * (10 - bend * 2), -9 - up];
+      line(pen, side * 6, -76, ...knee, 11, FEET.legs);
+      line(pen, ...knee, ...heel, 8.5, FEET.legs);
     }
+    const light = pen.createLinearGradient(0, -70, 0, -30);
+    [[0, 0], [0.35, 0.22], [0.7, 0.86], [1, 1]].forEach(([at, strong]) => light.addColorStop(at, "rgba(0, 0, 0, " + strong + ")"));
     pen.globalCompositeOperation = "destination-in";
-    const light = pen.createLinearGradient(0, -62, 0, 0);
-    [[0, 0], [0.3, 0.3], [0.62, 0.84], [0.8, 1]].forEach(([at, strong]) => light.addColorStop(at, "rgba(0, 0, 0, " + strong + ")"));
     pen.fillStyle = light;
     pen.fillRect(-FEET.x, -FEET.y, FEET.wide, FEET.tall);
+    pen.globalCompositeOperation = "source-over";
+    for (const side of [-1, 1]) {
+      const bend = Math.max(Math.max(0, Math.sin(steps) * side) * running, side > 0 ? hug : 0);
+      paintShoe(pen, side * (10.5 - bend * 2), -bend * 21, side);
+    }
     pen.restore();
     return feet;
   }
 
-  function drawSomebody(brush, area, { near, steps = 0, running = 0, hop = 0 }) {
+  // A small shoe from the front. x, y is the middle of its sole.
+  function paintShoe(pen, x, y, side) {
+    pen.save();
+    pen.translate(x, y);
+    pen.rotate(side * -0.08);
+    inked(pen, () => { pen.moveTo(-7.5, -1); pen.quadraticCurveTo(-8.5, -8, -4.5, -12.5); pen.lineTo(4.5, -12.5); pen.quadraticCurveTo(8.5, -8, 7.5, -1); pen.closePath(); }, FEET.shoes, 2.6, INK);
+    line(pen, -3, -9.2, 3, -9.2, 1.7, CREAM);                              // the laces
+    line(pen, -3.4, -6.4, 3.4, -6.4, 1.7, CREAM);
+    line(pen, -6.6, -1.6, 6.6, -1.6, 2.4, CREAM);                          // and a light sole
+    pen.restore();
+  }
+
+  function drawSomebody(brush, area, { near, steps = 0, running = 0, hop = 0, hug = 0 }) {
     const { x, y, big } = onFloor(area, 0, near), bob = (Math.abs(Math.cos(steps)) * 5 * running + hop) * big;
     drawLongShadow(brush, area, near);
     glow(brush, x, y - 84 * big - bob, 92 * big, "255, 251, 230", 0.5 + near * 0.5);      // the light comes in with them
-    brush.drawImage(paintFeet(steps, running), x - FEET.x * big, y - bob - FEET.y * big, FEET.wide * big, FEET.tall * big);
+    brush.drawImage(paintFeet(steps, running, smooth(hug * 2)), x - FEET.x * big, y - bob - FEET.y * big, FEET.wide * big, FEET.tall * big);
   }
 
   // Your own two hands, wide open. hug: 0 is open, 1 is around somebody.
@@ -1637,15 +1655,17 @@
 
   // ---------- the last pages ----------
 
+  // The friends who are made up. They stand in front, big enough to know them again, and Xochi floats behind them.
+  // [who, steps from the middle, steps closer to you]
+  const MADE_UP = [["meche", -262, 0], ["beto", 262, 0], ["girl", -392, 26], ["dino", -128, 26], ["fourth", 392, 26], ["xavier", 128, 26]];
   function drawTrueStory(brush, wide, tall, t) {
     onPage(brush, "loft", wide, tall, paintLoft, area => {
-      const { light, foot, deep } = places(area), middle = area.middle;
-      drawLightOnWall(brush, light.x, light.y, 1.3, t);
-      drawLastMat(brush, area, 1);
-      const near = foot + deep * 0.62;                                                           // the made-up friends stand in front, big enough to know them again
-      glow(brush, middle, foot - 60, 190, "255, 226, 130", 0.7);
-      drawPerson(brush, "xochi", "cheer", middle, foot + 40 + Math.sin(t * 1.6) * (calmMotion ? 0 : 8), t, { size: 2 });
-      [["meche", -262, 2.7], ["beto", 262, 2.7], ["girl", -392, 2.7], ["dino", -128, 2.7], ["fourth", 392, 2.7], ["xavier", 128, 2.7]].forEach(([who, x, size], i) => drawPerson(brush, who, "wave", middle + x, near + (i > 1 ? 26 : 0), t + i * 0.8, { size, flip: x > 0 }));
+      const { light, foot, deep } = places(area), middle = area.middle, size = Math.min(2.7, area.tall / 255), near = foot + deep * 0.62;      // a low picture? Then everybody is a bit smaller
+      drawLightOnWall(brush, light.x, light.y, 1.3, t);                    // the last mat is not in this picture: they stand in front of it
+      glow(brush, middle, foot - 60, 70 * size, "255, 226, 130", 0.7);
+      drawPerson(brush, "xochi", "cheer", middle, foot + 15 * size + Math.sin(t * 1.6) * (calmMotion ? 0 : 8), t, { size: size * 0.74 });
+      for (const [, x, closer] of MADE_UP) drawShadow(brush, middle + x, near + closer + 2, 24 * size);
+      MADE_UP.forEach(([who, x, closer], i) => drawPerson(brush, who, "wave", middle + x, near + closer, t + i * 0.8, { size, flip: x > 0 }));
     });
   }
 
