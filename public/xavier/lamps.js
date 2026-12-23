@@ -49,7 +49,7 @@ const Lamps = (() => {
     last.classList.toggle("alone", alone);
     if (alone) last.querySelector("svg").innerHTML = [-3, -2, -1, 0, 1, 2, 3].map(rope).join("");
   }
-  addEventListener("resize", () => { if (scene === "string") lastInTheMiddle(); });
+  addEventListener("resize", () => { if (typeof scene !== "undefined" && scene === "string") lastInTheMiddle(); });      // a phone can turn while the files are still coming. Then there is no scene yet
 
   // The page opens at the lamp where your story goes on. It is in the middle of the picture.
   // The lamps light up one by one, and the first one is the first one you see.
