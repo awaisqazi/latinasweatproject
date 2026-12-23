@@ -1283,8 +1283,9 @@
       kit.glow(pen, middle, FLOOR - 110, 420, "255, 206, 120", 0.5);
     });
     lampRow(brush, wide, 40, t);
-    drawCart(brush, middle + 238, FLOOR - 8, t, { size: 1.7, lid: 0.5, steam: 1 });
-    const all = [["dad", -286, "stand", 2.3], ["tia", -146, "stand", 2.35], ["meche", 140, "wave", 2.4], ["beto", -2, "stand", 2.4], ["girl", -216, "wave", 2.4], ["dino", -78, "stand", 2.4], ["xavier", 66, "stand", 2.4]];
+    person(brush, "meche", "wave", middle + 150, FLOOR - 10, t + 140, { size: 2.4, flip: true });
+    drawCart(brush, middle + 238, FLOOR - 8, t, { size: 1.7, lid: 0.5, steam: 1 });                        // in front of her, so the whole sign can be read
+    const all = [["dad", -286, "stand", 2.3], ["tia", -146, "stand", 2.35], ["beto", -2, "stand", 2.4], ["girl", -216, "wave", 2.4], ["dino", -78, "stand", 2.4], ["xavier", 66, "stand", 2.4]];
     for (const [number, dx] of [[53, -390], [54, -496], [55, 424], [56, 530]]) if (fits(wide, dx)) person(brush, someone(number), number % 2 ? "stand" : "wave", middle + dx, FLOOR + 4, t + number, { size: 2.25, flip: dx > 0 });
     for (const [who, dx, pose, size] of all) person(brush, who, pose, middle + dx, FLOOR + (["girl", "dino", "xavier"].includes(who) ? 22 : 6), t + dx, { size, flip: dx > 60 });
     hangWhistle(brush, middle - 2, FLOOR + 6, 2.4, WHISTLE_COLORS[0]);

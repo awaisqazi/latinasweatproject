@@ -1369,7 +1369,7 @@ nameBox.addEventListener("keydown", event => {
   if (event.key === "Escape") leaveNaming();
 });
 onClick("cardGo", nextPage);
-onClick("cardPicture", nextPage);
+onClick("cardPicture", () => { if (performance.now() - justNow > A_LOOK) nextPage(); });      // the picture is big, and small fingers still tap from the room before. So it listens a bit later than the button
 onClick("cardSkip", skipPages);
 if (hasGrownUps) {
   onClick("cardLink", () => { if (!tooFast()) GrownUps.open(); });      // Back comes back to this card
