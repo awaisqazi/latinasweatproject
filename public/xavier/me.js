@@ -42,7 +42,8 @@ window.Me = (function () {
   const EXTRAS = ["roundGlasses", "squareGlasses", "freckles", "lashes", "mustache", "beard", "hearingAid"];
   const LEGS = ["shoes", "bladeRight", "bladeLeft", "wheels"];
   const TOPS = ["tank", "tee", "long"];
-  const BOTTOMS = ["leggings", "shorts", "skirt"];
+  const BOTTOMS = ["leggings", "pants", "shorts", "skirt"];
+  const KINDS = ["girl", "boy"];             // "" is fine, too: then nobody asked
 
   // Small, middle, tall. Small people have bigger heads and more bounce.
   const SIZE = [62, 70, 80];
@@ -171,6 +172,45 @@ window.Me = (function () {
   }
 
 
+  // Very short hair, so you see the skin through it. Shaved heads have only this, and a fade has it on the sides.
+  function buzzed(b, c) {
+    const short = mix(c.skin, c.hair, 0.68);
+    b.save();
+    b.beginPath();
+    kit.faceShape(b);
+    b.clip();
+    fill(b, short, () => {
+      b.moveTo(150, 128);
+      b.lineTo(150, 40);
+      b.lineTo(270, 40);
+      b.lineTo(270, 104);
+      b.quadraticCurveTo(256, 100, 254, 86);
+      b.quadraticCurveTo(222, 74, 186, 84);
+      b.quadraticCurveTo(180, 104, 172, 108);
+      b.lineTo(171, 128);
+      b.closePath();
+    });
+    for (let i = 0; i < 60; i++) {                         // tiny hairs
+      const x = 160 + (i * 37) % 104, y = 60 + (i * 23) % 24 + Math.abs(x - 214) * 0.12;
+      if (y < 82) spot(b, x, y, 1.6, 1.6, c.hair);
+    }
+    bend(b, [176, 76, 190, 66, 206, 63], 7, mix(short, c.glow, 0.6));
+    b.restore();
+    b.save();                                              // ink the edge again, but only up here. A beard may grow below
+    b.beginPath();
+    b.rect(130, 20, 160, 108);
+    b.clip();
+    stroke(b, INK, kit.LINE, () => kit.faceShape(b));
+    b.restore();
+  }
+
+  // Curls that sit close together on top of the head.
+  function topCurls(b, c, curls) {
+    clump(b, c.hair, curls);
+    for (const [x, y, r] of curls) coil(b, x - 1, y - 1, r * 0.5, c.glow, 5);
+  }
+
+
   // ==========================================================
   //  HAIRDOS
   //  pin: where the swinging part is held. swing: the part that
@@ -201,6 +241,74 @@ window.Me = (function () {
           bend(b, [184, 82, 190, 66, 206, 58], 5, c.mark);
           bend(b, [216, 74, 228, 58, 252, 54], 5, c.mark);
         });
+      }
+    },
+
+    // Short curls. The sides are shorter than the top.
+    crop: {
+      behind(b, c) { toy(b, c.hair, () => oval(b, 200, 100, 56, 54), () => shade(b, 190, 90, 57, 55)); },
+      front(b, c) {
+        topCurls(b, c, [[161, 112, 13], [158, 92, 16], [164, 70, 18], [182, 53, 19], [206, 45, 19], [230, 49, 19], [250, 63, 17], [262, 82, 13],
+                        [186, 72, 15], [210, 66, 15], [234, 71, 14]]);
+      }
+    },
+
+    // Curls on top, and almost nothing on the sides.
+    fade: {
+      front(b, c) {
+        buzzed(b, c);
+        topCurls(b, c, [[174, 62, 15], [190, 46, 17], [212, 40, 18], [235, 44, 17], [253, 58, 15], [196, 66, 14], [218, 61, 15], [240, 66, 14]]);
+      }
+    },
+
+    // Short twists that fall to all sides.
+    twists: {
+      front(b, c) {
+        buzzed(b, c);
+        for (const dots of [[196, 50, 172, 44, 162, 72], [204, 46, 184, 30, 172, 56], [222, 46, 246, 26, 262, 54], [230, 50, 262, 44, 268, 76],
+                            [208, 48, 194, 52, 190, 80], [226, 50, 244, 54, 248, 80], [216, 46, 214, 58, 216, 80]]) loc(b, dots, 14, c);
+      }
+    },
+
+    // Combed over to one side, with a line where it starts.
+    sidePart: {
+      behind(b, c) { toy(b, c.hair, () => oval(b, 200, 101, 56, 54), () => shade(b, 190, 91, 57, 55)); },
+      front(b, c) {
+        toy(b, c.hair, () => {                                 // the small side
+          b.moveTo(157, 126);
+          b.bezierCurveTo(140, 88, 150, 54, 188, 46);
+          b.quadraticCurveTo(180, 78, 171, 124);
+          b.closePath();
+        }, () => bend(b, [162, 104, 158, 80, 172, 62], 7, c.glow));
+        toy(b, c.hair, () => {                                 // the big side: a wave over the forehead
+          b.moveTo(182, 72);
+          b.bezierCurveTo(178, 26, 232, 14, 258, 36);
+          b.bezierCurveTo(282, 50, 278, 80, 267, 104);
+          b.quadraticCurveTo(262, 84, 246, 80);
+          b.quadraticCurveTo(210, 86, 182, 72);
+          b.closePath();
+        }, () => {
+          bend(b, [192, 58, 204, 34, 238, 34], 8, c.glow);
+          bend(b, [196, 70, 226, 74, 262, 56], 5, c.mark);
+          bend(b, [214, 60, 238, 60, 258, 46], 5, c.mark);
+        });
+      }
+    },
+
+    // A stripe that stands up, from the back to the front.
+    mohawk: {
+      front(b, c) {
+        buzzed(b, c);
+        toy(b, c.hair, () => {
+          zigzag(b, [178, 80, 156, 52, 178, 54, 168, 24, 196, 44, 200, 14, 218, 42, 232, 18, 238, 48, 258, 36, 246, 80]);
+          b.quadraticCurveTo(212, 70, 178, 80);
+          b.closePath();
+        }, () => {
+          bend(b, [190, 62, 182, 50, 178, 38], 7, c.glow);
+          bend(b, [212, 58, 206, 44, 204, 28], 7, c.glow);
+          bend(b, [234, 60, 232, 46, 233, 32], 6, c.mark);
+        });
+        for (let x = 184; x < 246; x += 8) bend(b, [x, 66, x + 1, 74, x, 82 - Math.abs(x - 212) * 0.1], 6, c.hair);      // it grows out of the short hair, so there is no line under it
       }
     },
 
@@ -413,34 +521,7 @@ window.Me = (function () {
 
     shaved: {
       front(b, c) {
-        const short = mix(c.skin, c.hair, 0.68);
-        b.save();
-        b.beginPath();
-        kit.faceShape(b);
-        b.clip();
-        fill(b, short, () => {
-          b.moveTo(150, 128);
-          b.lineTo(150, 40);
-          b.lineTo(270, 40);
-          b.lineTo(270, 104);
-          b.quadraticCurveTo(256, 100, 254, 86);
-          b.quadraticCurveTo(222, 74, 186, 84);
-          b.quadraticCurveTo(180, 104, 172, 108);
-          b.lineTo(171, 128);
-          b.closePath();
-        });
-        for (let i = 0; i < 60; i++) {                         // tiny hairs
-          const x = 160 + (i * 37) % 104, y = 60 + (i * 23) % 24 + Math.abs(x - 214) * 0.12;
-          if (y < 82) spot(b, x, y, 1.6, 1.6, c.hair);
-        }
-        bend(b, [176, 76, 190, 66, 206, 63], 7, mix(short, c.glow, 0.6));
-        b.restore();
-        b.save();                                              // ink the edge again, but only up here. A beard may grow below
-        b.beginPath();
-        b.rect(130, 20, 160, 108);
-        b.clip();
-        stroke(b, INK, kit.LINE, () => kit.faceShape(b));
-        b.restore();
+        buzzed(b, c);
       }
     },
 
@@ -510,6 +591,7 @@ window.Me = (function () {
     cap: {
       cover: true,
       behind(b, c) {
+        if (c.boy) return toy(b, c.hair, () => oval(b, 196, 104, 52, 50), () => shade(b, 188, 94, 53, 51));      // short in the neck
         toy(b, c.hair, () => {
           b.moveTo(160, 76);
           b.bezierCurveTo(136, 100, 144, 130, 138, 152);
@@ -584,6 +666,8 @@ window.Me = (function () {
   //  THE FACE: smiles, glasses, freckles, beards
   // ==========================================================
 
+  const SHORT_HAIR = ["shaved", "short", "crop", "fade", "twists", "sidePart", "mohawk"];
+
   function paintMouth(b, look, c) {
     const has = extra => look.extras.includes(extra);
     b.save();
@@ -591,7 +675,7 @@ window.Me = (function () {
     if (has("freckles")) {
       for (const [x, y] of [[176, 132], [186, 137], [180, 145], [240, 132], [249, 136], [243, 144]]) spot(b, x, y, 2.6, 2.4, mix(c.skin, look.skin < 4 ? "#8a3f1c" : "#2a120c", 0.6));
     }
-    if (has("beard")) paintBeard(b, c, look.hairdo === "shaved" || look.hairdo === "short" ? 150 : 130);
+    if (has("beard")) paintBeard(b, c, SHORT_HAIR.includes(look.hairdo) ? 150 : 130);
     if (look.smile === "big") kit.bigSmile(b, 23);
     if (look.smile === "small") {
       if (c.deepSkin) bend(b, [202, 152, 218, 163, 234, 152], 7, light(c.skin, 0.28));        // a lighter lip, so the smile shows on dark skin
@@ -699,9 +783,10 @@ window.Me = (function () {
   }
 
   function paintLeg(look, c) {
-    const thick = legThick(look, c), dots = [220, 292, 226, 322, 220, 356];
+    const thick = legThick(look, c), dots = [220, 292, 226, 322, 220, 356], covered = look.bottom === "leggings" || look.bottom === "pants";
     return b => {
-      limb(b, dots, look.bottom === "leggings" ? thick : thick - 5, look.bottom === "leggings" ? c.bottom : c.skin);
+      limb(b, dots, covered ? thick : thick - 5, covered ? c.bottom : c.skin);
+      if (look.bottom === "pants" && !c.legs) pantsLeg(b, dots, thick, c);
       if (c.legs && c.legs.leg) c.legs.leg(b, dots, thick);
       if (look.bottom === "shorts") {
         const wide = thick / 2 + 7;
@@ -712,22 +797,33 @@ window.Me = (function () {
     };
   }
 
-  // Joggers are wider than a leg.
-  const legThick = (look, c) => LEG[look.build] + (c.legs && c.legs.loose || 0);
+  // Pants get wider below the knee, and they end in a hem.
+  function pantsLeg(b, dots, thick, c) {
+    const [, , kneeX, kneeY, footX, footY] = dots, long = Math.hypot(footX - kneeX, footY - kneeY) || 1;
+    b.save();
+    b.translate(footX, footY);
+    b.rotate(Math.atan2(footY - kneeY, footX - kneeX));        // now the foot is at 0, and the knee is to the left
+    toy(b, c.bottom, () => { zigzag(b, [-long * 0.6, -thick / 2 + 1, -14, -thick / 2 - 5, -14, thick / 2 + 5, -long * 0.6, thick / 2 - 1]); }, () => bend(b, [-20, -thick / 2 - 6, -20, thick / 2 + 6], 5, c.bottomGlow), 10);
+    b.restore();
+  }
+
+  // Joggers and pants are wider than a leg.
+  const legThick = (look, c) => LEG[look.build] + (c.legs ? c.legs.loose || 0 : look.bottom === "pants" ? 8 : 0);
 
   function paintBody(look, c) {
     const x = place => 202 + (place - 202) * WIDE[look.build];
+    const boy = look.kind === "boy", waist = boy ? 3 : 0, wider = boy ? 5 : 0;                   // a boy has straight sides and wider shoulders
     const low = look.bottom === "shorts" && look.legs !== "wheels" ? 294 : 306;                // shorts end higher, so your legs show
     return b => {
       toy(b, c.skin, () => kit.roundBox(b, 184, 160, 34, 44, 12), () => kit.shadeSide(b, 204), 10);   // neck
       toy(b, look.top === "tank" ? c.layer || c.skin : c.top, () => {
-        b.moveTo(x(158), 206);
-        b.quadraticCurveTo(x(162), 188, x(184), 186);
+        b.moveTo(x(158 - wider), 206);
+        b.quadraticCurveTo(x(162 - wider), 188, x(184), 186);
         b.quadraticCurveTo(202, 200, x(220), 186);
-        b.quadraticCurveTo(x(242), 188, x(246), 206);
-        b.quadraticCurveTo(x(240), 250, x(246), low);
+        b.quadraticCurveTo(x(242 + wider), 188, x(246 + wider), 206);
+        b.quadraticCurveTo(x(240 + waist * 3), 250, x(246), low);
         b.quadraticCurveTo(202, low + 16, x(158), low);
-        b.quadraticCurveTo(x(166), 250, x(158), 206);
+        b.quadraticCurveTo(x(166 - waist * 3), 250, x(158 - wider), 206);
         b.closePath();
       }, () => {
         if (look.top === "tank") paintTank(b, c, x);
@@ -798,6 +894,7 @@ window.Me = (function () {
       skin: ME.skin[look.skin], deepSkin: look.skin >= 5, shoes: ME.shoes[look.shoes],
       hair, glow, mark: isDark ? mix(hair, glow, 0.5) : dark(hair, 0.4),
       beard: isDark ? mix(hair, glow, 0.25) : hair,            // never as dark as the outline
+      boy: look.kind === "boy",
       cloth, clothDark: dark(cloth, 0.3), clothGlow: light(cloth, 0.4),
       top, trim: brightness(top) > 200 ? dark(top, 0.25) : light(top, 0.4),
       bottom, bottomGlow: light(bottom, 0.3)
@@ -815,7 +912,7 @@ window.Me = (function () {
     const arm = { skin: c.skin, top: c.top, trim: c.trim, sleeve, thick: ARM[look.build] };
     if (c.piece && look.top === "tee") arm.sleeve = "none";                                   // withClothes paints it
     if (c.layer) Object.assign(arm, { top: c.layer, trim: dark(c.layer), sleeve: "long" });
-    const bones = kit.bonesOf(arm, { skin: c.skin, cloth: c.bottom, shoes: c.shoes, thick: legThick(look, c), kind: look.bottom }, { skirt: look.bottom === "skirt" });
+    const bones = kit.bonesOf(arm, { skin: c.skin, cloth: c.bottom, shoes: c.shoes, thick: legThick(look, c), kind: look.bottom === "pants" ? "leggings" : look.bottom }, { skirt: look.bottom === "skirt" });
     withClothes(bones, look, c);
     const { paintLeg } = bones, bladeIsFar = look.legs === "bladeLeft";
     if (!look.legs.startsWith("blade") || typeof Wheels === "undefined") return bones;
@@ -851,6 +948,7 @@ window.Me = (function () {
       if (look.top === "tee") liveSleeve(b, dots, thick / 2 + 5, c);                         // also over your own long sleeves
       if (c.piece.arm) c.piece.arm(b, dots, thick);
     };
+    if (look.bottom === "pants" && !c.legs) bones.paintLeg = (b, dots, far) => { paintLeg(b, dots, far); pantsLeg(b, dots, legThick(look, c), c); };
     if (c.legs && c.legs.leg) bones.paintLeg = (b, dots, far) => { paintLeg(b, dots, far); c.legs.leg(b, dots, legThick(look, c)); };
   }
 
@@ -948,7 +1046,7 @@ window.Me = (function () {
   // ==========================================================
 
   function start() {
-    return { skin: 2, hairdo: "curls", hair: 1, cover: 0, smile: "big", extras: [], tall: 1, build: 1, legs: "shoes",
+    return { kind: "", skin: 2, hairdo: "crop", hair: 1, cover: 0, smile: "big", extras: [], tall: 1, build: 1, legs: "shoes",
              top: "tee", topColor: 1, bottom: "leggings", bottomColor: 1, shoes: 2, mat: 1 };
   }
 
@@ -974,7 +1072,7 @@ window.Me = (function () {
     const extras = EXTRAS.filter(extra => Array.isArray(from.extras) && from.extras.includes(extra));
     return {
       ...(isUid(from.uid) ? { uid: from.uid } : {}),
-      name: cleanName(from.name),
+      name: cleanName(from.name), kind: KINDS.includes(from.kind) ? from.kind : "",
       skin: number("skin", ME.skin.length), hairdo, hair: number("hair", ME.hair.length), cover: hairdo === "tail" && cover === RED ? YELLOW : cover,
       smile: word("smile", SMILES), extras: extras.includes("roundGlasses") ? extras.filter(extra => extra !== "squareGlasses") : extras,
       tall: number("tall", SIZE.length), build: number("build", WIDE.length), legs: word("legs", LEGS),
@@ -999,10 +1097,46 @@ window.Me = (function () {
     return good.length ? any(good) : 0;
   }
 
-  // Mix it up! A whole new person every time.
-  function mixUp() {
-    const look = { ...start(), skin: anyNumber(ME.skin), hairdo: any(Object.keys(HAIRDOS)), smile: any(SMILES), tall: anyNumber(SIZE), build: anyNumber(WIDE),
-                   top: any(TOPS), bottom: any(BOTTOMS), mat: anyNumber(ME.mat) };
+  // What comes first in the mirror for a girl and for a boy. All the others come after it: everybody may wear everything.
+  const FIRST = {
+    girl: { hairdo: ["puffs", "braids", "long", "waves", "tail", "bun", "curls", "locs", "headband", "hijab"], extras: ["lashes", "freckles", "roundGlasses", "squareGlasses", "hearingAid"],
+            bottom: ["leggings", "skirt", "shorts", "pants"] },
+    boy:  { hairdo: ["fade", "crop", "short", "sidePart", "twists", "mohawk", "shaved", "locs", "cap"], extras: ["mustache", "beard", "freckles", "roundGlasses", "squareGlasses", "hearingAid"],
+            bottom: ["pants", "shorts", "leggings"] }
+  };
+  function inOrder(kind, part, all) {
+    const first = FIRST[kind] ? FIRST[kind][part] : [];
+    return [...first, ...all.filter(one => !first.includes(one))];
+  }
+
+  // People who are ready to go. Tap one, and then change what you like.
+  // Try this: add one of your own. The numbers count along the colors in ME.
+  const person = (id, kind, skin, hairdo, hair, extras, tall, build, top, topColor, bottom, bottomColor, shoes, more) =>
+    ({ id, look: { kind, skin, hairdo, hair, extras, tall, build, top, topColor, bottom, bottomColor, shoes, cover: 0, smile: "big", legs: "shoes", mat: topColor % ME.mat.length, ...more } });
+  const READY = [
+    person("girl 1", "girl", 3, "puffs",    1, ["lashes"],                 0, 1, "tee",  5, "leggings", 1, 2, { cover: 4 }),
+    person("girl 2", "girl", 1, "long",     0, ["lashes", "roundGlasses"], 1, 0, "tank", 7, "leggings", 0, 1, {}),
+    person("girl 3", "girl", 5, "braids",   2, ["lashes"],                 1, 1, "tee",  4, "skirt",    3, 3, { cover: 1, smile: "giggle" }),
+    person("girl 4", "girl", 2, "hijab",    0, ["lashes"],                 1, 1, "long", 6, "skirt",    2, 1, { cover: 3, smile: "small" }),
+    person("girl 5", "girl", 4, "curls",    1, [],                         2, 2, "tank", 0, "leggings", 2, 3, {}),
+    person("girl 6", "girl", 0, "tail",     7, ["freckles"],               0, 1, "long", 1, "shorts",   1, 4, { cover: 4 }),
+    person("girl 7", "girl", 2, "waves",    3, ["lashes"],                 2, 1, "tee",  2, "leggings", 4, 0, { legs: "wheels" }),
+    person("girl 8", "girl", 6, "headband", 2, ["hearingAid"],             1, 0, "tank", 1, "shorts",   3, 2, { cover: 4, smile: "giggle" }),
+    person("boy 1",  "boy",  3, "fade",     1, [],                         0, 1, "tee",  2, "shorts",   0, 3, {}),
+    person("boy 2",  "boy",  1, "sidePart", 4, ["freckles"],               1, 0, "long", 1, "pants",    4, 0, { smile: "giggle" }),
+    person("boy 3",  "boy",  5, "twists",   2, [],                         1, 1, "tee",  4, "pants",    0, 3, {}),
+    person("boy 4",  "boy",  2, "short",    0, ["squareGlasses"],          0, 2, "tee",  0, "pants",    2, 2, { smile: "small" }),
+    person("boy 5",  "boy",  4, "shaved",   0, ["beard"],                  2, 2, "tank", 3, "shorts",   4, 0, {}),
+    person("boy 6",  "boy",  2, "crop",     1, [],                         1, 1, "tee",  7, "shorts",   1, 3, { legs: "bladeRight" }),
+    person("boy 7",  "boy",  0, "cap",      5, ["mustache"],               2, 1, "long", 4, "pants",    1, 4, { cover: 2 }),
+    person("boy 8",  "boy",  6, "mohawk",   2, ["hearingAid"],             1, 0, "tank", 1, "pants",    4, 2, { smile: "giggle" })
+  ];
+  const readyFor = kind => kind ? READY.filter(one => one.look.kind === kind) : READY.slice(0, 4).flatMap((one, i) => [one, READY[8 + i]]);      // nobody chose yet: one of these, one of those
+
+  // Mix it up! A whole new person every time. A girl or a boy, if you said so.
+  function mixUp(kind = "") {
+    const look = { ...start(), kind, skin: anyNumber(ME.skin), hairdo: any(FIRST[kind] ? FIRST[kind].hairdo : Object.keys(HAIRDOS)), smile: any(SMILES), tall: anyNumber(SIZE), build: anyNumber(WIDE),
+                   top: any(TOPS), bottom: any(FIRST[kind] ? FIRST[kind].bottom : BOTTOMS), mat: anyNumber(ME.mat) };
     const skin = ME.skin[look.skin];
     look.hair = maybe(0.72) ? pickColor(ME.hair.slice(0, 6), [skin]) : pickColor(ME.hair, [skin]);
     look.topColor = pickColor(ME.top, [skin, ME.hair[look.hair]]);
@@ -1020,9 +1154,9 @@ window.Me = (function () {
     if (maybe(0.25)) extras.push(any(["roundGlasses", "squareGlasses"]));
     if (maybe(0.2)) extras.push("freckles");
     if (maybe(0.1)) extras.push("hearingAid");
-    const beardy = grownUp && look.hairdo !== "hijab" && maybe(0.35);
+    const beardy = grownUp && look.hairdo !== "hijab" && look.kind !== "girl" && maybe(0.35);
     if (beardy) extras.push(any(["mustache", "beard"]));
-    else if (maybe(0.45)) extras.push("lashes");
+    else if (look.kind !== "boy" && maybe(0.45)) extras.push("lashes");
     return extras;
   }
 
@@ -1099,7 +1233,7 @@ window.Me = (function () {
   }
 
   return {
-    ME, HAIRDOS, EXTRAS, SMILES, LEGS, TOPS, BOTTOMS, SIZE,
+    KINDS, READY, readyFor, inOrder, ME, HAIRDOS, EXTRAS, SMILES, LEGS, TOPS, BOTTOMS, SIZE,
     NAME_LETTERS, start, mix: mixUp, tidy, hero, face, save, rename, remove, choose,
     people: () => read().people, planFor, partOf,
     byUid(uid) { const { people } = read(), slot = people.findIndex(look => look.uid === uid); return slot < 0 ? null : { look: people[slot], slot }; },

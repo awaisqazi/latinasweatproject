@@ -43,8 +43,8 @@ window.Wheels = (function () {
       skin: color(look.skin, "skin", "#cf935f"),
       shoes: color(look.shoes, "shoes", "#ff6b57"),
       frame: look.frame || color(look.mat, "mat", "#17b890"),      // your chair has the color of your mat
-      thick: [25, 28, 34][look.build] || 28,
-      kind: look.bottom || "leggings"
+      thick: ([25, 28, 34][look.build] || 28) + (look.bottom === "pants" ? 8 : 0),      // pants are wider
+      kind: !look.bottom || look.bottom === "pants" ? "leggings" : look.bottom
     };
   }
 

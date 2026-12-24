@@ -13,10 +13,11 @@
 
 const Maker = (() => {
 
-  // ---------- the six steps ----------
+  // ---------- the seven steps ----------
   // Each step has one or two rows, and each row has one or more groups. Xochi says the words.
 
   const STEPS = [
+    { id: "who",     says: "Who are you today?",          rows: () => [["kind"], ["ready"]] },              // a girl or a boy, and people who are ready to go
     { id: "skin",    says: "Pick what looks like you.",   rows: () => [["skin"]] },
     { id: "hair",    says: "So many hairdos! Try a few.", rows: look => [["hairdo"], hairColors(look)] },
     { id: "face",    says: "Smile! That one.",            rows: () => [["smile"], ["extras"]] },
@@ -33,18 +34,20 @@ const Maker = (() => {
   const CLOSE = { roundGlasses: [216, 114, 150], squareGlasses: [216, 114, 150], freckles: [198, 128, 84], lashes: [232, 108, 84],
                   mustache: [216, 134, 116], beard: [210, 146, 150], hearingAid: [180, 112, 112] };
   const GROUPS = {
+    kind:        { list: () => Me.KINDS,            see: [206, 94, 320], words: { girl: "Girl", boy: "Boy" }, act: "happy", from: 0.6 },
+    ready:       { list: () => Me.readyFor(look.kind).map(one => one.id), see: [206, 172, 520], act: "happy", from: 0.6 },
     skin:        { list: () => count(Me.ME.skin),   see: [210, 122, 156], act: "pop", from: 0.8 },
-    hairdo:      { list: () => names(Me.HAIRDOS),   see: [202, 98, 302], act: "hop", from: 0.9 },
+    hairdo:      { list: () => Me.inOrder(look.kind, "hairdo", names(Me.HAIRDOS)),   see: [202, 98, 302], act: "hop", from: 0.9 },
     hair:        { list: () => count(Me.ME.hair),   dot: "hair",   colors: () => Me.ME.hair, act: "pop", from: 0.9 },
     cover:       { list: () => count(Me.ME.cover),  dot: "cloth",  colors: () => Me.ME.cover, act: "pop", from: 0.9 },
     smile:       { list: () => ["small", "big", "giggle"], see: [212, 134, 124], act: "pop", from: 0.7 },
-    extras:      { list: () => names(Me.EXTRAS),    see: CLOSE, act: "pop", from: 0.8 },
+    extras:      { list: () => Me.inOrder(look.kind, "extras", names(Me.EXTRAS)),    see: CLOSE, act: "pop", from: 0.8 },
     tall:        { list: () => [0, 1, 2],           see: ALL, act: "hop", from: 0.5 },
     build:       { list: () => [0, 1, 2],           see: ALL, act: "hop", from: 0.5 },
     legs:        { list: () => ["shoes", "blade", "wheels"], see: [214, 292, 232], act: "run", from: 0.2 },
     top:         { list: () => ["tank", "tee", "long"], flat: true, act: "happy", from: 0.5 },
     topColor:    { list: () => count(Me.ME.top),    dot: "top",    colors: () => Me.ME.top, act: "pop", from: 0.5 },
-    bottom:      { list: () => ["leggings", "shorts", "skirt"], flat: true, act: "run", from: 0.3 },
+    bottom:      { list: () => Me.inOrder(look.kind, "bottom", Me.BOTTOMS), flat: true, act: "run", from: 0.3 },
     bottomColor: { list: () => count(Me.ME.bottom), dot: "bottom", colors: () => Me.ME.bottom, act: "pop", from: 0.3 },
     shoes:       { list: () => count(Me.ME.shoes),  flat: true, act: "run", from: 0.1 },
     mat:         { list: () => count(Me.ME.mat),    see: [202, 306, 250], act: "mat", from: 0.05 }
@@ -63,6 +66,10 @@ const Maker = (() => {
 
   // Puts one choice on you. Gives back a new look, the old one stays as it was.
   function wear(look, group, value) {
+    const { name, uid, skin } = look, you = { name, ...(uid ? { uid } : {}) };
+    if (group === "kind" && look.kind === value) return look;
+    if (group === "kind") return Me.tidy(untouched ? { ...Me.readyFor(value)[0].look, skin, ...you } : { ...look, kind: value });      // did you make yourself already? Then nothing of it is lost
+    if (group === "ready") return Me.tidy({ ...Me.READY.find(one => one.id === value).look, ...you });
     const next = { ...look, extras: [...look.extras] };
     if (group === "extras") next.extras = toggle(next.extras, value);
     else if (group === "legs" && value === "blade") next.legs = look.legs === "bladeRight" ? "bladeLeft" : "bladeRight";      // tap again: the other leg
@@ -79,6 +86,7 @@ const Maker = (() => {
   function isOn(look, group, value) {
     if (group === "extras") return look.extras.includes(value);
     if (group === "legs" && value === "blade") return look.legs.startsWith("blade");
+    if (group === "ready") return JSON.stringify(wear(look, group, value)) === JSON.stringify(look);
     return look[group] === value;
   }
 
@@ -92,7 +100,8 @@ const Maker = (() => {
   let asking = false;                  // are we asking "Say bye bye?" right now
   let listensAt = 0;                   // buttons on a fresh page wait a moment, so a second fast tap does nothing
   let unfinished = null;               // you left without "That's me!"? Next time you start where you were
-  const before = [];                   // the people from before each "Mix it up", for the undo arrow
+  let untouched = false;               // true until you change a part of a fresh person. Then "Girl" and "Boy" may put a whole new look on you
+  const before = [];                   // how you were before each change, for the undo arrow
   const choices = {};                  // every round picture we ever made. They are kept
   let toPaint = [];                    // round pictures that need new paint. One per frame, so nothing stutters
   let shown = [];                      // which groups each row shows right now
@@ -105,6 +114,7 @@ const Maker = (() => {
     const people = Me.people(), cameFrom = scene;
     slot = Number.isInteger(wish.slot) ? wish.slot : Math.min(3, people.length);
     look = Me.tidy(wish.look || people[slot] || unfinished || Me.start());
+    untouched = !wish.look && !people[slot] && !unfinished;
     after = wish.after || (() => setScene(cameFrom));
     goBack = wish.back || (() => setScene(cameFrom));
     bye = people[slot] && wish.bye || null;
@@ -261,6 +271,7 @@ const Maker = (() => {
     const button = document.createElement("button"), picture = document.createElement("canvas");
     picture.width = picture.height = GROUPS[group].dot ? 100 : 180;
     button.append(picture);
+    if (GROUPS[group].words) { button.className = "word"; button.append(GROUPS[group].words[value]); }
     if (GROUPS[group].dot) button.className = "dot";
     button.setAttribute("aria-label", group + " " + (typeof value === "number" ? value + 1 : value));
     const one = { group, value, button, brush: picture.getContext("2d"), painted: "" };
@@ -278,12 +289,24 @@ const Maker = (() => {
     touched();
     goHome();
     cursor.line = lines().indexOf(one.group);                                // the keyboard cursor follows your finger
-    cursor.spot = GROUPS[one.group].list().indexOf(one.value);
+    const held = document.activeElement === one.button;                      // you walk with Tab
+    if (changed) remember();
+    if (one.group === "ready") untouched = true;
+    else if (one.group !== "kind" && changed) untouched = false;
+    if (next.kind !== look.kind) { shown = []; waitABit(); }                  // the ready people and the hairdos come in another order. A second fast tap must not land on somebody else
     look = next;
+    cursor.spot = GROUPS[one.group].list().indexOf(one.value);
     Sound.play(!changed ? "jump" : one.group === "extras" ? (isOn(look, one.group, one.value) ? "sticker" : "pop") : GROUPS[one.group].dot ? "bubble" : "pop");
     act(changed ? GROUPS[one.group].act : "hop");
     if (changed) { sparkle(GROUPS[one.group].from, sparkColor(one)); refresh(); }
+    if (held) one.button.focus({ preventScroll: true });
     slideSoon(one.button.parentNode, one.button);
+  }
+
+  // The undo arrow goes back one tap at a time.
+  function remember() {
+    before.push({ look, untouched });
+    if (before.length > 60) before.shift();
   }
 
   function sparkColor(one) {
@@ -296,6 +319,7 @@ const Maker = (() => {
   // How you would look with this choice. The one you wear shows you as you are.
   // Glasses, freckles and the others show only that one thing, so you can tell them apart.
   function lookWith(one) {
+    if (one.group === "kind") return { ...Me.readyFor(one.value)[0].look, skin: look.skin };
     if (one.group === "extras") return { ...look, extras: [one.value] };
     return isOn(look, one.group, one.value) ? look : wear(look, one.group, one.value);
   }
@@ -370,6 +394,7 @@ const Maker = (() => {
     tee(b, color) { sew(b, color, [34, 14, 12, 26, 6, 50, 24, 56, 26, 88, 74, 88, 76, 56, 94, 50, 88, 26, 66, 14], [50, 32, 34, 14], [36, 38, 36, 76]); },
     long(b, color) { sew(b, color, [34, 12, 15, 22, 3, 80, 19, 84, 28, 50, 28, 90, 72, 90, 72, 50, 81, 84, 97, 80, 85, 22, 66, 12], [50, 30, 34, 12], [38, 38, 38, 78]); },
     leggings(b, color) { sew(b, color, [28, 8, 72, 8, 76, 92, 58, 92, 50, 40, 42, 92, 24, 92], [26, 50, 28, 8], [30, 20, 70, 20]); },
+    pants(b, color) { sew(b, color, [24, 8, 76, 8, 86, 92, 57, 92, 50, 42, 43, 92, 14, 92], [20, 50, 24, 8], [28, 20, 72, 20]); },
     shorts(b, color) { sew(b, color, [24, 20, 76, 20, 90, 74, 57, 77, 50, 52, 43, 77, 10, 74], [18, 46, 24, 20], [26, 32, 74, 32]); },
     skirt(b, color) {
       sew(b, color, [32, 16, 68, 16, 94, 76], [50, 96, 6, 76], [31, 28, 69, 28]);
@@ -392,10 +417,17 @@ const Maker = (() => {
     }, () => HeroKit.bend(b, shine, 5, HeroKit.light(color, 0.5)), 7);
   }
 
-  // ---------- the six step pictures ----------
+  // ---------- the seven step pictures ----------
   // They wear your colors: your hand, your smile, your shirt, your mat.
 
   const STEP_PICTURES = {
+    who(b, me) {
+      const { toy, oval, roundBox } = HeroKit;
+      for (const [x, color] of [[31, "#d9567a"], [69, "#4c86c6"]]) {
+        toy(b, color, () => roundBox(b, x - 17, 50, 34, 38, 13), null, 7);
+        toy(b, me.skin, () => oval(b, x, 32, 17, 17), null, 7);
+      }
+    },
     skin(b, me) {
       const { toy, limb, bend, dark } = HeroKit;
       for (const [x, y, tipX, tipY] of [[34, 52, 24, 24], [46, 46, 43, 13], [58, 46, 62, 15], [68, 54, 79, 28]]) limb(b, [x, y, tipX, tipY], 10, me.skin);
@@ -489,7 +521,7 @@ const Maker = (() => {
   // Big hair needs room. size: you stand back a bit all the time, so it fits under the frame, even when you are tall.
   // side: how far it reaches when you look to the left. There it stays out from under the Back button.
   const BIG_HAIR = { tail: { size: 0.91, side: 16 }, bun: { size: 0.91, side: 16 }, puffs: { size: 0.92, side: 27 },
-                     headband: { size: 0.96, side: 21 }, curls: { size: 1, side: 21 }, waves: { size: 1, side: 21 } };
+                     headband: { size: 0.96, side: 21 }, mohawk: { size: 0.92, side: 18 }, curls: { size: 1, side: 21 }, waves: { size: 1, side: 21 } };
   const OTHER_HAIR = { size: 1, side: 18 };
   const FRAME = 13;                                                      // how thick the wooden frame is
   const NEW_PERSON = { x: 0, y: 0, dir: 1, vx: 0, vy: 0, angle: 0, run: 0, onGround: true, spinning: false, happy: false, dancing: false,
@@ -844,19 +876,22 @@ const Maker = (() => {
 
   function mix() {
     if (leaving || asking) return;
-    before.push(look);
-    changeAll(Me.tidy({ ...Me.mix(), name: look.name }));                   // a new look, but still the same person
+    remember();
+    changeAll(Me.tidy({ ...Me.mix(look.kind), name: look.name }));                   // a new look, but still the same person
     Sound.play("whoosh");
     if (!calmMotion) find("makerUndo").animate({ transform: ["none", "translateY(-7px) scale(1.2)", "none"] }, 340);      // look, you can go back!
   }
 
   function undo() {
     if (leaving || asking || !before.length) return;
-    changeAll(before.pop());
+    const old = before.pop();
+    changeAll(old.look);
+    untouched = old.untouched;
     Sound.play("paper");
   }
 
   function changeAll(next) {
+    if (next.kind !== look.kind) shown = [];
     look = next;
     touched();
     goHome();
@@ -1055,6 +1090,7 @@ const Maker = (() => {
   function pressHere() {
     const group = lineNow(), one = here();
     if (!group) return one.button.click();
+    if ((group === "kind" || group === "ready") && !isOn(look, group, one.value)) return tap(one);
     if (group === "extras" || (group === "legs" && one.value === "blade")) tap(one);
     if (person.onGround || group !== "extras") { Sound.play(person.onGround ? "jump" : "whirl"); hop(); }
   }
