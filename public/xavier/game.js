@@ -272,7 +272,8 @@ function thumbGoesOn(spot, at) {
   const early = at - justNow, rested = at - spot.last;
   const longest = scene === "home" ? Infinity : STILL_TAPPING;
   if (!busyThumbs || spot.since > justNow || early > longest) return false;
-  const goesOn = rested < (spot.played ? A_REST : DOUBLE_TAP) || spot.played && early < LONG_LOOK;
+  const rest = spot.played || scene === "home" ? A_REST : DOUBLE_TAP;      // a slow finger that still taps "Good night" must not buy anything in My room
+  const goesOn = rested < rest || spot.played && early < LONG_LOOK;
   if (!goesOn && scene === "home") spot.since = at;      // it rested
   return goesOn;
 }
@@ -1274,7 +1275,7 @@ function ring(one) { one.focus({ focusVisible: true }); one.scrollIntoView({ blo
 // ---------- menus ----------
 
 function setScene(name) {
-  busyThumbs = ["play", "won"].includes(scene) && ["won", "card", "home"].includes(name) && thumbsAreBusy();
+  busyThumbs = name === "home" || ["play", "won"].includes(scene) && ["won", "card"].includes(name) && thumbsAreBusy();      // My room is always such a page: coins go away there
   firstLook = busyThumbs || stillGoing && ["card", "string", "quick"].includes(name) || name === "card" && Story.isOn() && scene !== "pause";      // after a pause it is the page you were on already
   scene = name;
   justNow = performance.now();

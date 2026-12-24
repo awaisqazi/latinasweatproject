@@ -872,6 +872,7 @@ window.Powers = (function () {
 
   function drawBehind(ctx, world, h, t) {
     if (typeof Lights !== "undefined") Lights.drawBehind(ctx, world, h, t);
+    if (typeof Grown !== "undefined") Grown.drawBehind(ctx, world);
     const box = boxOf(world), left = box.left;
     ctx.save();
     ctx.lineCap = ctx.lineJoin = "round";

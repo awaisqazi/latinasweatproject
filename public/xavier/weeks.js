@@ -147,20 +147,25 @@ const Weeks = (() => {
   //  3. WHAT IS SAVED
   //  done: how many weeks you planned. lights: how many people came, all together.
   //  own: the weeks of the table you did. plan: the signs you put down in the week that is open now.
+  //  jobs: how often you did each of the other jobs, like { hands: 3 }. last: what you opened last.
   // ==========================================================
 
   const MOST_WEEKS = 9999;         // nobody plans more. A broken save may say a billion, and then the game would count for ever
 
-  addBox("weeks", { done: 0, lights: 0, plan: {}, own: [] }, tidyWeeks, { done: largerOnes, lights: largerOnes, own: bothLists });
+  addBox("weeks", { done: 0, lights: 0, plan: {}, own: [], jobs: {}, last: "" }, tidyWeeks, { done: largerOnes, lights: largerOnes, own: bothLists, jobs: largerOnes });
 
   function tidyWeeks(box) {
     const whole = n => Number.isInteger(n) && n >= 0 ? n : 0;
     box.done = Math.min(MOST_WEEKS, whole(box.done));
     box.lights = whole(box.lights);
     box.own = once(box.own).filter(isId);
+    for (const id in box.jobs) box.jobs[id] = Math.min(MOST_WEEKS, whole(box.jobs[id]));
     if (typeof box.plan.week !== "string" || kindOf(box.plan.put) !== "box") box.plan = {};
     return box;
   }
+
+  // How many evenings were there at the studio? All the weeks, and all the other jobs.
+  const evenings = () => Object.values(boxes.weeks.jobs).reduce((sum, times) => sum + times, boxes.weeks.done);
 
   function savePlan({ my, how }) {
     if (how.practice) return;
@@ -184,11 +189,12 @@ const Weeks = (() => {
     const { my, how } = room;
     if (my.saved || how.practice) return;
     my.saved = true;
-    const people = my.scenes.reduce((sum, scene) => sum + scene.people.length, 0), { id } = my.week;
+    const people = my.scenes.reduce((sum, scene) => sum + scene.people.length, 0), { id } = my.week, job = my.job || "board";
     hearBox("weeks");                                      // what did another open tab do?
     const { done, lights, plan } = boxes.weeks, before = Math.floor(lights / FULL);
-    Object.assign(boxes.weeks, { done: Math.min(MOST_WEEKS, done + 1), lights: lights + people, plan: plan.week === id ? {} : plan });      // another tab may be in the middle of the next week. Its plan stays
-    if (WEEKS.some(one => one.id === id) && !boxes.weeks.own.includes(id)) boxes.weeks.own.push(id);
+    Object.assign(boxes.weeks, { done: Math.min(MOST_WEEKS, done + (job === "board" ? 1 : 0)), lights: lights + people, plan: plan.week === id ? {} : plan, last: job });      // another tab may be in the middle of the next week. Its plan stays
+    if (job !== "board") boxes.weeks.jobs[job] = Math.min(MOST_WEEKS, (boxes.weeks.jobs[job] || 0) + 1);
+    if ((job !== "board" || WEEKS.some(one => one.id === id)) && !boxes.weeks.own.includes(id)) boxes.weeks.own.push(id);
     keepBox("weeks");
     my.full = Math.floor(boxes.weeks.lights / FULL) > before;
     runPlugs("week", { people });
@@ -307,7 +313,13 @@ const Weeks = (() => {
   // ready: 0 to 1. Then the button is there, and sideways all of them sit down over it.
   function teacherPlaces(room, plan, ready) {
     const { box: area, my } = room, { paper, up } = plan, all = my.teachers.map(one => ({ ...one, thin: one.who === "you" && heroNow().id === "mascot" ? 0.7 : 1 })), many = all.length, alone = many < 3;
-    if (up) return all.map((one, i) => ({ ...one, x: area.left + area.wide * (i + 0.5) / many - (many > 4 ? SEAT.cup * 1.3 : 0), y: Math.min(paper.y + paper.tall + 262, lowestFeet(area) + 14), wide: area.wide / many, size: (many > 3 ? 1.3 : 1.5) * one.thin }));
+    if (up) return all.map((one, i) => ({
+      ...one,
+      x: area.left + area.wide * (i + 0.5) / many - (many > 4 ? SEAT.cup * 1.3 : 0),
+      y: Math.min(paper.y + paper.tall + 262, lowestFeet(area) + 14),
+      wide: area.wide / many,
+      size: (many > 3 ? 1.3 : 1.5) * one.thin
+    }));
     const left = paper.x + paper.wide + 10, columns = Math.min(many, many > 4 ? 3 : 2), wide = (area.right - left) / columns, usual = Math.min(1.05, wide / SEAT.wide), seats = alone ? null : seatsOverButton(area, plan, left, many, columns);
     return all.map((one, i) => {
       const front = i >= columns, inRow = front ? many - columns : columns, x = left + (area.right - left) * (i % columns + 0.5) / inRow;
@@ -529,7 +541,7 @@ const Weeks = (() => {
     const { my, finger } = room;
     if (my.rolling || isCarrying(room) || room.time < DOUBLE) return;                            // the paper came just now. This is still the second tap on "One more week"
     const thing = thingAt(room, x, y);
-    my.ringOn = false;
+    Object.assign(my, { ringOn: false, ring: "" });                                              // the next key brings the ring back to a sign, and never to the button Back
     my.grab = { finger, thing, holds: false, at: room.time };
     if (!thing) return;
     if (thing.what === "sign") takeSign(room, thing.sign);
@@ -1148,8 +1160,10 @@ const Weeks = (() => {
   // The first part: plan the week and open the doors. how.part "after": you come back from your class (weekdoors.js).
   function startWeek(room) {
     const { how } = room;
-    if (how.part === "after") return { scenes: how.came || [], allGlad: how.allGlad, quiet: how.quiet };
+    if (how.part === "after") return { scenes: how.came || [], allGlad: how.allGlad, quiet: how.quiet };                        // how.job: you chose already
     hearBox("weeks");
+    const bigDay = Weeks.bigDay && Weeks.bigDay.waits(how);                                       // a big day waits? Then there is nothing to choose
+    if (!how.job && !bigDay && hasChoice()) return { choosing: true, pressed: "" };
     const week = weekNow(), signs = signsOf(week).map(({ who, kind }) => ({ who: standIn(who), kind })), slots = Object.keys(week.spots), asked = Object.values(week.spots).join("").length;
     const teach = TEACH[signs.find(one => one.who === "you").kind];
     return {
@@ -1161,9 +1175,10 @@ const Weeks = (() => {
 
   // A beat whose hand does not exist yet is left out. So this file also works alone.
   function weekBeats(room) {
-    return (room.how.part === "after" ? beatsAfter(room) : beatsBefore(room)).filter(beat => HANDS[beat.hand]);
+    return (room.how.part === "after" ? beatsAfter(room) : room.my.choosing ? beatsToChoose(room) : beatsBefore(room)).filter(beat => HANDS[beat.hand]);
   }
-  function beatsBefore({ my }) {
+  function beatsBefore({ my, how }) {
+    if (Weeks.bigDay && Weeks.bigDay.waits(how)) return [{ hand: "weekToBigDay" }];               // the string is full? Then it is a big day first (weekbigday.js)
     const others = Object.keys(my.week.spots).length - 1;
     return [
       { hand: "weekBoard", most: Infinity, say: my.week.say, showAfter: my.week.id === "w1" ? SHOW_FIRST : SHOW_LATER, start: room => seatEverybody(room) },      // it waits for ever
@@ -1180,12 +1195,159 @@ const Weeks = (() => {
     ];
   }
 
-  const onBoard = room => room.beat && room.beat.hand === "weekBoard";
+  const onBoard = room => room.beat && room.beat.hand === "weekBoard", chooses = room => Boolean(room.my.choosing);
   addRoom("weekRoom", {
     chapter: "muralpark", name: "A week at the studio", music: "muralpark", start: startWeek, beats: weekBeats, noBag: true,      // no round yet, so no mat bag on the page "Paused"
-    step(room, dt) { if (!onBoard(room) && Weeks.show && Weeks.show.step) Weeks.show.step(room, dt); },
-    draw(brush, room, t) { if (onBoard(room) || !Weeks.show) drawBoard(brush, room, t); else Weeks.show.draw(brush, room, t); }
+    step(room, dt) { if (!onBoard(room) && !chooses(room) && Weeks.show && Weeks.show.step) Weeks.show.step(room, dt); },
+    draw(brush, room, t) { if (chooses(room)) drawChoice(brush, room, t); else if (onBoard(room) || !Weeks.show) drawBoard(brush, room, t); else Weeks.show.draw(brush, room, t); }
   });
+
+
+  // ---------- the page to choose ----------
+  // After your first week there is more than one thing to do in the studio. All of them are things in the same room.
+  // One of them glows: that is the next one. But you can tap any of them.
+
+  // A new job for the studio is one line in here. Another file puts it in with Weeks.jobs.push({ ... }).
+  //   id      also the name in boxes.weeks.jobs          room    which room it is
+  //   say     the strip says this while it glows         spot    where it is: its middle, and how wide and tall it is
+  //   paint   paints it. on: it glows right now
+  const JOBS = [{ id: "board", room: "weekRoom", say: "A new week to plan!", spot: boardSpot, paint: paintBoardThing }];
+  const BEGUN = "Your plan is waiting!";                   // and this about the board, when your first signs hang there already
+  const CHOOSE_FROM = 0.7;                                 // so long no touch counts, because it was meant for the page before
+  const RESTS = 1.4, KEEPS_ON = 3;                         // the same for a slow finger (goesOn). In seconds
+
+  const hasChoice = () => JOBS.length > 1 && boxes.weeks.done > 0 && Boolean(Weeks.show);
+
+  // Is there a plan that you began? Then the board. If not, they take turns: next comes what stands behind the one you opened last (tookTurn).
+  // Did nobody ever help you? Then a plan can wait, too: My room said that help is here, so the helpers have to glow.
+  function nextJob() {
+    const { plan, jobs, last } = boxes.weeks, now = JOBS.findIndex(one => one.id === (last || "board"));
+    if (Object.keys(plan.put || {}).length && jobs.hands) return 0;
+    return (now + 1) % JOBS.length;
+  }
+
+  // What the strip says about a job. Practice always begins with an empty board, so there no plan waits.
+  function wordsFor(room, i) {
+    const { plan } = boxes.weeks, isBegun = Object.keys(plan.put || {}).length > 0 && plan.week === weekNow().id;
+    return JOBS[i].id === "board" && isBegun && !room.how.practice ? BEGUN : JOBS[i].say;
+  }
+
+  function tookTurn(id) {
+    hearBox("weeks");                                      // what did another open tab do?
+    boxes.weeks.last = id;
+    keepBox("weeks");
+  }
+
+  const beatsToChoose = room => [{ hand: "weekChoose", most: Infinity, say: wordsFor(room, nextJob()), start: room => { room.glow = nextJob(); } }];
+
+  // You can tap a little beside it, too.
+  function jobAt(room, x, y) {
+    const near = JOBS.map((job, i) => { const at = job.spot(room.box); return { i, far: Math.max(Math.abs(x - at.x) / (at.wide / 2 + px(8)), Math.abs(y - at.y) / (at.tall / 2 + px(8))) }; }).sort((a, b) => a.far - b.far)[0];
+    return near.far <= 1 ? near.i : -1;
+  }
+
+  // You tapped "What's next?", and your finger goes on and on in that same spot? Then it means the page before, and not the boxes that stand there now. So this spot has to rest first (RESTS).
+  // Every other spot counts, and after KEEPS_ON seconds you saw the page long enough. A key that goes on is a spot, too.
+  // tapSpots, keySpot and SAME_SPOT are in game.js: what was touched a moment ago, and when, and how far a finger wobbles.
+  function rememberTouches(room) {
+    const now = performance.now(), at = last => Math.min(0, (last - now) / 1000), glass = canvas.getBoundingClientRect();      // at: 0 is now, -1 was a second ago
+    room.my.touched = tapSpots.map(one => ({ x: (one.x - glass.left) / view.scale, y: (one.y - glass.top) / view.scale - view.sky, at: at(one.last) }));
+    room.my.key = { at: at(keySpot.last) };
+  }
+  function goesOn(room, spots) {
+    const early = room.beatTime < KEEPS_ON && spots.some(one => room.time - one.at < RESTS);
+    for (const one of spots) one.at = room.time;
+    return early;
+  }
+
+  addHand("weekChoose", {
+    quietIsRight: true,                                    // it waits for ever
+    start: rememberTouches,
+    tap(room, beat, x, y) {
+      const near = room.my.touched.filter(one => Math.hypot(x - one.x, y - one.y) < px(SAME_SPOT));
+      if (goesOn(room, near) || room.beatTime < CHOOSE_FROM) return;
+      if (!JOBS[room.glow]) {                              // the keys walked to Back, and now you use a finger. So the next key does not leave the room
+        room.glow = nextJob();
+        room.say(wordsFor(room, room.glow));
+      }
+      if (back.isOn(room, x, y)) return back.go(room);
+      const i = jobAt(room, x, y);
+      if (i >= 0) this.pick(room, i);
+    },
+    // Keys: the light walks from one thing to the next, and Back is one of them, too.
+    key(room, beat, name) {
+      const all = JOBS.length + 1;
+      if (name === "left" || name === "right") {
+        room.glow = (room.glow + (name === "left" ? all - 1 : 1)) % all;
+        Sound.play("select");
+        room.say(JOBS[room.glow] ? wordsFor(room, room.glow) : "");      // on Back it says nothing
+        room.my.key.at = -RESTS;                           // you look around, so the next key means this page
+      }
+      if (name !== "jump" || goesOn(room, [room.my.key]) || room.beatTime < CHOOSE_FROM) return;
+      if (JOBS[room.glow]) this.pick(room, room.glow); else back.go(room);
+    },
+    pick(room, i) {
+      const { how, after } = room, job = JOBS[i];
+      Sound.play("pop");
+      if (!how.practice) tookTurn(job.id);
+      room.say("");                                        // the keys said something a moment ago? The room must not wait until you read it
+      room.after = () => Weeks.show.goOn(job.room, after, { ...how, job: job.id, hadDay: false });
+      room.done();
+    },
+    hint(brush, room) {
+      if (!JOBS[room.glow]) return;                        // the light is on Back
+      const { x, y, tall } = JOBS[room.glow].spot(room.box), beat = room.time % 2.4;
+      brush.globalAlpha = 0.85;
+      if (room.byKeys) return drawKeys(brush, ["jump"], beat % 1 < 0.5 ? ["jump"] : [], x, y + tall * 0.36);
+      drawThumb(brush, SHOW_TAP.thumb, beat, x, y + tall * 0.3, Math.max(1.5, px(1.6)));
+    },
+    play(room) { const at = JOBS[nextJob()].spot(room.box); return [["wait", RESTS + 0.1], ["tap", at.x, at.y]]; }
+  });
+
+  // The board hangs on two cords in front of the first window. It hides all of what hangs there from your big days, and nothing that stands on the floor (weekbigday.js).
+  // Around it there is room for the yellow frame: under the button Back, and over the new mats.
+  function boardSpot(area) {
+    const { roof, foot } = CHAPTERS.nextpage.loft.places(area), up = area.upright, tall = (foot - roof) * (up ? 0.54 : 0.48);
+    return { x: area.left + (up ? 193 : 170), y: roof + (foot - roof) * (up ? 0.49 : 0.495), wide: tall * (up ? 1.2 : 1.18), tall };
+  }
+  function paintBoardThing(brush, { x, y, wide, tall }, on, t, area) {
+    const { roof } = CHAPTERS.nextpage.loft.places(area), size = tall / 128;
+    const edge = calmMotion ? 9 : 9 + Math.sin(t * 5) * 2;
+    if (on) for (const [color, thick] of [[INK, 14], [YELLOW, 7]]) {      // the yellow frame: tap me!
+      brush.beginPath();
+      roundBox(brush, x - wide / 2 - edge, y - tall / 2 - edge, wide + edge * 2, tall + edge * 2, 14);
+      brush.lineWidth = thick;
+      brush.strokeStyle = color;
+      brush.stroke();
+    }
+    for (const side of [-1, 1]) line(brush, x + side * wide * 0.36, roof + 6, x + side * wide * 0.36, y - tall / 2, 5, INK);
+    inked(brush, () => roundBox(brush, x - wide / 2, y - tall / 2, wide, tall, 8), "#b5763f", 5, INK);
+    brush.save();
+    brush.translate(x, y);
+    brush.scale(size * wide / tall / 1.18, size);
+    inked(brush, () => brush.rect(-66, -55, 132, 110), CREAM, 4, INK);
+    box(brush, -63, -52, 61, 104, SUN);
+    box(brush, 2, -52, 61, 104, MOON);
+    ["y", "d", "s", "c"].forEach((kind, i) => {
+      const cx = i % 2 ? 32.5 : -32.5, cy = i < 2 ? -26 : 26;
+      inked(brush, () => roundBox(brush, cx - 27, cy - 22, 54, 44, 6), "#fffdf6", 3.2, INK);
+      drawSign(brush, kind, cx, cy, 17);
+    });
+    brush.restore();
+  }
+
+  function drawChoice(brush, room, t) {
+    const { box: area } = room;
+    Weeks.show.wall(brush, room, t);
+    const you = Weeks.show.besideDoor(area, 1);
+    drawPerson(brush, "you", "stand", you.x, you.y, t, { size: you.size, flip: true });
+    JOBS.forEach((job, i) => {
+      const at = job.spot(area), on = room.glow === i;
+      if (on) glow(brush, at.x, at.y, Math.max(at.wide, at.tall) * 0.95, "255, 232, 150", calmMotion ? 0.95 : 0.85 + Math.sin(t * 3) * 0.15);
+      job.paint(brush, at, on, t, area);
+    });
+    back.draw(brush, room, room.byKeys && room.glow === JOBS.length);
+  }
 
 
   // ==========================================================
@@ -1193,6 +1355,7 @@ const Weeks = (() => {
   // ==========================================================
 
   let opened = false;                                      // the paper glows until you opened it once today
+  const paperCalls = () => !opened || Boolean(roomNews.now && roomNews.now.onPaper);      // is the news in My room about this paper (onPaper: true)? Then it glows again
 
   function openWeek() {
     opened = true;
@@ -1209,10 +1372,10 @@ const Weeks = (() => {
   const paperHangsHere = () => hasCome("week") && homePlace() === "mural";
 
   // The small paper on the bricks. A little longer than it has to be, a little crooked, and it swings in the wind of the door.
-  // It shines until you opened it. After a hard chapter it only hangs there (isQuiet in plugs.js). In a visit of the Story too, because there you can not open it (afterHome).
+  // It shines until you opened it, and again when it has something new. After a hard chapter it only hangs there (isQuiet in plugs.js). In a visit of the Story too, because there you can not open it (afterHome).
   function hangPaper(ctx, { x, y, wide, tall }, t) {
     const quiet = Boolean(afterHome) || typeof isQuiet !== "undefined" && isQuiet();
-    if (!opened && !quiet) glow(ctx, x + wide / 2, y + tall / 2, wide * 1.7, "255, 226, 130", calmMotion ? 0.8 : 0.75 + Math.sin(t * 2.4) * 0.25);
+    if (paperCalls() && !quiet) glow(ctx, x + wide / 2, y + tall / 2, wide * 1.7, "255, 226, 130", calmMotion ? 0.8 : 0.75 + Math.sin(t * 2.4) * 0.25);
     ctx.save();
     ctx.translate(x + wide / 2, y);
     ctx.rotate(-0.052 + (calmMotion ? 0 : Math.sin(t * 1.4) * 0.0175));
@@ -1287,5 +1450,11 @@ const Weeks = (() => {
   }
 
   // show: weekdoors.js puts its painting in here. rule and deal are here so that a test can try every plan of every week.
-  return { open: openWeek, get done() { return boxes.weeks.done; }, kinds: KINDS, sign: drawSign, keep: keepWeek, back, FULL, show: null, rule: whoGoesWhere, deal: dealAgain, signsOf };
+  return {
+    open: openWeek, keep: keepWeek, back, FULL, jobs: JOBS, kinds: KINDS,
+    get done() { return boxes.weeks.done; },
+    get evenings() { return evenings(); },
+    thumb: drawTurnedThumb, liesOn, sign: drawSign, signsOf, show: null,
+    rule: whoGoesWhere, deal: dealAgain
+  };
 })();

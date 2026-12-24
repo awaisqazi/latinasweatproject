@@ -34,6 +34,14 @@
     // A tablet or a computer: there is less room beside the door, so the mats lie closer together, and nobody stands in front of Margarita.
     near: [[0.105, 0.55, 1.1], [0.275, 0.55, 1.1], [0.445, 0.55, 1.1], [0.19, 0.2, 0.95], [0.36, 0.2, 0.95], [0.105, 0.02, 0.85], [0.275, 0.02, 0.85], [0.445, 0.02, 0.85]]
   };
+  // Many hands made the room ready (weekhands.js)? Then the table, the pot and the boxes stand along the wall on the left. So the mats lie lower and more to the right, and nobody hides what the helpers made.
+  // Upright the last three mats at the wall lie like steps, all of them to the left of number two. So nobody stands behind whoever asks for a mat.
+  const READY_PLACES = {
+    up:   [[0.17, 0.44, 1.5], [0.5, 0.44, 1.5], [0.83, 0.44, 1.5], [0.31, 0.66, 1.4], [0.675, 0.18, 1.15], [0.17, 0.88, 1.6], [0.485, 0, 1], [0.585, 0.09, 1]],
+    side: [[0.26, 0.58, 1.15], [0.42, 0.58, 1.15], [0.58, 0.58, 1.15], [0.5, 0.2, 1], [0.37, 0.2, 1], [0.1, 0.58, 1.15], [0.65, 0.2, 1], [0.74, 0.58, 1.15]],
+    // Near: number two is the mat with the dog. Whoever waits beside it needs free floor there, so nobody's face is behind them.
+    near: [[0.105, 0.6, 1.1], [0.445, 0.6, 1.1], [0.275, 0.6, 1.1], [0.19, 0.39, 0.85], [0.36, 0.39, 0.85], [0.62, 0.8, 1.15], [0.6, 0.02, 0.85], [0.72, 0.39, 0.85]]
+  };
   const NEAR = 1200;                     // a picture that is less wide than this gets the row "near"
   const LEADER = { up: [0.69, 0.9, 1.75], side: [0.84, 0.8, 1.5] };      // whoever teaches stands here
   const MATS = ["#e4572e", "#f2b134", "#17b890", "#4c86c6", "#7a5bb0", "#d9567a", "#f2803d", "#8a4f7d"];
@@ -44,10 +52,12 @@
   const LATER = 0.12;                    // everybody does it a tiny bit later than the one before. That is the wave
 
   const SWING = 0.6;                     // seconds until the doors are open
+  const CRACK = 0.12;                    // so far a helper opens them. 1 is all the way
   const WELCOME = 2.4;                   // the doors are open, and you wave
   const ONE_CLASS = 2;                   // a class of somebody else. A tap goes on
   const RUN_IN = 0.8, NEXT_ONE = 0.07;   // from the door to the mat, and from one person to the next
   const RUN_OUT = 0.5;                   // the class before runs off to the left
+  const WALK_IN = 0.8, UNROLL = 0.3;     // the helpers ran off? Then Margarita and the first teacher come in, and then her long list rolls out
   const ROLL_OUT = 0.4;                  // a mat rolls out
   const FLY = 0.7;                       // a light flies up to the string
   const HELP_COMES = 6.5;                // nobody taps the surprise? Then after so many seconds it is good again by itself
@@ -64,7 +74,7 @@
   const STRING_COLORS = [{ bulb: "#ffe27a", light: "255, 214, 110" }, { bulb: "#ff9ec4", light: "255, 140, 190" }, { bulb: "#7fe6d6", light: "120, 235, 215" }];
 
   const SAY = {
-    curious: "What's this? Oh. I like it!", many: "Look how many came!", yours: "Your class. They're all looking at you!", full: "The whole string! Look what you all made.",
+    curious: "What's this? Oh. I like it!", many: "Look how many came!", yours: "Your class. They're all looking at you!", full: "The whole string! Look what you all made.", fullShort: "Look what you all made!",
     thanks: "¡Gracias!", found: "Everybody found a spot."
   };
 
@@ -84,7 +94,7 @@
     const { foot, deep } = loft().places(area);
     return { x: area.left + area.wide * across, y: foot + deep * down, size };
   }
-  const placesIn = area => PLACES[area.upright ? "up" : area.wide < NEAR ? "near" : "side"];
+  const placesIn = area => (Rooms.now().how.ready ? READY_PLACES : PLACES)[area.upright ? "up" : area.wide < NEAR ? "near" : "side"];
   const placeOf = (area, i) => onFloor(area, placesIn(area)[i % 8]);
   const leaderPlace = area => onFloor(area, LEADER[sizeOf(area)]);
 
@@ -93,13 +103,15 @@
   const thin = area => isXochi() && area.wide < NEAR ? 0.8 : 1;
 
   // Beside the open door: you on the right, and Margarita with her list on the left.
-  function besideDoor(area, side) {
+  // Upright in a room that many hands made ready she stands a step closer to the door, so she is not in front of what they made.
+  const CLOSER = 20;
+  function besideDoor(area, side, isReady = Rooms.now().how.ready) {
     const { door, foot, deep } = loft().places(area), up = area.upright;
     if (side > 0) {
       const size = (up ? 1.2 : 1.05) * thin(area), half = isXochi() ? 58 * size + 12 : 46;      // half: from the middle to the hand that waves. All of you is in the picture
       return { x: Math.min(area.right - half, door.x + (up ? 62 : 120)), y: foot + deep * 0.1, size };
     }
-    return { x: up ? area.left + area.wide * 0.5 : door.x - door.wide / 2 - 92, y: foot + deep * (up ? 0.03 : 0.1), size: up ? 1.1 : 1 };
+    return { x: up ? area.left + area.wide * 0.5 + (isReady ? CLOSER : 0) : door.x - door.wide / 2 - 92, y: foot + deep * (up ? 0.03 : 0.1), size: up ? 1.1 : 1 };
   }
 
   // The way from the door to a mat, and home again. part: 0 is the door, 1 is the mat.
@@ -133,7 +145,7 @@
     return my.show = {
       scenes, now: after ? last : 0, since: after ? -99 : Infinity, before: null, openAt: after ? -99 : Infinity,
       lights: [], strung: how.strung ?? lightsNow(), fullAt: -99, hurryAt: -99, said: [], classAt: 0, moves: 0,
-      surprise: { id: surpriseOf(Weeks.done || 0), since: null, solved: null, helped: false }, restAt: null, leaveAt: null, isBack: after, heads: new Map(), words: {}
+      surprise: { id: surpriseOf(Weeks.evenings || 0), since: null, solved: null, helped: false }, restAt: null, leaveAt: null, isBack: after, heads: new Map(), words: {}
     };
   }
   const lightsNow = () => Number((boxes.weeks || {}).lights) || 0;
@@ -170,7 +182,10 @@
   function stringIsFull(room, show) {
     show.fullAt = room.time;
     Sound.play("win");
-    room.say(SAY.full);
+    if (room.box.upright) return room.say(SAY.full);
+    room.say(SAY.fullShort);                               // sideways the words hang over the middle of the string. So they are short, and soon gone: then you see all of it
+    const mine = room.voice;
+    room.laterInRoom(FULL_WORDS, () => { if (room.voice === mine) room.say(""); });
   }
 
   // Each of these lines comes once in a week.
@@ -184,17 +199,19 @@
 
   // The wall with the doors open is a picture that is there already. When the doors are shut, plain bricks lie over it, and two leaves.
   function drawRoom(brush, room, t) {
-    const { my, box: area } = room, show = my.show, open = show ? smooth((room.time - show.openAt) / SWING) : 0;
+    const { my, box: area } = room, show = my.show, open = show ? smooth((room.time - show.openAt) / SWING) : 0, crack = CRACK * (my.crack || 0);      // crack: a helper opened them a little already (weekhands.js)
     room.painted(brush, "loft", loft().paint);
     if (open < 1) {
       drawShutWall(brush, room, 1 - smooth(open * 1.6 - 0.4));
       brush.save();
       if (calmMotion) brush.globalAlpha = 1 - open;       // with less motion the shut doors only get paler and paler
-      drawLeaves(brush, area, calmMotion ? 0 : open);
+      drawLeaves(brush, area, calmMotion ? crack : Math.max(open, crack));
       brush.restore();
       if (!open) drawShoes(brush, area, t);
     }
+    if (Weeks.bigThings) Weeks.bigThings(brush, room, t);      // what you all brought home on your big days (weekbigday.js)
     drawDusk(brush, room, show);
+    if (Weeks.readyThings) Weeks.readyThings(brush, room, t);      // many hands made the room ready (weekhands.js)? Then all of it stays there, and behind the windows it is evening
     drawStrings(brush, room, show);
   }
 
@@ -202,8 +219,8 @@
   const duskColor = dark => "rgba(62, 40, 112, " + 0.3 * dark + ")";           // dark goes from 0 to 1
   // Moon classes come in the evening. Then the room gets darker, and the string shines more.
   function drawDusk(brush, room, show) {
-    if (!show) return;
-    const part = smooth(timeIn(room, show) / 0.6), dark = show.lastPage ? 1 : between(evening(show.before), evening(sceneNow(show)), part || 0);
+    if (!show) return void (room.my.dusk && fill(brush, room.box.left, room.box.top, room.box.wide, room.box.tall, duskColor(room.my.dusk)));      // the helpers still work, and the sun goes down
+    const part = smooth(timeIn(room, show) / 0.6), dark = show.lastPage ? 1 : between(show.before ? evening(show.before) : room.my.dusk || 0, evening(sceneNow(show)), part || 0);      // my.dusk: the sun went down while they made the room ready
     if (dark) fill(brush, room.box.left, room.box.top, room.box.wide, room.box.tall, duskColor(dark));
   }
 
@@ -351,6 +368,7 @@
   // Number 3 goes where number 0 is, and there it has another color. So every full string changes something, and it stays.
   const beamUp = (area, number) => STRING[sizeOf(area)].down + 2 + number % BEAM * STRING[sizeOf(area)].next;
   const colorOf = number => STRING_COLORS[Math.floor(number / BEAM) % STRING_COLORS.length];
+  Weeks.bulbs = { spots: bulbSpots, up: beamUp, color: colorOf };      // on a big day they fly down from there (weekbigday.js)
 
   function drawStrings(brush, room, show) {
     const { box: area } = room, strung = show ? show.strung : lightsNow(), age = show ? room.time - show.fullAt : 99, rises = age < FULL_LONG && !calmMotion;
@@ -431,8 +449,8 @@
       const home = show.leaveAt === null ? 0 : (1 - open) * 56 * size;      // after class it rolls up right under their feet. So the thick roll never lies behind your hair
       if (open > 0.01) loft().mat(brush, x + home, y + 4 * size, size, MATS[i], open);
     }
-    const { x, y, size } = leaderPlace(area), { teacher } = sceneNow(show);
-    loft().mat(brush, x, y + 4 * size, size, matColor(teacher));
+    const { x, y, size } = leaderPlace(area), { teacher } = sceneNow(show), open = comesIn(room, show);
+    if (open > 0) loft().mat(brush, x, y + 4 * size, size, matColor(teacher), open);
   }
 
   // Everybody who is in the picture now: { y, draw }. Whoever stands farther down is painted later. behind: painted as if they were at this height.
@@ -448,7 +466,7 @@
   function addClass(room, show, add) {
     const { box: area } = room, scene = sceneNow(show), time = timeIn(room, show);
     if (show.before && time < RUN_OUT && !calmMotion) show.before.people.forEach((one, i) => {
-      const place = placeOf(area, i), part = smooth(time / RUN_OUT), wall = behindMargarita(area, place).y, isFar = i > 2;      // from the mats at the wall they run off behind Margarita
+      const place = placeOf(area, i), part = smooth(time / RUN_OUT), wall = behindMargarita(area, place).y, isFar = place.y < placeOf(area, 0).y;      // from the mats at the wall they run off behind Margarita
       add(one.who, "run", between(place.x, area.left - 90, part), isFar ? between(place.y, wall, smooth(part * 4)) : place.y, place.size, { flip: true, behind: isFar ? wall : place.y });
     });
     scene.people.forEach((one, i) => {
@@ -490,12 +508,18 @@
     return { pose: i % 2 ? "wave" : "cheer", x: x + [0, -44, 44, -22, 22][i], y: y - (i > 2 ? 10 : 0), size: 0.8 * between(0.8, 1, part), more: { flip: true } };
   }
 
+  // Many hands made the room ready, and then they ran off? In that same picture Margarita and the first teacher come in, one from each side. 0 is outside, 1 is in their place.
+  // After the paper with the plan all of the picture is new. So there they stand in their places already.
+  function comesIn({ my, time }, show, from = 0, long = WALK_IN) {
+    return my.ready && show.now === 0 && !show.before && !calmMotion ? smooth((time - show.openAt + 0.1 - from) / long) : 1;
+  }
+
   // The teacher of this class, and the one before, who goes away to the right.
   function addLeaders(room, show, add) {
     const { box: area } = room, scene = sceneNow(show), { x, y, size } = leaderPlace(area), { before } = show, time = timeIn(room, show), changed = before && before.teacher !== scene.teacher;
     if (changed && !before.yours && time < 0.35 && !calmMotion) add(before.teacher, "walk", between(x, area.right + 90, smooth(time / 0.35)), y, size);
     if (scene.yours) return;
-    const part = changed && !calmMotion ? smooth((time - 0.2) / 0.4) : 1, { pose, from, blend } = moveAt(scene.kind, time === -Infinity ? -1 : time - RUN_IN);
+    const part = changed && !calmMotion ? smooth((time - 0.2) / 0.4) : comesIn(room, show), { pose, from, blend } = moveAt(scene.kind, time === -Infinity ? -1 : time - RUN_IN);
     if (part > 0) add(scene.teacher, part < 1 ? "walk" : time < 0 ? "wave" : pose, between(area.right + 90, x, part), y, size, part < 1 ? { flip: true } : { from: time < 0 ? "wave" : from, blend });
   }
 
@@ -505,8 +529,9 @@
     const { box: area } = room, you = youNow(room, show), hers = besideDoor(area, -1);
     add("you", you.pose, you.x, you.y, you.size, you.more);
     if (!sheIsHere(show)) return;
-    add("margarita", "hold", hers.x, hers.y, hers.size);
-    list.push({ y: hers.y + 0.1, draw: () => drawLongList(brush, hers) });
+    const part = comesIn(room, show), rolled = comesIn(room, show, WALK_IN, UNROLL);
+    add("margarita", part < 1 ? "run" : "hold", between(area.left - 60, hers.x, part), hers.y, hers.size);
+    if (rolled > 0) list.push({ y: hers.y + 0.1, draw: () => drawLongList(brush, hers, rolled) });
   }
 
   // You hold the door for the others. For your own class you walk to the front.
@@ -523,12 +548,21 @@
     return { pose: time < 1.8 || waveIn ? "wave" : "stand", ...front };
   }
 
-  // Her list is long. It goes down to the floor and curls up there.
-  function drawLongList(brush, { x, y, size }) {
-    const hand = handSpot("margarita", "hold", x, y, { size }), wide = 19 * size, top = hand.y - 16 * size, low = y - 3;
+  // Her list is long. It goes down to the floor and curls up there. rolled: how much of it hangs down already. 1 is all of it.
+  function drawLongList(brush, { x, y, size }, rolled) {
+    const hand = handSpot("margarita", "hold", x, y, { size }), wide = 19 * size, top = hand.y - 16 * size, low = between(top + 24 * size, y - 3, rolled);
+    const left = hand.x - 4 * size, right = hand.x + wide;
     brush.save();
     brush.lineJoin = brush.lineCap = "round";
-    inked(brush, () => { brush.moveTo(hand.x - 4 * size, top); brush.lineTo(hand.x - 4 * size + wide, top + 3 * size); brush.lineTo(hand.x + wide, low - 6); brush.quadraticCurveTo(hand.x + wide + 2, low, hand.x + wide + 13 * size, low); brush.lineTo(hand.x + 7 * size, low); brush.quadraticCurveTo(hand.x - 3 * size, low, hand.x - 2 * size, low - 8); brush.closePath(); }, "#fffdf4", 3, INK);
+    inked(brush, () => {
+      brush.moveTo(left, top);
+      brush.lineTo(left + wide, top + 3 * size);
+      brush.lineTo(right, low - 6);
+      brush.quadraticCurveTo(right + 2, low, right + 13 * size, low);      // here it curls up on the floor
+      brush.lineTo(hand.x + 7 * size, low);
+      brush.quadraticCurveTo(hand.x - 3 * size, low, hand.x - 2 * size, low - 8);
+      brush.closePath();
+    }, "#fffdf4", 3, INK);
     ["#17a59b", "#f2803d", "#e0457b", "#e8b020", "#17a59b"].forEach((color, i) => {
       const down = between(top + 9 * size, low - 12 * size, i / 4);
       line(brush, hand.x + i * 0.6, down, hand.x + 3 * size, down, 4 * size, color);
@@ -562,8 +596,16 @@
   const LAST = 99, BESIDE = 60;                            // BESIDE: so far away from the dog you wait
   const SURPRISES = {
     mat: { say: "One mat, please!", mat: 2, ring: { up: 52, r: 56 }, bubble: { up: 114 }, sideways: { mat: 1 } },      // sideways the one in the middle, so the words are never over Margarita
-    door: { say: "Room for one more?", mat: LAST, ring: { up: 50, r: 46 }, bubble: { up: 100 }, thumb: -1.4, far: 1.2, key: "beside", sideways: { ring: { up: 51, r: 58 }, bubble: { up: 109 }, far: 1.1 } },      // upright it is smaller, so it does not touch whoever stands near the door. Sideways a little higher, so it does not touch your hair
-    dog: { say: "Good\nspot.", mat: 1, ring: { up: 18, r: 44 }, bubble: { up: 54, until: 30 }, thumb: 0.56, paint: paintDog, sideways: { ring: { up: 14, r: 44 }, bubble: { up: 46, until: 30 }, far: 1.12 } },      // in two short lines, so it fits between two heads
+    // Upright the ring at the door is smaller, so it does not touch whoever stands near the door. Sideways it is a little higher, so it does not touch your hair.
+    door: {
+      say: "Room for one more?", mat: LAST, ring: { up: 50, r: 46 }, bubble: { up: 100 }, thumb: -1.4, far: 1.2, key: "beside",
+      sideways: { ring: { up: 51, r: 58 }, bubble: { up: 109 }, far: 1.1 }
+    },
+    // In two short lines, so it fits between two heads.
+    dog: {
+      say: "Good\nspot.", mat: 1, ring: { up: 18, r: 44 }, bubble: { up: 54, until: 30 }, thumb: 0.56, paint: paintDog,
+      sideways: { ring: { up: 14, r: 44 }, bubble: { up: 46, until: 30 }, far: 1.12 }
+    }
   };
   // Whatever a line does not say is like this.
   const USUAL = { say: "Oh!", mat: 2, ring: { up: 48, r: 58 }, bubble: { up: 114 }, thumb: 0, far: 1, key: "under", sideways: { mat: 1 } };
@@ -573,11 +615,11 @@
     return { ...now(USUAL), ...now(SURPRISES[show.surprise.id] || {}) };
   }
 
-  // The first week it is always the mat. After that it is never the same as last week. The same week always has the same one.
-  function surpriseOf(weeksDone) {
+  // The first evening it is always the mat. After that it is never the same as last time. The same evening always has the same one.
+  function surpriseOf(evenings) {
     const names = Object.keys(SURPRISES);
     let now = 0;
-    for (let week = 1; week <= weeksDone; week++) now = (now + 1 + Math.floor(hash(week * 7, 3) * 2)) % names.length;
+    for (let one = 1; one <= evenings; one++) now = (now + 1 + Math.floor(hash(one * 7, 3) * 2)) % names.length;
     return names[now];
   }
 
@@ -758,8 +800,9 @@
 
   // Small words over a head, on the spot that spotForWords found. They never hang over the edge of the picture. Many words? Then two short lines, so they stay with whoever says them.
   // passing: the faces of people who walk by. While somebody is right under the words, the tail is short.
-  function bubble(brush, { left, wide, tall, middle, low: rest, foot, tip: end, letters, lines }, t, passing = []) {
-    const swing = calmMotion ? 0 : Math.sin(t * 2.4) * 2, low = rest + swing, tipAt = part => ({ x: between(foot, end.x, part), y: between(rest, end.y, part) });
+  // from: how high the tail begins. Usually at the lower edge. Do the words hang under a mouth? Then it begins at the upper edge and goes up.
+  function bubble(brush, { left, wide, tall, middle, low: rest, foot, tip: end, letters, lines, from = rest }, t, passing = []) {
+    const swing = calmMotion ? 0 : Math.sin(t * 2.4) * 2, low = rest + swing, half = end.y < from ? -9 : 9, tipAt = part => ({ x: between(foot, end.x, part), y: between(rest, end.y, part) });
     let long = 1;
     while (long > 0.2 && passing.some(face => hiddenByTail(foot, rest, tipAt(long), face))) long -= 0.1;
     const tip = tipAt(long);
@@ -769,7 +812,7 @@
     brush.lineJoin = "round";
     brush.beginPath();
     roundBox(brush, left, low - tall, wide, tall, 12);
-    polygon(brush, [foot + 9, low - 1, tip.x, tip.y + swing, foot - 9, low - 1]);      // the same way around as the box, or a thin line stays between them
+    polygon(brush, [foot + half, from + swing - 1, tip.x, tip.y + swing, foot - half, from + swing - 1]);      // the same way around as the box, or a thin line stays between them
     brush.strokeStyle = INK;
     brush.lineWidth = 6;
     brush.stroke();
@@ -971,7 +1014,7 @@
     // Your class is a room of its own, and after it you come back here. Is it only shown? Then the evening goes on at once.
     finish(room) {
       const { my, how, after } = room, show = showOf(room), { id } = my.week || {}, came = show.scenes;
-      const back = () => goOn("weekRoom", after, { ...how, part: "after", quiet: Boolean(my.full) || id === "w1", came, allGlad: my.allGlad, strung: show.strung });
+      const back = () => goOn("weekRoom", after, { ...how, part: "after", quiet: Boolean(my.full) || id === "w1", came, allGlad: my.allGlad, strung: show.strung, hadDay: false });
       const guests = came[came.length - 1].people.map(one => lookOf(one.who));      // the people of your class. They stand in the next room, too
       const dusk = evening(sceneNow(show)) ? duskColor(1) : "";                      // a moon class? Then it is evening in the next room, too
       if (my.shown && id === "w1") TeachCard.led(my.teach || "gradLesson", how);      // week 1 is one stamp. Later weeks get theirs when the round is over, in mats.js
@@ -1040,7 +1083,10 @@
   // ---------- the last page ----------
   // The room is empty, and the string shines. Two buttons of the same size, and all the time in the world.
 
-  const LAST_TWO = [{ id: "again", words: "One more week", picture: drawWeekPaper }, { id: "night", words: "Good night", picture: drawMoon }];
+  // Is there more to do in the studio than the board? Then the first button leads to the page to choose, and it says so.
+  const AGAIN = { week: { words: "One more week", picture: drawWeekPaper }, more: { words: "What's next?", picture: drawPaperAndBox } };
+  const againNow = () => Weeks.jobs.length > 1 && Weeks.done > 0 ? AGAIN.more : AGAIN.week;
+  const LAST_TWO = [{ id: "again", get words() { return againNow().words; }, get picture() { return againNow().picture; } }, { id: "night", words: "Good night", picture: drawMoon }];
 
   function drawWeekPaper(brush, x, y, size) {
     brush.save();
@@ -1052,15 +1098,37 @@
     brush.restore();
   }
 
+  // A small paper, and in front of it a box for the helpers.
+  function drawPaperAndBox(brush, x, y, size) {
+    drawWeekPaper(brush, x - 11 * size, y - 1 * size, size * 0.95);
+    brush.save();
+    brush.translate(x + 15 * size, y + 20 * size);
+    brush.scale(size, size);
+    inked(brush, () => brush.rect(-15, -22, 30, 22), "#cf9a5f", 3.2, INK);
+    inked(brush, () => polygon(brush, [-15, -22, 15, -22, 11, -29, -11, -29]), "#e3bd8d", 3.2, INK);
+    fill(brush, -3, -28, 6, 13, "#f1e2c0");
+    brush.restore();
+  }
+
   function drawMoon(brush, x, y, size) {
     const r = 19 * size, third = Math.PI / 3, inside = 1.63;               // a big circle, and a second one bites a piece out of it
     inked(brush, () => { brush.arc(x, y, r, -third, third, true); brush.arc(x + r * 0.55, y, r * 0.87, inside, -inside); }, "#ffe9a8", 3.4, INK);
     inked(brush, () => kit.star(brush, x + r * 0.62, y - r * 0.1, 5, r * 0.36, r * 0.17), CREAM, 2, INK);
   }
 
-  function lastButtons({ middle, top, wide, tall, upright }) {
+  // Is a string full? Then one more week begins with a big day, and the button says so.
+  const BIG_DAY = { id: "again", words: "A big day!", picture: drawThreeBulbs };
+  const firstButton = () => Weeks.bigDay && Weeks.bigDay.waits({ ...Rooms.now().how, job: "" }) ? BIG_DAY : LAST_TWO[0];      // the job of today is over
+  function drawThreeBulbs(brush, x, y, size) {
+    line(brush, x - 26 * size, y - 16 * size, x + 26 * size, y - 16 * size, 3.4, INK);
+    [-17, 0, 17].forEach((dx, i) => inked(brush, () => oval(brush, x + dx * size, y - 2 * size, 8 * size, 11 * size), ["#ff9ec4", CREAM, "#7fe6d6"][i], 3.2, INK));
+  }
+
+  function lastButtons(area) {
+    const { top, wide, tall, upright } = area, stage = !upright && Weeks.myStage ? Weeks.myStage(area) : null;      // sideways the little stage of a big day stands there. Then the buttons move over
     const letters = Math.min(Math.max(18 / view.scale, 26), wide * 0.0535), across = Math.min(wide * 0.46, letters * 9.4);      // a small phone: smaller letters, so the words fit
-    return LAST_TWO.map((one, i) => ({ ...one, letters, wide: across, tall: letters * 4.1, x: middle + (i - 0.5) * (across + letters), y: top + tall * (upright ? 0.76 : 0.79) }));
+    const middle = stage ? Math.min(area.middle, stage.left - 14 - across - letters / 2) : area.middle;
+    return [firstButton(), LAST_TWO[1]].map((one, i) => ({ ...one, letters, wide: across, tall: letters * 4.1, x: middle + (i - 0.5) * (across + letters), y: top + tall * (upright ? 0.76 : 0.79) }));
   }
 
   // Everybody in this week got what they wanted? Then the friends who came along step out into the light in front of the door once more, and a light runs along the string.
@@ -1076,7 +1144,9 @@
     brush.save();
     brush.globalAlpha = here;
     for (const { who, i } of friends.reverse()) {          // whoever stands in the back is painted first
-      const hop = calmMotion || onWheels(who) ? 0 : Math.abs(Math.sin(time * 5 + i * 1.1)) * 13, out = calmMotion ? 1 : here, down = room.box.upright ? 1 : 0.65;      // out: 0 is in the door, 1 is out in the light. down: sideways the buttons are closer
+      const hop = calmMotion || onWheels(who) ? 0 : Math.abs(Math.sin(time * 5 + i * 1.1)) * 13;
+      const out = calmMotion ? 1 : here;                       // 0 is in the door, 1 is out in the light
+      const down = room.box.upright ? 1 : 0.65;                // sideways the buttons are closer
       drawPerson(brush, who, i % 2 ? "wave" : "cheer", x - 12 + JOY_SPOTS[i][0] * out, y + JOY_SPOTS[i][1] * down * out - hop, t + i, { size: between(0.7, JOY_SIZE, out) });
     }
     brush.restore();
@@ -1120,7 +1190,7 @@
     pick(room, id) {
       const { how, after } = room, takeTurns = how.quick && boxes.quick.how === "turns";
       Sound.play("pop");
-      if (id === "again" && !takeTurns) room.after = () => goOn("weekRoom", after, { ...how, part: "", quiet: false, came: null, allGlad: false, strung: how.practice ? how.strung : undefined });
+      if (id === "again" && !takeTurns) room.after = () => goOn("weekRoom", after, { ...how, part: "", job: "", ready: "", quiet: false, came: null, allGlad: false, strung: how.practice ? how.strung : undefined });
       room.done();
     },
     play(room) { const one = lastButtons(room.box)[1]; return [["wait", 1], ["tap", one.x, one.y]]; }
@@ -1149,5 +1219,5 @@
     drawLights(brush, room, show);
   }
 
-  Weeks.show = { wall: drawRoom, draw, step, of: showOf };
+  Weeks.show = { wall: drawRoom, draw, step, of: showOf, goOn, besideDoor, faceOf, hidden, spotForWords, bubble };
 })();

@@ -106,10 +106,14 @@ const GrownUps = (() => {
     // One line for each part of the game that is only fun. They stand at the very end, far away from the hard part.
     ["head", "The rest of the game"],
     ["say", "The clothes in the closet are pretend. They cost only coins from the game."],
+    ["say", "Things in My room can get new pieces, like a pillow for the dog. The new pieces cost only coins from the game. They help in the levels, but never in the chapters about hard times."],
     ["say", "In Quick play, six rooms can be played as a round with a string of 30 lights. The friend who plays along is a made-up figure of the game, not another child."],
+    ["say", "On one card in Quick play a friend waves, and runs along with your child. This friend is made up, too. So that both are about equally fast, the game remembers your child's best run, only on this device."],
     ["say", "Two people can play on one phone: Quick play, then Take turns. In most levels the phone goes to the other one at every lantern, and nobody wins or loses."],
     ["say", "Everybody your child wakes up is one light, and enough lights turn on a new move, but never in the chapters about hard times. Lights only come from playing, never from coins."],
-    ["say", "A week at the studio is made up, too: the classes, the visitors, the other teachers, which class Vanessa or Vero teaches there, and Margarita's list at the door. It is not the real schedule."]
+    ["say", "A week at the studio is made up, too: the classes, the visitors, the other teachers, which class Vanessa or Vero teaches there, and Margarita's list at the door. It is not the real schedule."],
+    ["say", "In Many hands, made-up helpers get the studio ready before the sun goes down. Nobody can be too slow: at sundown the room is always ready, and people come."],
+    ["say", "The big day is made up, too: the party, the guests and what they wish for, who helps, and the new things that stand in the room afterwards. It comes when the string over the doors is full, never on a date. Nobody can miss it."]
   ];
 
   // The same page in Spanish, line for line, with the same kinds: ["title", "..."], ["back", "..."], ["other", "English"] and so on.

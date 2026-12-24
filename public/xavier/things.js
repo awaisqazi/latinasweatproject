@@ -267,12 +267,14 @@ function bopEnemy(world, e, h, middle) {
 }
 
 function drillThump(world, x, y) {
+  const reach = homePower("thump") || 90;                  // a Loved floor shakes farther
   Sound.play("stomp");
   world.shake = 0.2;
   puff(world, x - 12, y, 7, -1);
   puff(world, x + 12, y, 7, 1);
+  if (reach > 90 && typeof Grown !== "undefined") Grown.shakeFloor(world, x, y, reach);
   for (const e of world.enemies) {
-    const close = Math.abs(e.x - x) < 90 && Math.abs(e.y - y) < 60;
+    const close = Math.abs(e.x - x) < reach && Math.abs(e.y - y) < 60;
     if (!e.gone && close && !Powers.friendly(world)) bopEnemy(world, e, { onGround: true }, e.y - 17);
   }
 }

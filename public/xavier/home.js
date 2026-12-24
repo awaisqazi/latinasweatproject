@@ -1400,7 +1400,18 @@ window.Home = (function () {
     if (name === "shoes") drawClassShoes(ctx, now, 1);
     ctx.restore();
     if (name === "mirrors" && !drop.up) drawReflections(ctx, now.room, people, t);
+    if (!drop.up) paintLoved(ctx, name, spot, sharp, t);
     if (id === newest && since > FALL && since < 1.5) drawLanding(ctx, spot, thing, since - FALL);
+  }
+
+  // Is this thing Loved? Then its new pieces are on it (grown.js, grown-paint.js). big: how big they are, from 0 to 1. Leave it out, and you see what you have.
+  function paintLoved(ctx, name, { x, y, size }, sharp, t, big) {
+    if (typeof Grown === "undefined" || !Grown.paint) return;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(size, size);
+    Grown.paint(ctx, name, sharp, t, big);
+    ctx.restore();
   }
 
   // part 0 is the pile behind the cubbies, part 1 are the boards in them. The newest pair hops in.
@@ -1576,9 +1587,10 @@ window.Home = (function () {
 
   // One thing alone, standing on the floor at x, y. size is how big its longest side is.
   // Leave size out to get it as big as it is in the room (where a person is about 85 tall).
+  // big: how big its new pieces are, from 0 to 1. Leave it out, and you see what you have: only a thing that is Loved has them.
   THINGS.floorAlone = corkFloor(130, 46);
 
-  function drawItem(ctx, id, x, y, size, t = 0) {
+  function drawItem(ctx, id, x, y, size, t = 0, big) {
     const name = id === "floor" ? "floorAlone" : THINGS[id] ? id : "surprise", thing = THINGS[name];
     const wide = thing.right - thing.left, tall = thing.bottom - thing.top, scale = size ? size / Math.max(wide, tall) : 1;
     ctx.save();
@@ -1586,9 +1598,14 @@ window.Home = (function () {
     ctx.scale(scale, scale);
     ctx.translate(size ? -(thing.left + thing.right) / 2 : 0, 0);
     ctx.lineJoin = ctx.lineCap = "round";
-    drawThing(ctx, name, thing, sharpnessOf(ctx, 1), t);
+    const sharp = sharpnessOf(ctx, 1);
+    drawThing(ctx, name, thing, sharp, t);
+    paintLoved(ctx, name, { x: 0, y: 0, size: 1 }, sharp, t, big);
     ctx.restore();
   }
+
+  // Does this thing still wait in a box, in this place?
+  const isPacked = (place, id) => PLACES[place].packed.includes(id);
 
   // ---------- what the Story gave you hangs on the wall ----------
 
@@ -1734,5 +1751,7 @@ window.Home = (function () {
     box(pen, 0, floor, w, 4, brick ? "#8f5628" : "#7f8893");
   }
 
-  return { ITEMS, draw, drawItem, spotOnWall, drawClose };
+  // brushes: grown-paint.js paints with them, so its pieces look like the things they sit on.
+  const brushes = { shape, flat, block, ball, egg, corners, stampOf, stamp, LETTERS };
+  return { ITEMS, draw, drawItem, spotOnWall, drawClose, isPacked, brushes };
 })();

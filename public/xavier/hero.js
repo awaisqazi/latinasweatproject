@@ -108,18 +108,22 @@ function bump(h, world) {
   puff(world, h.x + h.dir * 14, h.y - 24, 6, -h.dir);
 }
 
+// How much faster in this step? Something Loved (times: 1.6) brings you to your top speed sooner, but never past it.
+// So nobody jumps farther with it, and every hole stays as wide as it was.
+function sooner(more, times, missing) { return Math.max(more, Math.min(missing, more * times)); }
+
 function changeSpeed(h, push, dt) {
   const top = TWEAKS.runSpeed * boost(h, "run");
-  const pace = Math.abs(h.speed);
+  const pace = Math.abs(h.speed), snap = homePower("snap") || 1;   // Loved shoe cubbies: you start, stop and turn in a blink
 
   if (push !== 0 && Math.sign(h.speed) === -push && pace > 10) {
-    h.speed += push * (h.spinning ? 1900 : 2600) * dt;             // turning around
+    h.speed += push * (h.spinning ? 1900 : 2600 * snap) * dt;      // turning around
   } else if (push !== 0 && pace < top) {
-    h.speed += push * TWEAKS.runPower * boost(h, "run") * (h.spinning ? 0.35 : 1) * dt;   // speeding up
+    h.speed += push * sooner(TWEAKS.runPower * boost(h, "run") * (h.spinning ? 0.35 : 1) * dt, h.spinning ? 1 : snap, top - pace);   // speeding up
   } else if (pace > top) {
     h.speed = slowDown(h.speed, (h.spinning ? 260 : 420) * dt);    // too fast to push faster
   } else if (push === 0) {
-    h.speed = slowDown(h.speed, (h.spinning ? 200 : 1300) * dt);   // nobody is pushing
+    h.speed = slowDown(h.speed, (h.spinning ? 200 : 1300 * snap) * dt);   // nobody is pushing
   }
 
   // Hills: gravity pulls you down them. Spinning makes it much stronger.
@@ -293,8 +297,8 @@ function moveInAir(h, world, keys, push, awake, dt) {
   Powers.air(world, h, keys, dt);
   if (h.jumpsLeft > 0) h.extraHop = h.leaf > 0;                          // float as long as you like. But after a long float the whirl is your last jump
 
-  const faster = Math.sign(h.vx) === push && Math.abs(h.vx) >= TWEAKS.runSpeed * boost(h, "run");
-  if (push !== 0 && !faster) h.vx += push * 1300 * dt;
+  const missing = TWEAKS.runSpeed * boost(h, "run") - h.vx * push;                 // so much slower than your top speed
+  if (push !== 0 && missing > 0) h.vx += push * sooner(1300 * dt, homePower("steer") || 1, missing);      // Loved plants: you can steer in the air
   if (push === 0) h.vx = slowDown(h.vx, 260 * dt);
 
   if (moveSideways(h, world, h.vx * dt)) {
@@ -427,7 +431,10 @@ function heroFell(h, world) {
   const times = ++hole.times;
   world.tally.hits++;
   Sound.play("fall");
-  if (times < 3 && !world.extra && !world.practice && !TWEAKS.cantGetHurt && !Powers.saves(world, h, null)) world.hearts--;
+  const costsHeart = times < 3 && !world.extra && !world.practice && !TWEAKS.cantGetHurt;
+  const soft = costsHeart && !world.softFell && homePower("softFall") > 0;      // a Loved couch: your first fall in a level costs no heart
+  if (soft) world.softFell = true;
+  else if (costsHeart && !Powers.saves(world, h, null)) world.hearts--;
   if (world.hearts <= 0) return;
 
   const spot = placeAfterFall(h, world, times);
@@ -435,6 +442,7 @@ function heroFell(h, world) {
   Object.assign(h, newHero(spot.x, spot.y, h.stats));
   h.safeTime = 2;
   h.hurtTime = 0.45;                                                 // a moment to breathe before you run again
+  if (soft && typeof Grown !== "undefined") Grown.pillow(world, spot);      // you see why it cost nothing
 }
 
 function placeAfterFall(h, world, times) {

@@ -512,8 +512,8 @@ function drawHushFace(ctx, x, y, t, thick, { smile = 0, peek = 0, watch = 0, siz
 //  XOCHI, THE LITTLE LIGHT WHO FLIES WITH YOU
 // ==========================================================
 
-// speed: how fast Xochi flies.   joy: 1 = somebody just woke up!   far: so far her words make room.   edge, under: here her bubble ends in the picture, on the right and below.   list: lines that belong together. Each one gets its full time.
-const buddy = { x: 0, y: 0, speed: 0, joy: 0, words: "", left: 0, shown: 0, far: 0, edge: 0, under: 0, waiting: [], list: [] };
+// speed: how fast Xochi flies.   joy: 1 = somebody just woke up!   far: so far her words make room.   start, edge, over, under: here her bubble ends in the picture, on the left, on the right, on top and below.   list: lines that belong together. Each one gets its full time.
+const buddy = { x: 0, y: 0, speed: 0, joy: 0, words: "", left: 0, shown: 0, far: 0, start: 0, edge: 0, over: 0, under: 0, waiting: [], list: [] };
 const XOCHI_EDGE = 56;                                                   // Xochi's middle stays this far away from the edge of the picture
 const GO_BACK = "Some people are still asleep. Should we go back?";      // the one line that can not wait: soon the bell rings
 let buddyPuppet = null;
@@ -615,7 +615,7 @@ function drawBuddy(ctx, world, t) {
   const light = buddyLight(world), flicker = 1 + Math.sin(t * 7) * 0.04, size = 0.32 + light * 0.44;
   Art.kit.glow(ctx, buddy.x, buddy.y - 16, (34 + light * 146) * flicker, "255, 205, 90", 0.5 + light * 0.4);
   Art.kit.glow(ctx, buddy.x, buddy.y - 20, (26 + light * 50) * flicker, "255, 250, 215", 1);
-  if (heroNow().id === "mascot") return;                                // you ARE Xochi, so here is only a spark
+  if (heroNow().id === "mascot") return pointToMat(ctx, world, t);      // you ARE Xochi, so here is only a spark. It shows the way, too
   ctx.save();
   ctx.translate(buddy.x, buddy.y);
   ctx.rotate(Math.max(-0.4, Math.min(0.4, buddy.speed * 0.0007)));         // leans into the wind
@@ -626,9 +626,10 @@ function drawBuddy(ctx, world, t) {
   pointToMat(ctx, world, t);
 }
 
-// With the welcome board from the new home, Xochi shows the way to hidden mats.
+// With the welcome board from the new home, Xochi shows the way to hidden mats. Is the board Loved? Then she shows you who still sleeps, too (grown.js).
 function pointToMat(ctx, world, t) {
   if (!homePower("compass")) return;
+  if (homePower("compass") > 1 && typeof Grown !== "undefined") Grown.drawSign(ctx, world, buddy.x, buddy.y, t);
   const mat = world.marbles.filter(one => !one.got && Math.hypot(one.x - hero.x, one.y - hero.y) < 760)
     .sort((a, b) => Math.hypot(a.x - hero.x, a.y - hero.y) - Math.hypot(b.x - hero.x, b.y - hero.y))[0];
   if (!mat) return;
@@ -644,6 +645,13 @@ function pointToMat(ctx, world, t) {
   ctx.globalAlpha = 1;
 }
 
+// Where the last heart ends, seen from the left edge of the picture. drawScore in game.js paints them. More hearts, more room.
+function heartsEnd() {
+  if (world.warmup || world.extra || world.practice) return 0;           // no hearts up there
+  const hearts = Math.max(startHearts(), world.hearts);
+  return 50 + (hearts - 1) * Math.min(36, 200 / hearts);
+}
+
 // The speech bubble. It stays at the top, so you can read while you run.
 function drawBuddyWords(ctx, view) {
   if (!buddy.words || world.breath || world.counting || !["play", "still"].includes(scene)) return;      // a page is open? Then its words are the ones to read
@@ -653,14 +661,17 @@ function drawBuddyWords(ctx, view) {
   const flat = !tower && letters > 20, little = flat && world.tries;       // a phone held sideways: the Pause button sits in the corner on the right. little: the little level of a new move (lights.js)
   const most = buddy.aside ? (tower ? 25 : 19) : view.w < 620 ? 19 : 34;                        // letters on one line
   const half = Math.max(17, buddy.words.length / 2 + 4);                                        // two lines, about as long as each other
-  const lines = splitWords(buddy.words, onBoard ? half : world.tries ? Math.min(most, half) : most);
   ctx.save();
   ctx.font = "bold " + letters + 'px "Arial Rounded MT Bold", "Trebuchet MS", sans-serif';
-  const wide = 34 + Math.max(...lines.map(line => ctx.measureText(line).width)), tall = (onBoard ? 12 : 22) + lines.length * high;
+  const widthOf = lines => 34 + Math.max(...lines.map(line => ctx.measureText(line).width));
+  let lines = splitWords(buddy.words, onBoard ? half : world.tries ? Math.min(most, half) : most);
+  const hearts = !tower && !onBoard && !world.tries ? heartsEnd() + 14 : 0, room = view.w / view.zoom - hearts - 176 / view.scale;      // room: from the last heart to the Pause button
+  for (let fewer = most; hearts && widthOf(lines) > room && fewer > 14;) lines = splitWords(buddy.words, --fewer);      // lots of hearts on a small phone? Then shorter lines
+  const wide = widthOf(lines), tall = (onBoard ? 12 : 22) + lines.length * high;
   const edge = (side, from) => from + (side - from) / view.zoom;           // the camera leans in, so you see a bit less of the picture
   const left = edge(view.x, hero.x), right = edge(view.x + view.w, hero.x), top = edge(view.y, hero.y - 60);
   const powers = tower && buddy.aside ? Object.values(hero.power && hero.power.left || {}).filter(Boolean).length : 0;      // words up high start beside the small pictures of your powers
-  const least = left + wide / 2 + (tower || world.tries ? 12 + powers * 50 : view.w > 620 ? 140 : 130);        // not on top of the hearts and coins. In the little level of a new move there are none
+  const least = left + wide / 2 + (tower || world.tries ? 12 + powers * 50 : Math.max(view.w > 620 ? 140 : 130, hearts));        // not on top of the hearts and coins. In the little level of a new move there are none
   const free = little || buddy.aside ? least : buddy.x + 60;               // in the little level the words go to the left, so you see what comes on the right
   const last = right - wide / 2 - (tower ? 12 : flat ? 200 / view.scale : 92);
   let x = Math.max(least, Math.min(last, free));
@@ -668,11 +679,11 @@ function drawBuddyWords(ctx, view) {
   let bottom = Math.min(view.y + (flat ? 20 : view.w > 620 ? 88 : 64) + tall, buddy.y - 40);     // up high, out of the way
   const over = Math.max(view.y + 14, view.y - view.sky + view.notch + 152 + tall);               // over the high coins, but under the number of people who are awake
   if (tower) bottom = Math.min(bottom, buddy.aside ? over : view.y + 150);                       // lots of sky? Then many lines grow up, not down
-  else bottom = Math.max(bottom, top + tall + 6);                          // but never past the edge of the picture
+  else bottom = Math.max(bottom, top + tall + (hearts && !flat ? 24 : 6));       // but never past the edge of the picture. On a tablet and a laptop the Pause button sits up there, so the letters stay under it
   const side = buddy.x - wide - 52 > left ? -1 : 1;                        // left of Xochi, or right if there is no room
   if (onBoard) { x = buddy.x + side * (wide / 2 + 48); bottom = top + 8 + tall; }
   if (above) bottom = buddy.y - 46;
-  Object.assign(buddy, { edge: x + wide / 2 - view.x, under: bottom - view.y });
+  Object.assign(buddy, { start: x - wide / 2 - view.x, edge: x + wide / 2 - view.x, over: bottom - tall - view.y, under: bottom - view.y });
   ctx.globalAlpha = Math.min(1, buddy.left * 4, buddy.shown * 7);
   ctx.beginPath();
   Art.kit.roundBox(ctx, x - wide / 2, bottom - tall, wide, tall, 14);

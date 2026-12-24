@@ -107,32 +107,87 @@ function addUpPowers() {
   return powers;
 }
 
-// homePower("jump") is 1.06 with the cork floor, and 0 without it.
-function homePower(name) { return homePowers[name] || 0; }
+// homePower("jump") is 1.06 with the cork floor, and 0 without it. A thing that is Loved gives something more (grown.js).
+function homePower(name) { return Math.max(homePowers[name] || 0, typeof Grown !== "undefined" ? Grown.power(name) : 0); }
 
 function startHearts() { return TWEAKS.hearts + homePower("hearts"); }
 
 // ---------- buying ----------
 
 const justBought = { id: null, at: 0, pointing: null };
+const SAME_TAP = 0.7;            // seconds, as long as DOUBLE_TAP in game.js
+const paid = { id: null, at: -99, x: 0, y: 0, tap: 0 };      // what you paid for last, and when. x, y, tap: where your finger was, and when it came down
+
+function rememberPaid(item) { Object.assign(paid, { id: item.id, at: clock, x: firstTap.x, y: firstTap.y, tap: firstTap.at }); }
+
+// You paid just now? Then a quick second tap on the same spot still belongs to the first one, even if the tiles moved a bit under your finger.
+// A tap somewhere else is a new one, and it counts at once. Keys and a controller have no spot: for them only the same thing waits.
+function isSecondTap(item) {
+  if (clock - paid.at >= SAME_TAP) return false;
+  const newFinger = firstTap.at > paid.tap, sameSpot = Math.hypot(firstTap.x - paid.x, firstTap.y - paid.y) < SAME_SPOT;
+  return item.id === paid.id || newFinger && sameSpot;
+}
+
+// All ten things are there, and none of them waits in a box.
+function homeIsReady() { return savings.owned.length === Home.ITEMS.length && !["wall", "boxes"].includes(homePlace()); }
 
 function canBuy(item) { return !savings.owned.includes(item.id) && savings.coins >= item.cost; }
 
 function buy(item) {
   lookInPurse();
   if (savings.owned.includes(item.id)) return Sound.play("tick");
-  if (!payCoins(item.cost, () => savings.owned.push(item.id))) { Sound.play("nocoins"); return tellShop("You need " + (item.cost - savings.coins) + " more coins for that."); }
+  if (!payCoins(item.cost, () => savings.owned.push(item.id))) return tooFewCoins(item.cost);
   homePowers = addUpPowers();
+  rememberPaid(item);
   Object.assign(justBought, { id: item.id, at: clock });
   Sound.play("buy");
   standAtWall(false);                                      // so you see it land
   showHome();
-  const done = savings.owned.length === Home.ITEMS.length && !["wall", "boxes"].includes(homePlace());       // with a thing in a box it is not ready yet
-  tellShop(done ? "The home is ready. Everybody's here!" : item.name + "! " + item.gives);
-  document.getElementById("homePicture").scrollIntoView({ block: "nearest", behavior: calmMotion ? "auto" : "smooth" });
+  tellShop(homeIsReady() ? "The home is ready. Everybody's here!" : item.name + "! " + item.gives);
+  lookAtRoom();
 }
 
+function tooFewCoins(cost) {
+  Sound.play("nocoins");
+  tellShop("You need " + (cost - savings.coins) + " more coins for that.");
+}
+
+function lookAtRoom() { document.getElementById("homePicture").scrollIntoView({ block: "nearest", behavior: calmMotion ? "auto" : "smooth" }); }
+
 function tellShop(words) { document.getElementById("homeWords").textContent = words; }
+
+// ---------- a thing you have can get Loved ----------
+
+// What this thing can get next: a line of GROWN in grown.js, or null. Not while it waits in a box.
+function loveStep(item) {
+  const canGrow = typeof Grown !== "undefined" && Grown.paint && !Home.isPacked(homePlace(), item.id);
+  return canGrow ? Grown.next(item) : null;
+}
+
+// The cheapest thing that can get Loved with the coins you have. undefined: there is none.
+function nextToLove() {
+  const canPay = item => loveStep(item) && savings.coins >= loveStep(item).cost;
+  return Home.ITEMS.filter(canPay).sort((a, b) => loveStep(a).cost - loveStep(b).cost)[0];
+}
+
+// Is every thing Loved that can be? Then nothing in the room has a next step any more.
+function allLoved() { return typeof Grown !== "undefined" && Object.keys(GROWN).every(id => Grown.levelOf(id) === 2); }
+
+// The tiles show it when Xochi told you about it (grown-paint.js). And not on the thing you bought just now: a quick second tap must not cost more coins.
+function stepOnTile(item) { return hasCome("loved") && justBought.id !== item.id ? loveStep(item) : null; }
+
+// It is yours already, and now it gets its new pieces. It does not fall from the ceiling again.
+function love(item, step) {
+  if (!Grown.buy(item)) return tooFewCoins(step.cost);
+  rememberPaid(item);
+  Grown.popUp(item.id);
+  Sound.play("buy");
+  setTimeout(() => { if (scene === "home") Sound.play("chime"); }, 500);
+  standAtWall(false);
+  showHome();
+  tellShop(step.says);
+  lookAtRoom();
+}
 
 // ---------- who played before there was a Story? ----------
 
@@ -192,12 +247,14 @@ function homePlace() {
 function homeTitle() { return storyRoom() === "mural" ? "Our new home" : "My room"; }
 
 function homeHello() {
+  if (bigDayCalls() && (!roomNews.now || roomNews.now.onPaper)) return "The string is full! Tap the paper.";
   if (roomNews.now) return roomNews.now.hello;
   const place = homePlace();
   if (place === "morgan") return "Our own room! What should we put here?";
   if (place === "wall" && savings.owned.includes("couch")) return "The couch waits in a box.";
   if (place === "boxes") return "It's all in boxes. Soon!";
   if (place === "mural" && storyRoom() !== "mural" && !loadBest().popups) return "One day we'll need a new home. Let's get it ready!";
+  if (homeIsReady() && allLoved()) return isQuiet() ? "Come in. Sit down for a bit." : "Everybody's here!";      // there is nothing left to pick. After a hard chapter nobody cheers
   return savings.owned.length ? "Pick something for the room." : "The room is empty. Your coins can change that!";
 }
 
@@ -216,8 +273,36 @@ function openHome(after) {
   afterHome = after || null;
   clips.near = false;
   if (typeof News !== "undefined" && boxes.story.done.includes("villita")) News.hang(1);      // the poster of chapter 2 is the first frame
-  meetRoomNews();                                          // only here: this is a real walk in. The Back of a page is not
+  walkIn();
   enterHome();
+  showTileThatCalls();
+}
+
+// A real walk in: from a button, or home from a class. The Back of a page is not one.
+// Does one tile call you? Then it is the first one in the list, so you see it right away, and your coins, too. It stays there until you walk in again.
+let firstTile = null;
+function walkIn() {
+  meetRoomNews();
+  justBought.id = null;
+  firstTile = tileThatCalls();
+}
+
+function itemsInOrder() {
+  const isFirst = item => item.id === firstTile;
+  return [...Home.ITEMS.filter(isFirst), ...Home.ITEMS.filter(item => !isFirst(item))];
+}
+
+// In a very low window even the first tile is below the edge. Then the page is down there already.
+// The title at the top is whole or it is gone, never cut in half.
+const NAME_SHOWS = 40;           // pixels. So much of a tile, and you can read its name and see it shine
+function showTileThatCalls() {
+  const page = document.getElementById("home"), tile = document.getElementById("homeList").children[homeTiles.findIndex(tile => tile.calls)];
+  if (!tile) return;
+  page.scrollTop = 0;
+  if (tile.getBoundingClientRect().top + NAME_SHOWS <= page.clientHeight) return;
+  const underTheTitle = document.getElementById("homeTop").offsetTop;      // so far down, the picture of the room is the first thing on the page
+  tile.scrollIntoView({ block: "nearest" });
+  page.scrollTop = Math.max(page.scrollTop, underTheTitle);
 }
 
 function enterHome() {
@@ -399,8 +484,9 @@ function backFromClass() {
   Rooms.close();
   if (homeFrom.level) world = homeFrom.world;
   clips.near = false;
-  meetRoomNews();
+  walkIn();
   backToMyRoom();
+  showTileThatCalls();
 }
 
 // Your card: a park, a school gym or a library room. cards.js does the rest, and then you are back here.
@@ -467,26 +553,64 @@ function drawWallPage(brush, wide, tall, sharp) {
   brush.restore();
 }
 
+// A thing that is Loved still does what it did when it was new. So its tile tells both. The water and the desk are not here: their line in grown.js says it all.
+const BOTH_GIFTS = {
+  shoes: "You run faster, start and stop in a blink.",
+  plants: "You float longer and can turn in the air.",
+  floor: "You jump higher. Your drill shakes the floor.",
+  couch: "You stay safe longer, and your first fall costs no heart.",
+  letters: "A lantern gives you a heart and wakes up people.",
+  board: TWEAKS.mascotName + " shows you hidden mats and who still sleeps."
+};
+
+// What is on a tile, and how it looks. Yellow ("mine") is always yours, even when you can not pay the next step. Gray ("notYet") is not yours, and costs more than you have.
+// step: what this thing can get next. "grows" and "tooFew" are in grown-paint.js: a lighter yellow, and a pale price.
+function tileOf(item) {
+  const mine = savings.owned.includes(item.id), step = mine ? stepOnTile(item) : null;
+  if (!mine) return { look: canBuy(item) ? "" : "notYet", gives: item.gives, price: item.cost + " coins" };
+  if (step) return { look: "mine grows" + (savings.coins >= step.cost ? "" : " tooFew"), gives: "Next: " + step.gives, price: step.cost + " coins", step };
+  const loved = typeof Grown !== "undefined" && Grown.levelOf(item.id) === 2;
+  const gives = loved ? BOTH_GIFTS[item.id] || GROWN[item.id].gives : item.gives;
+  return { look: "mine", gives, price: homePlace() === "boxes" ? "" : loved || allLoved() ? "Everybody loves it!" : "In the room" };      // the speakers and the mirrors can not grow. They say it when all the others do
+}
+
+// Do the three bulbs on the paper with the week call you? Then the big day comes first, and no tile calls (weekbigday.js).
+function bigDayCalls() { return typeof Weeks !== "undefined" && Boolean(Weeks.bigDay) && Weeks.bigDay.calls(); }
+
+// Only one tile calls you: the next thing you can pay. None does it in a visit of the Story, after a hard chapter, when something else is new in the room, or when a big day waits.
+function tileThatCalls() {
+  const otherNews = roomNews.now && roomNews.now.id !== "loved";
+  const item = afterHome || isQuiet() || otherNews || bigDayCalls() ? null : nextToLove();
+  return item && stepOnTile(item) ? item.id : null;
+}
+
+// Is the white ring of the keys and the controller on this tile? A very old iPhone does not know the question. Then there is no ring.
+function hasRing(tile) {
+  try { return tile.matches(":focus-visible"); } catch (error) { return false; }
+}
+
 function showHome() {
-  const list = document.getElementById("homeList"), inBoxes = homePlace() === "boxes";
+  const list = document.getElementById("homeList"), calls = tileThatCalls();
+  const ring = [...list.children].findIndex(hasRing);      // on which tile is it?
   list.textContent = "";
   homeTiles.length = 0;
-  document.getElementById("homeCoins").textContent = savings.coins + (savings.coins === 1 ? " coin" : " coins");
-  for (const item of Home.ITEMS) {
-    const mine = savings.owned.includes(item.id), button = document.createElement("button"), picture = document.createElement("canvas");
+  for (const id of ["homeCoins", "homePurse"]) document.getElementById(id).textContent = savings.coins + (savings.coins === 1 ? " coin" : " coins");
+  for (const item of itemsInOrder()) {
+    const button = document.createElement("button"), picture = document.createElement("canvas"), { look, step, ...text } = tileOf(item);
     const words = document.createElement("span"), name = document.createElement("b"), gives = document.createElement("small"), price = document.createElement("em");
     picture.width = picture.height = 160;
     name.textContent = item.name;
-    gives.textContent = item.gives;
-    price.textContent = !mine ? item.cost + " coins" : inBoxes ? "" : "In the room";
+    gives.textContent = text.gives;
+    price.textContent = text.price;
     words.append(name, gives, price);
     button.append(picture, words);
-    button.className = mine ? "mine" : canBuy(item) ? "" : "notYet";
-    button.onclick = () => buy(item);
+    button.className = look + (calls === item.id ? " calls" : "");
+    button.onclick = () => isSecondTap(item) ? null : step ? love(item, step) : buy(item);
     for (const event of ["pointerenter", "focus"]) button.addEventListener(event, () => { justBought.pointing = item.id; });
     list.append(button);
-    homeTiles.push({ item, brush: picture.getContext("2d") });
+    homeTiles.push({ item, brush: picture.getContext("2d"), step, calls: calls === item.id, still: Boolean(calls) && calls !== item.id });
   }
+  if (ring >= 0) list.children[ring].focus({ focusVisible: true, preventScroll: true });      // all tiles are new, and the ring is where it was
 }
 
 function drawHomePage() {
@@ -498,11 +622,22 @@ function drawHomePage() {
   if (clips.near) drawWallPage(brush, wide, tall, sharp);
   else Home.draw(brush, wide, tall, savings.owned, clock, { newest: justBought.id, since: clock - justBought.at, pointing: justBought.pointing, place: homePlace(), yours: whatIsYours() });
   homeTiles.forEach((tile, number) => {
-    if (Math.floor(clock * 30) % homeTiles.length !== number && tile.painted) return;       // one at a time is enough
+    if (Math.floor(clock * 30) % homeTiles.length !== number && tile.painted && !tile.calls) return;       // one at a time is enough. The one that calls you is painted every time
     tile.painted = true;
-    tile.brush.clearRect(0, 0, 160, 160);
-    Home.drawItem(tile.brush, tile.item.id, 80, 148, 142, clock);
+    drawTile(tile);
   });
+}
+
+// Does one tile call you? Then all the others hold still, at a moment when nothing on them jumps or rings.
+const HOLD_STILL = 2.62;
+
+// Every tile shows the thing as you have it. Only the one that calls you hops, and shows the new pieces that it can get.
+function drawTile({ item, brush, calls, still }) {
+  const loved = typeof Grown !== "undefined" && Grown.levelOf(item.id) === 2;
+  const { pieces, up } = calls ? Grown.comeAndGo(clock) : { pieces: loved ? 1 : 0, up: 0 };      // pieces: how big the new ones are, from 0 to 1
+  brush.clearRect(0, 0, 160, 160);
+  Home.drawItem(brush, item.id, 80, 148, 142, still ? HOLD_STILL : clock, pieces);
+  if (calls) brush.canvas.style.translate = "0 " + -up + "px";
 }
 
 // How many things could you buy right now?
@@ -518,6 +653,7 @@ GADGETS.homeThing = {
 function addHomeThings(world, level) {
   if (level.id !== "muralpark") return;
   savings.owned.forEach((id, i) => {
+    Home.drawItem(ctx, id, -9999, 0, null);                // once, far outside of the picture: then it is painted already, and nothing has to wait for it while you run
     const goal = 900 + i * (world.bell.x - 1800) / Home.ITEMS.length;
     for (let away = 0; away < 2400; away += 50) {
       const x = goal + (away % 100 ? -away : away), y = x < 500 || x > world.bell.x - 560 ? null : claim(world, x, 66, 12);
