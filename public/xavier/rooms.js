@@ -502,7 +502,7 @@ const Rooms = (() => {
   // The words that are on the strip now, broken into lines. The name of a neighbor stands in front, in red.
   // We measure them only when they change.
   function linesNow(letters, most) {
-    const { voice } = room, name = voice.who ? nameOf(voice.who) : "", words = (name ? name + ": " : "") + voice.words[voice.now], key = words + letters + most;
+    const { voice } = room, name = voice.who ? nameOf(voice.who) : "", said = voice.words[voice.now], words = (name ? name + ": " : "") + (room.byKeys ? keyWords(said) : said), key = words + letters + most;
     if (!room.lines || room.lines.key !== key) {
       const lines = wrapWell(words, letters, most);
       room.lines = { key, lines, name: name ? name + ":" : "", wide: widest(lines, letters) };

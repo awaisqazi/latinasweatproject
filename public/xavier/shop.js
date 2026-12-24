@@ -247,7 +247,7 @@ function homePlace() {
 function homeTitle() { return storyRoom() === "mural" ? "Our new home" : "My room"; }
 
 function homeHello() {
-  if (bigDayCalls() && (!roomNews.now || roomNews.now.onPaper)) return "The string is full! Tap the paper.";
+  if (bigDayCalls() && (!roomNews.now || roomNews.now.onPaper)) return "The string is full! Open the paper.";
   if (roomNews.now) return roomNews.now.hello;
   const place = homePlace();
   if (place === "morgan") return "Our own room! What should we put here?";
@@ -318,7 +318,7 @@ function enterHome() {
 
 // Do you stand at the wall, or in the middle of the room? The words and the last button at the top know it, too.
 // near: "clips", "paper", or false for the middle of the room.
-const NEAR_WORDS = { clips: "Tap a frame to see the moment again." };
+const NEAR_WORDS = { clips: "Pick a frame to see the moment again." };
 NEAR_WORDS.paper = "A paper with a gold star. It says: you can teach.";
 
 function standAtWall(near) {

@@ -97,7 +97,7 @@
     const has = Object.fromEntries(CARRY.map(({ id }) => [id, Carry.isPacked(id)]));      // the bag stays the same for the whole visit
     const spots = (tall ? TALL : WIDE).spots[visit];
     const my = { visit, tall, people, has, light: LIGHT[visit][0], toLight: LIGHT[visit][0], ready: 0.25, hurry: 0, stir: 0, steps: 0, door: 0, open: 1, enter: 0,
-                 song: visit !== "first", rest: false, snack: 0, warm: false, clap: false, offer: "", lower: false, dim: 0, asks: "", shows: "", wave: false, wraps: false, wrapped: false };
+                 song: visit !== "first", rest: false, snack: 0, warm: false, clap: false, offer: "", dim: 0, asks: "", shows: "", wave: false, wraps: false, wrapped: false };
     if (visit === "first") people.push(somebodyAt("kid", 0.66, 0.35, { on: "floor" }), somebodyAt("girl", 0.345, 0.4, { on: "floor" }));
     else people.push(...["kid", "girl"].map(id => somebodyAt(id, ...spots[id], { on: "mat", joined: true })));
     // More mats in the bag? Then the girl waits for one of her own, and she and her mom join together.
@@ -137,7 +137,7 @@
     for (const name of ["walked", "from"]) room[name] = sameWay(room[name] || 0, [0, ...before], [0, ...now]);
     for (const beat of room.list) if (beat.stop !== undefined) beat.to = now[beat.stop];
     for (const one of my.people) {
-      const place = one.on === "helps" ? [behindHer(room), 1.9] : one.on === "mat" || one.waits ? matPlace(my, one.id) : null;
+      const place = one.on === "mat" || one.waits ? matPlace(my, one.id) : null;
       if (place) [one.along, one.row] = [one.toAlong, one.toRow] = place;
       one.walks = false;
     }
@@ -202,7 +202,6 @@
   const lookFor = id => room => { stands(room); room.my.asks = id; };             // over this person you see: A mat?
   const offerMat = id => room => { room.my.offer = room.my.asks = id; };
   const music = room => { if (room.my.has.speaker) Sound.music(room.my.song ? KID_SONG : HER_SONG); };
-  const behindHer = room => { const at = places(room.box); return herAlong(room) - 60 * at.size(2) / at.span; };      // so near that his finger is on her back
   const besideMom = room => { const at = places(room.box); return CHAIRS.mom[0] - 36 * at.size(0) / at.span; };                  // near enough to pull her sleeve
   const besideHerMom = room => { const at = places(room.box), mom = who(room.my, "mom"); return [mom.along - 40 * at.size(mom.row) / at.span, mom.row + 0.1]; };
   // Somebody says no. It stands in a bubble over that person, so you see who it is.
@@ -234,7 +233,7 @@
   // ==========================================================
 
   // Every walk says how, and to whom. A ring on the floor shows where (drawWay).
-  const goTell = where => room => (room.byKeys ? "Hold the right arrow. " : "Press, slide right and hold. ") + where;
+  const goTell = where => "Press, slide right and hold. " + where;      // with keys it says: Hold the right arrow (keywords.js)
   const walk = (room, stop, where, more) => ({ hand: "walk", stop, to: walkedTo(planOf(room.my).stops[room.my.visit][stop]), seconds: WHOLE_WAY, fastest: SOFT, soft: true, tooFast, showsHow: true, waits: 9, showAfter: 0.6, say: goTell(where), start: stands, ...more });
   const packed = (id, beats) => Carry.isPacked(id) ? beats : [];
 
@@ -290,10 +289,8 @@
       },
       done: room => { join(room.my, "abuelo"); join(room.my, "big"); } },
     { hand: "move", move: "foldDown", say: "Pull down to fold.", start: stands, each: () => Sound.play("pop") },
-    { hand: "move", move: "foldDown", say: "Abuelo says: lower.",
-      start: room => goTo(room.my, "abuelo", [behindHer(room), 1.9], "helps"),
-      done: room => { room.my.lower = true; Sound.play("chime"); } },
-    { seconds: 2.6, done: room => { room.my.lower = false; toMat(room.my, "abuelo"); } },
+    { hand: "move", move: "foldDown", say: "Everybody folds with you. One more!", start: stands, each: () => Sound.play("pop"), done: () => Sound.play("chime") },
+    { seconds: 1.6 },
     ...packed("snacks", snackBeats),
     ...packed("warm", warmBeats),
     { hand: "breathe", breaths: restLong(), say: "Somebody is snoring. That means it's working.", start: room => lieDown(room, "snore") },
@@ -303,7 +300,7 @@
   ];
 
   // ---------- visit 3: they lead, and you follow ----------
-  const shows = (move, more) => ({ hand: "move", move, say: "Her turn. Copy her!",
+  const shows = (move, more) => ({ hand: "move", move, say: "The girl wants to lead now. Copy her!",
     start: room => { room.my.shows = move; }, each: () => Sound.play("join"), ...more });
 
   const thirdVisit = room => [
@@ -459,7 +456,6 @@
     shelterChairWave: t => onChair(t, { handR: [18 + Math.sin(t * 6) * 4, -72], elbowR: [15, -52] }),
     shelterTug: t => onFeet({ chest: [-6 + Math.sin(t * 5) * 2, -52], head: [-8 + Math.sin(t * 5) * 2, -70], hip: [-3, -32], footL: [-13, 0], footR: [4, 0],
                               elbowL: [8, -56], elbowR: [10, -52], handL: [22, -60], handR: [24, -56] }),
-    shelterFinger: t => onFeet({ chest: [3, -53], head: [6, -71], elbowR: [19, -46], handR: [33, -40 + Math.sin(t * 3) * 1.5], elbowL: [-13, -44], handL: [-7, -36] }),
     // He does every move on one leg. A little wrong, and very proud.
     shelterLegReach: t => onFeet({ chest: [wobble(t) * 0.4, -54], head: [wobble(t) * 0.7, -72], kneeL: [0, -17], footL: [0, 0], kneeR: [15, -29], footR: [5, -19],
                                    elbowL: [-18 + wobble(t), -70], elbowR: [18 + wobble(t), -70], handL: [-20 + wobble(t), -91], handR: [20 + wobble(t), -91] }),
@@ -478,7 +474,6 @@
     const my = room.my, { id } = one;
     if (one.walks) return "walk";
     if (one.on === "door") return id === "newest" ? "stand" : "holdDoor";
-    if (one.on === "helps") return "shelterFinger";
     if (one.on === "chair" && id !== "mom") {
       const waves = my.wave && id === my.sits;
       if (id === WHO_HOLDS[my.visit]) return waves ? "shelterHoldWave" : isEating(my, t) ? "shelterHoldSnack" : my.stir ? "shelterHoldRock" : "shelterHold";
@@ -732,7 +727,7 @@
     if (my.wraps && one.id === "mom") return true;                                // they look at each other
     if (my.wraps && one.id === "girl") return false;
     if (my.rest && lies(one.id)) return one.along < herAlong(room);              // the head is on the side away from her, so every face is free
-    if (my.shows || my.rest || one.on === "helps" || one.id === "girl" && my.tug) return false;
+    if (my.shows || my.rest || one.id === "girl" && my.tug) return false;
     return !["reachUp", "turnOut", "foldDown"].includes(room.you.pose) && one.along > herAlong(room);
   }
 
@@ -746,7 +741,6 @@
     if (room.beat.hand === "drag") drawTheMatForYou(brush, room, x, y, size);
     if (my.hurry && walks) drawTaps(brush, x, y, my.hurry);
     brush.save();
-    if (my.lower) { brush.translate(0, y); brush.scale(1, 0.84); brush.translate(0, -y); }          // Abuelo says: lower
     drawPerson(brush, "you", pose, x, y, walks ? my.steps : t, {
       size, flip: walks ? room.speed < -0.03 : target ? target.along < herAlong(room) : room.beat.hand === "drag", holds: carries ? "mat" : pose === "hold" ? "shelterOrange" : undefined, top: Carry.outfitColor(),
       from: "stand", blend: walks ? 1 : Math.min(1, (room.time - room.you.since) * 4)

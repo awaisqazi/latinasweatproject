@@ -344,7 +344,7 @@ function closeBook() {
   const after = book.after;
   book.after = null;
   if (after) after();
-  if (quickTip && scene === "play") { quickTip = false; toast("Slide to run. Tap to jump!"); }
+  if (quickTip && scene === "play") { quickTip = false; toast(document.body.classList.contains("touching") ? "Slide to run. Tap to jump!" : "Arrow keys to run. Space to jump!"); }
 }
 
 // The music and the sounds of the place grow with Xochi's light.
@@ -1174,11 +1174,28 @@ document.addEventListener("visibilitychange", () => {                    // some
 // What each finger means (slide, tap, flick...) is in thumbs.js.
 
 function useTouch(on) {
+  const changes = on !== document.body.classList.contains("touching");
   document.body.classList.toggle("touching", on);
   document.getElementById("howTo").textContent = on
     ? "Run with one thumb and jump with the other. It works anywhere on the screen. Only one thumb free? Flick up to jump. The buttons work, too."
     : "Arrow keys to run, Space to jump, Down to spin. P to pause.";
+  if (changes && scene === "moves") showMoves();           // the page about the moves shows your thumbs, or your keys
 }
+
+// On these pages the arrow keys walk from button to button, like the stick of a controller. (The other pages listen by themselves.)
+// "How to play" is not in the list: there you try the keys. Enter shows the ring there, too.
+const ARROW_PAGES = ["title", "string", "stickers", "pause", "won", "tinker", "changing", "over"], ARROW_WAYS = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
+addEventListener("keydown", event => {
+  const way = ARROW_WAYS[event.code], typing = event.target.matches && event.target.matches("input:not([type=range]), textarea");
+  if (typing || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (way || event.code === "Tab") useTouch(false);
+  const old = document.activeElement, page = document.getElementById(scene);
+  if (isEnter(event) && (ARROW_PAGES.includes(scene) || scene === "moves") && !buttonsHere().includes(old)) { event.preventDefault(); useTouch(false); return moveRing("down"); }      // no ring yet? First you see where you are
+  if (!way || !ARROW_PAGES.includes(scene)) return;
+  event.preventDefault();
+  moveRing(way);
+  if (document.activeElement === old && page && (way === "up" || way === "down")) page.scrollBy({ top: way === "up" ? -140 : 140 });      // no button that way? Then the page moves
+});
 
 addEventListener("pointerdown", event => {
   Sound.unlock();

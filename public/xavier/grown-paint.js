@@ -258,7 +258,7 @@ if (typeof Grown !== "undefined") (() => {
   addEventListener("DOMContentLoaded", () => {
     ROOM_NEWS.push({
       id: "loved", big: true, ready: () => Boolean(nextToLove()) && !bigDayCalls(), words: "something new!", picture: flowersOnButton,
-      hello: "Our things can grow. Tap something you love.", toast: "New in My room: our things can grow!"
+      hello: "Our things can grow. Pick something you love.", toast: "New in My room: our things can grow!"
     });
     if (typeof scene !== "undefined" && scene === "title") showHomeButton();      // the first screen was there before this news. Now its button knows it, too (as in lights.js)
   });
