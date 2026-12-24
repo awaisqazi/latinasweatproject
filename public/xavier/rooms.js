@@ -452,13 +452,14 @@ const Rooms = (() => {
 
   // Missed once, or quiet for a while? Then the big thumb shows how. On a keyboard it is a key.
   function drawHint(brush) {
-    const hand = handNow(), need = room.misses || room.together || room.quiet > (room.beat.showAfter || (room.beat === firstWithHand() ? SHOW_FIRST : Math.min(PATIENCE_ROOM, room.beat.patience || PATIENCE_ROOM) / 2));
+    const hand = handNow(), need = room.misses || room.together || room.quiet > (room.beat.showAfter || (room.beat.showsHow || room.beat === firstWithHand() ? SHOW_FIRST : Math.min(PATIENCE_ROOM, room.beat.patience || PATIENCE_ROOM) / 2));
     if (!need) return;
     if (hand.hint) { brush.save(); hand.hint(brush, room, room.beat); return brush.restore(); }
-    if (hand.quietIsRight || !hand.shows) return;
+    if (hand.quietIsRight && !room.beat.showsHow || !hand.shows) return;
     const { middle, right, bottom, upright } = room.box, all = spots(), from = all[room.byKeys ? room.glow : 0], to = all[1], now = room.time % 2.4, size = Math.max(1.5, px(1.7));
     const spot = from || (upright ? { x: middle, y: bottom - px(110) } : { x: Math.min(right - px(110), middle + room.box.wide * 0.3), y: bottom - px(80) });
     const show = hand.shows(now, room.beat, from && to ? [(to.x - from.x) / size, (to.y - from.y) / size] : [0, 0]);
+    if (show.low && upright) spot.y = bottom - px(room.byKeys ? 34 : 42);      // under the people, so every face stays free
     brush.save();
     brush.globalAlpha = 0.85;
     const away = from ? Math.max(spot.size, 30) + 40 : 0, under = spot.y + away + 30 < bottom ? away : -away;
@@ -704,6 +705,7 @@ const Rooms = (() => {
 const SHOW_TAP = { keys: ["jump"], thumb: now => ({ x: 0, y: 0, down: now > 0.7 && now < 1.1 }) };
 const SHOW_HOLD = { keys: ["jump"], thumb: now => ({ x: 0, y: 0, down: now > 0.3 && now < 2.2 }) };
 const showSlide = (keys, x, y, long = 0.35) => ({ keys, thumb: now => { const part = Math.max(0, Math.min(1, (now - 0.6) / long)); return { x: x * part, y: y * part, down: now > 0.4 && now < 0.75 + long }; } });
+const SHOW_WALK = { low: true, keys: ["right"], thumb: now => ({ x: 56 * Math.max(0, Math.min(1, (now - 0.6) / 0.6)), y: 0, down: now > 0.3 && now < 2.2 }) };      // press, slide, and stay there
 const SHOW_MOVES = { reachUp: SHOW_TAP, turnOut: showSlide(["right"], 46, 0), foldDown: showSlide(["spin"], 0, 40) };
 
 addHand("watch", {
@@ -857,8 +859,11 @@ addHand("hold", {
 
 // How far the thumb is from where it went down is how fast you go. Nobody touches? Then somebody walks with you.
 // The first finger is the hand you hold. A second finger can jump over a puddle.
+// beat.showsHow: the see-through thumb shows how to walk. Only where nobody stands in its way.
+// beat.waits: so many seconds nobody walks with you yet, because you still find out how.
 addHand("walk", {
   quietIsRight: true, fingerIsRight: true,
+  shows: () => SHOW_WALK,
   start(room) {
     const before = room.list[room.beatNow - 1], goesOn = before && before.hand === "walk";      // you were walking already? Then nobody stops
     Object.assign(room, { from: room.walked, idle: goesOn ? room.idle : 0, wasLifted: false, wasFast: false, led: false });
@@ -870,7 +875,7 @@ addHand("walk", {
     const fastest = beat.fastest || 1, slow = room.beatTime > PATIENCE_ROOM && room.walked - room.from < room.beatTime / way * fastest / 4;
     room.idle = pull ? 0 : room.idle + dt;
     if (slow) room.led = true;                             // forth and back and forth: now somebody takes your hand until you are there
-    const lifted = room.led || room.idle > 4;
+    const lifted = room.led || room.idle > (beat.waits || 4);
     if (lifted) pull = Math.max(0.5, pull);
     if (lifted && !room.wasLifted && beat.lifted) beat.lifted(room);
     room.wasLifted = lifted;

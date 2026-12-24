@@ -133,7 +133,7 @@
       early: tangle, closed: gotIt, help: helperComes,
       done: r => { newMove(r, "stand"); helperGoes(r); } },
 
-    { hand: "walk", to: 1, seconds: 3.2, fastest: 0.6, soft: true, most: 30, say: "One is shy. Go sit by them and just breathe.", start: r => { r.my.visit = r.time; } },
+    { hand: "walk", showsHow: true, to: 1, seconds: 3.2, fastest: 0.6, soft: true, most: 30, say: "One is shy. Go sit by them and just breathe.", start: r => { r.my.visit = r.time; } },
     { hand: "breathe", breaths: 2, say: "Breathe with them.", done: r => { r.my.shy = r.time; Sound.play("join"); } },
     ...(isHere("margarita") ? [{ slow: true, say: "Look who's in the last row!", start: sheComes }] : []),
 

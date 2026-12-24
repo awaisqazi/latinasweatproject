@@ -19,7 +19,7 @@
   //  1. NUMBERS TO PLAY WITH
   // ==========================================================
 
-  const SOFT = 0.45;              // how fast she walks in here. 1 would be her normal walk
+  const SOFT = 0.75;              // how fast she walks in here. 1 would be her normal walk
   const WHOLE_WAY = 8;            // seconds from the door to the last chair, at a normal walk
   const LONG_WALK = 25;           // after so many seconds she goes on by herself, even when somebody only drums on the glass
   const HURRY = 1.8;              // seconds the room needs after a loud step
@@ -155,7 +155,7 @@
 
   // Too fast! The hand walk calls this. Every ring in the room gets small, and the baby wakes up. Nobody is cross.
   function tooFast(room) {
-    const my = room.my, words = room.beat.say;
+    const my = room.my, { beat } = room, words = typeof beat.say === "function" ? beat.say(room) : beat.say;
     if (my.hurry > 0) return;
     my.hurry = HURRY;
     my.stir = HURRY;
@@ -199,12 +199,16 @@
   // ---------- small things that happen in a visit ----------
 
   const stands = room => { room.moved("stand"); room.my.offer = ""; };
-  const lookFor = id => room => { stands(room); room.my.asks = id; };             // over this person you see: Stay?
+  const lookFor = id => room => { stands(room); room.my.asks = id; };             // over this person you see: A mat?
   const offerMat = id => room => { room.my.offer = room.my.asks = id; };
   const music = room => { if (room.my.has.speaker) Sound.music(room.my.song ? KID_SONG : HER_SONG); };
   const behindHer = room => { const at = places(room.box); return herAlong(room) - 60 * at.size(2) / at.span; };      // so near that his finger is on her back
   const besideMom = room => { const at = places(room.box); return CHAIRS.mom[0] - 36 * at.size(0) / at.span; };                  // near enough to pull her sleeve
   const besideHerMom = room => { const at = places(room.box), mom = who(room.my, "mom"); return [mom.along - 40 * at.size(mom.row) / at.span, mom.row + 0.1]; };
+  // Somebody says no. It stands in a bubble over that person, so you see who it is.
+  const OKAY = "That's okay. Watching is good, too.";
+  const saysNo = room => { room.my.wave = true; room.my.asks = room.my.sits; };
+  const noIsSaid = room => { room.my.wave = false; room.my.asks = ""; };
   const doorShuts = room => { room.my.open = 0; room.my.enter = 1; };
 
   function lieDown(room, sound = "breathe") {
@@ -229,8 +233,9 @@
   //  The words are the words of the story. Please don't change them.
   // ==========================================================
 
-  const WALK = "Walk softly. Hold out a mat: want one?";
-  const walk = (room, stop, more) => ({ hand: "walk", stop, to: walkedTo(planOf(room.my).stops[room.my.visit][stop]), seconds: WHOLE_WAY, fastest: SOFT, soft: true, tooFast, say: WALK, start: stands, ...more });
+  // Every walk says how, and to whom. A ring on the floor shows where (drawWay).
+  const goTell = where => room => (room.byKeys ? "Hold the right arrow. " : "Press, slide right and hold. ") + where;
+  const walk = (room, stop, where, more) => ({ hand: "walk", stop, to: walkedTo(planOf(room.my).stops[room.my.visit][stop]), seconds: WHOLE_WAY, fastest: SOFT, soft: true, tooFast, showsHow: true, waits: 9, showAfter: 0.6, say: goTell(where), start: stands, ...more });
   const packed = (id, beats) => Carry.isPacked(id) ? beats : [];
 
   // Everybody gets one at the same moment. The one who rests gets one too, and stays right where they are.
@@ -255,8 +260,8 @@
   const firstVisit = room => [
     { say: "They let her in. Now she's the guest.", start: music,
       done: room => { doorShuts(room); goTo(room.my, "big", CHAIRS.big, "chair"); } },
-    walk(room, 0),
-    { hand: "move", move: "any", say: "Tap, flick or pull down.",
+    walk(room, 0, "Walk to the kids."),
+    { hand: "move", move: "any", say: "Show them a move! Tap, flick or pull down.",
       done: room => { join(room.my, "kid"); join(room.my, "girl"); } },
     { hand: "move", move: "any", times: 2, say: "Ha! He's doing it on one leg.", each: () => Sound.play("pop") },
     { say: "¡Ven, mamá!", who: voiceOf(room, "girl"), start: room => { room.my.tug = true; goTo(room.my, "girl", [besideMom(room), 0.35], "floor"); },
@@ -264,8 +269,8 @@
     { say: "He changed the song. It's better!", start: changeSong },
     { hand: "move", move: "any", times: 2, say: "Tap, flick or pull down.", start: stands, each: () => Sound.play("pop"), done: room => { room.my.clap = false; } },
     ...packed("snacks", snackBeats),
-    walk(room, 1),
-    { say: "Not today. That's okay.", start: room => { stands(room); room.my.wave = true; }, done: room => { room.my.wave = false; } },
+    walk(room, 1, "Bring her a mat.", { start: lookFor("later") }),
+    { say: OKAY, start: room => { stands(room); saysNo(room); }, done: noIsSaid },
     ...packed("warm", warmBeats),
     { hand: "breathe", breaths: restLong(), say: "Shh. Everybody rests.", start: lieDown },
     goodbye
@@ -274,12 +279,12 @@
   // ---------- visit 2: the grown-ups. Walk there, then let go of the glass ----------
   const secondVisit = room => [
     { say: HER.cameBack, start: music, done: room => { doorShuts(room); goTo(room.my, "abuelo", CHAIRS.abuelo, "chair"); } },
-    walk(room, 0, { start: lookFor("mom") }),
-    { hand: "breathe", breaths: 2, say: "Lift your thumbs.", start: offerMat("mom"),
+    walk(room, 0, "Bring the mom a mat.", { start: lookFor("mom") }),
+    { hand: "breathe", breaths: 2, say: "Now let go, and wait for her.", start: offerMat("mom"),
       each(room, n) { if (n === 0) { join(room.my, "mom"); join(room.my, "girl"); room.my.offer = ""; room.say("She looked up. Now you breathe together."); } },
       done: room => { join(room.my, "mom"); join(room.my, "girl"); } },
-    walk(room, 1, { start: room => { lookFor("abuelo")(room); room.my.girlMoved = true; toMat(room.my, "girl"); } }),
-    { hand: "breathe", breaths: 2, say: "Lift your thumbs.", start: offerMat("abuelo"),
+    walk(room, 1, "Now Abuelo.", { start: room => { lookFor("abuelo")(room); room.my.girlMoved = true; toMat(room.my, "girl"); } }),
+    { hand: "breathe", breaths: 2, say: "Let go, and wait for him.", start: offerMat("abuelo"),
       each(room, n) {
         if (n === 0) { join(room.my, "abuelo"); room.my.offer = ""; room.say("My knees are older than this city.", { name: "Abuelo" }); }
       },
@@ -303,13 +308,13 @@
 
   const thirdVisit = room => [
     { say: HER.cameBack, start: music, done: room => { doorShuts(room); join(room.my, "later"); } },       // she said "not today" twice. Now she has a mat ready
-    walk(room, 0),
+    walk(room, 0, "Walk in."),
     { hand: "drag", say: "There's a mat here, if you want it.",
       spots: room => [{ id: "from", ...besideHer(room) }, { id: "to", ...floorSpot(room.box, ...matPlace(room.my, "newest")) }],
       start: room => { stands(room); room.my.open = 1; if (!who(room.my, "newest")) room.my.people.push(somebodyAt("newest", DOOR, 0.05, { on: "door" })); },
       done: room => { join(room.my, "newest"); room.my.open = 0; Sound.play("mat"); } },
     { seconds: 2.4 },                                        // she comes in and finds her place
-    { say: "Not today. That's okay.", start: room => { room.my.wave = true; }, done: room => { room.my.wave = false; } },
+    { say: OKAY, start: saysNo, done: noIsSaid },
     shows("reachUp"),
     shows("turnOut"),
     shows("foldDown", { done: room => { room.my.shows = ""; } }),
@@ -671,6 +676,7 @@
     drawMyThings(brush, room, at, t);
     drawMats(brush, my, at);
     drawBreathOnTheFloor(brush, room, at);
+    drawWay(brush, room, at, t);
 
     // Everybody who is farther away comes first.
     const everybody = my.people.map(one => ({ row: one.row, paint: () => drawOne(brush, room, one, at, t) }));
@@ -766,6 +772,35 @@
     }
   }
 
+  // Where do you walk to? A yellow ring on the floor, and small arrows that lead there.
+  function drawWay(brush, room, at, t) {
+    const { my, beat } = room;
+    if (beat.hand !== "walk" || my.enter < 1) return;
+    const x = at.x(IN + beat.to * (END - IN)), y = at.y(2) + 4, size = at.size(2), beatNow = calmMotion ? 0.5 : 0.5 + Math.sin(t * 4) * 0.5;
+    brush.save();
+    for (const [color, wide] of [[INK, 11], ["#ffd23f", 6]]) {
+      brush.beginPath();
+      brush.ellipse(x, y, (46 + beatNow * 5) * size, (13 + beatNow * 2) * size, 0, 0, Math.PI * 2);
+      brush.strokeStyle = color;
+      brush.lineWidth = wide;
+      brush.stroke();
+    }
+    brush.lineCap = brush.lineJoin = "round";
+    for (let ax = at.x(herAlong(room)) + 62 * size, i = 0; ax < x - 62 * size; ax += 34 * size, i++) {
+      brush.globalAlpha = calmMotion ? 0.8 : 0.4 + 0.6 * Math.max(0, Math.sin(t * 5 - i * 0.9));
+      for (const [color, wide] of [[INK, 11], ["#ffd23f", 6]]) {
+        brush.beginPath();
+        brush.moveTo(ax - 5 * size, y - 8 * size);
+        brush.lineTo(ax + 5 * size, y);
+        brush.lineTo(ax - 5 * size, y + 8 * size);
+        brush.strokeStyle = color;
+        brush.lineWidth = wide;
+        brush.stroke();
+      }
+    }
+    brush.restore();
+  }
+
   // Everybody who may like a mat has a small ring over the head. "Not today" has none, because it is not a puzzle.
   function drawRings(brush, room, at, t) {
     const my = room.my, over = one => [at.x(one.along), at.y(one.row) - (one.on === "chair" || one.id === "mom" ? 88 : 102) * at.size(one.row) * one.look.size * CROWD_SIZE];
@@ -775,7 +810,11 @@
       const [x, y] = over(one), part = my.offer === one.id ? Math.min(1, room.still / 4) : 0;
       drawRing(brush, x, y - 14, 15, 1, "rgba(43, 27, 51, 0.45)");
       drawRing(brush, x, y - 14, 15, Math.max(0.03, my.ready + (1 - my.ready) * part));
-      if (my.asks === one.id) wish(brush, x, y - 34, t);
+    }
+    const asked = !my.rest && who(my, my.asks);
+    if (asked && !asked.joined) {
+      const [x, y] = over(asked), { left, right } = room.box, half = my.wave ? 90 : 62;      // the bubble never goes over the edge
+      wish(brush, my.wave ? "Not today." : "A mat?", Math.max(left + half, Math.min(right - half, x)), y - (shy.includes(asked.id) ? 34 : 6), t);
     }
     // The last breath: the ring over the mom's head fills up first. She is the one to follow.
     if (my.leads && room.beat.hand === "breathe") { const [x, y] = over(who(my, "mom")); drawRing(brush, x, y - 14, 18, Math.max(0.03, airOf(room.still))); }
@@ -822,12 +861,12 @@
   const airOf = time => time > 0 ? 0.5 - 0.5 * Math.cos(time / BREATH_LONG * Math.PI * 2) : 0;       // 0 is empty, 1 is full of air
 
   // The bubble "Stay?" of the shy people. Never smaller than you can read.
-  function wish(brush, x, y, t) {
+  function wish(brush, words, x, y, t) {
     const big = Math.max(1, 17.5 / 24 / view.scale);
     brush.save();
     brush.translate(x, y);
     brush.scale(big, big);
-    drawWish(brush, "Stay?", 0, 0, t);
+    drawWish(brush, words, 0, 0, t);
     brush.restore();
   }
 

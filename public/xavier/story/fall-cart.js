@@ -351,7 +351,7 @@
       },
       done: goHome },
 
-    { hand: "walk", to: 1, seconds: 7, say: "Walk two doors down.", done: room => { room.my.wayTo = 1; } },
+    { hand: "walk", showsHow: true, to: 1, seconds: 7, say: "Walk two doors down.", done: room => { room.my.wayTo = 1; } },
     { hand: "drag", spots: knobSpots, say: "Slide to hang it up.", start: room => { room.my.way = room.my.wayTo = 1; },
       done: room => { room.my.last = "knob"; Sound.play("paper"); } },
     { hand: "tap", spots: youSpot, sound: null, say: "Tap to play your tune." },
