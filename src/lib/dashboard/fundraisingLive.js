@@ -709,6 +709,11 @@ export function parseAskCents(value) {
 const MONTH_PATTERN =
   "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
 
+const CHECKED_ON = new RegExp(
+  `\\bchecked\\s+(?:on\\s+)?(?:20\\d{2}-\\d{1,2}-\\d{1,2}|\\d{1,2}/\\d{1,2}/20\\d{2}|${MONTH_PATTERN}\\.?\\s+\\d{1,2},?\\s+20\\d{2})\\b`,
+  "gi",
+);
+
 function validDate(year, month, day) {
   const y = Number(year);
   const m = Number(month);
@@ -720,9 +725,10 @@ function validDate(year, month, day) {
 }
 
 // Every full date written in a free-text deadlines field, as yyyy-mm-dd.
-// Dates without a year ("March 1 annually") are skipped on purpose.
+// Dates without a year ("March 1 annually") are skipped on purpose, and so is
+// the day someone checked the note ("Checked Dec 26, 2026: ...").
 export function parseDeadlineDates(value) {
-  const source = String(value || "");
+  const source = String(value || "").replace(CHECKED_ON, " ");
   const found = new Set();
   for (const m of source.matchAll(/\b(20\d{2})-(\d{1,2})-(\d{1,2})\b/g)) {
     const date = validDate(m[1], m[2], m[3]);

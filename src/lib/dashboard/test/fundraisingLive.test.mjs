@@ -228,6 +228,11 @@ test("parseDeadlineDates finds full dates only", () => {
   assert.deepEqual(parseDeadlineDates("Rolling. Board meets 1/15/2027"), ["2027-01-15"]);
   assert.deepEqual(parseDeadlineDates("Every March 1"), []);
   assert.deepEqual(parseDeadlineDates("Feb 30, 2027"), [], "impossible dates are dropped");
+  assert.deepEqual(
+    parseDeadlineDates("Checked Dec 26, 2026: due January 24, 2027. [Checked 2026-12-26]"),
+    ["2027-01-24"],
+    "the day a note was checked is not a deadline",
+  );
 });
 
 test("grantsScorecard totals the pipeline and finds the next deadline", () => {
