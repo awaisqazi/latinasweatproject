@@ -17,7 +17,9 @@
   import Button from "../ui/Button.svelte";
   import ConfirmDialog from "../ui/ConfirmDialog.svelte";
   import Field from "../ui/Field.svelte";
+  import GrantFolder from "./GrantFolder.svelte";
   import GrantStageDialog from "./GrantStageDialog.svelte";
+  import KeyDates from "./KeyDates.svelte";
   import {
     INTERACTION_KINDS,
     PROSPECT_KINDS,
@@ -415,6 +417,9 @@
       {#if successMessage}
         <Banner tone="success" message={successMessage} class="mt-4" />
       {/if}
+
+      <GrantFolder {supabase} prospectId={displayedProspect.id} {stage} />
+      <KeyDates {supabase} prospectId={displayedProspect.id} />
 
       {#if displayedProspect.fit_rationale}
         <section class="mt-5 rounded-control border border-ink/8 bg-canvas/60 p-4">

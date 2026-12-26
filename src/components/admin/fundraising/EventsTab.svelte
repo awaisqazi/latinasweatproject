@@ -119,6 +119,7 @@
   />
 {:else if sub === "events-calendar"}
   <FundraisingCalendarTab
+    {supabase}
     {prospects}
     {donorProfiles}
     campaigns={outreachCampaigns}

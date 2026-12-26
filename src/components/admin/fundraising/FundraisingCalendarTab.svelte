@@ -1,14 +1,19 @@
 <script>
   // Month calendar of every dated commitment the fundraising team is holding:
-  // prospect next actions, donor next actions, and outreach campaign
-  // deadlines. Free-text application deadlines from prospect research (which
+  // prospect next actions, donor next actions, outreach campaign deadlines,
+  // and key dates (fundraising_dates), which also feed the shared Google
+  // Calendar. Free-text application deadlines from prospect research (which
   // can't be charted) are listed below the grid so they aren't lost.
-  import { CalendarClock, ChevronLeft, ChevronRight, FileText, Megaphone, Target, UserRound } from "@lucide/svelte";
+  import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, FileText, Megaphone, Target, UserRound } from "@lucide/svelte";
   import Badge from "../ui/Badge.svelte";
   import Button from "../ui/Button.svelte";
   import EmptyState from "../ui/EmptyState.svelte";
   import Panel from "../ui/Panel.svelte";
+  import KeyDates from "./KeyDates.svelte";
+  import { onMount } from "svelte";
+  import { dateHeading, loadDates, loadWorkspaceLinks } from "../../../lib/dashboard/fundraisingDates";
 
+  export let supabase = null;
   export let prospects = [];
   export let donorProfiles = [];
   export let campaigns = [];
@@ -18,6 +23,7 @@
 
   const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const KIND_STYLES = {
+    date: { tone: "red", icon: CalendarDays, label: "Key date" },
     prospect: { tone: "amber", icon: Target, label: "Prospect next action" },
     donor: { tone: "blue", icon: UserRound, label: "Donor next action" },
     campaign: { tone: "green", icon: Megaphone, label: "Outreach deadline" },
@@ -27,8 +33,21 @@
   let viewYear = today.getFullYear();
   let viewMonth = today.getMonth(); // 0-based
 
+  let keyDates = [];
+  let calendarUrl = "";
+
+  onMount(async () => {
+    if (!supabase) return;
+    loadKeyDates();
+    calendarUrl = (await loadWorkspaceLinks(supabase)).calendarUrl;
+  });
+
+  async function loadKeyDates() {
+    keyDates = (await loadDates(supabase)).data;
+  }
+
   $: membersById = Object.fromEntries(teamMembers.map((member) => [member.id, member]));
-  $: entriesByDate = buildEntries(prospects, donorProfiles, campaigns, membersById);
+  $: entriesByDate = buildEntries(prospects, donorProfiles, campaigns, membersById, keyDates);
   $: monthLabel = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(
     new Date(viewYear, viewMonth, 1),
   );
@@ -45,7 +64,7 @@
     return name ? ` · ${name.split(/\s+/)[0]}` : "";
   }
 
-  function buildEntries(prospectList, profileList, campaignList, members) {
+  function buildEntries(prospectList, profileList, campaignList, members, dateList) {
     const byDate = new Map();
     const add = (dateKey, entry) => {
       if (!dateKey) return;
@@ -53,6 +72,17 @@
       byDate.get(dateKey).push(entry);
     };
 
+    const prospectsById = new Map(prospectList.map((prospect) => [prospect.id, prospect]));
+    for (const entry of dateList) {
+      const prospect = prospectsById.get(entry.prospect_id);
+      if (entry.prospect_id && (!prospect || prospect.stage === "Declined")) continue;
+      add(entry.happens_on, {
+        kind: "date",
+        label: prospect ? `${prospect.name}: ${entry.label}` : entry.label,
+        detail: dateHeading(entry),
+        open: prospect ? () => onOpenProspect(prospect) : null,
+      });
+    }
     for (const prospect of prospectList) {
       if (prospect.stage === "Declined") continue;
       add(prospect.next_action_date, {
@@ -114,9 +144,12 @@
 
 <Panel title="Fundraising calendar" id="fundraising-calendar-title">
   <p class="mb-4 text-sm leading-6 text-ink/60">
-    Prospect next actions, donor follow-ups, and outreach deadlines in one
-    place, so nothing slips. Set the dates on each prospect or donor and they
-    show up here.
+    Key dates, prospect next actions, donor follow-ups, and outreach deadlines
+    in one place, so nothing slips. Set the dates on each prospect or donor and
+    they show up here.
+    {#if calendarUrl}
+      <a class="font-semibold underline underline-offset-2" href={calendarUrl} target="_blank" rel="noreferrer">Add the shared Google Calendar to yours</a>.
+    {/if}
   </p>
 
   <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -156,7 +189,9 @@
               {#if entry.open}
                 <button
                   type="button"
-                  class="block w-full truncate rounded border px-1 py-0.5 text-left text-[11px] font-semibold leading-4 transition hover:brightness-95 {isPast(cell.dateKey) ? 'opacity-70' : ''} {entry.kind === 'prospect'
+                  class="block w-full truncate rounded border px-1 py-0.5 text-left text-[11px] font-semibold leading-4 transition hover:brightness-95 {isPast(cell.dateKey) ? 'opacity-70' : ''} {entry.kind === 'date'
+                    ? 'border-red-200 bg-red-50 text-red-900'
+                    : entry.kind === 'prospect'
                     ? 'border-amber-200 bg-amber-50 text-amber-900'
                     : entry.kind === 'donor'
                       ? 'border-sky-200 bg-sky-50 text-sky-900'
@@ -168,7 +203,9 @@
                 </button>
               {:else}
                 <p
-                  class="truncate rounded border border-emerald-200 bg-emerald-50 px-1 py-0.5 text-[11px] font-semibold leading-4 text-emerald-900 {isPast(cell.dateKey) ? 'opacity-70' : ''}"
+                  class="truncate rounded border px-1 py-0.5 text-[11px] font-semibold leading-4 {entry.kind === 'date'
+                    ? 'border-red-200 bg-red-50 text-red-900'
+                    : 'border-emerald-200 bg-emerald-50 text-emerald-900'} {isPast(cell.dateKey) ? 'opacity-70' : ''}"
                   title={`${style.label}: ${entry.label} · ${entry.detail}`}
                 >
                   {entry.label}
@@ -182,6 +219,13 @@
       {/if}
     {/each}
   </div>
+
+  <KeyDates
+    {supabase}
+    title="Team dates"
+    intro="Meetings, events and campaign days that belong to no single grant."
+    onChanged={loadKeyDates}
+  />
 
   {#if undatedDeadlines.length}
     <section class="mt-5 rounded-card border border-ink/8 bg-canvas/50 p-4" aria-labelledby="research-deadlines-title">
