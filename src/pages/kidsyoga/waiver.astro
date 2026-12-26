@@ -1,0 +1,553 @@
+---
+// /kidsyoga/waiver: a parent or legal guardian signs once for every Kids Yoga
+// class in 2027. Text and option words: src/data/kidsYogaWaiver.js.
+//
+// Submits to the Supabase function `kids-yoga-waiver`, which checks a
+// Cloudflare Turnstile token and then files the answers in a hidden Google
+// Form (collab@). This page never names the form: the repo is public, and a
+// public form address would let bots skip the Turnstile check.
+//
+// Identity: "mats on the floor". A sky-blue floor seen from above, small
+// yoga mats that unroll once on load, a pair of socks left beside them. One
+// more mat unrolls when the waiver is signed. Grandstander for headings,
+// Rubik for the rest, navy ink.
+//
+// Dev only: ?mock=ok or ?mock=<reason> answers without sending anything.
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import {
+    agreementText,
+    contactEmail,
+    maxChildren,
+    photoOptions,
+    turnstileSiteKey,
+    waiverText,
+    waiverTextEs,
+    waiverTitle,
+    waiverTitleEs,
+} from "@/data/kidsYogaWaiver";
+
+const base = import.meta.env.BASE_URL;
+// Cloudflare's always-passes test key on the dev server.
+const siteKey = import.meta.env.DEV ? "1x00000000000000000000AA" : turnstileSiteKey;
+
+// x, unrolled length and colour of each mat in the drawing.
+const mats = [
+    { x: 14, len: 250, color: "#e8452f", roll: "#c2331f" },
+    { x: 124, len: 318, color: "#ffc72e", roll: "#e2a60c" },
+    { x: 234, len: 214, color: "#2c9a62", roll: "#1f7c4d" },
+    { x: 344, len: 292, color: "#f58ab0", roll: "#dd6a94" },
+    { x: 454, len: 236, color: "#5a43b5", roll: "#453193" },
+];
+---
+
+<Layout
+    title="Kids Yoga waiver | The Latina Sweat Project"
+    description="Sign the liability waiver for LSP Kids Yoga before you come. A parent or legal guardian signs once for every Kids Yoga class in 2027."
+    socialImage="images/kidsyoga/kidsyoga-waiver-og.jpg"
+    socialImageAlt="LSP Kids Yoga waiver. Sign once for every class in 2027."
+    socialImageWidth={1200}
+    socialImageHeight={630}
+    socialImageType="image/jpeg"
+    twitterCard="summary_large_image"
+>
+    <link
+        slot="head"
+        href="https://fonts.googleapis.com/css2?family=Grandstander:wght@700;800&display=swap"
+        rel="stylesheet"
+    />
+    <Header />
+    <main class="ky font-rubik">
+        <section class="ky-floor">
+            <div class="ky-wrap ky-hero">
+                <div class="ky-hero-text">
+                    <h1>Kids Yoga waiver</h1>
+                    <p class="ky-lead">
+                        Sign once and your child is set for every Kids Yoga
+                        class in 2027.
+                    </p>
+                    <p>
+                        A parent or legal guardian has to sign. If someone else
+                        is bringing your child, you can sign from home.
+                    </p>
+                    <p lang="es"><a href="#es">Leer la exención en español</a></p>
+                    <a href="#sign" class="ky-btn">Sign the waiver</a>
+                </div>
+                <svg class="ky-mats" viewBox="0 0 560 372" aria-hidden="true" focusable="false">
+                    {mats.map((m, i) => (
+                        <g class="ky-mat" style={`--len:${m.len}px;--d:${i * 90}ms`}>
+                            <rect class="sheet" x={m.x} y="10" width="92" height={m.len} fill={m.color} />
+                            <g class="roll">
+                                <rect x={m.x - 4} y={m.len - 2} width="100" height="26" rx="13" fill={m.roll} />
+                                <rect x={m.x + 6} y={m.len + 4} width="80" height="4" rx="2" fill="#fff" opacity=".35" />
+                            </g>
+                        </g>
+                    ))}
+                    {/* A pair of socks, left beside the short green mat. */}
+                    <g fill="#fff" stroke="#1c2452" stroke-width="3" stroke-linejoin="round">
+                        <g transform="translate(244 276) rotate(-7)">
+                            <path d="M0 0h20v28c0 4 2 6 6 8l8 4c8 4 6 16-4 16H12C4 56 0 51 0 44Z" />
+                            <path d="M0 9h20" fill="none" stroke="#e8452f" stroke-width="5" />
+                        </g>
+                        <g transform="translate(284 288) rotate(9)">
+                            <path d="M0 0h20v28c0 4 2 6 6 8l8 4c8 4 6 16-4 16H12C4 56 0 51 0 44Z" />
+                            <path d="M0 9h20" fill="none" stroke="#e8452f" stroke-width="5" />
+                        </g>
+                    </g>
+                </svg>
+            </div>
+        </section>
+
+        <div class="ky-wrap ky-cols">
+            <article class="ky-text">
+                <h2>{waiverTitle}</h2>
+                {waiverText.map((p) => <p>{p}</p>)}
+                <details id="es" lang="es">
+                    <summary>Leer en español</summary>
+                    <h3>{waiverTitleEs}</h3>
+                    {waiverTextEs.map((p) => <p>{p}</p>)}
+                </details>
+            </article>
+
+            <section id="sign" class="ky-sign" aria-labelledby="ky-sign-h">
+                <div id="ky-card">
+                    <h2 id="ky-sign-h">Sign the waiver</h2>
+                    <p class="ky-note">Everything is required unless it says optional.</p>
+                    <form id="ky-form" novalidate data-site-key={siteKey} data-max-children={maxChildren}>
+                        <div class="ky-trap" aria-hidden="true">
+                            <label for="ky-website">Website</label>
+                            <input id="ky-website" name="website" type="text" tabindex="-1" autocomplete="off" />
+                        </div>
+
+                        <fieldset>
+                            <legend>Parent or guardian</legend>
+                            <div class="ky-field">
+                                <label for="ky-name">Full name</label>
+                                <input id="ky-name" name="fullName" type="text" autocomplete="name" maxlength="120" aria-describedby="ky-name-err" />
+                                <p id="ky-name-err" class="ky-err" hidden>Add your full name.</p>
+                            </div>
+                            <div class="ky-field">
+                                <label for="ky-email">Email</label>
+                                <input id="ky-email" name="email" type="email" inputmode="email" autocomplete="email" maxlength="200" aria-describedby="ky-email-err" />
+                                <p id="ky-email-err" class="ky-err" hidden>Add an email address like name@example.com.</p>
+                            </div>
+                            <div class="ky-field">
+                                <label for="ky-phone">Phone</label>
+                                <input id="ky-phone" name="phone" type="tel" autocomplete="tel" maxlength="40" aria-describedby="ky-phone-err" />
+                                <p id="ky-phone-err" class="ky-err" hidden>Add a phone number with its area code.</p>
+                            </div>
+                        </fieldset>
+
+                        <fieldset>
+                            <legend>Your child</legend>
+                            <div id="ky-children"></div>
+                            <p id="ky-children-err" class="ky-err" hidden>Add each child's full name and age, 0 to 17.</p>
+                            <button type="button" id="ky-add" class="ky-textbtn">Add another child</button>
+                            <div class="ky-field">
+                                <label for="ky-medical">Allergies or medical needs (optional)</label>
+                                <p id="ky-medical-hint" class="ky-hint">
+                                    Anything the instructor should know. Only the LSP team sees this.
+                                </p>
+                                <textarea id="ky-medical" name="medical" rows="3" maxlength="1000" aria-describedby="ky-medical-hint"></textarea>
+                            </div>
+                        </fieldset>
+
+                        <fieldset>
+                            <legend>Emergency contact</legend>
+                            <p class="ky-hint">Someone we can call if we can't reach you.</p>
+                            <div class="ky-field">
+                                <label for="ky-ename">Full name</label>
+                                <input id="ky-ename" name="emergencyName" type="text" autocomplete="off" maxlength="120" aria-describedby="ky-ename-err" />
+                                <p id="ky-ename-err" class="ky-err" hidden>Add the name of your emergency contact.</p>
+                            </div>
+                            <div class="ky-field">
+                                <label for="ky-ephone">Phone</label>
+                                <input id="ky-ephone" name="emergencyPhone" type="tel" autocomplete="off" maxlength="40" aria-describedby="ky-ephone-err" />
+                                <p id="ky-ephone-err" class="ky-err" hidden>Add a phone number with its area code.</p>
+                            </div>
+                        </fieldset>
+
+                        <fieldset aria-describedby="ky-photos-err">
+                            <legend>Photos and video</legend>
+                            <p class="ky-hint">Your child can join the class either way.</p>
+                            {photoOptions.map((o) => (
+                                <label class="ky-choice">
+                                    <input type="radio" name="photos" value={o.value} />
+                                    <span>{o.label}</span>
+                                </label>
+                            ))}
+                            <p id="ky-photos-err" class="ky-err" hidden>Choose yes or no.</p>
+                        </fieldset>
+
+                        <fieldset aria-describedby="ky-agree-err">
+                            <legend>Signature</legend>
+                            <label class="ky-choice">
+                                <input type="checkbox" name="agreed" />
+                                <span>{agreementText}</span>
+                            </label>
+                            <p id="ky-agree-err" class="ky-err" hidden>Check the box to agree to the waiver.</p>
+                            <div class="ky-field">
+                                <label for="ky-signature">Type your full legal name</label>
+                                <input id="ky-signature" class="ky-signature" name="signature" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="120" aria-describedby="ky-signature-hint ky-signature-err" />
+                                <p id="ky-signature-hint" class="ky-hint">
+                                    This is your electronic signature<span id="ky-today"></span>.
+                                </p>
+                                <p id="ky-signature-err" class="ky-err" hidden>Type your full legal name to sign.</p>
+                            </div>
+                        </fieldset>
+
+                        <div id="ky-turnstile" class="ky-turnstile"></div>
+                        <p id="ky-error" class="ky-alert" role="alert" hidden></p>
+                        <button id="ky-submit" type="submit" class="ky-btn">Sign the waiver</button>
+                    </form>
+                    <p class="ky-help">
+                        Questions? <a href={`mailto:${contactEmail}`}>{contactEmail}</a>
+                    </p>
+                </div>
+
+                <div id="ky-done" class="ky-done" tabindex="-1" hidden>
+                    <h2>Signed. Thank you.</h2>
+                    <div class="ky-doneMat" aria-hidden="true"><i></i></div>
+                    <p id="ky-done-who" class="ky-lead"></p>
+                    <p>
+                        You're set for every Kids Yoga class in 2027. You don't
+                        need to sign again.
+                    </p>
+                    <p>
+                        If something changes, write to
+                        <a href={`mailto:${contactEmail}`}>{contactEmail}</a>.
+                    </p>
+                    <a href={`${base}schedule`} class="ky-btn">See the class schedule</a>
+                </div>
+            </section>
+        </div>
+    </main>
+</Layout>
+
+<template id="ky-child-tpl">
+    <div class="ky-child" role="group">
+        <div class="ky-field">
+            <label>Child's full name</label>
+            <input data-k="name" type="text" autocomplete="off" maxlength="120" />
+        </div>
+        <div class="ky-field ky-age">
+            <label>Age</label>
+            <input data-k="age" type="text" inputmode="numeric" autocomplete="off" maxlength="2" />
+        </div>
+        <button type="button" class="ky-textbtn ky-remove">Remove</button>
+    </div>
+</template>
+
+<style is:global>
+    .ky {
+        --ink: #1c2452;
+        --floor: #bfe4f4;
+        --grape: #5a43b5;
+        --line: #7b82a3;
+        --bad: #b3230f;
+        background: #fff;
+        color: var(--ink);
+        font-size: 1.0625rem;
+        line-height: 1.6;
+    }
+    .ky-wrap { max-width: 72rem; margin-inline: auto; padding-inline: 1.25rem; }
+    .ky h1, .ky h2, .ky h3, .ky legend { font-family: "Grandstander", "Rubik", sans-serif; font-weight: 800; line-height: 1.08; }
+    .ky a:not(.ky-btn) { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+    .ky a:not(.ky-btn):hover { color: var(--grape); }
+    .ky :focus-visible { outline: 3px solid var(--grape); outline-offset: 3px; }
+
+    .ky-floor { background: var(--floor); overflow: hidden; }
+    .ky-hero { display: grid; gap: 2rem; padding-block: 2.25rem 0; }
+    .ky-hero h1 { font-size: clamp(2.9rem, 13vw, 5.4rem); letter-spacing: -0.02em; }
+    .ky-hero p { max-width: 32rem; margin-top: 0.75rem; }
+    .ky .ky-lead { font-size: 1.3rem; line-height: 1.4; font-weight: 500; margin-top: 1.1rem; }
+    .ky-btn {
+        display: inline-block; border: 0; border-radius: 0.6rem; background: var(--ink); color: #fff;
+        font-weight: 600; font-size: 1.1rem; line-height: 1.2; padding: 1rem 1.6rem; margin-top: 1.5rem; cursor: pointer;
+    }
+    .ky-btn:hover { background: var(--grape); }
+    .ky-btn:disabled { opacity: 0.6; cursor: progress; }
+    .ky-mats { display: block; width: 100%; max-width: 34rem; margin-inline: auto; padding-bottom: 1.5rem; }
+    .ky-mat .sheet { transform-box: fill-box; transform-origin: top; animation: ky-sheet 0.9s cubic-bezier(0.3, 0.7, 0.2, 1) var(--d) both; }
+    .ky-mat .roll { animation: ky-roll 0.9s cubic-bezier(0.3, 0.7, 0.2, 1) var(--d) both; }
+    @keyframes ky-sheet { from { transform: scaleY(0.04); } }
+    @keyframes ky-roll { from { transform: translateY(calc(var(--len) * -0.96)); } }
+
+    .ky-cols { display: grid; gap: 3.5rem; padding-block: 3rem 4.5rem; }
+    .ky-cols h2 { font-size: clamp(1.75rem, 6vw, 2.35rem); }
+    .ky-text p { margin-top: 1rem; max-width: 38rem; }
+    .ky-text details { margin-top: 1.75rem; scroll-margin-top: 7rem; }
+    .ky-text summary { cursor: pointer; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; padding-block: 0.6rem; }
+    .ky-text h3 { font-size: 1.5rem; margin-top: 0.75rem; }
+
+    .ky-sign { scroll-margin-top: 8rem; min-width: 0; }
+    .ky-sign fieldset { border: 0; margin: 2.25rem 0 0; padding: 0; min-width: 0; }
+    .ky-sign legend { font-size: 1.45rem; padding: 0; }
+    .ky-note, .ky-hint { color: #474e78; }
+    .ky-note { margin-top: 0.5rem; }
+    .ky-hint { font-size: 0.975rem; line-height: 1.45; margin-top: 0.25rem; }
+    .ky-field { margin-top: 1.1rem; }
+    .ky-field label { display: block; font-weight: 600; }
+    .ky-field input, .ky-field textarea {
+        display: block; width: 100%; margin-top: 0.35rem; padding: 0.75rem 0.85rem; font: inherit; color: inherit;
+        background: #fff; border: 2px solid var(--line); border-radius: 0.5rem;
+    }
+    .ky-field input:focus, .ky-field textarea:focus { border-color: var(--grape); outline: 2px solid var(--grape); outline-offset: 0; }
+    .ky [aria-invalid="true"] { border-color: var(--bad); }
+    .ky .ky-signature { font-family: "Grandstander", "Rubik", sans-serif; font-weight: 700; font-size: 1.6rem; }
+    .ky-err { color: var(--bad); font-weight: 600; font-size: 0.975rem; margin-top: 0.35rem; }
+    .ky-alert { color: var(--bad); font-weight: 600; margin-top: 1rem; }
+    .ky-child { display: grid; grid-template-columns: minmax(0, 1fr) 5rem; column-gap: 0.9rem; }
+    .ky-child .ky-remove { grid-column: 1 / -1; justify-self: start; }
+    .ky-textbtn { background: none; border: 0; padding: 0.65rem 0; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .ky-textbtn:hover { color: var(--grape); }
+    .ky-choice { display: flex; gap: 0.8rem; align-items: flex-start; padding-block: 0.6rem; cursor: pointer; }
+    .ky-choice input { flex: none; width: 1.4rem; height: 1.4rem; margin-top: 0.12rem; accent-color: var(--grape); }
+    .ky-turnstile { min-height: 65px; margin-top: 1.75rem; }
+    .ky-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+    #ky-submit { width: 100%; margin-top: 1rem; }
+    .ky-help { margin-top: 2rem; }
+
+    .ky-done:focus { outline: none; }
+    .ky-done p { margin-top: 1rem; }
+    .ky-done .ky-lead { overflow-wrap: anywhere; }
+    .ky-doneMat { position: relative; height: 5.5rem; margin-top: 1.5rem; background: #2c9a62; transform-origin: left; animation: ky-out 1s cubic-bezier(0.3, 0.7, 0.2, 1) both; }
+    .ky-doneMat i { position: absolute; right: -0.4rem; top: -0.25rem; bottom: -0.25rem; width: 1.6rem; border-radius: 0.8rem; background: #1f7c4d; }
+    @keyframes ky-out { from { clip-path: inset(-0.3rem 94% -0.3rem 0); } to { clip-path: inset(-0.3rem -0.5rem -0.3rem 0); } }
+
+    @media (min-width: 640px) {
+        .ky-wrap { padding-inline: 2rem; }
+        #ky-submit { width: auto; }
+    }
+    @media (min-width: 960px) {
+        .ky-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3.5rem; align-items: center; padding-block: 3rem 2.5rem; }
+        .ky-mats { max-width: none; padding-bottom: 0; }
+        .ky-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 5rem; padding-block: 4rem 6rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .ky-mat .sheet, .ky-mat .roll, .ky-doneMat { animation: none; }
+    }
+</style>
+
+<script>
+    import { supabase, SUPABASE_CONFIG_ERROR } from "@/lib/supabaseClient.js";
+
+    const TURNSTILE_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    const CONTACT = "collab@latinasweatproject.com";
+    const MESSAGES: Record<string, string> = {
+        captcha_missing: "Wait for the security check above to finish, then sign again.",
+        captcha_failed: "The security check didn't go through. Wait for it to finish again, then sign.",
+        captcha_error: `The security check didn't load. Reload the page, or write to ${CONTACT} and we'll help you sign.`,
+        not_saved: "Your waiver was not saved. Try again in a minute.",
+        network: "Your waiver was not sent. Check your connection and try again.",
+    };
+    const FALLBACK = `Your waiver was not saved. Try again, or write to ${CONTACT}.`;
+
+    const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+    const form = $<HTMLFormElement>("ky-form");
+    const card = $("ky-card");
+    const done = $("ky-done");
+    const alertEl = $("ky-error");
+    const submitBtn = $<HTMLButtonElement>("ky-submit");
+    const childrenEl = $("ky-children");
+    const addBtn = $<HTMLButtonElement>("ky-add");
+    const tpl = $("ky-child-tpl") as unknown as HTMLTemplateElement;
+    const maxChildren = Number(form.dataset.maxChildren) || 8;
+    const SUBMIT_LABEL = submitBtn.textContent || "Sign the waiver";
+
+    const today = new Intl.DateTimeFormat("en-US", {
+        timeZone: "America/Chicago", month: "long", day: "numeric", year: "numeric",
+    }).format(new Date());
+    $("ky-today").textContent = `, dated ${today}`;
+
+    // The Spanish link opens the Spanish text it points at.
+    const spanish = $<HTMLDetailsElement>("es");
+    const openSpanish = () => { if (location.hash === "#es") spanish.open = true; };
+    document.querySelector('a[href="#es"]')!.addEventListener("click", () => { spanish.open = true; });
+    window.addEventListener("hashchange", openSpanish);
+    openSpanish();
+
+    // ---- Children ---------------------------------------------------------
+    let childCount = 0;
+    function syncChildren() {
+        const rows = [...childrenEl.children] as HTMLElement[];
+        rows.forEach((row, i) => {
+            row.setAttribute("aria-label", `Child ${i + 1}`);
+            row.querySelector<HTMLElement>(".ky-remove")!.hidden = rows.length === 1;
+        });
+        addBtn.hidden = rows.length >= maxChildren;
+    }
+    function addChild(focus = false) {
+        const row = (tpl.content.cloneNode(true) as DocumentFragment).firstElementChild as HTMLElement;
+        const n = ++childCount;
+        row.querySelectorAll<HTMLInputElement>("input").forEach((input) => {
+            input.id = `ky-child-${n}-${input.dataset.k}`;
+            input.setAttribute("aria-describedby", "ky-children-err");
+            input.previousElementSibling!.setAttribute("for", input.id);
+        });
+        row.querySelector(".ky-remove")!.addEventListener("click", () => {
+            row.remove();
+            syncChildren();
+            childrenEl.querySelector("input")?.focus();
+        });
+        childrenEl.append(row);
+        syncChildren();
+        if (focus) row.querySelector("input")!.focus();
+    }
+    addBtn.addEventListener("click", () => addChild(true));
+    addChild();
+
+    // ---- Turnstile --------------------------------------------------------
+    let token = "";
+    let captchaBroken = false;
+    let widgetId: string | null = null;
+    const win = window as any;
+    function renderTurnstile() {
+        if (!win.turnstile || widgetId !== null) return;
+        widgetId = win.turnstile.render("#ky-turnstile", {
+            sitekey: form.dataset.siteKey,
+            theme: "light",
+            size: "flexible",
+            action: "kids-yoga-waiver",
+            callback: (t: string) => { token = t; captchaBroken = false; },
+            "expired-callback": () => { token = ""; },
+            "error-callback": () => { token = ""; captchaBroken = true; },
+        });
+    }
+    const script = document.createElement("script");
+    script.src = TURNSTILE_SRC;
+    script.async = true;
+    script.addEventListener("load", renderTurnstile);
+    script.addEventListener("error", () => { captchaBroken = true; });
+    document.head.append(script);
+    function resetTurnstile() {
+        token = "";
+        if (win.turnstile && widgetId !== null) win.turnstile.reset(widgetId);
+    }
+
+    // ---- Checks -----------------------------------------------------------
+    const phoneOk = (v: string) => v.replace(/\D/g, "").length >= 10 && /^[+(\d][\d\s().+\-ext#]*$/i.test(v);
+    const emailOk = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+    const ageOk = (v: string) => /^\d{1,2}$/.test(v) && Number(v) <= 17;
+    const val = (name: string) => (form.elements.namedItem(name) as HTMLInputElement).value.trim();
+
+    function mark(errId: string, inputs: Element[], bad: boolean) {
+        $(errId).hidden = !bad;
+        inputs.forEach((i) => (bad ? i.setAttribute("aria-invalid", "true") : i.removeAttribute("aria-invalid")));
+    }
+    function showAlert(message: string) {
+        alertEl.textContent = message;
+        alertEl.hidden = !message;
+    }
+    // An answer's message goes away as soon as the person edits it.
+    function clearFor(ev: Event) {
+        const t = ev.target as HTMLElement;
+        const group = t.matches("[type=radio],[type=checkbox]") ? t.closest("fieldset")! : t;
+        t.removeAttribute("aria-invalid");
+        (group.getAttribute("aria-describedby") || "").split(" ").filter((id) => id.endsWith("-err")).forEach((id) => {
+            $(id).hidden = true;
+        });
+        showAlert("");
+    }
+    form.addEventListener("input", clearFor);
+    form.addEventListener("change", clearFor);
+
+    async function send(body: Record<string, unknown>): Promise<string> {
+        if (import.meta.env.DEV) {
+            const mock = new URLSearchParams(location.search).get("mock");
+            if (mock) {
+                await new Promise((r) => setTimeout(r, 600));
+                return mock === "ok" ? "" : mock;
+            }
+        }
+        if (SUPABASE_CONFIG_ERROR || !supabase) return "network";
+        try {
+            const { data, error } = await supabase.functions.invoke("kids-yoga-waiver", { body });
+            if (error) {
+                try {
+                    return (await error.context.json())?.reason || "network";
+                } catch {
+                    return "network";
+                }
+            }
+            return data?.ok ? "" : data?.reason || "unknown";
+        } catch {
+            return "network";
+        }
+    }
+
+    form.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        if (submitBtn.disabled) return;
+        showAlert("");
+
+        const rows = [...childrenEl.children].map((row) => {
+            const name = row.querySelector<HTMLInputElement>("[data-k=name]")!;
+            const age = row.querySelector<HTMLInputElement>("[data-k=age]")!;
+            return { name, age };
+        });
+        const badChildren = rows.flatMap(({ name, age }) => [
+            ...(name.value.trim() ? [] : [name]),
+            ...(ageOk(age.value.trim()) ? [] : [age]),
+        ]);
+        rows.forEach(({ name, age }) => [name, age].forEach((i) => i.removeAttribute("aria-invalid")));
+
+        const photos = (form.querySelector("[name=photos]:checked") as HTMLInputElement | null)?.value || "";
+        const agreed = (form.querySelector("[name=agreed]") as HTMLInputElement).checked;
+        const checks: Array<[boolean, string, Element[]]> = [
+            [!val("fullName"), "ky-name-err", [$("ky-name")]],
+            [!emailOk(val("email")), "ky-email-err", [$("ky-email")]],
+            [!phoneOk(val("phone")), "ky-phone-err", [$("ky-phone")]],
+            [badChildren.length > 0, "ky-children-err", badChildren],
+            [!val("emergencyName"), "ky-ename-err", [$("ky-ename")]],
+            [!phoneOk(val("emergencyPhone")), "ky-ephone-err", [$("ky-ephone")]],
+            [!photos, "ky-photos-err", [form.querySelector("[name=photos]")!]],
+            [!agreed, "ky-agree-err", [form.querySelector("[name=agreed]")!]],
+            [!val("signature"), "ky-signature-err", [$("ky-signature")]],
+        ];
+        checks.forEach(([bad, id, inputs]) => mark(id, inputs, bad));
+        const first = checks.find(([bad]) => bad);
+        if (first) {
+            showAlert("Check the answers marked in red.");
+            (first[2][0] as HTMLElement).focus();
+            return;
+        }
+        if (val("website")) return; // a bot filled the hidden field
+        if (!token) {
+            showAlert(captchaBroken ? MESSAGES.captcha_error : MESSAGES.captcha_missing);
+            return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Signing...";
+        const kids = rows.map(({ name, age }) => ({ name: name.value.trim(), age: age.value.trim() }));
+        const reason = await send({
+            fullName: val("fullName"),
+            email: val("email"),
+            phone: val("phone"),
+            children: kids,
+            medical: val("medical"),
+            emergencyName: val("emergencyName"),
+            emergencyPhone: val("emergencyPhone"),
+            photos,
+            agreed,
+            signature: val("signature"),
+            turnstileToken: token,
+        });
+        submitBtn.disabled = false;
+        submitBtn.textContent = SUBMIT_LABEL;
+        if (reason) {
+            resetTurnstile();
+            showAlert(MESSAGES[reason] || FALLBACK);
+            return;
+        }
+
+        const names = new Intl.ListFormat("en-US").format(kids.map((k) => k.name));
+        $("ky-done-who").textContent = `Signed by ${val("signature")} for ${names} on ${today}.`;
+        form.reset();
+        card.hidden = true;
+        done.hidden = false;
+        $("sign").scrollIntoView({ block: "start" });
+        done.focus({ preventScroll: true });
+    });
+</script>

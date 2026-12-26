@@ -36,8 +36,11 @@ export default defineConfig({
           '/poramoramipueblo', '/por-amor', '/showcase', '/artshowcase',
           // Short link to the Zeffy merch checkout (Dec 2026): redirect only.
           '/merch',
+          // Kids Yoga waiver aliases: redirect-only pages. The waiver itself
+          // (/kidsyoga/waiver/) stays in the sitemap.
+          '/kidsyogawaiver', '/kids-yoga-waiver',
         ];
-        return !excluded.some((path) => page.includes(path));
+        return !page.endsWith('/kidsyoga/') && !excluded.some((path) => page.includes(path));
       },
     }),
   ],
@@ -79,6 +82,10 @@ export default defineConfig({
     '/mega-sale': '/cybermonday',
     // Alias for the Halloween + Día de los Muertos weekend waiver
     '/waivers': '/waiver',
+    // Kids Yoga waiver (2027); other cases in 404.astro.
+    '/kidsyoga': '/kidsyoga/waiver',
+    '/kidsyogawaiver': '/kidsyoga/waiver',
+    '/kids-yoga-waiver': '/kidsyoga/waiver',
     // Aliases for the passcode-gated instructor portal
     '/instructor': '/instructors',
     '/instructorportal': '/instructors',

@@ -161,6 +161,22 @@ import Header from "../components/Header.astro";
     ) {
         window.location.replace("/posada/volunteer" + window.location.hash);
     } else if (
+        // Kids Yoga waiver: any case, plus spoken variants. The lowercase
+        // /kidsyoga, /kidsyogawaiver and /kids-yoga-waiver are also redirects
+        // in astro.config.mjs. Exact matches only, never on the page itself.
+        [
+            "/kidsyoga",
+            "/kids-yoga",
+            "/kidsyoga/waiver",
+            "/kids-yoga/waiver",
+            "/kidsyogawaiver",
+            "/kids-yoga-waiver",
+            "/kidswaiver",
+        ].includes(bare) &&
+        window.location.pathname.replace(/\/+$/, "") !== "/kidsyoga/waiver"
+    ) {
+        window.location.replace("/kidsyoga/waiver" + window.location.hash);
+    } else if (
         // Holiday Gift Drive (to Dec 13 2026): any case, plus flyer and
         // spoken variants. /gift-drive and /holidaygiftdrive (lowercase) are
         // also redirects in astro.config.mjs. Exact matches only, never on

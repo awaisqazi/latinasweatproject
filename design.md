@@ -1390,6 +1390,19 @@ The call for submissions for LSP's first showcase of 2027, a one-day Latina arti
   - **/links card** `src/components/BootcampLinksCard.astro` after the Por Amor card: warm white card, green date bar, overline, title tape, two lines, green button; every string has an EN/ES pair (the name and overline stay English). GOTCHA: its root carries the links-page slide-up animation in `style`, so the theme tokens are appended to that same attribute; a second `style` attribute is silently dropped and the card goes transparent on the dark page.
 - **Tracking:** `bootcamp_page_click` (contexts `header_bootcamp_band`, `home_bootcamp_band`, `events_bootcamp_section`, `home_events_carousel_bootcamp`, `links_bootcamp_card`); `membership_purchase_start` with `bootcamp_hero` / `bootcamp_buyin` on the buy buttons.
 
+## Kids Yoga waiver (`/kidsyoga/waiver`, Dec 26, 2026)
+
+A parent or legal guardian signs once for every Kids Yoga class in 2027. Page `src/pages/kidsyoga/waiver.astro`; all words that matter legally, the photo options and the agreement line in `src/data/kidsYogaWaiver.js`. Aliases `/kidsyoga`, `/kidsyogawaiver`, `/kids-yoga-waiver` (`astro.config.mjs`), other cases in `404.astro`. In the sitemap; not linked from other pages yet. The LSP Posadas, Bootcamp and merch header bands skip it.
+
+- **Waiver text:** LSP's participant waiver word for word (the same as `/waiver`), English as the body and Spanish in a `<details id="es">`, plus two paragraphs for parents (signing for the child; caregivers stay at the studio) before the last one. Legal text: change it only with LSP's OK. A new year or new wording needs a new form or a new signature, so check the "2027" lines.
+- **Fields:** adult name, email, phone; one or more children (full name, age 0 to 17, up to 8); allergies or medical needs (optional); emergency contact name and phone; photo and video yes or no (no does not stop a child from joining); agreement; typed signature. The signing date is set by the server in Chicago time.
+- **Where answers go:** page -> Supabase function `kids-yoga-waiver` -> Google Form "Waiver: LSP Kids Yoga 2027" (collab@). The function checks the answers, verifies the Cloudflare Turnstile token (`TURNSTILE_SECRET_KEY`), then posts to the form and only says "signed" when Google answers 200 (a wrong option string answers 400). Nothing is stored in Supabase or logged.
+- **The form's address is never in this repo.** It is in `app_settings` under `kids_yoga_waiver_form_url`, which the public cannot read. A public address would let bots skip Turnstile. To move to a new form, change that row, and the entry ids in the function's `validate.ts` if they differ.
+- **Option strings** must match the form character for character. They are in both `validate.ts` and the data file; `validate_test.ts` fails if the two differ.
+- **Look:** "mats on the floor". Sky-blue floor (#bfe4f4) seen from above, five small mats (#e8452f, #ffc72e, #2c9a62, #f58ab0, #5a43b5) that unroll once on load, a pair of socks beside the green one; one more mat unrolls on the signed screen. Navy ink #1c2452, grape #5a43b5 for focus and hover, errors #b3230f. Grandstander 800 for headings and the typed signature, Rubik for the rest. No cards. Text and form side by side from 960 px. No motion under `prefers-reduced-motion`.
+- **Share card:** `scripts/render-kidsyoga-waiver-og.mjs` -> `public/images/kidsyoga/kidsyoga-waiver-og.jpg`.
+- **Testing:** dev only `?mock=ok`, `?mock=not_saved`, `?mock=captcha_failed` answer without sending. The dev server uses Cloudflare's test key, which the live function refuses.
+
 ## 🧠 14. Project Memory & Change Record Rules
 
 Treat `design.md` as the durable memory for the website's design system, structure, third-party integrations, and routing conventions.
