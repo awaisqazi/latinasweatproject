@@ -26,6 +26,7 @@
     PartyPopper,
     Plus,
     RefreshCw,
+    Scale,
     Search,
     ShieldCheck,
     Ticket,
@@ -50,6 +51,7 @@
   import { subscribeDashboardRealtime } from "../../../lib/dashboard/realtime";
   import { countMyOpenTasks } from "../../../lib/dashboard/workspaceTasks";
   import { getSetting, FEEDBACK_RECIPIENT_KEY } from "../../../lib/dashboard/appSettings";
+  import { loadComplianceAccess } from "../../../lib/dashboard/financialCompliance";
   import AdminOverview from "./AdminOverview.svelte";
   import AssignTaskDialog from "./AssignTaskDialog.svelte";
   import FeedbackDialog from "./FeedbackDialog.svelte";
@@ -74,6 +76,7 @@
   import InstructorPortalAdminView from "../instructorPortal/InstructorPortalAdminView.svelte";
   import StudioOpsView from "../studioOps/StudioOpsView.svelte";
   import ShiftTasksView from "../studioOps/ShiftTasksView.svelte";
+  import FinancialComplianceView from "../compliance/FinancialComplianceView.svelte";
 
   const LOGIN_PATH = "/admin/marketing/login";
   const DASHBOARD_PATH = "/admin/marketing";
@@ -118,6 +121,7 @@
     { id: "shift-checklists", label: "Shift Checklists", icon: ClipboardCheck, section: "Operations", modules: ["studio_ops"] },
     { id: "instructor-portal", label: "Instructor Portal", icon: BookOpen, section: "Operations", modules: ["instructor_portal"] },
     { id: "user-access", label: "User Access", icon: Users, section: "Admin", superuserOnly: true },
+    { id: "compliance", label: "Compliance", icon: Scale, section: "Admin", complianceOnly: true },
   ];
 
   let activeView = "workspace";
@@ -127,6 +131,7 @@
   let user = null;
   let profile = null;
   let moduleGrants = [];
+  let complianceAccess = null; // null | "answers" | "full"
   let grantsError = "";
   let grantsLoading = false;
   let assignTaskOpen = false;
@@ -161,6 +166,7 @@
   let instructorPortalRefreshKey = 0;
   let shiftChecklistsRefreshKey = 0;
   let shiftTasksRefreshKey = 0;
+  let complianceRefreshKey = 0;
   let selectedKanbanProject = null;
   let createDrawerOpen = false;
   let publishScheduleProject = null;
@@ -192,7 +198,9 @@
   $: isAdmin = isOperationalAdmin(profile);
   $: feedbackRecipient = teamMembers.find((member) => member.id === feedbackRecipientId);
   $: feedbackRecipientName = feedbackRecipient?.full_name || feedbackRecipient?.email || "";
-  $: visibleNavItems = navItems.filter((item) => canSeeNavItem(item, profile, moduleGrants));
+  $: visibleNavItems = navItems.filter((item) =>
+    canSeeNavItem(item, profile, moduleGrants, complianceAccess),
+  );
   $: navSections = visibleNavItems.reduce((sections, item) => {
     const lastSection = sections[sections.length - 1];
 
@@ -484,6 +492,7 @@
     await Promise.all([
       loadProfile(),
       loadGrants(),
+      loadCompliancePermission(),
       loadProjects(),
       loadTeamMembers(),
       loadWorkspaceTaskCount(),
@@ -512,6 +521,12 @@
       ? "We couldn't load your module access. Some sections may be hidden until you retry."
       : "";
     grantsLoading = false;
+  }
+
+  // The Compliance module is for the people on its own list. No role, not even
+  // superuser, stands in for being on it, so this is separate from the grants.
+  async function loadCompliancePermission() {
+    complianceAccess = await loadComplianceAccess(supabase, user.id);
   }
 
   async function loadWorkspaceTaskCount() {
@@ -545,7 +560,8 @@
     assignTaskOpen = true;
   }
 
-  function canSeeNavItem(item, currentProfile, grants) {
+  function canSeeNavItem(item, currentProfile, grants, compliance = null) {
+    if (item.complianceOnly) return Boolean(compliance);
     if (item.superuserOnly) return isSuperuser(currentProfile);
     if (item.adminOnly) {
       return (
@@ -689,6 +705,7 @@
       "shift-checklists": () => (shiftChecklistsRefreshKey += 1),
       "shift-tasks": () => (shiftTasksRefreshKey += 1),
       "user-access": () => (userAccessRefreshKey += 1),
+      compliance: () => (complianceRefreshKey += 1),
       admin: () => {
         adminRefreshKey += 1;
         loadProjects();
@@ -1518,8 +1535,13 @@
                 <Lock class="mt-1 h-5 w-5 shrink-0 text-ink/40" aria-hidden="true" />
                 <div>
                   <p class="text-sm leading-6">
-                    You don't have access to this section yet. A superuser can grant
-                    module access from User Access.
+                    {#if activeView === "compliance"}
+                      This page is private. Ask the finance director if you need to
+                      answer something here.
+                    {:else}
+                      You don't have access to this section yet. A superuser can grant
+                      module access from User Access.
+                    {/if}
                   </p>
                   {#if visibleNavItems.length}
                     <Button variant="primary" href={`#${visibleNavItems[0].id}`} class="mt-3">
@@ -1891,6 +1913,13 @@
               {supabase}
               {profile}
               refreshKey={userAccessRefreshKey}
+            />
+          {:else if activeView === "compliance"}
+            <FinancialComplianceView
+              {supabase}
+              access={complianceAccess}
+              {teamMembers}
+              refreshKey={complianceRefreshKey}
             />
           {/if}
         </div>
