@@ -185,7 +185,7 @@ const feed = (g, calendar = [item]) => ({ ok: true, grants: g, calendar, documen
   assert.deepEqual(made.files[0].content.map((p) => p.text), [
     "Lake Trust: City Grants",
     "Ask: $10,000 to $15,000 (50% of costs) of $5,000",
-    "Mar 5, 2027: Application (expected, check the funder's page)",
+    "Mar 5, 2027: Due, Application (expected, check the funder's page)",
     "Why: Costs $1 and a \\ sign",
   ], "words are filled in, dollar signs and backslashes intact");
   const sheet = made.files[1].content;

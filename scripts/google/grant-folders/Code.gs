@@ -37,6 +37,7 @@ var GF = {
   maxFoldersPerRun: 4,
   maxTries: 5,
   maxCalendarChanges: 150,
+  maxCalendarSeconds: 180,   // Google stops a run after 6 minutes; the next run goes on
   daysBack: 60,
   checklistTab: 'Checklist',
   checklistFirstRow: 5,
@@ -341,25 +342,33 @@ function gfSyncCalendar_(items) {
   var existing = gfExistingEvents_(calendar);
   var plan = gfCalendarPlan_(existing, items, today);
   var left = GF.maxCalendarChanges;
+  var stop = Date.now() + GF.maxCalendarSeconds * 1000;
+  var waiting = 0;
+  function go() {
+    if (left > 0 && Date.now() < stop) { left -= 1; return true; }
+    waiting += 1;
+    return false;
+  }
 
   plan.create.forEach(function (i) {
-    if (left-- <= 0) return;
+    if (!go()) return;
     var made = calendar.createAllDayEvent(i.title, gfDay_(i.date), { description: i.description });
     made.setColor(GF_COLORS[i.kind] || GF_COLORS.team);
     made.setTag('gfKey', i.key).setTag('gfHash', gfItemHash_(i));
   });
   plan.update.forEach(function (u) {
-    if (left-- <= 0) return;
+    if (!go()) return;
     u.event.setTitle(u.item.title).setDescription(u.item.description);
     if (u.date !== u.item.date) u.event.setAllDayDate(gfDay_(u.item.date));
     u.event.setColor(GF_COLORS[u.item.kind] || GF_COLORS.team);
     u.event.setTag('gfHash', gfItemHash_(u.item));
   });
   plan.remove.forEach(function (event) {
-    if (left-- <= 0) return;
+    if (!go()) return;
     event.deleteEvent();
   });
-  if (left >= 0) props.setProperty(GF_K.calendarSeen, state);
+  if (waiting) console.log('Calendar: ' + waiting + ' left for the next run.');
+  else props.setProperty(GF_K.calendarSeen, state);
 }
 
 // Only events this script made carry the tag. Everything else is invisible to it.
@@ -433,7 +442,7 @@ function gfValues_(g, folderUrl) {
 
 function gfDateLines_(g) {
   var lines = (g.dates || []).map(function (d) {
-    return gfLong_(d.date) + ': ' + d.label + (d.expected ? ' (expected, check the funder\'s page)' : '');
+    return gfLong_(d.date) + ': ' + (d.kind ? d.kind + ', ' : '') + d.label + (d.expected ? ' (expected, check the funder\'s page)' : '');
   });
   return lines.length ? lines : [g.deadlines || 'No dates in the dashboard yet'];
 }
