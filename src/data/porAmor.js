@@ -81,7 +81,7 @@ export const porAmorCopy = {
   ],
   whoHeading: "Who can apply",
   who: [
-    "We encourage all Latina artists who were born in Chicago, attend school in Chicago, or live in surrounding communities such as Chicago Ridge, Cicero, Joliet and beyond to apply. If this is your first artist showcase, we are rooting for you to apply and take that step into the journey.",
+    "We encourage all Latina artists to apply. If this is your first artist showcase, we are rooting for you to apply and take that step into the journey.",
   ],
   datesHeading: "Key dates",
   submitHeading: "What to submit",
