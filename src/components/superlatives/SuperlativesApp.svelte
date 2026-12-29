@@ -257,7 +257,7 @@
         <h1>Sent. Thank you, {firstName}!</h1>
         <p class="intro">
           You filled in {filled} of {keys.length}.
-          {isOpen ? "You can change your picks from this device until we close nominations." : "Nominations are closed now. See you at team bonding day."}
+          {isOpen ? "You can change your picks from this device until we close nominations." : "Nominations are closed now. See you at team bonding day on January 9."}
         </p>
         <div class="after">
           {#if isOpen}
@@ -267,7 +267,7 @@
         </div>
       {:else if phase === "closed"}
         <h1>Nominations are closed</h1>
-        <p class="intro">Thank you to everyone who sent theirs in. See you at team bonding day.</p>
+        <p class="intro">Thank you to everyone who sent theirs in. See you at team bonding day on January 9.</p>
       {:else if phase === "failed"}
         <h1>Instructor superlatives</h1>
         <p class="intro" role="alert">The page couldn't load our list of instructors. Check your connection and try again.</p>
@@ -275,7 +275,7 @@
       {:else}
         <h1>Instructor superlatives</h1>
         <p class="intro">
-          Nominate the instructor who fits each line, for our team bonding day. Leave a line blank if nobody comes to mind.
+          Nominate the instructor who fits each line, for our team bonding day on Saturday, January 9 at 12:30 pm. Leave a line blank if nobody comes to mind.
         </p>
         {#if phase === "loading"}
           <p class="intro" role="status">Getting the list of instructors…</p>

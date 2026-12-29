@@ -1398,7 +1398,7 @@ The call for submissions for LSP's first showcase of 2027, a one-day Latina arti
 
 ## Instructor superlatives (`/superlatives`, Dec 29, 2026)
 
-Instructors nominate each other for the team bonding day ("Most likely to…", "Who is…"). Shared by link, mostly opened on a phone from a group chat.
+Instructors nominate each other for the team bonding day, Saturday, January 9, 2027, 12:30 pm ("Most likely to…", "Who is…"). The date is typed into the copy in `SuperlativesApp.svelte`, and nominations do not close by themselves. Shared by link, mostly opened on a phone from a group chat.
 
 - **Route.** `noindex, nofollow`, no Header or Footer, out of the nav, `/links` and the sitemap, `Disallow` in `robots.txt`. `/superlative` redirects; `404.astro` catches any case of both. Share card: `scripts/render-superlatives-og.mjs`.
 - **Look: a yearbook.** Gold cloth cover (`#ffbd59`), white page, black Rubik 800, and every chosen name written on its line in ballpoint blue (`#2340c4`, Reenie Beanie, loaded on this page only). The blue handwriting is the one flourish and is used only for a name someone picked. The black rule under each superlative is the line it is written on, not decoration. The send bar repeats the cover gold.
