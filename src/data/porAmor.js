@@ -26,7 +26,7 @@ export const porAmor = {
   pagePath: "poramor",
   pageTitle: "Por Amor A Mi Pueblo: call for submissions | The Latina Sweat Project",
   description:
-    "All Latina Chicago artists are welcome to apply for Latina Sweat Project's first showcase of 2027, Por Amor A Mi Pueblo, on Saturday, February 13, 2027. Submit by January 8, 2027.",
+    "All Latina artists are welcome to apply for Latina Sweat Project's first showcase of 2027, Por Amor A Mi Pueblo, on Saturday, February 13, 2027. Submit by January 8, 2027.",
   // The showcase itself. The time is not set yet ("to be announced").
   showcaseDateLabel: "Saturday, February 13, 2027",
   showcaseTimeLabel: "Time to be announced",
@@ -75,7 +75,7 @@ export const porAmorFurther =
 export const porAmorCopy = {
   start: "Start your submission",
   call: [
-    "All Latina Chicago artists are welcome to apply for Latina Sweat Project's first showcase of 2027, Por Amor A Mi Pueblo, on Saturday, February 13, 2027. Emerging artists are especially encouraged to apply.",
+    "All Latina artists are welcome to apply for Latina Sweat Project's first showcase of 2027, Por Amor A Mi Pueblo, on Saturday, February 13, 2027. Emerging artists are especially encouraged to apply.",
     "Honoring love and community, this showcase invites Latina artists to share their vision, hopes and memories por amor a mi pueblo. It is open to all art forms told from our hearts, families, communities, ancestral roots, and everything between nuestros corazones. All artists and art mediums are encouraged to apply and tell their story desde el corazón.",
     "This is a one-day showcase, open to the whole community and families, to celebrate amor a mi pueblo during Valentine's Day weekend.",
   ],
@@ -217,8 +217,8 @@ export const showPorAmorCarouselCard = true;
 export const porAmorPlacementCopy = {
   kicker: "Latina artist showcase · Call for submissions",
   kickerEs: "Exhibición de artistas latinas · Convocatoria",
-  line: "All Latina Chicago artists are welcome to apply. Emerging artists are especially encouraged.",
-  lineEs: "Todas las artistas latinas de Chicago están invitadas a participar. Animamos en especial a las artistas emergentes.",
+  line: "All Latina artists are welcome to apply. Emerging artists are especially encouraged.",
+  lineEs: "Todas las artistas latinas están invitadas a participar. Animamos en especial a las artistas emergentes.",
   deadline: "Submit by January 8, 2027",
   deadlineEs: "Envía tu obra antes del 8 de enero de 2027",
   showcase: "Showcase Saturday, February 13, 2027",
