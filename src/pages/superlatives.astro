@@ -1,0 +1,62 @@
+---
+// /superlatives: instructors nominate each other for the team bonding day.
+// Unlisted (noindex), shared by link. Contract: design.md "Instructor superlatives".
+import Layout from "@/layouts/Layout.astro";
+import SuperlativesApp from "@/components/superlatives/SuperlativesApp.svelte";
+---
+
+<Layout
+  title="Instructor superlatives | The Latina Sweat Project"
+  socialTitle="Instructor superlatives"
+  description="Nominate your fellow LSP instructors for our team bonding day."
+  robots="noindex, nofollow"
+  hideFooter={true}
+  viewport="width=device-width, initial-scale=1, viewport-fit=cover"
+  socialImage="images/superlatives/superlatives-og.jpg"
+  socialImageAlt="LSP instructor superlatives. Most likely to win a dance battle, with a blank line for a name."
+  socialImageWidth={1200}
+  socialImageHeight={630}
+  socialImageType="image/jpeg"
+  twitterCard="summary_large_image"
+>
+  <Fragment slot="head">
+    <meta name="theme-color" content="#ffbd59" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Reenie+Beanie&display=swap"
+      rel="stylesheet"
+    />
+    <!-- iPhone and iPad only: stop Safari magnifying the page when the search
+         field is focused (same as /instructors). Pinch zoom still works. -->
+    <script is:inline>
+      (function () {
+        var ua = navigator.userAgent || "";
+        var ios = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+        if (!ios) return;
+        var m = document.querySelector('meta[name="viewport"]');
+        if (m) m.setAttribute("content", "width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover");
+      })();
+    </script>
+    <style is:inline>
+      /* clip, not the global hidden: hidden would break position: sticky. */
+      html,
+      body {
+        overflow-x: clip;
+      }
+      body {
+        background: #ffffff;
+        -webkit-text-size-adjust: 100%;
+      }
+    </style>
+  </Fragment>
+
+  <main>
+    <SuperlativesApp client:only="svelte">
+      <p slot="fallback" style="min-height:100vh;margin:0;padding:3rem 1.25rem;background:#ffbd59;font:500 1.125rem Rubik,sans-serif">
+        Opening the superlatives…
+      </p>
+    </SuperlativesApp>
+    <noscript>
+      <p style="padding:2rem 1.25rem">This page needs JavaScript. Turn it on and reload.</p>
+    </noscript>
+  </main>
+</Layout>

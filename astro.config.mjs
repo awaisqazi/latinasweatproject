@@ -21,7 +21,7 @@ export default defineConfig({
           '/potluck', '/eventsrequest', '/adobe', '/galaseating',
           '/movecrew', '/committee', '/friendsgiving', '/givingtuesday/join',
           '/givingtuesday/kit', '/give/', '/instructors', '/instructor/',
-          '/instructorportal',
+          '/instructorportal', '/superlatives', '/superlative/',
           '/operations', '/checklist', '/manual/', '/opsmanual',
           '/shiftchecklist', '/shifttasks',
           // LSP Posadas volunteers: unlisted (noindex), shared by link.
@@ -86,6 +86,8 @@ export default defineConfig({
     '/kidsyoga': '/kidsyoga/waiver',
     '/kidsyogawaiver': '/kidsyoga/waiver',
     '/kids-yoga-waiver': '/kidsyoga/waiver',
+    // Singular of the instructor superlatives page (unlisted)
+    '/superlative': '/superlatives',
     // Aliases for the passcode-gated instructor portal
     '/instructor': '/instructors',
     '/instructorportal': '/instructors',

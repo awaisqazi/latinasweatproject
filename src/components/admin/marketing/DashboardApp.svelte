@@ -1,6 +1,7 @@
 <script>
   import { onMount, tick } from "svelte";
   import {
+    Award,
     AlertCircle,
     ArrowLeftRight,
     BookOpen,
@@ -69,6 +70,7 @@
   import VolunteersView from "../volunteers/VolunteersView.svelte";
   import SubsView from "../subs/SubsView.svelte";
   import ElectionsView from "../elections/ElectionsView.svelte";
+  import SuperlativesView from "../superlatives/SuperlativesView.svelte";
   import GalaView from "../gala/GalaView.svelte";
   import SpacesView from "../spaces/SpacesView.svelte";
   import InventoryView from "../inventory/InventoryView.svelte";
@@ -110,6 +112,7 @@
     { id: "board", label: "Board Projects", icon: ClipboardList, section: "Planning", modules: ["board_projects"] },
     { id: "volunteers", label: "Volunteers", icon: HeartHandshake, section: "Operations", modules: ["volunteers"] },
     { id: "subs", label: "Sub Requests", icon: ArrowLeftRight, section: "Operations", modules: ["subs"] },
+    { id: "superlatives", label: "Superlatives", icon: Award, section: "Operations", modules: ["subs"] },
     { id: "events", label: "Events", icon: Ticket, section: "Operations", modules: ["events"] },
     { id: "elections", label: "Elections", icon: Vote, section: "Operations", modules: ["elections"] },
     { id: "gala", label: "Gala", icon: PartyPopper, section: "Operations", modules: ["gala"] },
@@ -164,6 +167,7 @@
   let inventoryRefreshKey = 0;
   let timeClockRefreshKey = 0;
   let instructorPortalRefreshKey = 0;
+  let superlativesRefreshKey = 0;
   let shiftChecklistsRefreshKey = 0;
   let shiftTasksRefreshKey = 0;
   let complianceRefreshKey = 0;
@@ -696,6 +700,7 @@
       volunteers: () => (volunteersRefreshKey += 1),
       subs: () => (subsRefreshKey += 1),
       elections: () => (electionsRefreshKey += 1),
+      superlatives: () => (superlativesRefreshKey += 1),
       gala: () => (galaRefreshKey += 1),
       fundraising: () => (fundraisingRefreshKey += 1),
       spaces: () => (spacesRefreshKey += 1),
@@ -1832,6 +1837,8 @@
               refreshKey={subsRefreshKey}
               onAssignTask={openAssignTask}
             />
+          {:else if activeView === "superlatives"}
+            <SuperlativesView {supabase} refreshKey={superlativesRefreshKey} />
           {:else if activeView === "elections"}
             <ElectionsView
               {supabase}

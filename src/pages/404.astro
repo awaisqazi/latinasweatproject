@@ -225,6 +225,12 @@ import Header from "../components/Header.astro";
     ) {
         window.location.replace("/instructors/" + window.location.hash);
     } else if (
+        // Instructor superlatives (unlisted, Dec 2026): any case, singular too.
+        ["/superlatives", "/superlative"].includes(bare) &&
+        window.location.pathname.replace(/\/+$/, "") !== "/superlatives"
+    ) {
+        window.location.replace("/superlatives/");
+    } else if (
         // Private and corporate events interest form (unlisted, Dec 2026; the
         // QR on the LSP Posadas flyer): any case, plus spoken variants. The
         // lowercase forms are also redirects in astro.config.mjs. Exact

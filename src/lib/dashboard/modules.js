@@ -20,7 +20,7 @@ export const MODULES = [
   {
     key: "subs",
     label: "Sub Requests",
-    description: "Class substitute requests and approvals.",
+    description: "Class substitute requests and approvals, and the instructor superlatives results.",
   },
   {
     key: "events",

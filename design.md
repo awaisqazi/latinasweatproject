@@ -1396,6 +1396,19 @@ The call for submissions for LSP's first showcase of 2027, a one-day Latina arti
   - **/links card** `src/components/BootcampLinksCard.astro` after the Por Amor card: warm white card, green date bar, overline, title tape, two lines, green button; every string has an EN/ES pair (the name and overline stay English). GOTCHA: its root carries the links-page slide-up animation in `style`, so the theme tokens are appended to that same attribute; a second `style` attribute is silently dropped and the card goes transparent on the dark page.
 - **Tracking:** `bootcamp_page_click` (contexts `header_bootcamp_band`, `home_bootcamp_band`, `events_bootcamp_section`, `home_events_carousel_bootcamp`, `links_bootcamp_card`); `membership_purchase_start` with `bootcamp_hero` / `bootcamp_buyin` on the buy buttons.
 
+## Instructor superlatives (`/superlatives`, Dec 29, 2026)
+
+Instructors nominate each other for the team bonding day ("Most likely to…", "Who is…"). Shared by link, mostly opened on a phone from a group chat.
+
+- **Route.** `noindex, nofollow`, no Header or Footer, out of the nav, `/links` and the sitemap, `Disallow` in `robots.txt`. `/superlative` redirects; `404.astro` catches any case of both. Share card: `scripts/render-superlatives-og.mjs`.
+- **Look: a yearbook.** Gold cloth cover (`#ffbd59`), white page, black Rubik 800, and every chosen name written on its line in ballpoint blue (`#2340c4`, Reenie Beanie, loaded on this page only). The blue handwriting is the one flourish and is used only for a name someone picked. The black rule under each superlative is the line it is written on, not decoration. The send bar repeats the cover gold.
+- **Copy.** The list is `src/data/superlatives.js`, in the order Ari wrote it. Wording can change; a `key` never does once people have voted, because the database stores keys.
+- **Picking.** A native `<dialog>`, full screen under 40rem so the keyboard only covers names. Opening an empty line keeps going to the next empty one after each pick; opening a filled line closes after the change. Search ignores accents and matches the start of any word. No autofocus on touch screens. Do the clean-up when closing, never in the dialog's `close` event alone: that event can arrive after the next line has opened.
+- **Names** come from `studio_instructors` (active and paused) at load time, names only. Update the roster in Studio Spaces and the page follows. No names in the repo.
+- **One ballot per instructor.** The sending browser keeps a random token in `localStorage` (`lsp_superlatives`) and can change its picks until nominations close. The same name from another device gets a clear message, and staff can clear the first ballot so the person can resend. There is no passcode: anyone with the link could pick a name that isn't theirs, which is acceptable for this, and the "Sent" list shows who is in.
+- **Results** are in the dashboard at `/admin#superlatives`, with the Sub Requests permission: leaders and ties per line, who has and hasn't sent, close or reopen, copy the link or the results. Totals only. The page promises that nobody planning the day sees who picked whom, so do not add a view or an export that shows it.
+- **Database:** `20261229230000_superlatives.sql` (functions, permissions and teardown are described at the top). **Testing without writing:** dev only, `?demo=1`, `?demo=closed`, `?demo=fail`, `?demo=taken`. Logic tests: `node src/lib/superlatives/test/superlatives.test.mjs`.
+
 ## Kids Yoga waiver (`/kidsyoga/waiver`, Dec 26, 2026)
 
 A parent or legal guardian signs once for every Kids Yoga class in 2027. Page `src/pages/kidsyoga/waiver.astro`; all words that matter legally, the photo options and the agreement line in `src/data/kidsYogaWaiver.js`. Aliases `/kidsyoga`, `/kidsyogawaiver`, `/kids-yoga-waiver` (`astro.config.mjs`), other cases in `404.astro`. In the sitemap; not linked from other pages yet. The LSP Posadas, Bootcamp and merch header bands skip it.
