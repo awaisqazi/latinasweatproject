@@ -22,18 +22,22 @@
  *   script's owner. Run syncAllPrivateEventResponses afterwards.
  *
  * SETUP (once): new project at script.google.com, paste this, fill in CONFIG,
- * run createPrivateEventTrigger (authorize when asked), then run
- * syncAllPrivateEventResponses to bring in the responses so far.
+ * and add the secret under Project Settings > Script Properties as
+ * PRIVATE_EVENT_REQUEST_SECRET. Then run createPrivateEventTrigger (authorize
+ * when asked), and syncAllPrivateEventResponses to bring in the responses so
+ * far.
  *
- * The secret lives in app_private.settings under
- * 'private_event_request_secret'. Never save it in this repository.
+ * The secret's value is in app_private.settings under
+ * 'private_event_request_secret'. It is a Script Property, not code, so the
+ * code can be read and copied without showing it. Never save it in this
+ * repository.
  */
 
+const SECRET_PROPERTY = "PRIVATE_EVENT_REQUEST_SECRET";
 const CONFIG = {
   FORM_ID: "PASTE THE FORM ID", // from the form's edit link: /forms/d/<this part>/edit
   SUPABASE_URL: "PASTE THE PROJECT URL",
   SUPABASE_KEY: "PASTE THE PUBLISHABLE KEY",
-  SECRET: "PASTE THE VALUE OF private_event_request_secret",
 };
 
 // exact: today's titles. words: what still identifies the question if someone
@@ -69,7 +73,7 @@ function sendPrivateEventRequest(response) {
     contentType: "application/json",
     headers: { apikey: CONFIG.SUPABASE_KEY, Authorization: "Bearer " + CONFIG.SUPABASE_KEY },
     payload: JSON.stringify({
-      p_secret: CONFIG.SECRET,
+      p_secret: requestSecret(),
       p_response_id: response.getId(),
       p_submitted_at: response.getTimestamp().toISOString(),
       p_answers: mapped,
@@ -79,6 +83,12 @@ function sendPrivateEventRequest(response) {
   });
   Logger.log("Sent %s", response.getId());
   return result;
+}
+
+function requestSecret() {
+  const secret = (PropertiesService.getScriptProperties().getProperty(SECRET_PROPERTY) || "").trim();
+  if (!secret) throw new Error("Add the script property " + SECRET_PROPERTY + " first.");
+  return secret;
 }
 
 /** Every answer by question title. Two questions with one title both survive. */
@@ -150,6 +160,7 @@ function syncAllPrivateEventResponses() {
 }
 
 function createPrivateEventTrigger() {
+  requestSecret(); // no trigger without it: every submission would fail
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === "onPrivateEventSubmit") ScriptApp.deleteTrigger(t);
   });
