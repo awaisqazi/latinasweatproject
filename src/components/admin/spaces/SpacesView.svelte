@@ -9,6 +9,7 @@
     DoorOpen,
     GraduationCap,
     Inbox,
+    PartyPopper,
     Users,
   } from "@lucide/svelte";
   import StatCard from "../ui/StatCard.svelte";
@@ -19,6 +20,7 @@
   import SpaceCalendarTab from "./SpaceCalendarTab.svelte";
   import EventRequestsTab from "./EventRequestsTab.svelte";
   import ClassRequestsTab from "./ClassRequestsTab.svelte";
+  import PrivateEventsTab from "./PrivateEventsTab.svelte";
   import InsightsTab from "./InsightsTab.svelte";
   import { chicagoToday, currentPlan, loadPlans, monthLabel } from "../../../lib/dashboard/scheduleBuilder.js";
 
@@ -44,6 +46,7 @@
   let formatCount = $state(0);
   let bookingsThisWeek = $state(0);
   let pendingRequests = $state(0);
+  let privateNeeds = $state(0); // from the Private Events tab
   let statsLoading = $state(true);
   // Bumped whenever a tab changes data, so every tab and the stat cards
   // stay honest.
@@ -61,6 +64,7 @@
       count: pendingRequests > 0 ? pendingRequests : undefined,
     },
     { id: "classrequests", label: "Class Requests", icon: CalendarCheck },
+    { id: "privateevents", label: "Private Events", icon: PartyPopper, count: privateNeeds > 0 ? privateNeeds : undefined },
     { id: "insights", label: "Insights", icon: ChartColumn },
   ]);
 
@@ -152,6 +156,24 @@
     showRequestsMonth = { month, n: handoff };
     activeTab = "classrequests";
   }
+  // On a phone the strip is wider than the screen: bring the open tab into
+  // view, sideways only, so the page itself does not move.
+  $effect(() => {
+    void moduleTabs; // a number that appears makes a tab wider
+    const tab = document.getElementById(`tab-${activeTab}`);
+    const strip = tab?.parentElement;
+    if (!strip) return;
+    const a = tab.getBoundingClientRect();
+    const b = strip.getBoundingClientRect();
+    if (a.left < b.left || a.right > b.right) strip.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
+  });
+  // Private Events opens a profile, to add a missing email.
+  let showPerson = $state.raw(null); // { id, n }
+  function openPerson(id) {
+    handoff += 1;
+    showPerson = { id, n: handoff };
+    activeTab = "instructors";
+  }
 </script>
 
 <section class="space-y-4" aria-labelledby="spaces-view-title">
@@ -202,7 +224,7 @@
 
   {#if visited.instructors}
     <div id="tabpanel-instructors" role="tabpanel" aria-labelledby="tab-instructors" class:hidden={activeTab !== "instructors"}>
-      <InstructorsTab {supabase} {dataVersion} onChanged={handleDataChanged} />
+      <InstructorsTab {supabase} {dataVersion} onChanged={handleDataChanged} {showPerson} />
     </div>
   {/if}
 
@@ -237,6 +259,19 @@
       />
     </div>
   {/if}
+
+  <!-- Always here, so its number is right before anyone opens it. -->
+  <div id="tabpanel-privateevents" role="tabpanel" aria-labelledby="tab-privateevents" class:hidden={activeTab !== "privateevents"}>
+    <PrivateEventsTab
+      {supabase}
+      {dataVersion}
+      active={activeTab === "privateevents"}
+      onChanged={handleDataChanged}
+      onNeeds={(n) => (privateNeeds = n)}
+      onOpenPerson={openPerson}
+      onOpenCalendar={() => (activeTab = "calendar")}
+    />
+  </div>
 
   {#if visited.insights}
     <div id="tabpanel-insights" role="tabpanel" aria-labelledby="tab-insights" class:hidden={activeTab !== "insights"}>

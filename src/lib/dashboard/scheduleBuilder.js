@@ -205,7 +205,7 @@ const CHICAGO_PARTS = new Intl.DateTimeFormat("en-CA", {
 });
 
 /** { date: "YYYY-MM-DD", minutes } in Chicago for an instant, or null. */
-function chicagoParts(value) {
+export function chicagoParts(value) {
   const ms = value instanceof Date ? value.getTime() : Date.parse(value);
   if (!Number.isFinite(ms)) return null;
   const parts = {};

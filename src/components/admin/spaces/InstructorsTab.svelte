@@ -34,7 +34,7 @@
   } from "../../../lib/dashboard/scheduleBuilder.js";
   import { monthOnly, plural } from "./scheduleUi.js";
 
-  let { supabase, dataVersion = 0, onChanged = () => {} } = $props();
+  let { supabase, dataVersion = 0, onChanged = () => {}, showPerson = null } = $props();
 
   const today = chicagoToday();
   const MISSING_TABLE = new Set(["42P01", "PGRST205"]);
@@ -211,6 +211,17 @@
   function openPerson(person) {
     drawerTarget = { id: person.id };
   }
+  // Private Events asks for one profile: { id, n }, n goes up each time.
+  let shownPerson = 0;
+  $effect(() => {
+    const ask = showPerson;
+    const ready = phase === "ready";
+    untrack(() => {
+      if (!ask || !ready || ask.n === shownPerson) return;
+      shownPerson = ask.n;
+      if (roster.instructorById.has(ask.id)) drawerTarget = { id: ask.id };
+    });
+  });
   function addPerson() {
     drawerTarget = { isNew: true };
   }

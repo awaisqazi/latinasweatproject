@@ -91,7 +91,26 @@ export function subscribeDashboardRealtime(
     )
     .subscribe();
 
+  // A channel of its own: Supabase refuses a whole channel when one of its
+  // tables is not published, and these two are not until their migration runs.
+  // If it is refused, only Private Events goes without live updates; the tab
+  // still loads when it is opened and after every change made in it.
+  const privateEvents = supabase
+    .channel("dashboard-private-events")
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "private_event_requests" },
+      (payload) => onSpaces?.(payload),
+    )
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "private_events" },
+      (payload) => onSpaces?.(payload),
+    )
+    .subscribe(() => {});
+
   return () => {
     supabase.removeChannel(channel);
+    supabase.removeChannel(privateEvents);
   };
 }
