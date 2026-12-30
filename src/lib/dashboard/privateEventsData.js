@@ -278,7 +278,9 @@ export function undoTold(supabase, noticeId) {
 }
 
 const NOT_SET_UP = "The email sender is not set up yet. Nothing was sent.";
-const NO_PREVIEW = "The preview did not load. Nothing was sent.";
+// Until private-event-notify is deployed the browser cannot read the answer (the
+// preflight is refused), so this also covers "not set up yet".
+const NO_PREVIEW = "The preview did not load, or email is not set up yet. Nothing was sent.";
 const UNCLEAR = "We could not reach the email sender, so we cannot tell if anything went out. Load the latest version before you try again.";
 
 /**

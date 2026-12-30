@@ -119,7 +119,7 @@
         <dd class="break-words font-semibold text-ink">{preview.email.subject}</dd>
       </dl>
       <iframe title="The email" srcdoc={html} sandbox="" class="h-[60vh] min-h-[22rem] w-full rounded-control border border-ink/12 bg-white"></iframe>
-    {:else if error?.code === "not_set_up"}
+    {:else if error?.code === "not_set_up" || error?.code === "failed"}
       <p class="text-[14px] leading-6 text-ink/80">Tell {target?.person.name} by text or call, then press the button so the event shows it.</p>
       <Button class="min-h-11 md:min-h-10" onclick={() => onTold(target.event, target.person)}>I told them myself</Button>
     {/if}
