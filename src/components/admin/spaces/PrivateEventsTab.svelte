@@ -329,7 +329,7 @@
   />
 {/snippet}
 {#snippet requestRow(r, line = "")}
-  <PrivateRequestRow {supabase} request={r} {line} event={cancelledByRequest.get(r.id) || null} {today} open={openIds.has(r.id)} onToggle={toggle} onDecided={decided} />
+  <PrivateRequestRow {supabase} request={r} {line} event={cancelledByRequest.get(r.id) || null} {today} plans={plansError ? null : plans} {events} {requests} {roster} open={openIds.has(r.id)} onToggle={toggle} onDecided={decided} />
 {/snippet}
 {#snippet section(title, hint, body)}
   <section class="space-y-2" aria-label={title}>

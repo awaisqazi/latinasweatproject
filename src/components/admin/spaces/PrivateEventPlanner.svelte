@@ -14,12 +14,14 @@
   import ConfirmDialog from "../ui/ConfirmDialog.svelte";
   import PrivateEventForm from "./PrivateEventForm.svelte";
   import PrivateEventPersonRow from "./PrivateEventPersonRow.svelte";
+  import PrivateEventRooms from "./PrivateEventRooms.svelte";
   import { loadPlanSlots, nameKey } from "../../../lib/dashboard/scheduleBuilder.js";
   import {
-    ACTIVE_WEEKS, checkEvent, clashLine, clashNext, clashWhy, confirmList, dayText, daysNeeded, isDate, isPerson, joinWords, longDate, noEventYet, noWasForAnotherTime, orderLine, pairingNote, placeLabel, recommendForEvent, spaceOnly, staleHistory, uncheckedNote, windowText,
+    ACTIVE_WEEKS, EVENT_SPACE, OFF_SITE, checkEvent, clashLine, clashNext, clashWhy, confirmList, dayText, daysNeeded, isDate, isPerson, joinWords, longDate, noEventYet, noWasForAnotherTime, orderLine, pairingNote, placeLabel, recommendForEvent, spaceOnly, staleHistory, uncheckedNote, windowText,
   } from "../../../lib/dashboard/privateEvents.js";
   import { formatTime12 } from "../../../lib/dashboard/spacesAdmin.js";
   import { activePeople, draftProblem, blankEvent, isCheckedOff, planDraft, willAskAgain } from "../../../lib/dashboard/privateEventFlow.js";
+  import { roomOptions } from "../../../lib/dashboard/privateEventRooms.js";
   import { CONFLICT, loadBookingsNear, loadPrivateEvents, loadSubsNear, saveEvent } from "../../../lib/dashboard/privateEventsData.js";
 
   let {
@@ -61,8 +63,10 @@
   let near = $state.raw({ date: "", subs: null, bookings: null });
   let loadingFor = $state("");
 
+  // With no time yet, the day is read all the same, to show what is on.
+  const dayOf = (d) => ({ ...d, start_time: d.start_time || "12:00", duration_minutes: d.duration_minutes || 60 });
   async function loadNear(date, fresh = false) {
-    const ids = [...new Set(daysNeeded({ ...$state.snapshot(draft), event_date: date, start_time: draft.start_time || "12:00" }, plans).map((d) => d.cover?.plan.id).filter(Boolean))];
+    const ids = [...new Set(daysNeeded(dayOf({ ...$state.snapshot(draft), event_date: date }), plans).map((d) => d.cover?.plan.id).filter(Boolean))];
     const missing = ids.filter((id) => fresh || !slotsByPlan.has(id));
     const [subs, bookings, ...slots] = await Promise.all([
       loadSubsNear(supabase, date),
@@ -76,7 +80,7 @@
 
   let seq = 0;
   // Reloads when the date changes, or when travel reaches into another plan.
-  const needs = $derived(isDate(draft.event_date) && !past ? `${draft.event_date}|${daysNeeded(draft, plans).map((d) => d.cover?.plan.id).join()}` : "");
+  const needs = $derived(isDate(draft.event_date) && !past ? `${draft.event_date}|${daysNeeded(dayOf(draft), plans).map((d) => d.cover?.plan.id).join()}` : "");
   $effect(() => {
     const key = needs;
     untrack(async () => {
@@ -95,6 +99,8 @@
   const loadingCheck = $derived(!!loadingFor || (!!needs && near.date !== draft.event_date));
   const check = $derived(checkEvent(loadingCheck ? { ...args, event: { ...draft, event_date: "" } } : args));
   const checkState = $derived(loadingCheck ? "loading" : check.state);
+  // A group in a regular class, or an event away from the studio, needs no room.
+  const rooms = $derived(past || draft.in_class || draft.place === OFF_SITE ? null : roomOptions({ event: draft, plans, slotsByPlan, events, bookings: near.bookings, roster }));
   const recs = $derived(recommendForEvent({ event: draft, roster, check, events, history, today }));
 
   /* ---------------- list ---------------- */
@@ -269,7 +275,7 @@
       <Button size="sm" onclick={() => (showDetails = true)}>Edit details</Button>
     </div>
     <section aria-label="Event details" class="self-start rounded-card border border-ink/8 bg-white p-4 shadow-card {showDetails ? '' : 'hidden lg:block'}">
-      <PrivateEventForm bind:draft formats={roster?.formats || []} {wrote} {past} />
+      <PrivateEventForm bind:draft formats={roster?.formats || []} {wrote} {past} suggested={rooms && !loadingCheck ? rooms.pick : ""} />
       {#if !problem && !past && !space && hasFormat}<Button class="mt-4 w-full lg:!hidden" onclick={() => (showDetails = false)}>Show who to ask</Button>{/if}
     </section>
 
@@ -306,7 +312,7 @@
         <!-- The check -->
         <div class="rounded-card border border-ink/8 bg-white px-4 py-3.5 text-[13px] leading-5 shadow-card" aria-live="polite">
           {#if checkState === "incomplete"}
-            <p class="text-ink/80">{space ? "Add the date, the start time and the length to check if the room is taken." : check.reason}</p>
+            <p class="text-ink/80">{space ? "Add the date and both times to check if the space is taken." : check.reason}</p>
           {:else if checkState === "loading"}
             <p class="text-ink/80">Checking {longDate(draft.event_date)}.</p>
           {:else}
@@ -318,11 +324,13 @@
             {:else if check.room.applies && !check.room.clashes.length && !check.room.note && checkState === "ran"}
               <p class="mt-2 text-ink/80">{draft.in_class ? "No other booking in the room." : "The room has no class or booking then. Saving does not book it. Add it in Space Calendar."}</p>
             {/if}
-            {#if check.room.note}<p class="mt-2 text-amber-900">{check.room.note}</p>{/if}
+            {#if check.room.note && draft.place !== EVENT_SPACE}<p class="mt-2 text-amber-900">{check.room.note}</p>{/if}
             {#each check.notes as n, i (i)}<p class="mt-2 text-amber-900">{n}</p>{/each}
           {/if}
           {#if historyError && !space}<p class="mt-2 text-amber-900">{historyError} Classes taught are not part of the order below.</p>{/if}
         </div>
+
+        {#if rooms}<PrivateEventRooms result={rooms} place={draft.place} loading={loadingCheck} {space} notes={checkState === "incomplete"} onPick={(p) => (draft.place = p)} />{/if}
 
         {#if space}
           <p class="text-[14px] leading-6 text-ink/80">This event is only the space, so there is nobody to pick. Choose 1 or 2 instructors in the details if that changes.</p>

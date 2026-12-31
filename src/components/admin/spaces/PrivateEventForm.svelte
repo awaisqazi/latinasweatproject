@@ -6,11 +6,14 @@
 <script>
   import { ROOM_SHORT, CLASS_ROOMS } from "../../../lib/dashboard/spacesAdmin.js";
   import { nameKey } from "../../../lib/dashboard/scheduleBuilder.js";
-  import { AUDIENCES, EVENT_SPACE, OFF_SITE, PLACES, spaceOnly } from "../../../lib/dashboard/privateEvents.js";
+  import { AUDIENCES, OFF_SITE, PLACES, placeLabel, spaceOnly } from "../../../lib/dashboard/privateEvents.js";
+
+  import { lengthTo, untilOf } from "../../../lib/dashboard/privateEventRooms.js";
 
   let {
     draft = $bindable(),
     formats = [],
+    suggested = "", // the place to use; on a phone the full list is further down
     wrote = null, // { date, time, guests }
     past = false, // logging an event that already happened
   } = $props();
@@ -25,6 +28,21 @@
   const loose = $derived(past || spaceOnly(draft));
   const chairs = AUDIENCES.find((a) => a.value === "chair");
   const inRoom = $derived(CLASS_ROOMS.includes(draft.place));
+
+  // Only the space: from and until, setup and cleanup included. It is stored as
+  // a start and a length like any event. An end typed first waits for a start.
+  const rental = $derived(!past && spaceOnly(draft));
+  let early = $state("");
+  const until = $derived(untilOf(draft) || early);
+  function setUntil(value) {
+    early = value;
+    draft.duration_minutes = lengthTo(draft.start_time, value);
+  }
+  function setStart(value) {
+    const end = until;
+    draft.start_time = value;
+    if (rental && end) setUntil(end); // the end stays where it was
+  }
 
   function setPlace(value) {
     draft.place = value;
@@ -62,10 +80,11 @@
         <input id={id("date")} class="input" type="date" bind:value={draft.event_date} />
       </div>
       <div class="min-w-0">
-        {@render label("start", spaceOnly(draft) ? "Starts" : "Class starts", !loose)}
-        <input id={id("start")} class="input" type="time" step="300" bind:value={draft.start_time} />
+        {@render label("start", rental ? "Needed from" : "Class starts", !loose)}
+        <input id={id("start")} class="input" type="time" step="300" value={draft.start_time} onchange={(e) => setStart(e.currentTarget.value)} />
       </div>
     </div>
+    {#if rental}<p class="!mt-1 text-[12.5px] leading-[1.45] text-ink/70">Count setup and cleanup.</p>{/if}
     {#if past}<p class="!mt-1 text-[12px] leading-4 text-ink/75">Leave the time or length empty if nobody knows.</p>{/if}
     {#if wrote?.date || wrote?.time}
       <div class="!mt-1">
@@ -75,8 +94,13 @@
     {/if}
     <div class="grid grid-cols-2 gap-3">
       <div>
-        {@render label("length", "Length in minutes", !loose)}
-        <input id={id("length")} class="input" type="number" min="10" max="720" step="5" inputmode="numeric" bind:value={draft.duration_minutes} />
+        {#if rental}
+          {@render label("until", "Until")}
+          <input id={id("until")} class="input" type="time" step="300" value={until} onchange={(e) => setUntil(e.currentTarget.value)} />
+        {:else}
+          {@render label("length", "Length in minutes", !loose)}
+          <input id={id("length")} class="input" type="number" min="10" max="720" step="5" inputmode="numeric" bind:value={draft.duration_minutes} />
+        {/if}
       </div>
       <div>
         {@render label("needed", "Instructors")}
@@ -106,8 +130,11 @@
         <option value="" disabled>Pick a place</option>
         {#each PLACES as p (p.value)}<option value={p.value}>{p.label}</option>{/each}
       </select>
-      {#if draft.place === EVENT_SPACE}
-        <p class="mt-1 text-[12.5px] leading-[1.45] text-ink/70">The event space is not in the room calendar. Check by hand that it is free.</p>
+      {#if suggested && suggested !== draft.place}
+        <p class="mt-1 flex items-center justify-between gap-3 text-[13px] leading-5 text-ink/80 lg:hidden">
+          <span>Suggested: {placeLabel(suggested)}</span>
+          <button type="button" class="min-h-9 shrink-0 font-semibold text-accent-strong underline-offset-2 hover:underline" onclick={() => setPlace(suggested)}>Use it</button>
+        </p>
       {/if}
     </div>
     {#if inRoom && !spaceOnly(draft)}

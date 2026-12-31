@@ -240,7 +240,7 @@ export function approvalProblem(draft, { checked = false, space = false } = {}) 
   if (!text(draft.event_name)) return "Add a name for the event.";
   if (space && !draft.place) return "Pick a place.";
   if (text(draft.event_date) && !isDate(draft.event_date)) return "Check the date.";
-  if ((text(draft.event_date) || text(draft.start_time)) && !checked) return "Tick that you checked the date and start.";
+  if ((text(draft.event_date) || text(draft.start_time)) && !checked) return `Tick that you checked the date and ${space ? "times" : "start"}.`;
   return "";
 }
 

@@ -8,17 +8,24 @@
 <script>
   import { untrack } from "svelte";
   import { ChevronRight } from "@lucide/svelte";
+  import { CLASS_ROOMS } from "../../../lib/dashboard/spacesAdmin.js";
   import Banner from "../ui/Banner.svelte";
   import Button from "../ui/Button.svelte";
-  import { EVENT_SPACE, PLACES, dayText } from "../../../lib/dashboard/privateEvents.js";
-  import { approvalProblem, chicagoDay, eventFromRequest, eventToDraft, requestAnswers, requestTitle } from "../../../lib/dashboard/privateEventFlow.js";
-  import { decideRequest } from "../../../lib/dashboard/privateEventsData.js";
+  import PrivateEventRooms from "./PrivateEventRooms.svelte";
+  import { EVENT_SPACE, PLACES, dayText, isDate, joinWords } from "../../../lib/dashboard/privateEvents.js";
+  import { approvalProblem, chicagoDay, eventFromRequest, eventToDraft, readDate, requestAnswers, requestTitle } from "../../../lib/dashboard/privateEventFlow.js";
+  import { lengthTo, readSpaceTimes, roomOptions, sameDay, untilOf } from "../../../lib/dashboard/privateEventRooms.js";
+  import { decideRequest, loadRoomDay } from "../../../lib/dashboard/privateEventsData.js";
 
   let {
     supabase,
     request,
     event = null, // a cancelled event from an earlier approval
     today,
+    plans = [], // null when they did not load
+    events = [],
+    requests = [],
+    roster = null,
     line = "", // where it stands, for a closed request
     open = false,
     onToggle = () => {},
@@ -40,8 +47,51 @@
   let busy = $state("");
   let error = $state("");
 
+  // The form asks for the time with setup and cleanup. That is what a rental
+  // needs, and not when a class starts. Fields nobody touched follow the answer.
+  const filled = (forSpace) => {
+    const times = forSpace ? readSpaceTimes(request.time_text) : null;
+    const first = eventFromRequest(request);
+    return times ? [times.start, times.length] : [first.start_time, first.duration_minutes];
+  };
+  function choose(value) {
+    const [start, length] = filled(needs === false);
+    if (!event && draft.start_time === start && draft.duration_minutes === length) [draft.start_time, draft.duration_minutes] = filled(value === false);
+    // Hours of a rental are not the length of a class.
+    else if (!event && value && needs === false) draft.duration_minutes = "";
+    needs = value;
+  }
+  let early = $state(""); // an end typed before the start
+  const until = $derived(untilOf(draft) || early);
+  function setUntil(value) {
+    early = value;
+    draft.duration_minutes = lengthTo(draft.start_time, value);
+  }
+  function setStart(value) {
+    const end = until;
+    draft.start_time = value;
+    if (needs === false && end) setUntil(end);
+  }
+
+  /* What is open that day */
+  let day = $state.raw({ date: "", slotsByPlan: new Map(), bookings: [] });
+  let daySeq = 0;
+  const wanted = $derived(open && isNew && needs !== null && isDate(draft.event_date) ? draft.event_date : "");
+  $effect(() => {
+    const date = wanted;
+    untrack(async () => {
+      if (!date) return;
+      const mine = ++daySeq;
+      const res = await loadRoomDay(supabase, date, plans);
+      if (mine === daySeq) day = { date, ...res };
+    });
+  });
+  const roomEvent = $derived({ ...draft, instructors_needed: needs === false ? 0 : 1 });
+  const rooms = $derived(roomOptions({ event: day.date === draft.event_date ? roomEvent : { ...roomEvent, event_date: "" }, plans, slotsByPlan: day.slotsByPlan, bookings: day.bookings, events, roster }));
+  const rivals = $derived(sameDay(requests, request, draft.event_date, { readDate, title: requestTitle }));
+
   // A tick for one date does not hold for another.
-  const when = $derived(`${draft.event_date}|${draft.start_time}`);
+  const when = $derived(`${draft.event_date}|${draft.start_time}|${needs === false ? draft.duration_minutes : ""}`);
   let seen = untrack(() => when);
   $effect(() => {
     const now = when;
@@ -123,7 +173,7 @@
               <div class="mt-2 flex flex-wrap gap-x-6">
                 {#each [[true, "Yes, someone from LSP teaches"], [false, "No, only the space"]] as [value, text] (text)}
                   <label class="inline-flex min-h-10 cursor-pointer items-center gap-2 text-[14px] text-ink">
-                    <input type="radio" class="h-4 w-4 accent-[var(--color-accent)]" name="{rowId}-needs" checked={needs === value} onchange={() => (needs = value)} />
+                    <input type="radio" class="h-4 w-4 accent-[var(--color-accent)]" name="{rowId}-needs" checked={needs === value} onchange={() => choose(value)} />
                     {text}
                   </label>
                 {/each}
@@ -138,32 +188,46 @@
                     <input id="{rowId}-name" class="input" type="text" maxlength="200" autocomplete="off" bind:value={draft.event_name} />
                     {#if needs}<p class="mt-1 text-[12.5px] leading-[1.45] text-ink/70">Instructors see this. Leave out a private client's full name.</p>{/if}
                   </div>
-                  <div class="min-w-0">
+                  <div class="min-w-0 {needs ? '' : 'col-span-2'}">
                     <label class="mb-1 block text-[13px] font-semibold text-ink" for="{rowId}-date">Date</label>
                     <input id="{rowId}-date" class="input" type="date" bind:value={draft.event_date} />
                     {#if request.date_text}<p class="mt-1 break-words text-[12.5px] leading-[1.45] text-ink/70">Their date: “{request.date_text}”</p>{/if}
                   </div>
                   <div class="min-w-0">
-                    <label class="mb-1 block text-[13px] font-semibold text-ink" for="{rowId}-start">{needs ? "Class starts" : "Starts"}</label>
-                    <input id="{rowId}-start" class="input" type="time" step="300" bind:value={draft.start_time} />
-                    {#if request.time_text}<p class="mt-1 break-words text-[12.5px] leading-[1.45] text-ink/70">Their time, with setup and cleanup: “{request.time_text}”</p>{/if}
+                    <label class="mb-1 block text-[13px] font-semibold text-ink" for="{rowId}-start">{needs ? "Class starts" : "Needed from"}</label>
+                    <input id="{rowId}-start" class="input" type="time" step="300" value={draft.start_time} onchange={(e) => setStart(e.currentTarget.value)} />
+                    {#if request.time_text && needs}<p class="mt-1 break-words text-[12.5px] leading-[1.45] text-ink/70">Their time, with setup and cleanup: “{request.time_text}”</p>{/if}
                   </div>
                   {#if !needs}
-                    <div class="col-span-2">
+                    <div class="min-w-0">
+                      <label class="mb-1 block text-[13px] font-semibold text-ink" for="{rowId}-until">Until</label>
+                      <input id="{rowId}-until" class="input" type="time" step="300" value={until} onchange={(e) => setUntil(e.currentTarget.value)} />
+                    </div>
+                    <p class="col-span-2 -mt-3 break-words text-[12.5px] leading-[1.45] text-ink/70">Count setup and cleanup.{#if request.time_text}&nbsp;Their time, with both: “{request.time_text}”{/if}</p>
+                  {/if}
+                </div>
+                {#if draft.event_date}
+                  <div class="mt-4 max-w-xl space-y-2">
+                    <PrivateEventRooms result={rooms} place={draft.place} loading={day.date !== draft.event_date} space={!needs} onPick={(p) => (draft.place = p)} />
+                    {#if rivals.length}<p class="text-[13px] font-semibold leading-5 text-amber-900">{joinWords(rivals)} also asked for this day, and {rivals.length > 1 ? "have" : "has"} no answer yet.</p>{/if}
+                  </div>
+                {/if}
+                <div class="max-w-xl">
+                  {#if !needs}
+                    <div class="mt-4">
                       <label class="mb-1 block text-[13px] font-semibold text-ink" for="{rowId}-place">Place *</label>
                       <select id="{rowId}-place" class="select" bind:value={draft.place}>
                         <option value="" disabled>Pick a place</option>
                         {#each PLACES as p (p.value)}<option value={p.value}>{p.label}</option>{/each}
                       </select>
-                      {#if draft.place === EVENT_SPACE}<p class="mt-1 text-[12.5px] leading-[1.45] text-ink/70">The Mural Park event space is not in Space Calendar, so hold the date by hand.</p>
-                      {:else if draft.place && draft.place !== "Off site"}<p class="mt-1 text-[12.5px] leading-[1.45] text-ink/70">Approving does not book it. Book it in Space Calendar next.</p>{/if}
+                      {#if CLASS_ROOMS.includes(draft.place)}<p class="mt-1 text-[12.5px] leading-[1.45] text-ink/70">Approving does not book it. Book it in Space Calendar next.</p>{:else if draft.place === EVENT_SPACE}<p class="mt-1 text-[12.5px] leading-[1.45] text-ink/70">Approving with the times keeps it from looking open to the next request here.</p>{/if}
                     </div>
                   {/if}
                 </div>
                 {#if draft.event_date || draft.start_time}
                   <label class="mt-4 flex cursor-pointer items-start gap-2 text-[14px] leading-5 text-ink">
                     <input type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-accent)]" bind:checked />
-                    I checked the date and start with what the client wrote or told us
+                    I checked the date and {needs ? "start" : "times"} with what the client wrote or told us
                   </label>
                 {:else}
                   <p class="mt-3 text-[13px] leading-5 text-ink/75">Not settled yet? Leave them empty. You can add them later.</p>

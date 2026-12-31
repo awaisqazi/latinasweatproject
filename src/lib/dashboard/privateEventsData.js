@@ -5,7 +5,7 @@
 
 import { addDays, hhmm, loadPlanSlots } from "./scheduleBuilder.js";
 import { plainMailError } from "./privateEventFlow.js";
-import { OFF_SITE, assignedAhead, daysNeeded, inCalendar, readHistory, spaceOnly } from "./privateEvents.js";
+import { OFF_SITE, assignedAhead, daysNeeded, inCalendar, planForDate, readHistory, spaceOnly } from "./privateEvents.js";
 
 const REQUEST_COLUMNS =
   "id, submitted_at, contact_name, email, phone, organization, event_type, date_text, guests_text, time_text, setting_text, catering_text, notes, heard_text, payload, status, needs_instructor, decided_by_name, decided_at, decision_note";
@@ -158,6 +158,13 @@ export async function loadBookingsNear(supabase, dateStr, until = dateStr) {
         .order("id", { ascending: true }),
     ),
   );
+}
+
+/** Classes and bookings on a date and the day after, for roomOptions(). */
+export async function loadRoomDay(supabase, dateStr, plans) {
+  const ids = [...new Set([0, 1].map((d) => planForDate(plans, addDays(dateStr, d))?.plan.id).filter(Boolean))];
+  const [bookings, ...slots] = await Promise.all([loadBookingsNear(supabase, dateStr), ...ids.map((id) => loadPlanSlots(supabase, id))]);
+  return { bookings: bookings.data, slotsByPlan: new Map(ids.map((id, i) => [id, slots[i]]).filter(([, r]) => !r.error).map(([id, r]) => [id, r.data])) };
 }
 
 /**
