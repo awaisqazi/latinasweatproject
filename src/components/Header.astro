@@ -242,8 +242,8 @@ const bannerHref = statusBanner.href.startsWith("/")
             </div>
 
             {/* Desktop Navigation */}
-            <div class="hidden xl:flex items-center gap-4">
-                <nav class="flex items-center gap-3 whitespace-nowrap">
+            <div class="hidden xl:flex items-center gap-5">
+                <nav class="flex items-center gap-4 whitespace-nowrap">
                     <a
                         href={base}
                         class="link-underline relative z-10 py-2 text-base font-medium text-medium-gray"
@@ -291,12 +291,6 @@ const bannerHref = statusBanner.href.startsWith("/")
                         class="link-underline relative z-10 py-2 text-base font-medium text-medium-gray"
                     >
                         Impact
-                    </a>
-                    <a
-                        href={`${base}gala`}
-                        class="link-underline relative z-10 py-2 text-base font-medium text-medium-gray"
-                    >
-                        Gala
                     </a>
                     {/* More Dropdown */}
                     <div id="more-dropdown-container" class="relative group">
@@ -349,6 +343,18 @@ const bannerHref = statusBanner.href.startsWith("/")
                                     class="dropdown-link block px-4 py-2.5 text-sm text-medium-gray rounded-lg"
                                 >
                                     <span class="dropdown-link-text">Pricing</span>
+                                </a>
+                                <a
+                                    href={`${base}shop`}
+                                    class="dropdown-link block px-4 py-2.5 text-sm text-medium-gray rounded-lg"
+                                >
+                                    <span class="dropdown-link-text">Merch</span>
+                                </a>
+                                <a
+                                    href={`${base}gala`}
+                                    class="dropdown-link block px-4 py-2.5 text-sm text-medium-gray rounded-lg"
+                                >
+                                    <span class="dropdown-link-text">Gala</span>
                                 </a>
                                 <a
                                     href={`${base}gallery`}
@@ -604,6 +610,12 @@ const bannerHref = statusBanner.href.startsWith("/")
             class="text-xl font-bold text-off-black hover:text-vibrant-pink transition-colors mobile-link py-1"
         >
             Impact
+        </a>
+        <a
+            href={`${base}shop`}
+            class="text-xl font-bold text-off-black hover:text-vibrant-pink transition-colors mobile-link py-1"
+        >
+            Merch
         </a>
         <a
             href={`${base}shifts`}

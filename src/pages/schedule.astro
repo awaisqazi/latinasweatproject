@@ -255,15 +255,22 @@ import ClassLevelLinks from "@/components/ClassLevelLinks.astro";
     </>)}
 
     <style>
-      /* Tighten the gap between the trouble-viewing line and the MarianaTek widget.
-         The widget renders its own top spacing inside an iframe-like container we
-         can't reach, but we can pull the wrapper up to compensate. */
+      /* MarianaTek's frame starts with 64px of blank space (about 40px in its
+         narrow layout). Trim most of it here. Cut it off rather than laying
+         the level links over it: MarianaTek's cookie notice can open at the
+         very top of the frame, and must stay readable. */
       .schedule-widget-tight {
-        margin-top: -0.5rem;
+        display: flow-root; /* so the margin below trims, not shifts */
+        overflow: clip;
       }
-      .schedule-widget-tight > * {
-        margin-top: 0 !important;
+      .schedule-widget-tight > :global(*) {
+        margin-top: -1.25rem !important;
         padding-top: 0 !important;
+      }
+      @media (min-width: 1024px) {
+        .schedule-widget-tight > :global(*) {
+          margin-top: -2.75rem !important;
+        }
       }
     </style>
   </main>

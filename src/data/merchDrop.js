@@ -20,9 +20,10 @@
 // public/images/merch/mexican-made/.
 
 // ------------------------------------------------------------- toggles --
-// No end date: the band, the homepage band and the /links card stay until
-// these are set to false.
-export const showMerchDropHeaderBand = true;
+// No end date: the homepage band and the /links card stay until these are set
+// to false. The site-wide header band came off Dec 30, 2026 (owner); /shop is
+// in the menu as "Merch" instead.
+export const showMerchDropHeaderBand = false;
 export const showMerchDropHomeBand = true;
 export const showMerchDropLinksCard = true;
 
