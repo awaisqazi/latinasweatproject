@@ -179,6 +179,19 @@ const allPath = `${base}${schedulePath()}`;
                         Still not sure? <a class="nl-link" href={`${base}contact`}>Ask us</a>, or read the <a class="nl-link" href={`${base}faq`}>FAQ</a>.
                     </p>
                 </div>
+                <div class="nl-place">
+                <figure>
+                    {/* Google Street View from W 19th Place, facing the 924 door. No key
+                        needed. pb: 1d/2d = where you stand, 3f = direction, 4f = tilt. */}
+                    <iframe
+                        class="nl-street"
+                        src="https://www.google.com/maps/embed?pb=!6m7!1m6!2m2!1d41.856!2d-87.6494!3f344!4f2!5f0.9"
+                        title="Google Street View of Mural Park, seen from W 19th Place"
+                        loading="lazy"
+                        allowfullscreen
+                        referrerpolicy="no-referrer-when-downgrade"></iframe>
+                    <figcaption>From W 19th Place, look for the glass entrance past the parking lot. Drag the picture to look around.</figcaption>
+                </figure>
                 <figure>
                     <img
                         src={`${base}images/mural-park.jpg`}
@@ -188,8 +201,9 @@ const allPath = `${base}${schedulePath()}`;
                         loading="lazy"
                         decoding="async"
                     />
-                    <figcaption>This is the building. We are on the 4th floor.</figcaption>
+                    <figcaption>The same side from above. We are on the 4th floor.</figcaption>
                 </figure>
+                </div>
             </div>
         </section>
     </main>
@@ -347,6 +361,8 @@ const allPath = `${base}${schedulePath()}`;
     .nl-ask { margin-top: 2rem; font-size: 1.1rem; }
     .nl-visit :is(a):focus-visible { outline-color: #fff; }
     .nl-visit img { width: 100%; height: auto; }
+    .nl-place { display: grid; gap: 1.75rem; }
+    .nl-street { display: block; width: 100%; aspect-ratio: 4 / 3; border: 0; background: #3b2560; }
     .nl-visit figcaption { margin-top: 0.6rem; color: var(--lav); }
 
     @media (min-width: 760px) {
