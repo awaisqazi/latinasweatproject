@@ -1,0 +1,64 @@
+---
+// Above the MarianaTek schedule on /schedule: a link to the class guide
+// (/new-to-lsp) and four links that show the schedule by level. MarianaTek
+// has no level filter of its own, so each link opens this page with the
+// matching class types already chosen (src/lib/classGuide.js, schedulePath).
+import { classGuide, levels } from "@/data/classGuide";
+import { bookableIds, filterClasses, schedulePath } from "@/lib/classGuide";
+
+const base = import.meta.env.BASE_URL;
+const options = [
+  { name: "All classes", ids: [] },
+  ...levels.map((l) => ({ name: l.name, ids: bookableIds(filterClasses(classGuide, { level: l.id })) })),
+];
+---
+
+<div id="class-levels" class="cl px-4">
+  <div class="mx-auto max-w-5xl">
+    <p class="cl-new">
+      <a href={`${base}new-to-lsp`} data-conversion-event="new_to_lsp_click" data-conversion-context="schedule">New to LSP? See what each class is like</a>
+    </p>
+    <nav class="cl-nav" aria-label="Show classes by level">
+      {options.map((o) => (
+        <a href={`${base}${schedulePath(o.ids)}`} data-ids={[...o.ids].sort((a, b) => a - b).join(",")}>{o.name}</a>
+      ))}
+    </nav>
+  </div>
+</div>
+
+<script>
+  // Marks the level that is showing. The widget keeps its filter in `_mt`.
+  const links = [...document.querySelectorAll<HTMLAnchorElement>(".cl-nav a")];
+  function mark() {
+    const state = new URLSearchParams(location.search).get("_mt") ?? "";
+    const chosen = new URLSearchParams(state.split("?")[1] ?? "").get("classType") ?? "";
+    const ids = chosen.split(",").filter(Boolean).map(Number).sort((a, b) => a - b).join(",");
+    for (const a of links) a.dataset.ids === ids ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current");
+  }
+  mark();
+  document.getElementById("schedule-widget")?.addEventListener("click", () => setTimeout(mark, 400));
+  // The fragment alone does not reload the page, so "All classes" must.
+  for (const a of links)
+    a.addEventListener("click", (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+      const to = new URL(a.href);
+      if (to.pathname.replace(/\/$/, "") === location.pathname.replace(/\/$/, "") && to.search === location.search) {
+        e.preventDefault();
+        location.reload();
+      }
+    });
+</script>
+
+<style>
+  .cl { scroll-margin-top: 11rem; margin-bottom: 1.5rem; color: #2a1745; }
+  .cl-new { text-align: center; }
+  .cl-new a { display: inline-block; padding: 0.6rem 0.25rem; font-size: 1.1rem; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+  .cl-nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1.35rem; }
+  .cl-nav a { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 500; border-bottom: 3px solid transparent; }
+  @media (max-width: 480px) {
+    .cl-nav { gap: 0 0.95rem; }
+    .cl-nav a { font-size: 0.95rem; }
+  }
+  .cl-nav a:hover { border-bottom-color: #b9a9e6; }
+  .cl-nav a[aria-current] { font-weight: 700; border-bottom-color: #2a1745; }
+</style>

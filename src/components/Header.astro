@@ -235,15 +235,15 @@ const bannerHref = statusBanner.href.startsWith("/")
                         class="h-8 w-8 md:h-10 md:w-10 transition-transform duration-300 group-hover:scale-110"
                     />
                     <span
-                        class="text-[15px] min-[390px]:text-base min-[420px]:text-lg 2xl:text-xl font-bold text-off-black tracking-tight whitespace-nowrap group-hover:text-vibrant-pink transition-colors duration-300"
+                        class="text-[15px] min-[390px]:text-base min-[420px]:text-lg font-bold text-off-black tracking-tight whitespace-nowrap group-hover:text-vibrant-pink transition-colors duration-300"
                         >The Latina Sweat Project</span
                     >
                 </a>
             </div>
 
             {/* Desktop Navigation */}
-            <div class="hidden xl:flex items-center gap-5 2xl:gap-8">
-                <nav class="flex items-center gap-4 2xl:gap-6 whitespace-nowrap">
+            <div class="hidden xl:flex items-center gap-4">
+                <nav class="flex items-center gap-3 whitespace-nowrap">
                     <a
                         href={base}
                         class="link-underline relative z-10 py-2 text-base font-medium text-medium-gray"
@@ -261,6 +261,14 @@ const bannerHref = statusBanner.href.startsWith("/")
                         class="link-underline relative z-10 py-2 text-base font-medium text-medium-gray"
                     >
                         Classes
+                    </a>
+                    <a
+                        href={`${base}new-to-lsp`}
+                        class="link-underline relative z-10 py-2 text-base font-medium text-medium-gray"
+                        data-conversion-event="new_to_lsp_click"
+                        data-conversion-context="desktop_nav"
+                    >
+                        New to LSP?
                     </a>
                     {showPopUpNav && (
                         <a
@@ -386,7 +394,7 @@ const bannerHref = statusBanner.href.startsWith("/")
 
                 {/* CTAs */}
                 <div
-                    class="flex items-center gap-3 2xl:gap-4 pl-3 2xl:pl-4 border-l border-gray-200 whitespace-nowrap"
+                    class="flex items-center gap-3 pl-3 border-l border-gray-200 whitespace-nowrap"
                 >
                     <a
                         href={`${base}account`}
@@ -551,6 +559,14 @@ const bannerHref = statusBanner.href.startsWith("/")
             class="text-xl font-bold text-off-black hover:text-vibrant-pink transition-colors mobile-link py-1"
         >
             Classes
+        </a>
+        <a
+            href={`${base}new-to-lsp`}
+            class="text-xl font-bold text-off-black hover:text-vibrant-pink transition-colors mobile-link py-1"
+            data-conversion-event="new_to_lsp_click"
+            data-conversion-context="mobile_menu"
+        >
+            New to LSP?
         </a>
         {showPopUpNav && (
             <a

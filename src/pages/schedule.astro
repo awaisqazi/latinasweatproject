@@ -7,6 +7,7 @@ import StudioTransitionSection from "@/components/StudioTransitionSection.astro"
 // Toggle lives in src/data/transition.js: false = studio transition section
 // in place of the MarianaTek widget; true = the original booking page.
 import { showMarianaSchedule } from "@/data/transition";
+import ClassLevelLinks from "@/components/ClassLevelLinks.astro";
 ---
 
 <Layout title="Schedule | The Latina Sweat Project">
@@ -144,6 +145,11 @@ import { showMarianaSchedule } from "@/data/transition";
           >Open in a new window.</a
         >
       </p>
+    </div>
+
+    {/* Class guide link and "show by level" links for the widget below */}
+    <div class="mt-3">
+      <ClassLevelLinks />
     </div>
 
     {/* MarianaTek embedded schedule */}

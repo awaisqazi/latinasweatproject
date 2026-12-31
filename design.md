@@ -1436,6 +1436,20 @@ A parent or legal guardian signs once for every Kids Yoga class in 2027. Page `s
 - **Share card:** `scripts/render-kidsyoga-waiver-og.mjs` -> `public/images/kidsyoga/kidsyoga-waiver-og.jpg`.
 - **Testing:** dev only `?mock=ok`, `?mock=not_saved`, `?mock=captcha_failed` answer without sending. The dev server uses Cloudflare's test key, which the live function refuses.
 
+## Class guide (`/new-to-lsp`, Dec 30, 2026)
+
+"New to LSP?": helps a first-timer pick a class by level and by what they want, explains every class, then says what to know before the first visit. Page `src/pages/new-to-lsp.astro`, public and in the sitemap. Aliases `/new`, `/newtolsp`, `/new-here`, `/first-class`, `/firstclass`, `/class-guide`; other cases in `404.astro`.
+
+- **Classes:** `src/data/classGuide.js`, from LSP's "Class Descriptions" Google Sheet (spelling fixed, wording kept). The same text is on MarianaTek. **Change the MarianaTek description and this file together.** `name` is the name on the schedule. `typeId` is the MarianaTek class type (`null` = none there yet). `onSchedule` is changed by hand: `false` still explains the class, says "Not on the schedule right now", and keeps it out of every schedule link. `level` (1 gentle, 2 moderate, 3 high energy) and `needs` are ours, read from the sheet's Pace & Focus and Best For. `line` is the shape of its pace line.
+- **Logic:** `src/lib/classGuide.js` (filters, schedule links, drawn lines). Tests: `node --test src/lib/test/classGuide.test.mjs`. They fail if a level or a need has no class people can book.
+- **Schedule links:** MarianaTek has no level filter. Its widget keeps the chosen class types in the `_mt` parameter of the page address, so `schedulePath(typeIds)` opens `/schedule` already filtered. This is not a documented feature: if MarianaTek drops it, the links open the full schedule. The widget path and location id are in `src/lib/classGuide.js` and must match `data-mariana-integrations` in `schedule.astro`.
+- **Addresses to share:** `?level=gentle` (or `moderate`, `high-energy`), `?need=spanish` (ids in `needs`), both together, or `#mat-pilates` (any `slug`) to open one class. The page keeps the address in step with the filters. Without JavaScript every class shows.
+- **On `/schedule`:** `src/components/ClassLevelLinks.astro`, above the widget: a link to this page, and All classes, Gentle, Moderate, High energy. It marks the one that is showing.
+- **Linked from:** the desktop and mobile menu, the footer, the homepage opening hero, `/schedule`, `/links` and `/faq`.
+- **First visit facts** repeat `/latepolicy` (arrive 5 to 10 minutes early, doors close 5 minutes after class begins), `/faq` (what to bring, price of one class), `/schedule` (ages) and the Kids Yoga waiver. If one changes, change it here too.
+- **Look:** one long line, slow waves to sharp peaks, is the level filter: each third is a button. Each class has its own short line, a picture of its rhythm, not a measurement. Lavender #ddd5f6, aubergine ink #2a1745, levels teal #0c6b77, orange #b84a00, crimson #b0124b. Gabarito 800/600 for headings, Rubik for the rest. No cards or pills.
+- **Share card:** `scripts/render-new-to-lsp-og.mjs` -> `public/images/og/new-to-lsp.png` (1200x630), with the same line and colors. Words stay inside the centre 600 px.
+
 ## 🧠 14. Project Memory & Change Record Rules
 
 Treat `design.md` as the durable memory for the website's design system, structure, third-party integrations, and routing conventions.
