@@ -161,6 +161,22 @@ import Header from "../components/Header.astro";
     ) {
         window.location.replace("/posada/volunteer" + window.location.hash);
     } else if (
+        // New to LSP? class guide: any case, plus spoken variants. The
+        // lowercase aliases are also redirects in astro.config.mjs. Exact
+        // matches only, never on the page itself. Keeps ?level= and ?need=.
+        [
+            "/new-to-lsp",
+            "/new",
+            "/newtolsp",
+            "/new-here",
+            "/first-class",
+            "/firstclass",
+            "/class-guide",
+        ].includes(bare) &&
+        window.location.pathname.replace(/\/+$/, "") !== "/new-to-lsp"
+    ) {
+        window.location.replace("/new-to-lsp" + window.location.search + window.location.hash);
+    } else if (
         // Kids Yoga waiver: any case, plus spoken variants. The lowercase
         // /kidsyoga, /kidsyogawaiver and /kids-yoga-waiver are also redirects
         // in astro.config.mjs. Exact matches only, never on the page itself.

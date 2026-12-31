@@ -40,6 +40,12 @@ export default defineConfig({
           // (/kidsyoga/waiver/) stays in the sitemap.
           '/kidsyogawaiver', '/kids-yoga-waiver',
         ];
+        // Aliases of /new-to-lsp (redirect-only). Matched whole: '/new' inside
+        // includes() would also drop /new-to-lsp itself.
+        const newAliases = [
+          '/new', '/newtolsp', '/new-here', '/first-class', '/firstclass', '/class-guide',
+        ];
+        if (newAliases.includes(new URL(page).pathname.replace(/\/+$/, ''))) return false;
         return !page.endsWith('/kidsyoga/') && !excluded.some((path) => page.includes(path));
       },
     }),
@@ -86,6 +92,13 @@ export default defineConfig({
     '/kidsyoga': '/kidsyoga/waiver',
     '/kidsyogawaiver': '/kidsyoga/waiver',
     '/kids-yoga-waiver': '/kidsyoga/waiver',
+    // New to LSP? class guide (Dec 2026); other cases in 404.astro.
+    '/new': '/new-to-lsp',
+    '/newtolsp': '/new-to-lsp',
+    '/new-here': '/new-to-lsp',
+    '/first-class': '/new-to-lsp',
+    '/firstclass': '/new-to-lsp',
+    '/class-guide': '/new-to-lsp',
     // Singular of the instructor superlatives page (unlisted)
     '/superlative': '/superlatives',
     // Aliases for the passcode-gated instructor portal

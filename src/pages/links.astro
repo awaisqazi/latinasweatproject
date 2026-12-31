@@ -153,6 +153,21 @@ const giftDriveLinksActive = showGiftDriveLinksCard && giftDrivePhase() !== "off
 const links = [
   {
     title: {
+      en: "👋🏽 New to LSP? Start here",
+      es: "👋🏽 ¿Primera vez en LSP? Empieza aquí"
+    },
+    description: {
+      en: "See what each class is like, how hard it is, and what to know before your first visit.",
+      es: "Conoce cómo es cada clase, qué tan intensa es y qué saber antes de tu primera visita."
+    },
+    url: `${base}new-to-lsp`,
+    target: "_self",
+    color: "gold",
+    icon: "leaf",
+    featured: true,
+  },
+  {
+    title: {
       en: "💬 Post-Class Feedback Survey",
       es: "💬 Encuesta después de clase"
     },
@@ -495,6 +510,7 @@ const getLinkConversionEvent = (url = "") => {
   const fallEvent = fallTicketEventFor(url);
   if (fallEvent) return fallEvent;
   if (url.includes("/feedback")) return "feedback_start";
+  if (url.includes("/new-to-lsp")) return "new_to_lsp_click";
   if (url.includes("/schedule")) return "class_booking_start";
   if (url.includes("support-the-latina-sweat-project")) return "donation_click";
   return undefined;
@@ -559,6 +575,15 @@ const getLinkConversionProvider = (url = "") => {
           <span class="lang-en">Accessible yoga, fitness & wellness in Pilsen, Chicago&nbsp;🧘🏽‍♀️✨</span>
           <span class="lang-es hidden">Yoga, fitness y bienestar accesible en Pilsen, Chicago&nbsp;🧘🏽‍♀️✨</span>
         </p>
+        <a
+          href={`${base}new-to-lsp`}
+          class="mt-1 inline-flex min-h-11 items-center font-bold text-[#ffbd59] underline decoration-2 underline-offset-4 hover:text-white"
+          data-conversion-event="new_to_lsp_click"
+          data-conversion-context="links_profile"
+        >
+          <span class="lang-en">New to LSP? Find your first class</span>
+          <span class="lang-es hidden">¿Primera vez en LSP? Encuentra tu clase</span>
+        </a>
 
         {/* Social icons row */}
         <div class="mt-4 flex items-center justify-center gap-3">

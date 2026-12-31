@@ -82,6 +82,12 @@ const units = [
             data-conversion-context="home_opening_hero_free_week"
           >{o.freeWeekLabel}</a>
         </div>
+        <a
+          href={`${base}new-to-lsp`}
+          class="op-new"
+          data-conversion-event="new_to_lsp_click"
+          data-conversion-context="home_opening_hero"
+        >New to LSP? Find your first class.</a>
       </div>
 
       <div class="op-week">
@@ -250,6 +256,20 @@ const units = [
   .op-btn--solid:hover { background: #e4c26e; transform: translateY(-2px); }
   .op-btn--line { box-shadow: inset 0 0 0 2px var(--cream); color: var(--cream); }
   .op-btn--line:hover { background: var(--cream); color: var(--ink); transform: translateY(-2px); }
+  .op-new {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    margin-top: 0.6rem;
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.28em;
+  }
+  .op-new:hover { color: #e4c26e; }
+  .op-new:focus-visible,
   .op-btn:focus-visible,
   .op-mosaic:focus-visible {
     outline: 2px solid #e4c26e;
