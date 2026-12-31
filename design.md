@@ -1454,6 +1454,17 @@ A parent or legal guardian signs once for every Kids Yoga class in 2027. Page `s
 - **Look:** one long line, slow waves to sharp peaks, is the level filter: each third is a button. Each class has its own short line, a picture of its rhythm, not a measurement. Lavender #ddd5f6, aubergine ink #2a1745, levels teal #0c6b77, orange #b84a00, crimson #b0124b. Gabarito 800/600 for headings, Rubik for the rest. No cards or pills.
 - **Share card:** `scripts/render-new-to-lsp-og.mjs` -> `public/images/og/new-to-lsp.png` (1200x630), with the same line and colors. Words stay inside the centre 600 px.
 
+## Add to calendar (`/add-to-calendar`, Dec 31, 2026)
+
+Puts a booked class on the visitor's Google or Apple calendar. Reached from the automatic class emails in Xplor Growth. Page `src/pages/add-to-calendar.astro`, `noindex`, out of the sitemap and the menus. No backend: everything happens in the browser and nothing is stored.
+
+- **Link contract:** `/add-to-calendar?to=google&t=6:00 PM&d=January 6, 2027&c=Yoga Sculpt`. `t`, `d` and `c` are the Xplor fields `class_time`, `class_full_date` and `class_name`. **`c` must stay last**: everything after `c=` is the class name, so a name with `&` still works. The live emails depend on this, so do not rename the page or the parameters.
+- **`to`:** `google` goes straight to Google Calendar. `apple` opens the calendar file (on an iPhone, the event sheet). Without it the page shows both buttons. A link it cannot read shows a plain message and a button to the account page.
+- **Fixed facts:** 45 minutes, Chicago time, the Mural Park address and the class fees are in `src/lib/classCalendar.js`. Change the fees there, on `/new-to-lsp` and in the emails together.
+- **Alerts (calendar file only):** noon the day before, when cancelling still has no fee, and two hours before class. Google's link cannot carry alerts.
+- **Tests:** `node --test src/lib/test/classCalendar.test.mjs`. On an iPhone, also tap the Apple button once: the sheet must open.
+- **Look:** the emails' gold band (#ffbd59), ink #1e1e1e, Rubik, the class time as the biggest thing. Share card: `scripts/render-add-to-calendar-og.mjs`.
+
 ## 🧠 14. Project Memory & Change Record Rules
 
 Treat `design.md` as the durable memory for the website's design system, structure, third-party integrations, and routing conventions.

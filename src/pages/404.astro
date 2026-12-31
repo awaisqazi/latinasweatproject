@@ -177,6 +177,13 @@ import Header from "../components/Header.astro";
     ) {
         window.location.replace("/new-to-lsp" + window.location.search + window.location.hash);
     } else if (
+        // Add a booked class to a calendar (linked from the class emails): any
+        // case. Keeps the class details in the address.
+        bare === "/add-to-calendar" &&
+        window.location.pathname.replace(/\/+$/, "") !== "/add-to-calendar"
+    ) {
+        window.location.replace("/add-to-calendar" + window.location.search);
+    } else if (
         // Kids Yoga waiver: any case, plus spoken variants. The lowercase
         // /kidsyoga, /kidsyogawaiver and /kids-yoga-waiver are also redirects
         // in astro.config.mjs. Exact matches only, never on the page itself.

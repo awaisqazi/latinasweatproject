@@ -1,0 +1,100 @@
+---
+// /add-to-calendar: puts a booked class on the visitor's calendar. Reached
+// from the automatic class emails (Xplor Growth), which fill in the details:
+//   /add-to-calendar?to=google&t=6:00 PM&d=January 6, 2027&c=Yoga Sculpt
+// to=google goes straight to Google Calendar. to=apple opens the calendar
+// file. Without `to`, or if that is blocked, the page shows both buttons.
+// Everything happens in the browser; nothing is stored or sent.
+// Logic: src/lib/classCalendar.js. Look: the same gold band as the emails.
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+const base = import.meta.env.BASE_URL;
+---
+
+<Layout
+    title="Add your class to your calendar | The Latina Sweat Project"
+    description="Put your LSP class on your Google or Apple calendar."
+    robots="noindex, follow"
+    socialImage="images/og/add-to-calendar.png"
+    socialImageAlt="Your class, on your calendar. The Latina Sweat Project."
+    socialImageWidth={1200}
+    socialImageHeight={630}
+    socialImageType="image/png"
+    twitterCard="summary_large_image"
+>
+    <Header />
+    <main class="ac font-rubik">
+        <section id="ac-ready" class="ac-top" hidden>
+            <div class="ac-wrap">
+                <h1>Put it on your calendar.</h1>
+                <p class="ac-time" id="ac-time"></p>
+                <p class="ac-date" id="ac-date"></p>
+                <p class="ac-name" id="ac-name"></p>
+                <div class="ac-btns">
+                    <a id="ac-google" class="ac-btn" href="#" rel="noopener">Google Calendar</a>
+                    <a id="ac-apple" class="ac-btn" href="#" download="lsp-class.ics">Apple Calendar</a>
+                </div>
+                <p class="ac-note">Use Outlook? Choose Apple Calendar, then open the file.</p>
+            </div>
+        </section>
+        <section id="ac-missing" class="ac-top">
+            <div class="ac-wrap">
+                <h1>We can't read this link.</h1>
+                <p class="ac-lead">Part of it is missing, so we don't know which class it is. Your booking is not affected. You can see all your classes in your account.</p>
+                <div class="ac-btns"><a class="ac-btn" href={`${base}account`}>My account</a></div>
+            </div>
+        </section>
+        <section class="ac-more">
+            <div class="ac-wrap">
+                <h2>If your plans change</h2>
+                <p>Deleting the calendar entry does not cancel your spot. Cancel from <a href={`${base}account`}>your account</a> by 5 pm the day before class and there is no fee. After that, a late cancellation is $5. If you don't cancel and don't come, it is $10.</p>
+                <h2>Where to go</h2>
+                <p>LSP at Mural Park, 924 W 19th Place, 4th floor. <a href="https://www.google.com/maps/search/?api=1&query=924+W+19th+Place+Chicago+IL" target="_blank" rel="noopener noreferrer">Get directions</a></p>
+            </div>
+        </section>
+    </main>
+</Layout>
+
+<style>
+    .ac { color: #1e1e1e; background: #fff; }
+    .ac-wrap { width: min(100% - 3rem, 40rem); margin-inline: auto; }
+    .ac-top { background: #ffbd59; padding: clamp(2.25rem, 7vw, 4.5rem) 0; }
+    .ac h1 { font-weight: 800; font-size: clamp(2.1rem, 7.5vw, 3.4rem); line-height: 1.04; letter-spacing: -0.025em; text-wrap: balance; }
+    .ac-time { margin-top: 2rem; font-weight: 800; font-size: clamp(3.4rem, 15vw, 5.5rem); line-height: 1; letter-spacing: -0.03em; }
+    .ac-date { margin-top: 0.5rem; font-weight: 700; font-size: 1.4rem; line-height: 1.3; }
+    .ac-name { font-size: 1.25rem; line-height: 1.4; overflow-wrap: anywhere; }
+    .ac-lead { margin-top: 1rem; font-size: 1.15rem; line-height: 1.55; }
+    .ac-btns { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.75rem; }
+    .ac-btn { flex: 1 1 12rem; text-align: center; padding: 1rem 1.25rem; border-radius: 6px; background: #1e1e1e; color: #fff; font-weight: 700; font-size: 1.1rem; }
+    .ac-btn:hover { background: #000; text-decoration: underline; text-underline-offset: 0.2em; }
+    .ac a:focus-visible { outline: 3px solid #1e1e1e; outline-offset: 3px; }
+    .ac-note { margin-top: 1rem; font-size: 1rem; line-height: 1.5; }
+    .ac-more { padding: 2.5rem 0 4rem; }
+    .ac-more h2 { font-weight: 700; font-size: 1.15rem; margin-top: 1.5rem; }
+    .ac-more h2:first-child { margin-top: 0; }
+    .ac-more p { margin-top: 0.35rem; font-size: 1.05rem; line-height: 1.6; }
+    .ac-more a { font-weight: 700; text-decoration: underline; text-underline-offset: 0.15em; }
+    [hidden] { display: none; }
+</style>
+
+<script>
+    import { calendarFile, googleLink, readClassLink } from "../lib/classCalendar.js";
+
+    const c = readClassLink(window.location.search);
+    if (c) {
+        const $ = (id: string) => document.getElementById(id) as HTMLElement;
+        $("ac-time").textContent = c.timeText;
+        $("ac-date").textContent = c.dateText;
+        $("ac-name").textContent = c.name;
+        ($("ac-google") as HTMLAnchorElement).href = googleLink(c);
+        const file = new Blob([calendarFile(c)], { type: "text/calendar;charset=utf-8" });
+        ($("ac-apple") as HTMLAnchorElement).href = URL.createObjectURL(file);
+        $("ac-missing").hidden = true;
+        $("ac-ready").hidden = false;
+
+        const to = new URLSearchParams(window.location.search.split(/[?&]c=/)[0]).get("to");
+        // replace(): the back button returns to the email, not to this page.
+        if (to === "google") window.location.replace(googleLink(c));
+        if (to === "apple") $("ac-apple").click();
+    }
+</script>

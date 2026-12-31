@@ -36,6 +36,8 @@ export default defineConfig({
           '/poramoramipueblo', '/por-amor', '/showcase', '/artshowcase',
           // Short link to the Zeffy merch checkout (Dec 2026): redirect only.
           '/merch',
+          // Add a booked class to a calendar: noindex, reached from the class emails.
+          '/add-to-calendar',
           // Kids Yoga waiver aliases: redirect-only pages. The waiver itself
           // (/kidsyoga/waiver/) stays in the sitemap.
           '/kidsyogawaiver', '/kids-yoga-waiver',
